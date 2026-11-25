@@ -653,6 +653,17 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         discard;
     }
     var albedo = in.color * texel;
+    if (in.flags & FLAG_SWAY) != 0u && (in.flags & FLAG_CUTOUT) != 0u {
+        // Feuillage et herbes : chaque bloc a sa propre nuance (clarté et un peu de teinte), tirée de
+        // sa case dans le repère de repos (donc stable quand le vent la déplace). Sans cela, mille
+        // feuilles côte à côte ont la même couleur, et une forêt paraît pressée dans un moule.
+        let cell = floor(in.tex_position - in.tex_normal * 0.02);
+        let h1 = fract(sin(dot(cell, vec3<f32>(127.1, 311.7, 74.7))) * 43758.5453);
+        let h2 = fract(sin(dot(cell, vec3<f32>(269.5, 183.3, 246.1))) * 43758.5453);
+        albedo = vec4<f32>(
+            albedo.rgb * vec3<f32>(0.91 + 0.18 * h1, 0.93 + 0.14 * h1, 0.90 + 0.12 * h2),
+            albedo.a);
+    }
     if (in.flags & FLAG_GROUND) != 0u {
         // Variation douce sur plusieurs blocs, sans changement d'UV aux limites des
         // blocs ou des quads greedy. Le motif 16×16 n'impose plus une grille au terrain.

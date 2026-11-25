@@ -139,6 +139,47 @@ pub struct PlantDef {
     pub patches: f32,
 }
 
+/// Les biomes secs, où l'herbe courte est jaunie (lot NM6 de `docs/plan-nature-mods.md`).
+const DRY_BIOMES: [&str; 6] = [
+    "core:savanna",
+    "core:shrubland",
+    "core:steppe",
+    "core:maquis",
+    "core:badlands",
+    "core:arid_desert",
+];
+
+/// Lot NM6, **en v3 seulement** (les plantes v1 ne changent jamais) : à côté de chaque herbe haute, des
+/// touffes d'**herbe courte** en taches (ou d'**herbe sèche** dans les biomes secs), pour que les
+/// prairies aient plusieurs hauteurs d'herbe et plus de brins. Sans effet si les blocs manquent.
+fn add_short_grasses(def: &mut BiomeDef, blocks: &BlockRegistry) {
+    let (Some(tall), Some(short), Some(dry)) = (
+        blocks.id("core:tall_grass"),
+        blocks.id("core:short_grass"),
+        blocks.id("core:dry_grass"),
+    ) else {
+        return;
+    };
+    let dry_biome = DRY_BIOMES.contains(&def.key.as_str());
+    let tall_grass = def.v3_plants.iter().find(|p| p.block == tall).copied();
+    if let Some(tall) = tall_grass {
+        def.v3_plants.push(PlantDef {
+            block: if dry_biome { dry } else { short },
+            top: None,
+            chance: tall.chance * 0.8,
+            patches: 0.6,
+        });
+    } else if dry_biome {
+        // Un désert sans herbe haute : un peu d'herbe sèche par touffes.
+        def.v3_plants.push(PlantDef {
+            block: dry,
+            top: None,
+            chance: 0.03,
+            patches: 0.9,
+        });
+    }
+}
+
 /// Un biome, ses blocs déjà traduits en numéros.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BiomeDef {
@@ -395,6 +436,7 @@ impl BiomeRegistry {
                 v3_only: e.v3_only,
                 underground: e.underground,
             };
+            add_short_grasses(&mut def, blocks);
             // Les plantes les plus rares d'abord : la végétation les tire dans cet ordre.
             def.plants.sort_by(|a, b| a.chance.total_cmp(&b.chance));
             def.v3_plants.sort_by(|a, b| a.chance.total_cmp(&b.chance));

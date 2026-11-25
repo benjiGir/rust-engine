@@ -11,6 +11,7 @@ use crate::Rng;
 
 mod adventure;
 mod enchanting;
+mod ground_cover;
 mod items;
 mod machines;
 mod mod_assets;
@@ -2032,6 +2033,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         core.join("machine_frame.png"),
         machines::draw("machine_frame", false),
     ));
+    textures.extend(ground_cover_textures(&core, &textures));
     textures.extend(item_icons(&root.join("assets/core/items")));
     textures.extend(rails::generate(&core, &root.join("assets/core/items")));
     textures.extend(storage::generate(&core, &root.join("assets/core/items")));
@@ -2057,6 +2059,57 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     written.extend(crate::creature_skins::generate(root)?);
     written.extend(crate::fauna_items::generate(root)?);
     Ok(written)
+}
+
+/// Les décors du sol (litière, mousse, cailloux, brindilles, herbes courtes) et le fil du bois des
+/// bûches couchées : la face longue d'une bûche tournée d'un quart de tour (`<essence>_log_h`).
+fn ground_cover_textures(core: &Path, drawn: &[(PathBuf, Image)]) -> Vec<(PathBuf, Image)> {
+    use ground_cover as g;
+    let mut out = vec![
+        (
+            core.join("leaf_litter.png"),
+            g::leaf_litter(
+                [[0.45, 0.31, 0.14], [0.55, 0.4, 0.17], [0.36, 0.26, 0.12]],
+                6001,
+            ),
+        ),
+        (
+            core.join("leaf_litter_birch.png"),
+            g::leaf_litter(
+                [[0.74, 0.62, 0.2], [0.62, 0.5, 0.16], [0.5, 0.38, 0.13]],
+                6002,
+            ),
+        ),
+        (
+            core.join("leaf_litter_maple.png"),
+            g::leaf_litter(
+                [[0.72, 0.22, 0.1], [0.82, 0.42, 0.12], [0.55, 0.15, 0.09]],
+                6003,
+            ),
+        ),
+        (core.join("needle_litter.png"), g::needle_litter()),
+        (core.join("moss_block.png"), g::moss_block()),
+        (core.join("moss_carpet.png"), g::moss_carpet()),
+        (core.join("pebbles.png"), g::pebbles()),
+        (core.join("twigs.png"), g::twigs()),
+        (
+            core.join("short_grass.png"),
+            g::tuft([0.4, 0.6, 0.28], 6151, 3, 3, 1),
+        ),
+        (
+            core.join("dry_grass.png"),
+            g::tuft([0.7, 0.6, 0.3], 6152, 4, 5, 2),
+        ),
+    ];
+    for wood in [
+        "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry",
+    ] {
+        let name = format!("{wood}_log.png");
+        if let Some((_, image)) = drawn.iter().find(|(path, _)| path.ends_with(&name)) {
+            out.push((core.join(format!("{wood}_log_h.png")), g::rotated(image)));
+        }
+    }
+    out
 }
 
 #[cfg(test)]

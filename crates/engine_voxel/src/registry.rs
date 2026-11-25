@@ -68,6 +68,9 @@ pub struct BlockDef {
     pub face_textures: [u32; 3],
     // Façade au nord et dos au sud dans le repère du modèle.
     end_textures: [Option<u32>; 2],
+    /// Une bûche couchée : l'axe (0 = X, 2 = Z) le long duquel elle court. Les deux bouts montrent
+    /// `face_textures[0]` (le « dessus »), les quatre autres faces `face_textures[1]`.
+    pub lying_axis: Option<usize>,
     pub lid: Option<ChestLid>,
     /// Couche du masque alpha de teinte des côtés d’un cube herbeux (0 = aucun masque).
     pub side_tint: u16,
@@ -221,6 +224,10 @@ impl BlockDef {
     }
 
     pub fn face_texture(&self, axis: usize, positive: bool) -> u32 {
+        if let Some(lying) = self.lying_axis {
+            // Bûche couchée : les bouts montrent les cernes, le reste l'écorce (fil en travers).
+            return self.face_textures[if axis == lying { 0 } else { 1 }];
+        }
         if axis == 1 {
             return self.face_textures[if positive { 0 } else { 2 }];
         }
@@ -438,6 +445,13 @@ pub enum Support {
     Farmland,
 }
 
+/// L'axe d'une bûche couchée.
+#[derive(Debug, Clone, Copy, Deserialize)]
+enum LyingAxis {
+    X,
+    Z,
+}
+
 /// Les textures d'un bloc dans un fichier : une par face (dessus, côtés, dessous).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -531,6 +545,9 @@ struct BlockFileEntry {
     /// ... ou une par face.
     #[serde(default)]
     textures: Option<FaceTextures>,
+    /// Une bûche couchée, selon X ou Z (voir `BlockDef::lying_axis`).
+    #[serde(default)]
+    lying: Option<LyingAxis>,
     #[serde(default)]
     lid: Option<LidEntry>,
     #[serde(default)]
@@ -646,6 +663,7 @@ impl BlockRegistry {
             light_opacity: 0,
             face_textures: [0; 3],
             end_textures: [None; 2],
+            lying_axis: None,
             lid: None,
             side_tint: 0,
             sounds: BlockSounds::default(),
@@ -1037,6 +1055,10 @@ impl BlockRegistry {
                 light_opacity,
                 face_textures,
                 end_textures,
+                lying_axis: entry.lying.map(|axis| match axis {
+                    LyingAxis::X => 0,
+                    LyingAxis::Z => 2,
+                }),
                 lid,
                 side_tint,
                 sounds,
@@ -1628,8 +1650,8 @@ pub(crate) mod tests {
         assert!(!registry.is_solid(BlockId::AIR) && registry.is_transparent(BlockId::AIR));
         assert_eq!(
             registry.placeable().count(),
-            169,
-            "quatre portes constructibles, les moitiés hautes et états ouverts restent internes ; huit minerais v3 ; l'établi de taille (la case de formes ne se pose pas) ; le cerisier et les pétales roses ; la grande herbe, le tournesol, la tulipe et l'ail des ours ; quatre teintes d'érable d'automne (les cultures, les buissons et les têtes des plantes hautes ne se posent pas seuls)"
+            171,
+            "quatre portes constructibles, les moitiés hautes et états ouverts restent internes ; huit minerais v3 ; l'établi de taille (la case de formes ne se pose pas) ; le cerisier et les pétales roses ; la grande herbe, le tournesol, la tulipe et l'ail des ours ; quatre teintes d'érable d'automne (les cultures, les buissons et les têtes des plantes hautes ne se posent pas seuls) ; le tapis et le bloc de mousse"
         );
         let water = registry.id("core:water").unwrap();
         assert!(registry.def(water).liquid && registry.is_translucent(water));

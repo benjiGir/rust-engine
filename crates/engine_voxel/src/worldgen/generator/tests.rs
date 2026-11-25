@@ -348,7 +348,11 @@ fn trees_are_complete_across_chunk_borders() {
         .expect("pas de forêt");
     let home = World::split(IVec3::new(x, 0, z)).0;
     let world = generator.generate_area(IVec3::new(home.x - 1, 0, home.z - 1), 3, 3);
-    let blocks = crate::worldgen::trees::TreeBlocks::resolve(generator.registry()).unwrap();
+    // Ce générateur est en v1 : ses arbres n'ont pas le bois de soutien des feuilles.
+    let blocks = crate::worldgen::trees::TreeBlocks {
+        supported: false,
+        ..crate::worldgen::trees::TreeBlocks::resolve(generator.registry()).unwrap()
+    };
     let mut border_trees = 0;
     for site in generator.tree_sites(home.x, home.z).iter() {
         let local = site.base - World::chunk_origin(World::split(site.base).0);
@@ -676,4 +680,78 @@ mod dimensions {
         );
         assert!(matches!(cold.world, WorldKind::Terrain { .. }));
     }
+}
+
+/// Le sol d'un sous-bois v3 est vivant : litière sous les arbres, mousse, brindilles, cailloux, et
+/// parfois un tronc couché ou une souche. Rien de tout cela dans un monde v1 (qui ne change pas).
+#[test]
+fn v3_forest_floor_is_alive_and_v1_is_untouched() {
+    use crate::GenerationVersion;
+    let v3 = TerrainGenerator::new(42)
+        .with_version(GenerationVersion::V3)
+        .unwrap();
+    let v1 = TerrainGenerator::new(42);
+    let keys = [
+        "core:leaf_litter",
+        "core:leaf_litter_birch",
+        "core:leaf_litter_maple",
+        "core:needle_litter",
+        "core:twigs",
+        "core:moss_block",
+        "core:pebbles",
+        "core:moss_carpet",
+    ];
+    let lying = [
+        "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry",
+    ]
+    .iter()
+    .flat_map(|w| [format!("core:{w}_x_log"), format!("core:{w}_z_log")])
+    .collect::<Vec<_>>();
+    let count = |g: &TerrainGenerator, biome: &str| {
+        let biome = g.biomes().id(biome).unwrap();
+        let (x, z) = g
+            .find_column(0, 0, 32, 40_000, |c| {
+                c.biome == biome && c.height > SEA_LEVEL
+            })
+            .expect("le biome existe");
+        let (hx, hz) = (x.div_euclid(32), z.div_euclid(32));
+        let ids: Vec<_> = keys.iter().map(|k| id(g, k)).collect();
+        let lying_ids: HashSet<_> = lying.iter().map(|k| id(g, k)).collect();
+        let (mut found, mut logs) = (vec![0usize; keys.len()], 0usize);
+        for cx in hx - 2..=hx + 2 {
+            for cz in hz - 2..=hz + 2 {
+                let top = g.column(cx * 32 + 16, cz * 32 + 16).height.div_euclid(32);
+                for cy in top - 1..=top + 1 {
+                    let Some(chunk) = g.generate(IVec3::new(cx, cy, cz)) else {
+                        continue;
+                    };
+                    for i in 0..32 {
+                        for j in 0..32 {
+                            for k in 0..32 {
+                                let block = chunk.get(i, j, k);
+                                if let Some(n) = ids.iter().position(|&b| b == block) {
+                                    found[n] += 1;
+                                }
+                                logs += usize::from(lying_ids.contains(&block));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        (found, logs)
+    };
+    let (dark, dark_logs) = count(&v3, "core:dark_forest");
+    let (oak, oak_logs) = count(&v3, "core:forest");
+    eprintln!("forêt sombre {dark:?} couchés {dark_logs} ; forêt {oak:?} couchés {oak_logs}");
+    assert!(dark[0] > 40, "pas de litière en forêt sombre : {dark:?}");
+    assert!(dark[5] > 20, "pas de mousse en forêt sombre : {dark:?}");
+    assert!(oak[0] > 40, "pas de litière en forêt : {oak:?}");
+    assert!(oak[4] > 0, "pas de brindilles en forêt : {oak:?}");
+    assert!(oak[6] > 0 || dark[6] > 0, "pas de cailloux");
+    let (flat, flat_logs) = count(&v1, "core:forest");
+    assert!(
+        flat.iter().all(|&n| n == 0) && flat_logs == 0,
+        "le sol v1 a changé : {flat:?}"
+    );
 }

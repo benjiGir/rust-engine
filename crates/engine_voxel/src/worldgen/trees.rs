@@ -13,7 +13,7 @@ use serde::Deserialize;
 
 use crate::block::BlockId;
 use crate::registry::BlockRegistry;
-use crate::worldgen::tree_support;
+use crate::worldgen::{tree_branches, tree_support};
 
 /// Les essences et formes d'arbres (et le cactus, qui pousse comme un arbre du désert).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -110,10 +110,25 @@ pub struct TreeBlocks {
     /// Les grands arbres de la génération v3 : les essences courantes (chêne, bouleau, épicéa, sapin,
     /// érable...) poussent plus haut et plus large, à l'échelle de son relief. Faux en v1.
     pub tall: bool,
+    /// Ajouter le bois qui soutient les feuilles (voir `tree_support`). Vrai par défaut ; la génération
+    /// v1 le coupe : ses arbres sont figés par des empreintes (`tests/generation_reference.rs`).
+    pub supported: bool,
     pub cactus: BlockId,
+    /// Les bûches couchées de chaque essence : (debout, couchée selon X, couchée selon Z). Un registre
+    /// sans elles donne des `None` : pas d'arbres tombés.
+    pub lying: [Option<(BlockId, BlockId, BlockId)>; 7],
 }
 
 impl TreeBlocks {
+    /// Les deux bûches couchées (selon X, selon Z) de l'essence dont la bûche debout est `log`.
+    pub fn lying(&self, log: BlockId) -> Option<(BlockId, BlockId)> {
+        self.lying
+            .iter()
+            .flatten()
+            .find(|(upright, _, _)| *upright == log)
+            .map(|&(_, x, z)| (x, z))
+    }
+
     pub fn resolve(registry: &BlockRegistry) -> Result<Self> {
         let id = |key: &str| {
             registry
@@ -148,8 +163,19 @@ impl TreeBlocks {
             olive_leaves: registry.id("core:olive_leaves"),
             cherry: wood("cherry").ok(),
             tall: false,
+            supported: true,
             vine: id("core:vine")?,
             cactus: id("core:cactus")?,
+            lying: [
+                "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry",
+            ]
+            .map(|name| {
+                Some((
+                    registry.id(&format!("core:{name}_log"))?,
+                    registry.id(&format!("core:{name}_x_log"))?,
+                    registry.id(&format!("core:{name}_z_log"))?,
+                ))
+            }),
         })
     }
 
@@ -307,7 +333,10 @@ pub fn grow_in_grove(
     shape_tree(kind, base, boost, rng, blocks, &mut |p, b, part| {
         parts.push((p, b, part))
     });
-    tree_support::support_leaves(&mut parts, blocks.vine);
+    tree_branches::add_wood_detail(kind, base, rng, blocks, &mut parts);
+    if blocks.supported {
+        tree_support::support_leaves(&mut parts, blocks.vine);
+    }
     for (p, b, part) in parts {
         put(p, b, part);
     }
@@ -775,7 +804,12 @@ fn giant_spruce(
 }
 
 /// Une boule de feuilles de rayon `r` centrée sur `center`.
-fn blob(center: IVec3, r: f32, leaves: BlockId, put: &mut impl FnMut(IVec3, BlockId, Part)) {
+pub(super) fn blob(
+    center: IVec3,
+    r: f32,
+    leaves: BlockId,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
     let n = r.ceil() as i32;
     for dy in -n..=n {
         for dx in -n..=n {
@@ -1316,6 +1350,43 @@ mod tests {
                 };
                 assert_eq!(run(), run());
             }
+        }
+    }
+
+    /// Les grands arbres v3 gagnent des branches et des contreforts (du bois en plus de leur forme), les
+    /// arbres des mondes v1 non : leur bois ne change que si des feuilles en avaient besoin.
+    #[test]
+    fn tall_trees_gain_branches_and_buttresses() {
+        let registry = BlockRegistry::builtin();
+        let small = TreeBlocks::resolve(&registry).unwrap();
+        let tall = TreeBlocks {
+            tall: true,
+            ..small
+        };
+        let logs = |blocks: &TreeBlocks, kind: TreeKind, seed: u64, raw: bool| {
+            let mut count = 0;
+            let mut rng = Rng64::new(seed);
+            let mut put =
+                |_: IVec3, _: BlockId, part: Part| count += usize::from(part == Part::Log);
+            if raw {
+                shape_tree(kind, IVec3::ZERO, 0, &mut rng, blocks, &mut put);
+            } else {
+                grow(kind, IVec3::ZERO, &mut rng, blocks, &mut put);
+            }
+            count
+        };
+        for kind in [
+            TreeKind::DarkOak,
+            TreeKind::Oak,
+            TreeKind::Maple,
+            TreeKind::Redwood,
+        ] {
+            let (mut raw, mut full) = (0, 0);
+            for seed in 0..60 {
+                raw += logs(&tall, kind, seed, true);
+                full += logs(&tall, kind, seed, false);
+            }
+            assert!(full > raw + 60, "{kind:?} : {full} bûches contre {raw}");
         }
     }
 

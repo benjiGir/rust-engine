@@ -240,6 +240,8 @@ pub struct TerrainGenerator {
     by_kind: Vec<(BiomeKind, Vec<BiomeId>)>,
     blocks: TerrainBlocks,
     plant_blocks: PlantBlocks,
+    /// Le sol de sous-bois des mondes v3 (litière, mousse...), `None` si un bloc manque.
+    ground_blocks: Option<ground::GroundBlocks>,
     /// `None` si un bloc d'arbre manque (un registre de test réduit) : pas d'arbres.
     tree_blocks: Option<TreeBlocks>,
     /// Les arbres déjà tirés, partagés entre les threads (et entre les clones du générateur).
@@ -498,7 +500,14 @@ impl TerrainGenerator {
             by_kind,
             blocks,
             plant_blocks: PlantBlocks::resolve(&registry)?,
-            tree_blocks: TreeBlocks::resolve(&registry).ok(),
+            ground_blocks: ground::GroundBlocks::resolve(&registry),
+            // La génération v1 ne change jamais : ses arbres n'ont pas le bois de soutien des feuilles.
+            tree_blocks: TreeBlocks::resolve(&registry)
+                .ok()
+                .map(|blocks| TreeBlocks {
+                    supported: false,
+                    ..blocks
+                }),
             tree_cache: Arc::default(),
             site_cache: Arc::default(),
             column_cache: Arc::default(),
@@ -1421,6 +1430,7 @@ fn spline(x: f64, points: &[(f64, f64)]) -> f64 {
 
 mod column_cache;
 mod features;
+mod ground;
 mod structures;
 #[cfg(test)]
 mod tests;
@@ -1455,6 +1465,7 @@ impl TerrainGenerator {
         // Les grands arbres : à l'échelle du relief v3 ; la v1 garde les siens.
         if let Some(blocks) = &mut self.tree_blocks {
             blocks.tall = version.is_density();
+            blocks.supported = version.is_density();
         }
         // Les arbres et les colonnes dépendent de la version : on repart de caches neufs.
         self.tree_cache = Arc::default();

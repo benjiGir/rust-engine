@@ -125,3 +125,40 @@ essence, un sol en patchs, des branches en étages) avec nos formes, nos biomes 
 - NM2 : on ajoute l'**orientation des bûches** (arbres tombés, troncs couchés) ou on se limite aux contreforts et aux
   souches ?
 - Les branches du correctif actuel sont droites : on regarde en jeu avant de faire NM1, ou on enchaîne ?
+
+## 6. Réalisé (réponses de benji : « fais comme bon te semble, tout faire, tout d'un coup »)
+
+Tout est **en génération v3 et suivantes** (les mondes v1 ne changent jamais). Nouveaux blocs ajoutés à la fin de
+`blocks.ron`, textures dans les trois packs (`assetgen`).
+
+- **NM3, litière** : `leaf_litter` (chêne et feuillus), `leaf_litter_birch`, `leaf_litter_maple`, `needle_litter`
+  (conifères), des tapis plats (`Flat`). `generator/ground.rs` en pose sous chaque couronne, dense près du tronc et
+  qui s'éclaircit vers le bord (rayon selon l'essence), avec des **brindilles** (`twigs`, qui lâchent des bâtons).
+- **NM4, sols en patchs** : une partie existait déjà (`ground_patches` : podzol, terre grossière, gravier). J'y ai
+  ajouté des **taches de mousse** (`moss_block`) dans les forêts sombres, marais, bayous, forêts humides, séquoias,
+  vieilles taïgas et jungles, par bruit à deux échelles ; elles se posent avant les plantes (une fougère peut y pousser).
+- **NM5, mousse** : `moss_block` (bloc) et `moss_carpet` (tapis), ce dernier sur les troncs couchés et les souches.
+  Pas encore d'extension lente par tick aléatoire (voir « Pas fait »).
+- **NM6, herbes variées** : `short_grass` (une demi-hauteur) à côté de chaque herbe haute, en taches ; `dry_grass`
+  dans la savane, la garrigue, la steppe, le maquis, les plateaux rouges et le désert aride. Ajoutées au chargement
+  des biomes (`add_short_grasses`, v3 seulement).
+- **NM7, sous-bois** : `pebbles` (cailloux) : rares partout, 4 % en montagne et sur les plages, 7 % sur les pentes ;
+  `twigs`. Pas de buisson de feuilles (le buisson `Bush` existe déjà comme arbre).
+- **NM8, rendu** : dans le shader des chunks, chaque bloc de feuillage ou d'herbe a sa propre nuance (clarté et un
+  peu de teinte, ± 9 %), tirée de sa case au repos, donc stable quand le vent l'agite. Pas de feuilles à deux plans
+  (coût en triangles) ni de rotation de texture.
+- **NM1, branches** (`tree_branches.rs`) : les grands chênes, chênes noirs, chênes de marais et érables v3 gagnent
+  1 à 3 branches en escalier dans la moitié haute du tronc (une grappe de feuilles au bout).
+- **NM2, racines, souches, arbres tombés** : des **contreforts** au pied des gros troncs (chêne noir, séquoia, épicéa
+  géant, grand chêne, marais) ; **souches** (une bûche, parfois moussue) et **troncs couchés** de 4 à 6 blocs, rares
+  (un arbre sur 15 à côté de lui). Pour les troncs couchés, **14 nouveaux blocs** `<essence>_x_log` et `_z_log` (7
+  essences) et un champ `lying: X` ou `Z` dans `blocks.ron` : les bouts montrent les cernes, les côtés l'écorce
+  tournée d'un quart de tour (`<essence>_log_h`, générée par `assetgen`). Ils lâchent la bûche de l'essence.
+
+### Pas fait
+
+- NM9 (rives et marais : roseaux, boue, quenouilles) : à reprendre avec une passe de biomes.
+- L'extension de la mousse sur la pierre humide, les buissons de feuilles, les ronds de champignons.
+- Le sens du fil du bois **sur le dessus** d'un tronc couché n'est pas vérifié en jeu (je n'ai pas lancé de capture) ;
+  si le fil paraît de travers, c'est un réglage de l'orientation de la texture `_log_h` pour les faces du haut.
+- Mesures au bench et captures avant/après : à faire.

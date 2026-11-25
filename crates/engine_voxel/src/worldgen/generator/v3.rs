@@ -636,8 +636,10 @@ impl TerrainGenerator {
         if let Some(grid) = self.v3_cave_grid(origin) {
             self.v3_cave_decor(&mut chunk, origin, &ctx, &grid);
         }
+        self.place_moss_patches(&mut chunk, chunk_pos, &ctx.columns);
         self.place_plants(&mut chunk, chunk_pos, &ctx.columns);
         self.place_trees(&mut chunk, chunk_pos);
+        self.place_forest_floor(&mut chunk, chunk_pos, &ctx.columns);
         self.place_structures(&mut chunk, chunk_pos, &plans);
         (!chunk.is_empty()).then_some(chunk)
     }

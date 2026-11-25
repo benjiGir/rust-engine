@@ -9,6 +9,8 @@ pub(crate) mod far_props;
 pub(crate) mod generation;
 pub(crate) mod generator;
 pub(crate) mod plants;
+pub(crate) mod tree_branches;
+pub(crate) mod tree_support;
 pub(crate) mod trees;
 pub(crate) mod worldmap;
 pub(crate) mod worldmap_blocks;

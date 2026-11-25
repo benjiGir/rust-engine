@@ -48,6 +48,12 @@ pub(super) fn profile(key: &str, shape: Shape) -> Option<Plant> {
         return match name {
             "lily_pad" => Some(Plant::new(0.82, 0.045, 0.0, 0)),
             "pink_petals" => Some(Plant::new(0.73, 0.023, 0.0, 0)),
+            // Le sol des sous-bois : des tapis plats, à peine au-dessus de l'herbe.
+            "leaf_litter" | "leaf_litter_birch" | "leaf_litter_maple" | "needle_litter" => {
+                Some(Plant::new(0.9, 0.02, 0.0, 0))
+            }
+            "pebbles" | "twigs" => Some(Plant::new(0.8, 0.025, 0.0, 0)),
+            "moss_carpet" => Some(Plant::new(1.0, 0.04, 0.0, 0)),
             _ => None,
         };
     }
@@ -57,6 +63,8 @@ pub(super) fn profile(key: &str, shape: Shape) -> Option<Plant> {
     let plant = match name {
         "tall_grass" => Plant::new(0.87, 0.86, 0.17, 2),
         "fern" => Plant::new(0.87, 0.64, 0.25, 3),
+        "short_grass" => Plant::new(0.85, 0.42, 0.14, 2),
+        "dry_grass" => Plant::new(0.85, 0.6, 0.18, 2),
         "tall_grass_double" | "tall_grass_double_top" => Plant::new(0.84, 1.0, 0.13, 2),
         "sunflower" | "sunflower_top" => Plant::new(0.83, 1.0, 0.10, 2),
         "poppy" | "tulip" => Plant::new(0.72, 0.86, 0.10, 2),
