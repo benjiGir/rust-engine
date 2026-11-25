@@ -13,6 +13,7 @@ use serde::Deserialize;
 
 use crate::block::BlockId;
 use crate::registry::BlockRegistry;
+use crate::worldgen::tree_support;
 
 /// Les essences et formes d'arbres (et le cactus, qui pousse comme un arbre du désert).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -293,6 +294,27 @@ pub fn grow(
 /// Comme [`grow`], pour un arbre serré dans un bosquet : il monte de `boost` blocs de plus (au plus
 /// [`MAX_BOOST`]), comme les arbres d'une forêt qui cherchent la lumière.
 pub fn grow_in_grove(
+    kind: TreeKind,
+    base: IVec3,
+    boost: i32,
+    rng: &mut Rng64,
+    blocks: &TreeBlocks,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    // On range d'abord tous les blocs, puis `support_leaves` ajoute le bois qui manque aux feuilles
+    // trop loin d'un tronc (sinon elles se décomposeraient : voir `plants::Leaves`).
+    let mut parts = Vec::new();
+    shape_tree(kind, base, boost, rng, blocks, &mut |p, b, part| {
+        parts.push((p, b, part))
+    });
+    tree_support::support_leaves(&mut parts, blocks.vine);
+    for (p, b, part) in parts {
+        put(p, b, part);
+    }
+}
+
+/// La forme brute d'un arbre, avant d'y ajouter le bois de soutien.
+fn shape_tree(
     kind: TreeKind,
     base: IVec3,
     boost: i32,
@@ -1153,6 +1175,147 @@ mod tests {
                 b += top(&tall, kind, seed);
             }
             assert!(b > a, "{kind:?} : {b} contre {a}");
+        }
+    }
+
+    /// Aucune feuille générée ne meurt : pour chaque essence, chaque graine, petite ou grande
+    /// version, avec ou sans bosquet, toute feuille est à au plus `LEAF_REACH` pas d'une bûche
+    /// (même règle que `plants::Leaves`), et l'arbre reste dans les bornes de la génération.
+    #[test]
+    fn no_generated_leaf_is_left_to_decay() {
+        use std::collections::{HashMap, HashSet, VecDeque};
+        let registry = BlockRegistry::builtin();
+        let small = TreeBlocks::resolve(&registry).unwrap();
+        let kinds = [
+            TreeKind::Oak,
+            TreeKind::BigOak,
+            TreeKind::Birch,
+            TreeKind::Spruce,
+            TreeKind::Acacia,
+            TreeKind::Jungle,
+            TreeKind::JungleBush,
+            TreeKind::Swamp,
+            TreeKind::Bush,
+            TreeKind::TallSpruce,
+            TreeKind::Redwood,
+            TreeKind::Maple,
+            TreeKind::MapleYellow,
+            TreeKind::MapleGold,
+            TreeKind::MapleRed,
+            TreeKind::MapleCrimson,
+            TreeKind::Fruit,
+            TreeKind::Cypress,
+            TreeKind::Fir,
+            TreeKind::Olive,
+            TreeKind::TallBirch,
+            TreeKind::DarkOak,
+            TreeKind::GiantSpruce,
+            TreeKind::YoungOak,
+            TreeKind::Cherry,
+        ];
+        for tall in [false, true] {
+            let blocks = TreeBlocks { tall, ..small };
+            for kind in kinds {
+                for seed in 0..120 {
+                    let mut rng = Rng64::new(seed);
+                    let mut logs = HashSet::new();
+                    let mut leaves = HashMap::new();
+                    grow_in_grove(
+                        kind,
+                        IVec3::ZERO,
+                        (seed % 4) as i32,
+                        &mut rng,
+                        &blocks,
+                        &mut |p, b, part| {
+                            assert!(
+                                p.x.abs() <= MAX_RADIUS && p.z.abs() <= MAX_RADIUS,
+                                "{kind:?} : {p}"
+                            );
+                            match part {
+                                Part::Log => {
+                                    logs.insert(p);
+                                }
+                                Part::Leaves if b != blocks.vine => {
+                                    leaves.insert(p, b);
+                                }
+                                Part::Leaves => {}
+                            }
+                        },
+                    );
+                    // Un tronc remplace la feuille posée au même endroit.
+                    leaves.retain(|p, _| !logs.contains(p));
+                    // Largeur d'abord depuis chaque bûche, à travers les feuilles seulement.
+                    let mut dist: HashMap<IVec3, i32> = HashMap::new();
+                    let mut queue = VecDeque::new();
+                    for &l in &logs {
+                        for d in [
+                            IVec3::X,
+                            IVec3::NEG_X,
+                            IVec3::Y,
+                            IVec3::NEG_Y,
+                            IVec3::Z,
+                            IVec3::NEG_Z,
+                        ] {
+                            if leaves.contains_key(&(l + d)) && !dist.contains_key(&(l + d)) {
+                                dist.insert(l + d, 1);
+                                queue.push_back(l + d);
+                            }
+                        }
+                    }
+                    while let Some(p) = queue.pop_front() {
+                        let n = dist[&p];
+                        for d in [
+                            IVec3::X,
+                            IVec3::NEG_X,
+                            IVec3::Y,
+                            IVec3::NEG_Y,
+                            IVec3::Z,
+                            IVec3::NEG_Z,
+                        ] {
+                            if leaves.contains_key(&(p + d)) && !dist.contains_key(&(p + d)) {
+                                dist.insert(p + d, n + 1);
+                                queue.push_back(p + d);
+                            }
+                        }
+                    }
+                    for p in leaves.keys() {
+                        let d = dist.get(p).copied().unwrap_or(i32::MAX);
+                        assert!(
+                            d <= super::super::plants::LEAF_REACH,
+                            "{kind:?} (tall={tall}, graine {seed}) : feuille en {p} à {d} pas du bois"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Le résultat ne dépend que de la graine : un arbre regénéré par un autre chunk est identique.
+    #[test]
+    fn support_wood_is_deterministic() {
+        let registry = BlockRegistry::builtin();
+        let blocks = TreeBlocks::resolve(&registry).unwrap();
+        for kind in [
+            TreeKind::DarkOak,
+            TreeKind::Cherry,
+            TreeKind::Maple,
+            TreeKind::Redwood,
+        ] {
+            for seed in 0..30 {
+                let run = || {
+                    let mut out = Vec::new();
+                    grow_in_grove(
+                        kind,
+                        IVec3::ZERO,
+                        2,
+                        &mut Rng64::new(seed),
+                        &blocks,
+                        &mut |p, b, part| out.push((p, b, part)),
+                    );
+                    out
+                };
+                assert_eq!(run(), run());
+            }
         }
     }
 

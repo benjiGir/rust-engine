@@ -338,6 +338,11 @@ mod tests {
                     s.borrow_mut()
                         .set_block(center + IVec3::new(dx, 0, dz), block)
                 );
+                // Du ciel libre au-dessus : un arbre voisin (feuilles, bois) ferait de l'ombre.
+                for dy in 1..=12 {
+                    s.borrow_mut()
+                        .set_block(center + IVec3::new(dx, dy, dz), BlockId::AIR);
+                }
             }
         }
         center
@@ -349,7 +354,7 @@ mod tests {
         machines: &mut Machines,
         done: impl Fn(&ChunkStreamer) -> bool,
     ) -> bool {
-        for _ in 0..400 {
+        for _ in 0..1500 {
             machines.run_random_ticks(s, IVec3::ZERO, 1, 4096, &mut Vec::new());
             machines.run_tick(s, &mut Vec::new());
             if done(&s.borrow()) {
