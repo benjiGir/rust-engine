@@ -16,6 +16,7 @@ mod mesh;
 mod renderer;
 mod shader_pack;
 mod sky;
+mod spinners;
 mod sun_rays;
 mod sun_shadows;
 
@@ -29,6 +30,7 @@ pub use renderer::{
 };
 pub use shader_pack::{ShaderEffects, ShaderSources};
 pub use sky::{SKY_SHADER_PATH, SKY_SHADER_SOURCE, Sky};
+pub use spinners::{SpinInstance, SpinMesh, SpinVertex};
 // Le jeu construit son interface avec la même version d'egui que le renderer.
 pub use egui;
 
@@ -42,7 +44,9 @@ mod tests {
     #[test]
     fn shaders_are_valid_wgsl() {
         for source in [
-            &crate::renderer::terrain_with_flame(super::CHUNK_SHADER_SOURCE),
+            &crate::spinners::shader_source(&crate::renderer::terrain_with_flame(
+                super::CHUNK_SHADER_SOURCE,
+            )),
             crate::renderer::CUBE_SHADER_SOURCE,
             crate::renderer::HAND_SHADER_SOURCE,
             include_str!("sky.wgsl"),

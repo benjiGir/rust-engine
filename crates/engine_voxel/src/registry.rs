@@ -883,19 +883,11 @@ impl BlockRegistry {
                     entry.id
                 );
             }
-            if let Some(kinetic) = &entry.kinetic {
-                if entry.conduit.is_some() {
-                    bail!(
-                        "{origin} : « {} » : `kinetic` remplace `conduit`, pas les deux",
-                        entry.id
-                    );
-                }
-                if !(kinetic.capacity >= 0.0 && kinetic.impact >= 0.0) {
-                    bail!(
-                        "{origin} : « {} » : capacité et impact ne sont pas négatifs",
-                        entry.id
-                    );
-                }
+            if entry.kinetic.is_some() && entry.conduit.is_some() {
+                bail!(
+                    "{origin} : « {} » : `kinetic` remplace `conduit`, pas les deux",
+                    entry.id
+                );
             }
             if (entry.channel.is_some() && entry.conduit.is_none() && entry.kinetic.is_none())
                 || (entry.throughput.is_some() && entry.conduit.is_none())
@@ -962,6 +954,9 @@ impl BlockRegistry {
             } else {
                 parse_boxes(&entry, origin)?
             };
+            if let Some(Err(why)) = entry.kinetic.as_ref().map(|k| k.check(boxes.len())) {
+                bail!("{origin} : « {} » : {why}", entry.id);
+            }
             ensure!(
                 entry.glazing.is_none_or(|i| i < boxes.len()
                     && connections.is_none()

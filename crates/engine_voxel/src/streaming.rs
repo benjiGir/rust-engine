@@ -113,6 +113,9 @@ pub struct StreamingConfig {
     /// Dessiner opaques les feuilles au cœur des arbres, et retirer les faces contre elles
     /// (moins de triangles, même image).
     pub leaf_culling: bool,
+    /// Sortir les boîtes tournantes des maillages et signaler leurs pièces, pour que le jeu les
+    /// dessine en mouvement (voir [`ChunkMesh::spinners`]). Le jeu l'active sur sa réplique.
+    pub spinning_pieces: bool,
     /// Compléter les **colonnes** de chunks de la plus proche à la plus lointaine : la lumière et
     /// le maillage attendent une colonne entière (et ses huit voisines), donc trier chaque chunk
     /// par distance 3D les finit dans le désordre (le haut d'une colonne proche passe après le bas
@@ -143,6 +146,7 @@ impl Default for StreamingConfig {
             max_jobs_in_flight: worker_threads * 2,
             mesher: Mesher::Binary,
             leaf_culling: true,
+            spinning_pieces: false,
             column_order: true,
             view_bias: 0.6,
             mesh_depth: Some(3),
@@ -915,9 +919,9 @@ impl ChunkStreamer {
             self.mesh_candidates.insert(pos);
             return;
         }
-        let leaf_culling = self.config.leaf_culling;
+        let (leaf_culling, spinning) = (self.config.leaf_culling, self.config.spinning_pieces);
         let mesh = Neighbourhood::from_world(&self.world, pos)
-            .map(|hood| hood.with_leaf_culling(leaf_culling))
+            .map(|hood| hood.with_leaf_culling(leaf_culling).with_spinning(spinning))
             .map_or_else(ChunkMesh::default, |hood| self.config.mesher.mesh(&hood));
         // `Done` : si une tâche de fond maillait l'ancienne version, son résultat
         // (qui attend `Meshing(son ticket)`) sera jeté à l'arrivée.
@@ -1633,9 +1637,10 @@ impl ChunkStreamer {
 
     fn spawn_mesh(&mut self, pos: IVec3) {
         // Un chunk vide n'a rien à dessiner : pas besoin de tâche.
-        let Some(hood) = Neighbourhood::from_world(&self.world, pos)
-            .map(|hood| hood.with_leaf_culling(self.config.leaf_culling))
-        else {
+        let Some(hood) = Neighbourhood::from_world(&self.world, pos).map(|hood| {
+            hood.with_leaf_culling(self.config.leaf_culling)
+                .with_spinning(self.config.spinning_pieces)
+        }) else {
             self.slots.insert(pos, Slot::Generated(MeshState::Done));
             if let Some(timings) = &mut self.timings {
                 timings.forget(pos);

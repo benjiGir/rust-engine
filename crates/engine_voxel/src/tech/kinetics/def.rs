@@ -20,6 +20,91 @@ pub struct KineticDef {
     /// Ce qu'une machine demande **par tr/min** reçu (0 : elle ne coûte rien).
     #[serde(default)]
     pub impact: f32,
+    /// Ce qui tourne à l'écran (voir [`super::shape`]). Vide : le bloc reste fixe.
+    #[serde(default)]
+    pub spin: Vec<Spin>,
+}
+
+/// Un groupe qui tourne autour de l'axe d'une face, à la vitesse du bout d'arbre de cette face.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Spin {
+    /// Dans le repère du modèle (variante de base).
+    pub face: Face,
+    /// Les numéros des boîtes du bloc qui tournent (0 : la première). Absent : toutes.
+    #[serde(default)]
+    pub boxes: Vec<usize>,
+    /// Des boîtes dessinées seulement en tournant, qui peuvent déborder de la case.
+    #[serde(default)]
+    pub extra: Vec<SpinBox>,
+    /// Des boîtes du bloc que l'on ne voit pas en tournant : `extra` les remplace (les dents
+    /// d'une roue ne sont régulières qu'en mouvement).
+    #[serde(default)]
+    pub hide: Vec<usize>,
+}
+
+impl Spin {
+    /// Les numéros des boîtes qui tournent, parmi les `count` boîtes du bloc.
+    pub(super) fn turning(&self, count: usize) -> impl Iterator<Item = usize> + '_ {
+        let all = if self.boxes.is_empty() { count } else { 0 };
+        (0..all)
+            .filter(|i| !self.hide.contains(i))
+            .chain(self.boxes.iter().copied())
+    }
+}
+
+/// Une boîte en plus d'un groupe tournant, en seizièmes de bloc, de -8 à 24.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpinBox {
+    pub from: (f32, f32, f32),
+    pub to: (f32, f32, f32),
+    /// Le nombre d'exemplaires répartis autour de l'axe (les dents d'une roue).
+    #[serde(default = "once")]
+    pub repeat: u32,
+    /// L'angle du premier exemplaire, en degrés.
+    #[serde(default)]
+    pub turn: f32,
+}
+
+fn once() -> u32 {
+    1
+}
+
+/// Au plus ce nombre d'exemplaires d'une boîte (une sécurité).
+const MAX_REPEAT: u32 = 64;
+
+impl KineticDef {
+    /// Ce qui est impossible dans la description d'un bloc de `boxes` boîtes.
+    pub fn check(&self, boxes: usize) -> Result<(), String> {
+        if !(self.capacity >= 0.0 && self.impact >= 0.0) {
+            return Err("`capacity` et `impact` ne sont pas négatifs".into());
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for spin in &self.spin {
+            for i in spin.turning(boxes).chain(spin.hide.iter().copied()) {
+                if i >= boxes.min(64) {
+                    return Err(format!("`spin` : la boîte {i} n'existe pas"));
+                }
+                if !seen.insert(i) {
+                    return Err(format!("`spin` : la boîte {i} tourne deux fois"));
+                }
+            }
+            for extra in &spin.extra {
+                let (a, b) = (extra.from, extra.to);
+                let inside = [a.0, a.1, a.2, b.0, b.1, b.2]
+                    .iter()
+                    .all(|v| (-8.0..=24.0).contains(v));
+                if !inside || a.0 >= b.0 || a.1 >= b.1 || a.2 >= b.2 {
+                    return Err("`spin` : une boîte en plus va de `from` à `to`, de -8 à 24".into());
+                }
+                if !(1..=MAX_REPEAT).contains(&extra.repeat) {
+                    return Err(format!("`spin` : `repeat` va de 1 à {MAX_REPEAT}"));
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Une façon de transmettre. Les faces sont écrites dans le repère du modèle (variante de base).
@@ -137,7 +222,7 @@ pub fn normal(face: Face) -> IVec3 {
     }
 }
 
-fn main_axis(v: Vec3) -> usize {
+pub(super) fn main_axis(v: Vec3) -> usize {
     let a = v.abs();
     if a.x > a.y.max(a.z) {
         0
@@ -148,7 +233,7 @@ fn main_axis(v: Vec3) -> usize {
     }
 }
 
-fn face_toward(v: Vec3) -> Face {
+pub(super) fn face_toward(v: Vec3) -> Face {
     let axis = main_axis(v);
     Face::ALL[2 * axis + usize::from(v[axis] < 0.0)]
 }

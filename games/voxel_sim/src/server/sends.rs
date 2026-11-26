@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use engine_voxel::{ChunkSender, ChunkUpdate, World};
 
 use crate::net::entities::{EntityTracker, NetIds, Viewer, collect};
+use crate::net::kinetic_view::KineticEcho;
 use crate::net::player_view::PlayerViews;
 use crate::net::protocol::ServerMsg;
 use crate::player::players::PlayerId;
@@ -22,6 +23,8 @@ pub struct ServerSends {
     /// Ce que le serveur a envoyé en dernier des jauges, de l'inventaire et des écrans de chaque
     /// joueur.
     pub player_views: PlayerViews,
+    /// Ce que chaque joueur a reçu des réseaux de rotation.
+    pub kinetics: HashMap<PlayerId, KineticEcho>,
     /// Le pas fixe du serveur auquel en sont les entités.
     pub tick: u64,
     /// Ce qu'a la fenêtre du ciel (voir `net/sky_view.rs`).
@@ -33,6 +36,7 @@ impl ServerSends {
     pub fn forget(&mut self, id: PlayerId) {
         self.senders.remove(&id);
         self.trackers.remove(&id);
+        self.kinetics.remove(&id);
         self.player_views.forget(id);
     }
 
@@ -74,6 +78,22 @@ impl VoxelServer {
                     .drain(..)
                     .map(|update| (player.id, update_msg(update))),
             );
+        }
+        self.send_kinetics();
+    }
+
+    /// Les réseaux de rotation neufs, disparus ou qui changent de vitesse.
+    fn send_kinetics(&mut self) {
+        for player in self.players.iter() {
+            let changes = self
+                .sends
+                .kinetics
+                .entry(player.id)
+                .or_default()
+                .changes(self.mods.machines.kinetics());
+            if !changes.is_empty() {
+                self.replies.push((player.id, ServerMsg::Kinetics(changes)));
+            }
         }
     }
 

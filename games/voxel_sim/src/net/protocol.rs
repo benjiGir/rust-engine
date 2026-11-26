@@ -309,6 +309,8 @@ pub enum ServerMsg {
     /// Le pas fixe du serveur auquel appartiennent les messages d'entités qui suivent : le client
     /// interpole les poses d'après ce compteur (voir `client/entities.rs`).
     Tick(u64),
+    /// Les réseaux de rotation qui changent (voir `net/kinetic_view.rs`).
+    Kinetics(Vec<crate::net::kinetic_view::KineticChange>),
     /// Une entité entre dans la portée du joueur (voir `net/entities.rs`).
     Spawn {
         id: NetId,

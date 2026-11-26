@@ -181,6 +181,9 @@ pub struct ChunkMesh {
     pub visibility: crate::FaceConnections,
     /// L'origine du chunk dans le monde (en blocs) : les sommets lui sont relatifs.
     pub origin: IVec3,
+    /// Les pièces tournantes du chunk, dont les boîtes ne sont pas dans les sommets (voir
+    /// [`Neighbourhood::with_spinning`]).
+    pub spinners: Vec<crate::Spinner>,
 }
 
 impl ChunkMesh {
@@ -444,6 +447,8 @@ pub struct Neighbourhood {
     water_tint: Vec<[f32; 3]>,
     /// Retirer les faces de feuilles enfouies (voir [`Neighbourhood::visible_face`]).
     leaf_culling: bool,
+    /// Laisser de côté les boîtes qui tournent et noter leurs pièces dans le maillage.
+    spinning: bool,
     /// La plus basse couche de chunks du monde : en dessous, un chunk absent est le vide noir.
     bottom: i32,
 }
@@ -478,6 +483,7 @@ impl Neighbourhood {
             foliage_tint,
             water_tint,
             leaf_culling: true,
+            spinning: false,
             bottom: world.vertical().start,
         })
     }
@@ -485,6 +491,13 @@ impl Neighbourhood {
     /// Garder (`false`) ou retirer (`true`, par défaut) les faces de feuilles enfouies.
     pub fn with_leaf_culling(mut self, leaf_culling: bool) -> Self {
         self.leaf_culling = leaf_culling;
+        self
+    }
+
+    /// Les pièces de rotation animées (`false` par défaut : tout reste dans le maillage, comme
+    /// sur une structure mobile, dont les pièces ne tournent pas).
+    pub fn with_spinning(mut self, spinning: bool) -> Self {
+        self.spinning = spinning;
         self
     }
 
@@ -1116,7 +1129,24 @@ fn model_boxes(
     color: [f32; 4],
     flags: u32,
 ) {
-    let (_, own_sky, own_light) = hood.cell(p);
+    let (block, own_sky, own_light) = hood.cell(p);
+    let spinning = if hood.spinning {
+        crate::tech::kinetics::shape::spinning_boxes(def)
+    } else {
+        0
+    };
+    if spinning != 0 {
+        // La plus forte lumière autour : la pièce n'a qu'une lumière pour toutes ses faces.
+        let light = Face::ALL.iter().fold([own_sky, own_light], |best, face| {
+            let (_, sky, light) = hood.cell(p + face.normal());
+            [best[0].max(sky), best[1].max(light)]
+        });
+        mesh.spinners.push(crate::Spinner {
+            cell: World::chunk_origin(hood.position) + p,
+            block,
+            light,
+        });
+    }
     let boxes = crate::blocks::connections::boxes_at(
         &hood.registry,
         p,
@@ -1134,6 +1164,9 @@ fn model_boxes(
             .map(|(other, _)| other - p)
     });
     for (box_index, b) in solid.iter().chain(windows).enumerate() {
+        if box_index < 64 && spinning & (1 << box_index) != 0 {
+            continue;
+        }
         let pane = def.glazing == Some(box_index);
         let glass = pane || box_index >= solid.len();
         let body = def.lid.as_ref().filter(|lid| lid.body == box_index);

@@ -214,6 +214,7 @@ pub(crate) fn depth_pipeline(
     device: &wgpu::Device,
     groups: &[Option<&wgpu::BindGroupLayout>],
     shader: &wgpu::ShaderModule,
+    entry: &str,
     buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
 ) -> wgpu::RenderPipeline {
     let label = Some("profondeur du soleil");
@@ -227,7 +228,7 @@ pub(crate) fn depth_pipeline(
         layout: Some(&layout),
         vertex: wgpu::VertexState {
             module: shader,
-            entry_point: Some("vs_sun_shadow"),
+            entry_point: Some(entry),
             buffers,
             compilation_options: Default::default(),
         },

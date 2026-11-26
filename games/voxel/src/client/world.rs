@@ -16,6 +16,8 @@
 //! jeu, vidée à chaque image. `VoxelGame::streamer()` désigne le monde du serveur,
 //! `VoxelGame::view_world()` celui que voit la fenêtre.
 
+pub mod spinning;
+
 use crate::VoxelGame;
 use crate::client::entities::ClientEntities;
 use engine_voxel::{ChunkStreamer, ChunkUpdate, StreamStats, View, World};
@@ -34,16 +36,21 @@ pub struct ClientWorld {
     pub entities: ClientEntities,
     /// Le joueur de la fenêtre, tel que le serveur le décrit (voir `net/player_view.rs`).
     pub me: ClientPlayer,
+    /// Les pièces de rotation à dessiner en mouvement.
+    pub spinning: spinning::Spinning,
 }
 
 impl ClientWorld {
     /// La réplique d'un serveur : même registre, mêmes réglages de maillage, aucun chunk.
     pub fn new(server: &ChunkStreamer) -> Self {
+        let mut replica = ChunkStreamer::replica_of(server);
+        replica.animate_spinning_pieces();
         Self {
-            replica: ChunkStreamer::replica_of(server),
+            replica,
             incoming: Vec::new(),
             entities: ClientEntities::new(voxel_sim::server::sends::entity_interval()),
             me: ClientPlayer::default(),
+            spinning: spinning::Spinning::default(),
         }
     }
 
@@ -99,6 +106,7 @@ impl ClientWorld {
             | ServerMsg::PlayerList(_)
             | ServerMsg::ModOptions { .. }
             | ServerMsg::ModHud { .. } => {}
+            ServerMsg::Kinetics(changes) => self.spinning.apply(changes),
             // Les entités : Tick, Spawn, Despawn, Moves, EntityState, GridBlocks.
             entity_msg => self.entities.receive(&entity_msg),
         }

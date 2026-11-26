@@ -100,6 +100,12 @@ impl ChunkStreamer {
         replica
     }
 
+    /// Les prochains maillages animent les pièces de rotation (voir
+    /// [`StreamingConfig::spinning_pieces`]). À appeler avant de recevoir des chunks.
+    pub fn animate_spinning_pieces(&mut self) {
+        self.config.spinning_pieces = true;
+    }
+
     /// Les chunks du serveur changés depuis le dernier appel, une fois chacun.
     pub fn take_changes(&mut self) -> Vec<ChunkChange> {
         self.changes.drain().map(|(_, change)| change).collect()

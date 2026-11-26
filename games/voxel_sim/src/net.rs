@@ -7,6 +7,7 @@ pub mod entities;
 pub mod ghosts;
 pub mod host;
 pub mod join;
+pub mod kinetic_view;
 pub mod local_link;
 pub mod player_view;
 pub mod predicted;

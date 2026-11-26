@@ -115,7 +115,8 @@ pub use tech::crafting::{
     Recipes, Smelting, SmeltingRecipe,
 };
 pub use tech::explosives::{FUSE_TICKS, KEG_KEY, TRIGGER_CHEST_KEY};
-pub use tech::kinetics::def::{KineticDef, Link as KineticLink};
+pub use tech::kinetics::def::{KineticDef, Link as KineticLink, Spin, SpinBox};
+pub use tech::kinetics::shape::{SpinShape, SpinVertex, Spinner, spin_shape, tooth_offset};
 pub use tech::kinetics::{KineticNetwork, KineticState, KineticStatus, Kinetics, MAX_SPEED};
 pub use tech::machines::{
     BlockBehavior, Clock, Lamp, MACHINE_TICKS_PER_SECOND, MAX_POWER, MachineAction, MachineContext,

@@ -80,6 +80,7 @@ impl VoxelGame {
             match event {
                 StreamEvent::Unload(pos) => {
                     self.client.culling.graph.remove(pos);
+                    self.client.view.spinning.set_chunk(pos, &[]);
                     if let Some(id) = self.client.meshes.remove(&pos) {
                         self.client.renderer.remove_mesh(id);
                     }
@@ -88,6 +89,7 @@ impl VoxelGame {
                 StreamEvent::Mesh(pos, mesh) => {
                     let bytes = mesh.byte_size();
                     self.client.culling.graph.set(pos, mesh.visibility);
+                    self.client.view.spinning.set_chunk(pos, &mesh.spinners);
                     self.client.view.replica_mut().note_uploaded(pos);
                     // `insert` et `remove` rendent l'ancienne valeur : on libère l'ancien maillage,
                     // qui est resté affiché jusqu'à ce que le nouveau soit prêt.
@@ -103,6 +105,10 @@ impl VoxelGame {
                 }
             }
         }
+        self.client
+            .view
+            .spinning
+            .upload(&mut self.client.renderer, &self.client.registry);
         let near_uploads = budget.uploads();
         let far_uploads = self.send_far_batches(&mut budget, &mut largest);
         self.client.uploads.window.record_frame(&budget, largest);

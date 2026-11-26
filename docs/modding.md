@@ -234,6 +234,29 @@ pas avoir à la fois `conduit:` et `kinetic:`.
 Un script qui change la forme d'une transmission (un embrayage) échange deux blocs avec `set_block` :
 le réseau est refait. Remplacer un bloc efface son état (données, capacités), à redire ensuite.
 
+### Faire tourner les pièces à l'écran : `spin:`
+
+Sans `spin:`, un bloc de rotation transmet le mouvement mais reste fixe à l'image. `spin:` liste les
+**groupes** qui tournent ; chacun suit le bout d'arbre d'une face du modèle (son axe et son sens).
+
+```ron
+kinetic: (links: [ShaftEnds, SmallTeeth], spin: [(face: PosY, boxes: [0, 1], hide: [2, 3], extra: [
+    (from: (13, 6.5, 6.75), to: (17, 9.5, 9.25), repeat: 8),
+])]),
+```
+
+| Champ | Rôle |
+|---|---|
+| `face` | la face du modèle dont le groupe tourne l'axe ; sans liaison de ce côté, il reste fixe |
+| `boxes` | les numéros des boîtes du bloc qui tournent (absent : toutes) |
+| `hide` | des boîtes visibles à l'arrêt seulement (objet, structure mobile), remplacées en rotation |
+| `extra` | des boîtes en plus, de -8 à 24 (elles peuvent déborder de la case), avec `repeat` exemplaires autour de l'axe et `turn` degrés de départ |
+
+Les boîtes qui tournent ne sont plus dans le maillage du chunk : le jeu les dessine en instances et
+la carte graphique calcule leur angle. La collision et la sélection gardent les `boxes` du bloc. Les
+dents de deux roues voisines s'emboîtent si les petites en ont 8 et les grandes 16. Les pièces d'une
+structure mobile (bateau, contraption) restent fixes.
+
 ## Les blocs taillables
 
 Le jeu sait **tailler** les cubes en pièces (couches, dalles, pentes, microblocs) à l'établi de taille : aucun bloc

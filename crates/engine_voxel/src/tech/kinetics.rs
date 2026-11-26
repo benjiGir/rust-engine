@@ -9,6 +9,7 @@
 //! [`MAX_SPEED`] ou quand les machines demandent plus que les sources ne fournissent.
 
 pub mod def;
+pub mod shape;
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -167,6 +168,11 @@ impl Kinetics {
 
     pub fn networks(&self) -> impl Iterator<Item = &KineticNetwork> {
         self.networks.values()
+    }
+
+    /// Les réseaux et leur numéro, qui change à chaque reconstruction.
+    pub fn numbered_networks(&self) -> impl Iterator<Item = (u32, &KineticNetwork)> {
+        self.networks.iter().map(|(&id, net)| (id, net))
     }
 
     /// Le réseau de cette pièce.

@@ -22,6 +22,7 @@ use crate::frustum::{Aabb, Frustum};
 use crate::lines::Lines;
 use crate::mesh::{self, ColorVertex, Vertex};
 use crate::sky::{Sky, SkyPass};
+use crate::spinners::{SpinInstance, SpinMesh, SpinPipelines, Spinners};
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 // Modes partagés avec torch_flame.wgsl, après les surfaces opaques et découpées.
@@ -388,6 +389,7 @@ pub struct Renderer {
     instance_capacity: usize,
     instance_count: u32,
     chunk_pipelines: ChunkPipelines,
+    spinners: Spinners,
     sun_shadows: crate::sun_shadows::SunShadows,
     sun_rays: crate::sun_rays::SunRays,
     lighting: crate::shader_pack::Lighting,
@@ -696,6 +698,7 @@ impl Renderer {
             instance_capacity,
             instance_count: 0,
             chunk_pipelines,
+            spinners: Spinners::default(),
             sun_shadows,
             sun_rays,
             lighting: Default::default(),
@@ -754,6 +757,17 @@ impl Renderer {
     pub fn set_block_textures(&mut self, layers: &[Vec<u8>]) {
         self.texture_bind_group =
             create_texture_bind_group(&self.device, &self.queue, &self.texture_layout, layers);
+    }
+
+    /// Les formes des pièces tournantes, par type de bloc (les instances sont à renvoyer).
+    pub fn set_spin_shapes(&mut self, shapes: &[(u16, SpinMesh)]) {
+        self.spinners.set_shapes(&self.device, shapes);
+    }
+
+    /// Toutes les pièces tournantes à dessiner, groupées par type (voir [`SpinInstance`]).
+    pub fn set_spinners<'a>(&mut self, groups: impl Iterator<Item = (u16, &'a [SpinInstance])>) {
+        self.spinners
+            .set_instances(&self.device, &self.queue, groups);
     }
 
     /// Recompile le shader des chunks à partir de `source`. En cas d'erreur (WGSL
@@ -1189,6 +1203,9 @@ impl Renderer {
             chunks.draw(&mut pass, mesh, 0, mesh.opaque_count, stats);
             stats.triangles += (mesh.opaque_count / 3) as usize;
         }
+        // La passe `layer` utilise la caméra correspondante, déjà liée.
+        self.spinners
+            .draw_shadow(&mut pass, &self.chunk_pipelines.spin, stats);
     }
 
     fn draw_scene(
@@ -1462,6 +1479,8 @@ impl Renderer {
             for mesh in opaque {
                 chunks.draw(&mut pass, mesh, 0, mesh.opaque_count, &mut stats);
             }
+            self.spinners
+                .draw(&mut pass, &self.chunk_pipelines.spin, &mut stats);
 
             if draw_sky.is_some() {
                 self.sky_pass.draw(&mut pass);
@@ -1921,6 +1940,7 @@ struct ChunkPipelines {
     opaque: wgpu::RenderPipeline,
     translucent: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
+    spin: SpinPipelines,
 }
 
 /// Les passes des chunks à partir du même source WGSL et des mêmes sommets.
@@ -1972,11 +1992,25 @@ fn create_chunk_pipelines(
         "translucent chunks",
         true,
     );
-    let shadow = crate::sun_shadows::depth_pipeline(device, &caster_groups, &shader, &layouts);
+    let shadow = crate::sun_shadows::depth_pipeline(
+        device,
+        &caster_groups,
+        &shader,
+        "vs_sun_shadow",
+        &layouts,
+    );
+    let spin = crate::spinners::pipelines(
+        device,
+        &groups,
+        format,
+        DEPTH_FORMAT,
+        &terrain_with_flame(source),
+    );
     ChunkPipelines {
         opaque,
         translucent,
         shadow,
+        spin,
     }
 }
 
