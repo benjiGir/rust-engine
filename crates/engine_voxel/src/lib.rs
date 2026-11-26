@@ -126,7 +126,7 @@ pub use tech::networks::{
     ENERGY_RATE, Endpoint, FLUID_RATE, Network, NetworkKind, NetworkStats, Networks,
 };
 pub use tech::processor::{
-    PROCESSOR, ProcessorDef, processor_progress, register as register_processors,
+    HeadDef, PROCESSOR, ProcessorDef, processor_progress, register as register_processors,
 };
 pub use tech::recipe_index::{Choice, RecipeCategory, RecipeIndex, RecipeLayout, RecipeView};
 pub use tech::storage::{

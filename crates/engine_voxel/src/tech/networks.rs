@@ -1197,10 +1197,17 @@ fn tick_fluid(
         .iter()
         .filter_map(|e| {
             let caps = grid.block_entity(e.pos)?.caps.as_deref()?;
-            // Le premier réservoir qui touche cette face et peut parler de ce fluide.
-            let (index, tank) = caps.tanks.iter().enumerate().find(|(_, t)| {
-                t.sides.contains(e.face) && t.fluid.as_deref().is_none_or(|f| f == fluid)
-            })?;
+            // Le réservoir qui touche cette face et contient déjà ce fluide ; sinon le premier
+            // vide qui peut le recevoir (une machine a un réservoir d'entrée et un de sortie).
+            let mut touching = caps
+                .tanks
+                .iter()
+                .enumerate()
+                .filter(|(_, t)| t.sides.contains(e.face));
+            let (index, tank) = touching
+                .clone()
+                .find(|(_, t)| t.fluid.as_deref() == Some(fluid.as_str()))
+                .or_else(|| touching.find(|(_, t)| t.fluid.is_none() && t.sides.io() != Io::Out))?;
             let io = tank.sides.io();
             let capacity = u64::from(tank.capacity.max(1));
             let has = tank.fluid.as_deref() == Some(fluid.as_str());

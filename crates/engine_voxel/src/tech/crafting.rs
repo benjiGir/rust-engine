@@ -421,9 +421,25 @@ pub struct MachineRecipe {
     pub ticks: u32,
     /// L'énergie totale consommée (libre : comme les FE).
     pub energy: u64,
+    /// Des produits en plus, chacun avec sa chance (de 0 à 1).
+    pub extras: Vec<(ItemId, u32, f32)>,
+    /// Les fluides consommés et produits, en millibuckets (au plus un de chaque).
+    pub fluid_inputs: Vec<(String, u32)>,
+    pub fluid_outputs: Vec<(String, u32)>,
+    /// La chaleur qu'il faut sous la machine (0 : aucune).
+    pub heat: u8,
 }
 
 impl MachineRecipe {
+    /// La recette demande-t-elle plus que des cases d'objets ? Un script ne sait pas la faire :
+    /// seule une machine à données (`core:processor`) gère les fluides, la chaleur et le hasard.
+    pub fn needs_processor(&self) -> bool {
+        self.heat > 0
+            || !self.extras.is_empty()
+            || !self.fluid_inputs.is_empty()
+            || !self.fluid_outputs.is_empty()
+    }
+
     /// Ce que la recette prendrait dans ces cases (objet, nombre) : une liste (case, nombre à
     /// retirer), ou `None` s'il manque quelque chose. Un même exemplaire ne sert qu'une fois.
     pub fn take_from(&self, slots: &[Option<(ItemId, u32)>]) -> Option<Vec<(usize, u32)>> {
@@ -460,8 +476,18 @@ impl MachineRecipe {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MachineEntry {
+    #[serde(default)]
     inputs: Vec<(String, u32)>,
+    #[serde(default)]
     outputs: Vec<(String, u32)>,
+    #[serde(default)]
+    extras: Vec<(String, u32, f32)>,
+    #[serde(default)]
+    fluid_inputs: Vec<(String, u32)>,
+    #[serde(default)]
+    fluid_outputs: Vec<(String, u32)>,
+    #[serde(default)]
+    heat: u8,
     #[serde(default)]
     time: f32,
     #[serde(default)]
@@ -495,9 +521,28 @@ impl MachineRecipes {
         for (kind, entries) in file.machines {
             let kind = qualify(&kind, namespace);
             for e in entries {
-                if e.inputs.is_empty() || e.outputs.is_empty() {
+                if (e.inputs.is_empty() && e.fluid_inputs.is_empty())
+                    || (e.outputs.is_empty() && e.extras.is_empty() && e.fluid_outputs.is_empty())
+                {
                     bail!("{origin} : une recette de « {kind} » n'a pas d'entrée ou de sortie");
                 }
+                if e.fluid_inputs.len() > 1 || e.fluid_outputs.len() > 1 {
+                    bail!("{origin} : « {kind} » : au plus un fluide en entrée et un en sortie");
+                }
+                if e.extras.iter().any(|x| !(x.2 > 0.0 && x.2 <= 1.0)) {
+                    bail!("{origin} : « {kind} » : la chance d'un produit va de 0 (exclu) à 1");
+                }
+                let item = |name: &str| {
+                    let key = qualify(name, namespace);
+                    items
+                        .id(&key)
+                        .with_context(|| format!("{origin} : objet inconnu « {key} »"))
+                };
+                let fluids = |list: &[(String, u32)]| {
+                    list.iter()
+                        .map(|(name, n)| (qualify(name, namespace), *n))
+                        .collect::<Vec<_>>()
+                };
                 let inputs = e
                     .inputs
                     .iter()
@@ -507,13 +552,12 @@ impl MachineRecipes {
                 let outputs = e
                     .outputs
                     .iter()
-                    .map(|(name, n)| {
-                        let key = qualify(name, namespace);
-                        let id = items
-                            .id(&key)
-                            .with_context(|| format!("{origin} : objet inconnu « {key} »"))?;
-                        Ok((id, *n))
-                    })
+                    .map(|(name, n)| Ok((item(name)?, *n)))
+                    .collect::<Result<Vec<_>>>()?;
+                let extras = e
+                    .extras
+                    .iter()
+                    .map(|(name, n, chance)| Ok((item(name)?, *n, *chance)))
                     .collect::<Result<Vec<_>>>()?;
                 self.by_kind
                     .entry(kind.clone())
@@ -523,15 +567,21 @@ impl MachineRecipes {
                         outputs,
                         ticks: (e.time * 20.0).round().max(0.0) as u32,
                         energy: e.energy,
+                        extras,
+                        fluid_inputs: fluids(&e.fluid_inputs),
+                        fluid_outputs: fluids(&e.fluid_outputs),
+                        heat: e.heat,
                     });
             }
         }
         Ok(())
     }
 
-    /// La première recette de ce type que `available` (objet, nombre) permet de faire.
+    /// La première recette de ce type que `available` (objet, nombre) permet de faire, parmi
+    /// celles qu'un script sait faire (voir [`MachineRecipe::needs_processor`]).
     pub fn find(&self, kind: &str, available: &[(ItemId, u32)]) -> Option<&MachineRecipe> {
-        self.by_kind.get(kind)?.iter().find(|r| {
+        let all = self.by_kind.get(kind)?.iter();
+        all.filter(|r| !r.needs_processor()).find(|r| {
             r.inputs.iter().all(|(ingredient, need)| {
                 let have: u32 = available
                     .iter()
@@ -555,6 +605,15 @@ impl MachineRecipes {
 
     pub fn recipes(&self, kind: &str) -> &[MachineRecipe] {
         self.by_kind.get(kind).map_or(&[], Vec::as_slice)
+    }
+
+    /// Les fluides que citent les recettes (pour vérifier qu'ils existent).
+    pub fn fluids(&self) -> impl Iterator<Item = &str> {
+        self.by_kind
+            .values()
+            .flatten()
+            .flat_map(|r| r.fluid_inputs.iter().chain(&r.fluid_outputs))
+            .map(|(fluid, _)| fluid.as_str())
     }
 
     /// Les types de recettes, triés par nom.
@@ -944,6 +1003,39 @@ mod tests {
             )
             .unwrap_err();
         assert!(format!("{err:#}").contains("core:nope"));
+    }
+
+    #[test]
+    fn recipes_with_fluids_heat_or_chance_are_left_to_data_machines() {
+        let (_, items, _) = data();
+        let mut recipes = MachineRecipes::default();
+        recipes
+            .add_source(
+                "core",
+                r#"(machines: { "mix": [
+                    (inputs: [("coal", 1)], fluid_inputs: [("water", 100)], extras: [("stick", 1, 0.25)], heat: 1),
+                ] })"#,
+                "test",
+                &items,
+            )
+            .unwrap();
+        let coal = id(&items, "core:coal");
+        assert!(recipes.find("core:mix", &[(coal, 5)]).is_none());
+        assert!(recipes.accepts("core:mix", coal));
+        assert_eq!(recipes.fluids().collect::<Vec<_>>(), ["core:water"]);
+        for (bad, why) in [
+            (r#"(inputs: [("coal", 1)])"#, "sortie"),
+            (
+                r#"(inputs: [("coal", 1)], extras: [("stick", 1, 1.5)])"#,
+                "chance",
+            ),
+        ] {
+            let source = format!(r#"(machines: {{ "mix": [{bad}] }})"#);
+            let err = MachineRecipes::default()
+                .add_source("core", &source, "t", &items)
+                .unwrap_err();
+            assert!(format!("{err:#}").contains(why), "{err:#}");
+        }
     }
 
     #[test]

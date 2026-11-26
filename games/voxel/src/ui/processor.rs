@@ -18,16 +18,45 @@ impl VoxelGame {
         let Some(def) = self.client.registry.def(block).processor.clone() else {
             return;
         };
-        let [progress, speed] = self.shown_container().map_or([0.0; 2], |c| c.processor);
-        crate::ui::layout::processor(ui, def.inputs, def.outputs, progress, |ui, index| {
+        let view = self
+            .shown_container()
+            .map_or_else(Default::default, |c| c.processor.clone());
+        crate::ui::layout::processor(ui, def.inputs, def.outputs, view.progress, |ui, index| {
             self.container_slot(ui, index);
         });
+        let basin = def.recipes.is_none();
+        let above = self.view_world().block(pos + IVec3::Y);
+        let status = if view.speed > 0.0 {
+            format!("Rotation : {:.0} tr/min", view.speed)
+        } else if basin && self.client.registry.def(above).head.is_none() {
+            "Pose un outil au-dessus de la cuve".to_string()
+        } else {
+            "À l'arrêt : amène un arbre qui tourne, avec assez de force".to_string()
+        };
         ui.vertical_centered(|ui| {
-            ui.label(if speed > 0.0 {
-                format!("Rotation : {speed:.0} tr/min")
-            } else {
-                "À l'arrêt : amène un arbre qui tourne, avec assez de force".to_string()
-            });
+            for (index, (fluid, amount, capacity)) in view.tanks.iter().enumerate() {
+                let side = if index == 0 && def.fluid_input > 0 {
+                    "Entrée"
+                } else {
+                    "Sortie"
+                };
+                let name = fluid
+                    .as_deref()
+                    .map_or_else(|| "vide".to_string(), |f| self.fluid_name(f));
+                ui.label(format!("{side} : {name}, {amount} / {capacity} mB"));
+            }
+            ui.label(status);
+            if let Some(heat) = crate::ui::recipe_browser::heat_name(view.heat) {
+                ui.label(heat);
+            }
         });
+    }
+
+    /// Le nom d'un fluide (`core:water` donne « Eau »).
+    pub(crate) fn fluid_name(&self, id: &str) -> String {
+        self.view_world()
+            .fluids()
+            .and_then(|f| f.get(id))
+            .map_or_else(|| id.to_string(), |f| f.name.clone())
     }
 }

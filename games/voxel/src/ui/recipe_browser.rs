@@ -152,6 +152,15 @@ pub fn category_name(category: &RecipeCategory) -> String {
     }
 }
 
+/// Le nom d'un niveau de chaleur (`None` : la recette se fait à froid).
+pub fn heat_name(heat: u8) -> Option<&'static str> {
+    match heat {
+        0 => None,
+        1 => Some("Chauffé"),
+        _ => Some("Très chauffé"),
+    }
+}
+
 /// Un bouton pressé sur une case de l'explorateur.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Press {
@@ -599,6 +608,10 @@ impl VoxelGame {
                     inputs,
                     seconds,
                     energy,
+                    fluid_inputs,
+                    fluid_outputs,
+                    heat,
+                    ..
                 } => {
                     for choice in inputs {
                         self.choice_cell(ui, choice, actions);
@@ -610,15 +623,38 @@ impl VoxelGame {
                     if *energy > 0 {
                         text.push_str(&format!(" · {energy} énergie"));
                     }
+                    for (fluid, amount) in fluid_inputs {
+                        text.push_str(&format!("\n+ {amount} mB {}", self.fluid_name(fluid)));
+                    }
+                    for (fluid, amount) in fluid_outputs {
+                        text.push_str(&format!("\n→ {amount} mB {}", self.fluid_name(fluid)));
+                    }
+                    if let Some(heat) = heat_name(*heat) {
+                        text.push_str(&format!("\n{heat}"));
+                    }
                     text
                 }
             };
-            if !view.outputs.is_empty() {
+            let extras = match &view.layout {
+                RecipeLayout::Machine { extras, .. } => extras.as_slice(),
+                _ => &[],
+            };
+            if !view.outputs.is_empty() || !extras.is_empty() {
                 ui.label(RichText::new("→").size(20.0));
                 for &(item, count) in &view.outputs {
                     if let Some(press) = self.item_cell(ui, item, count, CELL, None) {
                         actions.push(open_action(item, press));
                     }
+                }
+                // Les produits au hasard, avec leur chance dessous.
+                for &(item, count, chance) in extras {
+                    ui.vertical(|ui| {
+                        if let Some(press) = self.item_cell(ui, item, count, CELL, None) {
+                            actions.push(open_action(item, press));
+                        }
+                        let percent = (chance * 100.0).round();
+                        ui.label(RichText::new(format!("{percent} %")).size(11.0));
+                    });
                 }
             }
             ui.add_space(8.0);

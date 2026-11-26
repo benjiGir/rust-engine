@@ -535,7 +535,7 @@ mod tests {
             tiered: false,
             furnace: [0.0; 2],
             brewing: 0.0,
-            processor: [0.0; 2],
+            processor: Default::default(),
             cart: None,
         };
         let mut views = PlayerViews::default();

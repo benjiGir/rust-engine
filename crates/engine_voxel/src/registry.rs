@@ -120,6 +120,10 @@ pub struct BlockDef {
     pub kinetic: Option<Arc<crate::tech::kinetics::def::KineticDef>>,
     /// Le réglage d'une machine à données (`processor:`, voir `tech/processor.rs`).
     pub processor: Option<Arc<crate::tech::processor::ProcessorDef>>,
+    /// Le réglage d'un outil de cuve (`head:`).
+    pub head: Option<Arc<crate::tech::processor::HeadDef>>,
+    /// La chaleur qu'il donne à la machine posée dessus (0 : aucune).
+    pub heat: u8,
     /// Le canal d'un conduit (`mon_mod:vapeur`) : deux conduits de même sorte ne se relient que
     /// s'ils ont le même canal. Sans canal, tous les conduits de la sorte se relient.
     pub channel: Option<String>,
@@ -605,6 +609,11 @@ struct BlockFileEntry {
     #[serde(default)]
     processor: Option<crate::tech::processor::ProcessorDef>,
     #[serde(default)]
+    head: Option<crate::tech::processor::HeadDef>,
+    /// La chaleur donnée à la machine posée dessus (voir `tech/processor.rs`).
+    #[serde(default)]
+    heat: u8,
+    #[serde(default)]
     channel: Option<String>,
     #[serde(default)]
     portal: Option<String>,
@@ -699,6 +708,8 @@ impl BlockRegistry {
             conduit: None,
             kinetic: None,
             processor: None,
+            head: None,
+            heat: 0,
             channel: None,
             portal: None,
             rail: None,
@@ -982,9 +993,18 @@ impl BlockRegistry {
                     entry.id
                 );
             }
+            if let Some(def) = &entry.head
+                && let Err(why) = def.check(entry.behavior.as_deref(), entry.kinetic.as_ref())
+            {
+                bail!("{origin} : « {} » : {why}", entry.id);
+            }
             let processor = entry.processor.clone().map(|mut p| {
-                p.recipes = qualify(&p.recipes, namespace);
+                p.recipes = p.recipes.map(|r| qualify(&r, namespace));
                 Arc::new(p)
+            });
+            let head = entry.head.clone().map(|mut h| {
+                h.recipes = qualify(&h.recipes, namespace);
+                Arc::new(h)
             });
             ensure!(
                 entry.glazing.is_none_or(|i| i < boxes.len()
@@ -1139,6 +1159,8 @@ impl BlockRegistry {
                 conduit: entry.conduit,
                 kinetic: entry.kinetic.map(Arc::new),
                 processor: processor.clone(),
+                head,
+                heat: entry.heat,
                 channel: entry.channel.as_ref().map(|c| qualify(c, namespace)),
                 portal: entry.portal.as_ref().map(|p| qualify(p, namespace)),
                 rail: entry.rail,

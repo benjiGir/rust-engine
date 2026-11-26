@@ -18,10 +18,28 @@ const BLOCKS: &str = r#"[
         processor: (recipes: "mix", inputs: 2)),
     (id: "test:belt", name: "Tube", color: (1,1,1), conduit: Items),
     (id: "test:box", name: "Boîte", color: (1,1,1), ports: (outputs: [0, 1])),
+    (id: "test:basin", name: "Cuve", color: (1,1,1), behavior: "core:processor",
+        processor: (inputs: 2, outputs: 2, fluid_input: 1000, fluid_output: 1000)),
+    (id: "test:stirrer", name: "Pales", color: (1,1,1),
+        kinetic: (links: [ShaftOn([PosY])], impact: 4.0), head: (recipes: "stir")),
+    (id: "test:motor", name: "Moteur", color: (1,1,1),
+        kinetic: (links: [ShaftOn([NegY])], capacity: 8.0)),
+    (id: "test:hearth", name: "Foyer", color: (1,1,1), heat: 1),
+    (id: "test:pipe", name: "Tuyau", color: (1,1,1), conduit: Fluid),
+    (id: "test:cask", name: "Tonneau", color: (1,1,1)),
 ]"#;
 
 const RECIPES: &str = r#"(machines: {
-    "mill": [(inputs: [("core:iron_ingot", 2)], outputs: [("core:gold_ingot", 1)], time: 1.0)],
+    "mill": [
+        (inputs: [("core:iron_ingot", 2)], outputs: [("core:gold_ingot", 1)], time: 1.0),
+        (inputs: [("core:stick", 1)], extras: [("core:coal", 1, 0.5)], time: 0.05),
+    ],
+    "stir": [
+        (inputs: [("core:iron_ingot", 1)], fluid_inputs: [("core:water", 250)],
+            outputs: [("core:gold_ingot", 1)], time: 0.5),
+        (inputs: [("core:iron_ingot", 1)], fluid_inputs: [("core:water", 250)], heat: 1,
+            fluid_outputs: [("core:lava", 100)], time: 0.5),
+    ],
     "mix": [
         (inputs: [("core:iron_ingot", 1)], outputs: [("core:coal", 1)], time: 1.0),
         (inputs: [("core:iron_ingot", 1), ("core:stick", 1)], outputs: [("core:gold_ingot", 1)], time: 1.0),
@@ -231,4 +249,109 @@ fn the_data_must_be_complete() {
             .unwrap_err();
         assert!(format!("{err:#}").contains(why), "{err:#}");
     }
+}
+
+/// Une cuve en `AT`, des pales et un moteur au-dessus, qui tournent à 16 tr/min.
+fn basin() -> Rig {
+    let mut rig = Rig::new();
+    rig.place(AT, "test:basin");
+    rig.place(AT + IVec3::Y, "test:stirrer");
+    let motor = AT + IVec3::Y * 2;
+    rig.place(motor, "test:motor");
+    rig.tick(2);
+    rig.write(motor, |e| {
+        e.caps_mut().kinetic.as_mut().expect("capacité").speed = 16.0;
+    });
+    rig
+}
+
+impl Rig {
+    fn tank(&self, pos: IVec3, tank: usize) -> Option<(String, u32)> {
+        Grids::new(&self.s)
+            .read(GridPos::world(pos), |e| {
+                let tank = e.caps.as_ref()?.tanks.get(tank)?;
+                Some((tank.fluid.clone()?, tank.amount))
+            })
+            .flatten()
+    }
+
+    fn pour(&mut self, pos: IVec3, fluid: &str, amount: u32) {
+        self.write(pos, |e| {
+            e.caps_mut().tanks[0].fill(None, fluid, amount, false);
+        });
+        self.machines.schedule(GridPos::world(pos), 1);
+    }
+}
+
+#[test]
+fn a_head_gives_a_basin_its_recipes_and_its_speed() {
+    let mut rig = basin();
+    rig.put(AT, 0, "core:iron_ingot", 3);
+    rig.tick(30);
+    assert_eq!(rig.slot(AT, 2), None, "sans eau");
+    rig.pour(AT, "core:water", 600);
+    rig.tick(60);
+    // Deux fois 250 mB ; il reste 100 mB, pas assez pour une troisième.
+    assert_eq!(rig.slot(AT, 2), stack("core:gold_ingot", 2));
+    assert_eq!(rig.tank(AT, 0), Some(("core:water".into(), 100)));
+    // Sans les pales, la cuve ne fait plus rien.
+    rig.place(AT + IVec3::Y, "core:air");
+    rig.pour(AT, "core:water", 500);
+    rig.tick(60);
+    assert_eq!(rig.slot(AT, 0), stack("core:iron_ingot", 1));
+}
+
+#[test]
+fn heat_unlocks_the_more_demanding_recipe() {
+    let mut rig = basin();
+    rig.place(AT - IVec3::Y, "test:hearth");
+    rig.put(AT, 0, "core:iron_ingot", 1);
+    rig.pour(AT, "core:water", 250);
+    rig.tick(30);
+    assert_eq!(rig.slot(AT, 2), None);
+    assert_eq!(rig.tank(AT, 1), Some(("core:lava".into(), 100)));
+}
+
+#[test]
+fn a_pipe_fills_the_input_tank_and_drains_the_output_one() {
+    let mut rig = basin();
+    let cask = AT + IVec3::X * 2;
+    rig.place(cask, "test:cask");
+    Grids::new(&rig.s).write_or_create(GridPos::world(cask), |e| {
+        let mut tank = FluidTank::new(4000);
+        tank.fill(None, "core:water", 4000, false);
+        tank.sides = Sides::ALL.with_io(Io::Out);
+        e.caps_mut().tanks.push(tank);
+    });
+    rig.place(AT + IVec3::X, "test:pipe");
+    rig.tick(40);
+    assert_eq!(rig.tank(AT, 0), Some(("core:water".into(), 1000)));
+    assert_eq!(rig.tank(AT, 1), None, "rien n'entre par la sortie");
+    // Un réservoir vide à la place du tonneau : il reçoit ce que la cuve a produit.
+    rig.write(cask, |e| {
+        let mut tank = FluidTank::new(4000);
+        tank.sides = Sides::ALL.with_io(Io::In);
+        e.caps_mut().tanks[0] = tank;
+    });
+    rig.write(AT, |e| {
+        e.caps_mut().tanks[1].fill(None, "core:lava", 300, false);
+    });
+    rig.tick(40);
+    assert_eq!(rig.tank(cask, 0), Some(("core:lava".into(), 300)));
+    assert_eq!(rig.tank(AT, 1), None);
+}
+
+#[test]
+fn a_chance_output_comes_some_of_the_time() {
+    let mut rig = Rig::new();
+    rig.place(AT, "test:mill");
+    rig.drive(AT, 16.0);
+    rig.put(AT, 0, "core:stick", 64);
+    rig.tick(200);
+    assert_eq!(rig.slot(AT, 0), None);
+    let coal = rig.slot(AT, 1).map_or(0, |s| s.1);
+    assert!(
+        (16..=48).contains(&coal),
+        "{coal} sur 64, à une chance sur deux"
+    );
 }

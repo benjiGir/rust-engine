@@ -161,6 +161,11 @@ impl VoxelServer {
             }),
         );
         streamer.set_fluids(fluid_registry.clone());
+        for fluid in content.machine_recipes.fluids() {
+            if fluid_registry.get(fluid).is_none() {
+                log::error!("recette de machine : fluide inconnu « {fluid} »");
+            }
+        }
         let fluids = engine_voxel::FluidSim::new(&registry, &fluid_registry);
         if let Some(store) = &store {
             streamer = streamer.with_save(store.clone());

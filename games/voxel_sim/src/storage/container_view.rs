@@ -14,6 +14,7 @@
 //! le serveur (sous-lot 3d-2).
 
 use engine_voxel::{FurnaceState, ItemStack as StoredStack, Layout};
+use glam::IVec3;
 use serde::{Deserialize, Serialize};
 
 use crate::player::inventory::ItemStack;
@@ -35,10 +36,23 @@ pub struct ContainerView {
     pub furnace: [f32; 2],
     /// Un alambic : l'avancement (0 à 1).
     pub brewing: f32,
-    /// Une machine à données : l'avancement (0 à 1) et sa vitesse (tr/min).
-    pub processor: [f32; 2],
+    /// Une machine à données ou une cuve.
+    pub processor: ProcessorView,
     /// Un wagon : sa sorte et son feu (une locomotive).
     pub cart: Option<(CartKind, f32)>,
+}
+
+/// Ce que la fenêtre montre d'une machine à données, en plus de ses cases.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ProcessorView {
+    /// L'avancement de la recette (0 à 1).
+    pub progress: f32,
+    /// La vitesse qui l'entraîne (tr/min) : la sienne, ou celle de l'outil d'une cuve.
+    pub speed: f32,
+    /// La chaleur reçue du bloc du dessous.
+    pub heat: u8,
+    /// Ses réservoirs : (fluide, quantité, contenance).
+    pub tanks: Vec<(Option<String>, u32, u32)>,
 }
 
 impl ContainerView {
@@ -65,21 +79,11 @@ impl crate::server::VoxelServer {
     // (lot 4b) Méthodes du serveur.
     /// Le conteneur ouvert par le joueur courant, décrit pour sa fenêtre.
     pub fn open_container_view(&mut self) -> Option<ContainerView> {
-        let mut processor = [0.0; 2];
+        let mut processor = ProcessorView::default();
         let (target, furnace, brewing, cart) = match self.players.me().open? {
             OpenContainer::Chest(pos) => (Target::Block(pos), [0.0; 2], 0.0, None),
             OpenContainer::Machine(pos) => {
-                processor = self
-                    .streamer()
-                    .block_entity(pos)
-                    .map_or([0.0; 2], |entity| {
-                        let speed = entity
-                            .caps
-                            .as_ref()
-                            .and_then(|c| c.kinetic.as_ref())
-                            .map_or(0.0, |k| k.speed.abs());
-                        [engine_voxel::processor_progress(entity), speed]
-                    });
+                processor = self.processor_view(pos);
                 let (furnace, brewing) = {
                     let streamer = self.streamer();
                     let entity = streamer.block_entity(pos)?;
@@ -113,6 +117,41 @@ impl crate::server::VoxelServer {
             processor,
             cart,
         })
+    }
+
+    /// La machine à données en `pos` (tout est nul pour une autre machine).
+    fn processor_view(&self, pos: IVec3) -> ProcessorView {
+        let streamer = self.streamer();
+        let world = streamer.world();
+        let Some(def) = self.registry.def(world.block(pos)).processor.as_ref() else {
+            return ProcessorView::default();
+        };
+        let Some(entity) = streamer.block_entity(pos) else {
+            return ProcessorView::default();
+        };
+        // Une cuve tourne à la vitesse de l'outil posé au-dessus.
+        let motor = if def.recipes.is_some() {
+            Some(entity)
+        } else {
+            let above = pos + IVec3::Y;
+            let tooled = self.registry.def(world.block(above)).head.is_some();
+            tooled.then(|| streamer.block_entity(above)).flatten()
+        };
+        let speed = motor
+            .and_then(|e| e.caps.as_ref()?.kinetic.as_ref())
+            .map_or(0.0, |k| k.speed.abs());
+        let tanks = entity.caps.as_ref().map_or_else(Vec::new, |c| {
+            c.tanks
+                .iter()
+                .map(|t| (t.fluid.clone(), t.amount, t.capacity))
+                .collect()
+        });
+        ProcessorView {
+            progress: engine_voxel::processor_progress(entity),
+            speed,
+            heat: self.registry.def(world.block(pos - IVec3::Y)).heat,
+            tanks,
+        }
     }
 
     /// `Craft` : fabriquer avec la grille du joueur courant, ou une recette du livre de recettes.
@@ -176,7 +215,7 @@ mod tests {
             tiered: false,
             furnace: [0.5, 0.25],
             brewing: 0.0,
-            processor: [0.0; 2],
+            processor: ProcessorView::default(),
             cart: None,
         }
     }

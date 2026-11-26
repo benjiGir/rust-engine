@@ -275,6 +275,7 @@ Une machine qui transforme des objets en consommant de la rotation n'a besoin d'
 |---|---|
 | `recipes` | le type de recette (`machine_recipes.ron`) : `press` devient `mon_mod:press` |
 | `inputs`, `outputs` | le nombre de cases (1 par défaut, 9 au plus) : les entrées d'abord, puis les sorties |
+| `fluid_input`, `fluid_output` | la contenance (mB) du réservoir d'entrée et de celui de sortie (aucun par défaut) |
 | `speed` | la vitesse (tr/min) à laquelle un tick de jeu avance la recette d'un tick (16 par défaut) |
 
 - Il faut `kinetic:` avec un `impact` : la demande de la machine, par tr/min. Deux faces d'arbre
@@ -284,8 +285,47 @@ Une machine qui transforme des objets en consommant de la rotation n'a besoin d'
   plus exigeante (le plus d'ingrédients) passe avant ; à égalité, la première déclarée.
 - Les réseaux d'objets ne remplissent que les entrées, avec les seuls ingrédients de ses recettes
   (pas de `ports` à écrire). Avec plusieurs entrées, un même objet n'en occupe qu'une.
-- Un clic droit ouvre son écran : les cases, l'avancement et la vitesse. Elle dort tant qu'elle n'a
-  rien à faire.
+- Les tuyaux remplissent le réservoir d'entrée et vident celui de sortie.
+- Un clic droit ouvre son écran : les cases, les réservoirs, l'avancement et la vitesse. Elle dort
+  tant qu'elle n'a rien à faire.
+
+### Une cuve et son outil
+
+Un `processor:` **sans** `recipes` est une cuve : elle garde le contenu, sans rotation à elle. Un bloc
+avec `head:` posé **au-dessus** lui donne un type de recette et sa vitesse ; changer d'outil change
+ce que fait la même cuve.
+
+```ron
+(id: "cuve", name: "Cuve", color: (0.3, 0.3, 0.3),
+ behavior: "core:processor", processor: (inputs: 3, outputs: 2, fluid_input: 4000)),
+(id: "malaxeur", name: "Malaxeur", color: (0.4, 0.3, 0.2),
+ kinetic: (links: [ShaftOn([PosY])], impact: 4.0), head: (recipes: "mix")),
+```
+
+### La chaleur
+
+Un bloc avec `heat: 1` (ou 2) chauffe la machine ou la cuve posée **dessus**. Une recette qui demande
+`heat` ne se fait qu'avec au moins cette chaleur.
+
+### Les recettes d'une machine à données
+
+En plus des objets et de la durée, une recette peut demander des fluides, de la chaleur, et donner des
+produits au hasard :
+
+```ron
+"mix": [
+    (inputs: [("core:cobblestone", 1)], fluid_inputs: [("core:water", 250)], heat: 1,
+     outputs: [("core:gravel", 1)], extras: [("core:flint", 1, 0.25)], time: 3.0),
+]
+```
+
+| Champ | Rôle |
+|---|---|
+| `fluid_inputs`, `fluid_outputs` | `(fluide, mB)`, au plus un de chaque |
+| `heat` | la chaleur demandée (0 par défaut) |
+| `extras` | `(objet, nombre, chance)` : chance de 0 à 1 ; il faut la place même quand rien ne sort |
+
+Un script (`find_recipe`) ne voit pas les recettes qui utilisent ces champs.
 
 ## Les blocs taillables
 

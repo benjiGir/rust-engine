@@ -200,7 +200,7 @@ fn the_press_is_a_data_machine_with_its_recipes() {
     let press = h.registry.def(h.block_id("mecanique:press"));
     assert_eq!(press.behavior.as_deref(), Some(engine_voxel::PROCESSOR));
     let processor = press.processor.as_ref().unwrap();
-    assert_eq!(processor.recipes, "mecanique:press");
+    assert_eq!(processor.recipes.as_deref(), Some("mecanique:press"));
     assert_eq!((processor.inputs, processor.outputs), (1, 1));
     // L'arbre la traverse : les deux bouts tournent ensemble.
     assert_eq!(

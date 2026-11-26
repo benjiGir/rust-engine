@@ -76,11 +76,16 @@ pub enum RecipeLayout {
         reagent: Choice,
         seconds: f32,
     },
-    /// Des entrées en vrac, un temps et une énergie (0 : aucune).
+    /// Des entrées en vrac, un temps et une énergie (0 : aucune), et ce que seule une machine à
+    /// données gère : fluides (mB), produits au hasard et chaleur.
     Machine {
         inputs: Vec<Choice>,
         seconds: f32,
         energy: u64,
+        fluid_inputs: Vec<(String, u32)>,
+        fluid_outputs: Vec<(String, u32)>,
+        extras: Vec<(ItemId, u32, f32)>,
+        heat: u8,
     },
 }
 
@@ -112,9 +117,19 @@ impl RecipeView {
         self.inputs().iter().any(|c| c.items.contains(&item))
     }
 
-    /// La recette produit-elle cet objet ?
+    /// La recette produit-elle cet objet (à coup sûr ou par chance) ?
     pub fn makes(&self, item: ItemId) -> bool {
-        self.outputs.iter().any(|(id, _)| *id == item)
+        self.products().any(|id| id == item)
+    }
+
+    /// Tous les objets qu'elle peut donner.
+    fn products(&self) -> impl Iterator<Item = ItemId> {
+        let extras = match &self.layout {
+            RecipeLayout::Machine { extras, .. } => extras.as_slice(),
+            _ => &[],
+        };
+        let sure = self.outputs.iter().map(|o| o.0);
+        sure.chain(extras.iter().map(|x| x.0))
     }
 }
 
@@ -180,6 +195,10 @@ impl RecipeIndex {
                         inputs: r.inputs.iter().map(|(i, n)| Choice::of(i, *n)).collect(),
                         seconds: seconds(r.ticks),
                         energy: r.energy,
+                        fluid_inputs: r.fluid_inputs.clone(),
+                        fluid_outputs: r.fluid_outputs.clone(),
+                        extras: r.extras.clone(),
+                        heat: r.heat,
                     },
                     outputs: r.outputs.clone(),
                     crafting: None,
@@ -191,8 +210,8 @@ impl RecipeIndex {
 
     fn push(&mut self, view: RecipeView) {
         let at = self.recipes.len();
-        for (item, _) in &view.outputs {
-            let list = self.by_output.entry(*item).or_default();
+        for item in view.products() {
+            let list = self.by_output.entry(item).or_default();
             if list.last() != Some(&at) {
                 list.push(at);
             }
