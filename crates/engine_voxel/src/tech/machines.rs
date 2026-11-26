@@ -95,6 +95,11 @@ pub enum MachineAction {
         mob: u32,
         value: u32,
     },
+    /// Un son à un endroit du monde, pour les joueurs proches.
+    PlaySound {
+        key: String,
+        position: Vec3,
+    },
     /// Le joueur : de la vie, une téléportation, un effet (voir `engine_mods::player`).
     PlayerHeal {
         amount: f32,
@@ -682,6 +687,15 @@ impl Machines {
     pub fn notify_neighbors(&mut self, grids: Grids, at: GridPos) {
         let mut actions = Vec::new();
         self.context(grids, &mut actions).notify_neighbors(at);
+    }
+
+    /// Un bloc a été remplacé sans passer par [`MachineContext::set_block`] (par un script) :
+    /// ses voisins sont prévenus et les réseaux qui le touchent sont à revoir.
+    pub fn block_replaced(&mut self, grids: Grids, at: GridPos) {
+        let mut actions = Vec::new();
+        let mut ctx = self.context(grids, &mut actions);
+        ctx.notify_neighbors(at);
+        ctx.mark_network_dirty(at);
     }
 
     /// Change la puissance émise par un bloc actif (le détecteur de rail) et prévient ses voisins

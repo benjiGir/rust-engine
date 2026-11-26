@@ -20,7 +20,7 @@ mods/example/
 ```
 
 Sept mods accompagnent le jeu : `example`, `forge` (métallurgie), `entrepot` (stockage et tri),
-`mecanique` (rotation, à la Create), `fonderie` (une dimension et ses portails), `magie`, `donjons`.
+`mecanique` (arbres, roues dentées, sources et presse), `fonderie` (une dimension et ses portails), `magie`, `donjons`.
 
 ## Le chargement
 

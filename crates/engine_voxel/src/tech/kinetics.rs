@@ -475,13 +475,19 @@ impl Kinetics {
             net.state = state;
             for (pos, ratio) in consumers {
                 let speed = state.speed * ratio;
-                let Some(k) = grid
+                // Lire d'abord : un accès en écriture ferait sauvegarder et renvoyer le chunk à
+                // chaque tick.
+                let current = grid
+                    .block_entity(pos)
+                    .and_then(|b| b.caps.as_ref()?.kinetic.as_ref())
+                    .map(|k| k.speed);
+                if current.is_none_or(|current| (current - speed).abs() <= f32::EPSILON) {
+                    continue;
+                }
+                if let Some(k) = grid
                     .block_entity_mut(pos)
                     .and_then(|b| b.caps.as_mut()?.kinetic.as_mut())
-                else {
-                    continue;
-                };
-                if (k.speed - speed).abs() > f32::EPSILON {
+                {
                     k.speed = speed;
                     changed.push(GridPos::new(net.grid, pos));
                 }

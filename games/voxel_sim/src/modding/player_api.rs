@@ -104,6 +104,7 @@ impl crate::server::VoxelServer {
             health: health.current,
             max_health: health.max,
             level: self.players.me().experience.level().0 as f32,
+            held: self.players.me().inventory.selected_item(),
         }
     }
 

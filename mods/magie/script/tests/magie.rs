@@ -17,6 +17,7 @@ fn harness() -> Harness {
         health: 10.0,
         max_health: 20.0,
         level: 0.0,
+        held: None,
     });
     h
 }

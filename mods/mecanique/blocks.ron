@@ -1,17 +1,23 @@
-// Les blocs de Mécanique. Les arbres et engrenages sont des **conduits** de rotation : le jeu
-// relie ceux qui se touchent en un réseau (`conduit: Kinetic`). Leurs formes sont des boîtes,
-// et `states: [Axis]` leur donne les trois orientations (posés selon la face visée).
+// Les blocs de Mécanique. Les pièces de rotation décrivent leurs liaisons avec `kinetic:` :
+// le moteur les relie en réseau et donne à chacune sa vitesse (arbres alignés, roues dentées qui
+// engrènent, renvoi d'angle...). `states: [Axis]` leur donne les trois orientations (posés selon
+// la face visée). Voir « La rotation » dans docs/modding.md.
+//
+// - `ShaftEnds` : un arbre aux deux bouts de l'axe ; `ShaftOn([...])` : sur ces faces du modèle ;
+// - `SmallTeeth` / `LargeTeeth` : une roue dentée (côte à côte : sens inversé ; petite et grande
+//   en diagonale : moitié ou double de la vitesse) ;
+// - `Gearbox` : quatre sorties autour de l'axe ; `ReversedEnds` : un bout tourne à l'envers ;
+// - `capacity` / `impact` : ce qu'une source fournit, ce qu'une machine demande, par tr/min.
 [
     (
         id: "mecanique:shaft", name: "Arbre de transmission", color: (0.2106, 0.1693, 0.1296), texture: "shaft",
-        boxes: [(from: (6, 0, 6), to: (10, 16, 10))], states: [Axis], conduit: Kinetic,
-        // Rotation décorative continue (rad/s), indépendante du réseau cinétique.
-        rotation: (axis: Y, speed: 1.5),
+        boxes: [(from: (6, 0, 6), to: (10, 16, 10))], states: [Axis],
+        kinetic: (links: [ShaftEnds]),
         hardness: 1.0, tool: Axe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:gear", name: "Engrenage", color: (0.2599, 0.1304, 0.0814), texture: "gear",
+        id: "mecanique:gear", name: "Roue dentée", color: (0.2599, 0.1304, 0.0814), texture: "gear",
         boxes: [
             (from: (6, 0, 6), to: (10, 16, 10)),
             (from: (3, 6, 3), to: (13, 10, 13)),
@@ -24,9 +30,104 @@
             (from: (5, 6, 13), to: (8, 10, 16)),
             (from: (9, 6, 13), to: (12, 10, 16)),
         ],
-        states: [Axis], conduit: Kinetic,
-        rotation: (axis: Y, speed: 1.5),
+        states: [Axis],
+        kinetic: (links: [ShaftEnds, SmallTeeth]),
         hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:large_gear", name: "Grande roue dentée", color: (0.2423, 0.1620, 0.0865), texture: "large_gear",
+        boxes: [
+            (from: (6, 0, 6), to: (10, 16, 10)),
+            (from: (2, 6, 2), to: (14, 10, 14)),
+            (from: (0, 6, 3), to: (2, 10, 5)),
+            (from: (0, 6, 7), to: (2, 10, 9)),
+            (from: (0, 6, 11), to: (2, 10, 13)),
+            (from: (14, 6, 3), to: (16, 10, 5)),
+            (from: (14, 6, 7), to: (16, 10, 9)),
+            (from: (14, 6, 11), to: (16, 10, 13)),
+            (from: (3, 6, 0), to: (5, 10, 2)),
+            (from: (7, 6, 0), to: (9, 10, 2)),
+            (from: (11, 6, 0), to: (13, 10, 2)),
+            (from: (3, 6, 14), to: (5, 10, 16)),
+            (from: (7, 6, 14), to: (9, 10, 16)),
+            (from: (11, 6, 14), to: (13, 10, 16)),
+        ],
+        states: [Axis],
+        kinetic: (links: [ShaftEnds, LargeTeeth]),
+        hardness: 1.5, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    // Renvoi d'angle : le mouvement change de direction (les quatre faces autour de son axe).
+    (
+        id: "mecanique:gearbox", name: "Renvoi d'angle", color: (0.1850, 0.1720, 0.1560), texture: "gearbox",
+        boxes: [
+            (from: (2, 2, 2), to: (14, 14, 14)),
+            (from: (0, 6, 6), to: (2, 10, 10)),
+            (from: (14, 6, 6), to: (16, 10, 10)),
+            (from: (6, 6, 0), to: (10, 10, 2)),
+            (from: (6, 6, 14), to: (10, 10, 16)),
+            (from: (5, 14, 5), to: (11, 15, 11)),
+            (from: (5, 1, 5), to: (11, 2, 11)),
+        ],
+        states: [Axis],
+        kinetic: (links: [Gearbox]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Embrayage : un arbre que le courant d'un circuit coupe. Les deux variantes sont deux blocs ;
+    // le script les échange.
+    (
+        id: "mecanique:clutch", name: "Embrayage", color: (0.1900, 0.1600, 0.1400), texture: "clutch",
+        boxes: [
+            (from: (6, 0, 6), to: (10, 3, 10)),
+            (from: (3, 3, 3), to: (13, 13, 13)),
+            (from: (6, 13, 6), to: (10, 16, 10)),
+        ],
+        states: [Axis],
+        kinetic: (links: [ShaftEnds]),
+        behavior: "clutch", hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:clutch_off", name: "Embrayage débrayé", color: (0.1900, 0.1600, 0.1400), texture: "clutch_off",
+        boxes: [
+            (from: (6, 0, 6), to: (10, 3, 10)),
+            (from: (3, 3, 3), to: (13, 13, 13)),
+            (from: (6, 13, 6), to: (10, 16, 10)),
+        ],
+        states: [Axis],
+        kinetic: (links: []),
+        behavior: "clutch", hardness: 2.0, tool: Pickaxe, placeable: false,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Inverseur de marche : sous tension, le bout « positif » tourne à l'envers de l'autre.
+    (
+        id: "mecanique:reverser", name: "Inverseur de marche", color: (0.1750, 0.1500, 0.1450), texture: "reverser",
+        boxes: [
+            (from: (6, 0, 6), to: (10, 2, 10)),
+            (from: (3, 2, 3), to: (13, 6, 13)),
+            (from: (5, 6, 5), to: (11, 10, 11)),
+            (from: (3, 10, 3), to: (13, 14, 13)),
+            (from: (6, 14, 6), to: (10, 16, 10)),
+        ],
+        states: [Axis],
+        kinetic: (links: [ShaftEnds]),
+        behavior: "reverser", hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:reverser_on", name: "Inverseur de marche actif", color: (0.1750, 0.1500, 0.1450), texture: "reverser_on",
+        boxes: [
+            (from: (6, 0, 6), to: (10, 2, 10)),
+            (from: (3, 2, 3), to: (13, 6, 13)),
+            (from: (5, 6, 5), to: (11, 10, 11)),
+            (from: (3, 10, 3), to: (13, 14, 13)),
+            (from: (6, 14, 6), to: (10, 16, 10)),
+        ],
+        states: [Axis],
+        kinetic: (links: [ReversedEnds]),
+        behavior: "reverser", hardness: 2.0, tool: Pickaxe, placeable: false,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     // Une courroie : un conduit d'**objets** (`conduit: Items`). Elle relie les inventaires qui la
@@ -43,17 +144,41 @@
         hardness: 0.8, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
-    // Une source : un clic droit la fait tourner quelques secondes.
+    // Une source : un clic droit la fait tourner quelques secondes. Son arbre sort par l'arrière,
+    // contre le bloc visé à la pose. La capacité (par tr/min) doit être celle du script.
     (
         id: "mecanique:crank", name: "Manivelle", color: (0.1214, 0.1068, 0.1156), texture: "crank",
         boxes: [
-            (from: (2, 0, 2), to: (14, 3, 14)),
-            (from: (6, 3, 6), to: (10, 9, 10)),
-            (from: (7, 9, 7), to: (9, 11, 14)),
-            (from: (6, 11, 12), to: (10, 16, 15)),
+            (from: (3, 3, 13), to: (13, 13, 16)),
+            (from: (6, 6, 9), to: (10, 10, 13)),
+            (from: (7, 7, 7), to: (9, 15, 9)),
+            (from: (6, 12, 2), to: (10, 15, 7)),
         ],
+        states: [Facing6],
+        kinetic: (links: [ShaftOn([PosZ])], capacity: 6.0),
         behavior: "crank", hardness: 1.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Une autre source : elle tourne tant que de l'eau touche ses aubes (une des quatre cases
+    // autour de son axe). La clé à molette, sur un bout de l'arbre, change son sens.
+    (
+        id: "mecanique:water_wheel", name: "Roue à aubes", color: (0.2300, 0.1500, 0.0850), texture: "water_wheel",
+        boxes: [
+            (from: (6, 0, 6), to: (10, 16, 10)),
+            (from: (4, 2, 4), to: (12, 14, 12)),
+            (from: (0, 3, 7), to: (4, 13, 9)),
+            (from: (12, 3, 7), to: (16, 13, 9)),
+            (from: (7, 3, 0), to: (9, 13, 4)),
+            (from: (7, 3, 12), to: (9, 13, 16)),
+            (from: (1, 3, 1), to: (4, 13, 4)),
+            (from: (12, 3, 1), to: (15, 13, 4)),
+            (from: (1, 3, 12), to: (4, 13, 15)),
+            (from: (12, 3, 12), to: (15, 13, 15)),
+        ],
+        states: [Axis],
+        kinetic: (links: [ShaftEnds], capacity: 24.0),
+        behavior: "water_wheel", hardness: 1.5, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
     ),
     // Une machine : elle consomme de la rotation pour transformer ce qu'on met dedans.
     (

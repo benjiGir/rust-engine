@@ -1,40 +1,122 @@
 //! Le script du mod Mécanique, écrit **uniquement avec l'API publique** (`mod_sdk`).
 //!
-//! - **Les arbres et les engrenages** n'ont pas de script : ce sont des conduits de rotation
-//!   déclarés dans `blocks.ron` (`conduit: Kinetic`), que le jeu relie en réseau.
-//! - **La manivelle** (`mecanique:crank`) est une source : un clic droit la fait tourner
-//!   quelques secondes (vitesse et durée réglables dans la page d'options du mod).
-//! - **La presse** (`mecanique:press`) consomme de la rotation : elle transforme l'objet de sa
-//!   case d'entrée en celui de sa case de sortie, selon les recettes `mecanique:press` de
-//!   `machine_recipes.ron`, d'autant plus vite que le réseau tourne vite. Son menu (clic droit)
-//!   montre les deux cases, la progression et la vitesse.
+//! La rotation elle-même n'a pas de script : chaque pièce décrit ses liaisons dans
+//! `blocks.ron` (`kinetic:`), et le moteur calcule les vitesses. Le script ne s'occupe que de
+//! ce qui est particulier :
+//!
+//! - **la manivelle** est une source : un clic droit la fait tourner quelques secondes ;
+//! - **la roue à aubes** est une source qui tourne tant que de l'eau touche ses aubes ;
+//! - **l'embrayage** et **l'inverseur de marche** changent de bloc quand un circuit les alimente ;
+//! - **la clé à molette** oriente les pièces et change le sens d'une roue à aubes ;
+//! - **la presse** consomme de la rotation : elle transforme l'objet de sa case d'entrée selon
+//!   les recettes `mecanique:press` de `machine_recipes.ron`, d'autant plus vite qu'elle tourne
+//!   vite. Son menu (clic droit) montre les deux cases, la progression et la vitesse.
 
 use mod_sdk::ui::{Menu, UiEvent};
-use mod_sdk::{Block, MachineCall, Mod, Pos, Sides};
+use mod_sdk::{Block, DIRECTIONS, Event, EventKind, Face, Item, MachineCall, Mod, Pos, Sides};
 
-/// Ce que la presse demande au réseau, et ce que la manivelle peut fournir.
-const PRESS_IMPACT: f32 = 4.0;
-const CRANK_CAPACITY: f32 = 8.0;
+/// La manivelle : sa vitesse (tr/min), sa durée (ticks) et sa capacité par tr/min, qui doit
+/// être celle de `blocks.ron`.
+const CRANK_SPEED: f32 = 24.0;
+const CRANK_TICKS: u32 = 100;
+const CRANK_CAPACITY: f32 = 6.0;
+/// La roue à aubes, de même, et le nombre de ticks entre deux regards sur l'eau.
+const WHEEL_SPEED: f32 = 12.0;
+const WHEEL_CAPACITY: f32 = 24.0;
+const WHEEL_PERIOD: u32 = 10;
+/// Ce que la presse demande au réseau : exactement ce que fournit une manivelle.
+const PRESS_IMPACT: f32 = CRANK_SPEED * CRANK_CAPACITY;
 /// À cette vitesse (tr/min) la presse avance d'un tick de recette par tick de jeu.
 const REFERENCE_SPEED: f32 = 16.0;
 const INPUT: usize = 0;
 const OUTPUT: usize = 1;
 const STACK: u32 = 64;
 const PRESS_RECIPES: &str = "mecanique:press";
-
-/// Vitesse de la manivelle (tr/min) et durée de son tour (secondes), réglables par le joueur.
-fn crank_speed() -> f32 {
-    mod_sdk::setting_f32("crank_speed", 32.0).clamp(1.0, 256.0)
-}
-
-fn crank_ticks() -> u32 {
-    (mod_sdk::setting_f32("crank_seconds", 5.0).clamp(1.0, 60.0) * 20.0) as u32
-}
+/// La portée de la clé à molette, en blocs.
+const REACH: f32 = 6.0;
+const WRENCH: &str = "mecanique:wrench";
+const TURN_SOUND: &str = "core:place_metal";
+/// Les valeurs de l'état `axis`, dans l'ordre où la clé les parcourt.
+const AXES: [&str; 3] = ["y", "x", "z"];
 
 #[derive(Default)]
 struct Mecanique {
     crank: Block,
+    wheel: Block,
     press: Block,
+    clutch: Block,
+    clutch_off: Block,
+    reverser: Block,
+    reverser_on: Block,
+    /// Les pièces que la clé couche sur un autre axe.
+    axial: Vec<Block>,
+    water: Block,
+    wrench: Option<Item>,
+}
+
+fn block(key: &str) -> Block {
+    mod_sdk::block_id(key).unwrap_or_default()
+}
+
+/// La valeur de l'état d'un bloc : `mecanique:shaft[axis=x]` donne `x`. Le bloc de base, sans
+/// crochets, a la valeur `default`.
+fn state_value(block: Block, default: &str) -> String {
+    mod_sdk::block_key(block)
+        .and_then(|key| {
+            let (_, state) = key.split_once('[')?;
+            let (_, value) = state.trim_end_matches(']').split_once('=')?;
+            Some(value.to_string())
+        })
+        .unwrap_or_else(|| default.to_string())
+}
+
+/// La variante de `base` où l'état `state` vaut `value`.
+fn variant(base: Block, state: &str, value: &str, default: &str) -> Option<Block> {
+    if value == default {
+        return Some(base);
+    }
+    let key = mod_sdk::block_key(base)?;
+    mod_sdk::block_id(&format!("{key}[{state}={value}]"))
+}
+
+/// L'axe que traverse une face.
+fn axis_of(face: Face) -> &'static str {
+    match face {
+        Face::PosX | Face::NegX => "x",
+        Face::PosY | Face::NegY => "y",
+        Face::PosZ | Face::NegZ => "z",
+    }
+}
+
+/// L'orientation dont l'avant regarde vers cette face.
+fn facing_of(face: Face) -> &'static str {
+    match face {
+        Face::PosX => "east",
+        Face::NegX => "west",
+        Face::PosY => "up",
+        Face::NegY => "down",
+        Face::PosZ => "south",
+        Face::NegZ => "north",
+    }
+}
+
+fn opposite(facing: &str) -> &'static str {
+    match facing {
+        "east" => "west",
+        "west" => "east",
+        "up" => "down",
+        "down" => "up",
+        "south" => "north",
+        _ => "south",
+    }
+}
+
+/// Fixe la vitesse d'une source, seulement si elle change (écrire un état fait sauvegarder
+/// le chunk).
+fn drive(pos: Pos, speed: f32, capacity: f32) {
+    if mod_sdk::kinetic_speed(pos) != speed {
+        mod_sdk::set_kinetic(pos, speed, capacity, 0.0);
+    }
 }
 
 /// La progression de la presse (en ticks de recette), rangée dans les données du bloc.
@@ -98,13 +180,6 @@ fn run_press(pos: Pos) -> bool {
     true
 }
 
-/// Combien de fois la manivelle a tourné dans ce monde (une donnée du mod, sauvegardée avec lui).
-fn crank_turns() -> u32 {
-    mod_sdk::world_value("crank_turns")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0)
-}
-
 fn press_menu(pos: Pos) -> Menu {
     let speed = mod_sdk::kinetic_speed(pos).abs();
     let (label, fraction) = match current_recipe(pos) {
@@ -118,14 +193,10 @@ fn press_menu(pos: Pos) -> Menu {
     let status = if speed > 0.0 {
         format!("Rotation : {speed:.0} tr/min")
     } else {
-        "Pas de rotation : relie une manivelle".to_string()
+        "À l'arrêt : amène un arbre qui tourne, avec assez de force".to_string()
     };
     Menu::new("Presse")
         .label(&status)
-        .label(&format!(
-            "Tours de manivelle dans ce monde : {}",
-            crank_turns()
-        ))
         .row_begin()
         .slots(INPUT as u16, 1, 1)
         .bar(&label, fraction)
@@ -134,49 +205,161 @@ fn press_menu(pos: Pos) -> Menu {
 }
 
 impl Mecanique {
-    fn setup(&mut self, pos: Pos, block: Block) {
+    fn setup(&self, pos: Pos, block: Block) {
         if block == self.crank {
             // Une source : elle n'impose sa vitesse que pendant son tour.
             mod_sdk::add_kinetic(pos, Sides::ALL);
             mod_sdk::set_kinetic(pos, 0.0, CRANK_CAPACITY, 0.0);
+        } else if block == self.wheel {
+            mod_sdk::add_kinetic(pos, Sides::ALL);
+            mod_sdk::set_kinetic(pos, 0.0, WHEEL_CAPACITY, 0.0);
+            self.run_wheel(pos);
+            mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
         } else if block == self.press {
             mod_sdk::add_kinetic(pos, Sides::ALL);
             mod_sdk::set_kinetic(pos, 0.0, 0.0, PRESS_IMPACT);
             mod_sdk::add_inventory(pos, 2, Sides::ALL);
             mod_sdk::schedule_tick(pos, 1);
+        } else {
+            self.switch(pos, block);
         }
     }
+
+    /// De l'eau dans une des quatre cases autour de l'axe de la roue ?
+    fn touches_water(&self, pos: Pos) -> bool {
+        let axis = state_value(mod_sdk::get_block(pos), "y");
+        // `DIRECTIONS` va par paires : ±X, ±Y, ±Z.
+        DIRECTIONS
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| ["x", "y", "z"][i / 2] != axis)
+            .any(|(_, &side)| mod_sdk::get_block(pos.offset(side)) == self.water)
+    }
+
+    fn run_wheel(&self, pos: Pos) {
+        let speed = match (self.touches_water(pos), reversed(pos)) {
+            (false, _) => 0.0,
+            (true, false) => WHEEL_SPEED,
+            (true, true) => -WHEEL_SPEED,
+        };
+        drive(pos, speed, WHEEL_CAPACITY);
+    }
+
+    /// L'embrayage et l'inverseur : la variante qui correspond au courant reçu, sur le même axe.
+    fn switch(&self, pos: Pos, block: Block) {
+        let (off, on) = if block == self.clutch || block == self.clutch_off {
+            (self.clutch, self.clutch_off)
+        } else if block == self.reverser || block == self.reverser_on {
+            (self.reverser, self.reverser_on)
+        } else {
+            return;
+        };
+        let wanted = if mod_sdk::received_power(pos) > 0 {
+            on
+        } else {
+            off
+        };
+        if wanted != block {
+            let axis = state_value(mod_sdk::get_block(pos), "y");
+            if let Some(next) = variant(wanted, "axis", &axis, "y") {
+                mod_sdk::set_block(pos, next);
+            }
+        }
+    }
+
+    /// Un coup de clé sur la face `face` du bloc en `pos`. Faux : ce bloc ne se règle pas.
+    ///
+    /// Remplacer un bloc efface son état : il est refait ensuite.
+    fn turn(&self, pos: Pos, face: Face) -> bool {
+        let current = mod_sdk::get_block(pos);
+        let base = mod_sdk::block_base(current);
+        if base == self.crank {
+            // La poignée va vers la face visée ; si elle y est déjà, à l'opposé.
+            let facing = state_value(current, "north");
+            let wanted = facing_of(face);
+            let next = if facing == wanted {
+                opposite(wanted)
+            } else {
+                wanted
+            };
+            let Some(next) = variant(base, "facing", next, "north") else {
+                return false;
+            };
+            mod_sdk::set_block(pos, next);
+            self.setup(pos, base);
+        } else if base == self.wheel && state_value(current, "y") == axis_of(face) {
+            // Sur un bout de son arbre : la roue change de sens.
+            set_reversed(pos, !reversed(pos));
+            self.run_wheel(pos);
+        } else if base == self.wheel || self.axial.contains(&base) {
+            // La pièce se couche sur l'axe visé ; si elle y est déjà, sur le suivant.
+            let axis = state_value(current, "y");
+            let wanted = axis_of(face);
+            let next = if axis == wanted {
+                let i = AXES.iter().position(|&a| a == axis).unwrap_or(0);
+                AXES[(i + 1) % AXES.len()]
+            } else {
+                wanted
+            };
+            let Some(next) = variant(base, "axis", next, "y") else {
+                return false;
+            };
+            let backwards = base == self.wheel && reversed(pos);
+            mod_sdk::set_block(pos, next);
+            if base == self.wheel {
+                self.setup(pos, base);
+                set_reversed(pos, backwards);
+                self.run_wheel(pos);
+            }
+        } else {
+            return false;
+        }
+        mod_sdk::play_sound(pos, TURN_SOUND);
+        true
+    }
+}
+
+/// Le sens de la roue à aubes, rangé dans les données du bloc.
+fn reversed(pos: Pos) -> bool {
+    mod_sdk::data(pos).as_deref() == Some(&[1])
+}
+
+fn set_reversed(pos: Pos, reversed: bool) {
+    mod_sdk::set_data(pos, &[u8::from(reversed)]);
 }
 
 impl Mod for Mecanique {
     fn init(&mut self) {
-        self.crank = mod_sdk::block_id("mecanique:crank").unwrap_or_default();
-        self.press = mod_sdk::block_id("mecanique:press").unwrap_or_default();
-        mod_sdk::register_command("tours", "combien de tours de manivelle dans ce monde");
-        mod_sdk::register_command(
-            "manivelle",
-            "<tr/min> : la vitesse de la manivelle (sans argument : la lire)",
-        );
+        self.crank = block("mecanique:crank");
+        self.wheel = block("mecanique:water_wheel");
+        self.press = block("mecanique:press");
+        self.clutch = block("mecanique:clutch");
+        self.clutch_off = block("mecanique:clutch_off");
+        self.reverser = block("mecanique:reverser");
+        self.reverser_on = block("mecanique:reverser_on");
+        self.axial = vec![
+            block("mecanique:shaft"),
+            block("mecanique:gear"),
+            block("mecanique:large_gear"),
+            block("mecanique:gearbox"),
+            self.clutch,
+            self.clutch_off,
+            self.reverser,
+            self.reverser_on,
+        ];
+        self.water = block("core:water");
+        self.wrench = mod_sdk::item_id(WRENCH);
+        mod_sdk::subscribe(EventKind::ItemUsed);
     }
 
-    fn command(&mut self, name: &str, args: &str) -> Option<String> {
-        match name {
-            "tours" => Some(format!(
-                "La manivelle a tourné {} fois dans ce monde.",
-                crank_turns()
-            )),
-            "manivelle" => match args.trim().parse::<f32>() {
-                Ok(speed) if (1.0..=256.0).contains(&speed) => {
-                    mod_sdk::set_setting("crank_speed", &speed.round().to_string());
-                    Some(format!("Manivelle réglée à {} tr/min.", speed.round()))
-                }
-                Ok(_) => Some("La vitesse va de 1 à 256 tr/min.".to_string()),
-                Err(_) if args.trim().is_empty() => {
-                    Some(format!("Manivelle à {} tr/min.", crank_speed()))
-                }
-                Err(_) => Some("Usage : /manivelle <tr/min>".to_string()),
-            },
-            _ => None,
+    fn event(&mut self, event: Event) {
+        // La clé sur une pièce sans comportement (un arbre, une roue dentée) : le clic arrive
+        // ici, et le jeu dit quel bloc et quelle face le joueur vise.
+        if let Event::ItemUsed { item } = event
+            && Some(item) == self.wrench
+            && let Some((pos, face)) = mod_sdk::player_target_block(REACH)
+        {
+            self.turn(pos, face);
         }
     }
 
@@ -188,9 +371,22 @@ impl Mod for Mecanique {
                 MachineCall::Loaded => {
                     if block == self.press {
                         mod_sdk::schedule_tick(pos, 1);
+                    } else if block == self.crank {
+                        // Les ticks programmés ne sont pas sauvegardés : le tour est fini.
+                        drive(pos, 0.0, CRANK_CAPACITY);
+                    } else if block == self.wheel {
+                        mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
+                    } else {
+                        self.switch(pos, block);
                     }
                 }
-                MachineCall::NeighborChanged => {}
+                MachineCall::NeighborChanged => {
+                    if block == self.wheel {
+                        self.run_wheel(pos);
+                    } else {
+                        self.switch(pos, block);
+                    }
+                }
                 MachineCall::ScheduledTick => {
                     if block == self.press {
                         if run_press(pos) {
@@ -198,7 +394,10 @@ impl Mod for Mecanique {
                         }
                     } else if block == self.crank {
                         // Fin du tour : la manivelle s'arrête.
-                        mod_sdk::set_kinetic(pos, 0.0, CRANK_CAPACITY, 0.0);
+                        drive(pos, 0.0, CRANK_CAPACITY);
+                    } else if block == self.wheel {
+                        self.run_wheel(pos);
+                        mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
                     }
                 }
             }
@@ -206,11 +405,17 @@ impl Mod for Mecanique {
     }
 
     fn used(&mut self, pos: Pos) -> bool {
+        if mod_sdk::held_item().as_deref() == Some(WRENCH)
+            && let Some((target, face)) = mod_sdk::player_target_block(REACH)
+            && target == pos
+            && self.turn(pos, face)
+        {
+            return true;
+        }
         let block = mod_sdk::block_base(mod_sdk::get_block(pos));
         if block == self.crank {
-            mod_sdk::set_kinetic(pos, crank_speed(), CRANK_CAPACITY, 0.0);
-            mod_sdk::schedule_tick(pos, crank_ticks());
-            mod_sdk::set_world_value("crank_turns", &(crank_turns() + 1).to_string());
+            drive(pos, CRANK_SPEED, CRANK_CAPACITY);
+            mod_sdk::schedule_tick(pos, CRANK_TICKS);
             true
         } else if block == self.press {
             mod_sdk::show_menu(pos, &press_menu(pos));
@@ -223,49 +428,6 @@ impl Mod for Mecanique {
     fn ui(&mut self, pos: Pos, event: UiEvent) {
         if event == UiEvent::Refresh {
             mod_sdk::show_menu(pos, &press_menu(pos));
-        }
-    }
-
-    /// Ce que Mécanique offre aux autres mods (`mod_sdk::call_mod("mecanique", nom, args)`) :
-    /// `crank_speed` (f32, tr/min) et `crank_turns` (u32, dans ce monde).
-    fn call(&mut self, name: &str, _args: &[u8]) -> Option<Vec<u8>> {
-        match name {
-            "crank_speed" => Some(crank_speed().to_le_bytes().to_vec()),
-            "crank_turns" => Some(crank_turns().to_le_bytes().to_vec()),
-            _ => None,
-        }
-    }
-
-    fn options(&mut self) -> Option<Menu> {
-        Some(
-            Menu::new("Mécanique")
-                .label("Réglages enregistrés pour tous les mondes.")
-                .slider(
-                    1,
-                    "Vitesse de la manivelle (tr/min)",
-                    1.0,
-                    256.0,
-                    crank_speed(),
-                )
-                .slider(
-                    2,
-                    "Durée d'un tour (secondes)",
-                    1.0,
-                    60.0,
-                    crank_ticks() as f32 / 20.0,
-                ),
-        )
-    }
-
-    fn options_event(&mut self, event: UiEvent) {
-        match event {
-            UiEvent::Slider(1, v) => {
-                mod_sdk::set_setting("crank_speed", &v.round().to_string());
-            }
-            UiEvent::Slider(2, v) => {
-                mod_sdk::set_setting("crank_seconds", &v.round().to_string());
-            }
-            _ => {}
         }
     }
 }

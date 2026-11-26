@@ -4,7 +4,7 @@
 //! WebAssembly, des imports du module `voxel` ; ailleurs (compilation native du workspace,
 //! tests), des versions qui ne font rien, pour que le kit compile partout.
 
-use crate::{Block, EventKind, Face, Pos, Sides};
+use crate::{Block, EventKind, Face, Grid, Pos, Sides};
 
 use crate::ffi;
 
@@ -832,6 +832,40 @@ pub fn player_target(max_dist: f32) -> Option<[f32; 3]> {
     // SAFETY: l'hôte écrit 12 octets à `ptr`, qui pointent dans `point`.
     let hit = unsafe { ffi::player_target(max_dist, point.as_mut_ptr() as usize as i32) };
     (hit != 0).then_some(point)
+}
+
+/// Le bloc du monde que vise le joueur, à moins de `max_dist` blocs, et la face touchée.
+pub fn player_target_block(max_dist: f32) -> Option<(Pos, Face)> {
+    let mut out = [0i32; 4];
+    // SAFETY: l'hôte écrit 16 octets à `ptr`, qui pointent dans `out`.
+    let hit = unsafe { ffi::player_target_block(max_dist, out.as_mut_ptr() as usize as i32) };
+    let face = Face::from_index(out[3])?;
+    (hit != 0).then_some((
+        Pos {
+            grid: Grid::WORLD,
+            x: out[0],
+            y: out[1],
+            z: out[2],
+        },
+        face,
+    ))
+}
+
+/// L'identifiant de l'objet que le joueur tient en main (`"mecanique:wrench"`).
+pub fn held_item() -> Option<String> {
+    let mut buffer = [0u8; 128];
+    let (ptr, cap) = (buffer.as_mut_ptr() as usize as i32, buffer.len() as i32);
+    // SAFETY: l'hôte écrit au plus `cap` octets à `ptr`, qui pointent dans `buffer`.
+    let len = unsafe { ffi::held_item(ptr, cap) };
+    let len = usize::try_from(len).ok()?.min(buffer.len());
+    (len > 0).then(|| String::from_utf8_lossy(&buffer[..len]).into_owned())
+}
+
+/// Joue un son à ce bloc du monde : les joueurs proches l'entendent.
+pub fn play_sound(pos: Pos, key: &str) {
+    let (ptr, len) = addr(key.as_bytes());
+    // SAFETY: l'hôte lit `len` octets à `ptr`, dans `key`.
+    unsafe { ffi::play_sound(ptr, len, pos.x, pos.y, pos.z) }
 }
 
 /// Rend de la vie au joueur.

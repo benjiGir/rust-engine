@@ -2,9 +2,12 @@
 //! Lancer : `cargo xtask test-mod mecanique`.
 
 use engine_mods::menu::UI_REFRESH;
-use engine_mods::testing::{Harness, MACHINES_PLACED, MACHINES_TICK};
-use engine_voxel::MachineAction;
-use glam::IVec3;
+use engine_mods::player::PlayerSnapshot;
+use engine_mods::testing::{
+    Harness, MACHINES_LOADED, MACHINES_NEIGHBOR, MACHINES_PLACED, MACHINES_TICK,
+};
+use engine_voxel::{GridPos, MachineAction};
+use glam::{IVec3, Vec3};
 
 const AT: IVec3 = IVec3::new(0, 100, 0);
 
@@ -79,38 +82,165 @@ fn an_item_without_a_recipe_is_left_alone() {
     assert_eq!(h.slot_of(AT, 1), None);
 }
 
+fn placed(key: &str) -> Harness {
+    let mut h = Harness::for_mod("mecanique").unwrap();
+    h.place(AT, key);
+    h.machines(MACHINES_PLACED, &[AT]).unwrap();
+    h
+}
+
+/// Le joueur tient la clé à molette et regarde le milieu du bloc `AT` depuis la direction `from`.
+fn aim_with_wrench(h: &mut Harness, from: Vec3) {
+    // Un peu à côté du centre exact, où passent les arêtes de certaines boîtes.
+    let centre = AT.as_vec3() + Vec3::splat(0.52);
+    let held = Some(h.item_id("mecanique:wrench"));
+    h.set_player(PlayerSnapshot {
+        eye: centre + from * 3.0,
+        look: -from,
+        held,
+        ..PlayerSnapshot::default()
+    });
+}
+
 #[test]
 fn the_crank_spins_on_right_click_then_stops() {
-    let mut h = Harness::for_mod("mecanique").unwrap();
-    h.place(AT, "mecanique:crank");
-    h.machines(MACHINES_PLACED, &[AT]).unwrap();
+    let mut h = placed("mecanique:crank");
     assert_eq!(h.speed_of(AT), 0.0);
     let (taken, requests) = h.use_block(AT).unwrap();
     assert!(taken);
-    assert_eq!(h.speed_of(AT), 32.0, "vitesse par défaut");
+    assert_eq!(h.speed_of(AT), 24.0);
     // Le tour dure 5 s = 100 ticks : un tick programmé le termine.
-    assert_eq!(
-        requests.schedules,
-        vec![(engine_voxel::GridPos::world(AT), 100)]
-    );
+    assert_eq!(requests.schedules, vec![(GridPos::world(AT), 100)]);
     h.machines(MACHINES_TICK, &[AT]).unwrap();
     assert_eq!(h.speed_of(AT), 0.0);
 }
 
 #[test]
-fn the_crank_follows_the_options_page() {
-    let mut h = Harness::for_mod("mecanique").unwrap();
-    h.place(AT, "mecanique:crank");
-    h.machines(MACHINES_PLACED, &[AT]).unwrap();
-    h.settings
-        .borrow_mut()
-        .set("mecanique", "crank_speed", "100");
-    h.settings
-        .borrow_mut()
-        .set("mecanique", "crank_seconds", "2");
-    let (_, requests) = h.use_block(AT).unwrap();
-    assert_eq!(h.speed_of(AT), 100.0);
-    assert_eq!(requests.schedules[0].1, 40);
+fn a_crank_reloaded_in_the_middle_of_a_turn_stops() {
+    let mut h = placed("mecanique:crank");
+    h.use_block(AT).unwrap();
+    h.machines(MACHINES_LOADED, &[AT]).unwrap();
+    assert_eq!(h.speed_of(AT), 0.0);
+}
+
+#[test]
+fn the_water_wheel_turns_only_with_water_against_its_paddles() {
+    let mut h = placed("mecanique:water_wheel");
+    assert_eq!(h.speed_of(AT), 0.0, "au sec");
+    // Au bout de l'arbre (la roue est debout), l'eau ne touche pas les aubes.
+    h.place(AT + IVec3::Y, "core:water");
+    h.machines(MACHINES_NEIGHBOR, &[AT]).unwrap();
+    assert_eq!(h.speed_of(AT), 0.0);
+    h.place(AT + IVec3::X, "core:water");
+    let requests = h.machines(MACHINES_TICK, &[AT]).unwrap();
+    assert_eq!(h.speed_of(AT), 12.0);
+    assert_eq!(
+        requests.schedules,
+        vec![(GridPos::world(AT), 10)],
+        "la roue regarde l'eau régulièrement"
+    );
+    h.place(AT + IVec3::X, "core:air");
+    h.machines(MACHINES_NEIGHBOR, &[AT]).unwrap();
+    assert_eq!(h.speed_of(AT), 0.0);
+}
+
+#[test]
+fn the_wrench_reverses_the_water_wheel_and_turns_it_without_forgetting() {
+    let mut h = placed("mecanique:water_wheel");
+    h.place(AT + IVec3::X, "core:water");
+    h.machines(MACHINES_TICK, &[AT]).unwrap();
+    // Sur un bout de l'arbre : l'autre sens.
+    aim_with_wrench(&mut h, Vec3::Y);
+    let (taken, _) = h.use_block(AT).unwrap();
+    assert!(taken);
+    assert_eq!(h.speed_of(AT), -12.0);
+    // Sur un côté : la roue se couche sur cet axe et garde son sens.
+    aim_with_wrench(&mut h, Vec3::NEG_Z);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:water_wheel[axis=z]");
+    assert_eq!(h.speed_of(AT), -12.0);
+}
+
+#[test]
+fn the_wrench_turns_pieces_that_have_no_behaviour() {
+    for key in [
+        "mecanique:shaft",
+        "mecanique:gear",
+        "mecanique:large_gear",
+        "mecanique:gearbox",
+    ] {
+        let mut h = placed(key);
+        aim_with_wrench(&mut h, Vec3::NEG_Z);
+        // Ces blocs ne prennent pas le clic : le jeu signale l'usage de l'objet.
+        h.use_item("mecanique:wrench").unwrap();
+        assert_eq!(h.block(AT), format!("{key}[axis=z]"));
+        // Déjà sur l'axe visé : le suivant.
+        h.use_item("mecanique:wrench").unwrap();
+        assert_eq!(h.block(AT), key);
+    }
+}
+
+#[test]
+fn the_wrench_aims_the_crank_and_leaves_other_blocks_alone() {
+    let mut h = placed("mecanique:crank");
+    aim_with_wrench(&mut h, Vec3::NEG_Z);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:crank[facing=south]");
+    assert_eq!(h.speed_of(AT), 0.0, "la clé ne lance pas la manivelle");
+    aim_with_wrench(&mut h, Vec3::Y);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:crank[facing=up]");
+
+    h.place(AT, "core:stone");
+    h.use_item("mecanique:wrench").unwrap();
+    assert_eq!(h.block(AT), "core:stone");
+}
+
+#[test]
+fn power_disengages_the_clutch_and_flips_the_reverser_on_the_same_axis() {
+    for (off, on) in [
+        ("mecanique:clutch", "mecanique:clutch_off"),
+        ("mecanique:reverser", "mecanique:reverser_on"),
+    ] {
+        let mut h = placed(&format!("{off}[axis=x]"));
+        let lever = AT + IVec3::Y;
+        h.place(lever, "core:stone");
+        h.set_power(lever, 15);
+        h.machines(MACHINES_NEIGHBOR, &[AT]).unwrap();
+        assert_eq!(h.block(AT), format!("{on}[axis=x]"));
+        h.set_power(lever, 0);
+        h.machines(MACHINES_NEIGHBOR, &[AT]).unwrap();
+        assert_eq!(h.block(AT), format!("{off}[axis=x]"));
+    }
+}
+
+#[test]
+fn the_pieces_declare_how_they_transmit() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    let kinetic = |key: &str| {
+        h.registry
+            .def(h.block_id(key))
+            .kinetic
+            .clone()
+            .unwrap_or_else(|| panic!("{key} sans description"))
+    };
+    for key in ["mecanique:shaft", "mecanique:gear", "mecanique:large_gear"] {
+        assert_eq!(h.registry.def(h.block_id(key)).variants.len(), 3);
+        assert!(!kinetic(key).links.is_empty());
+    }
+    assert!(kinetic("mecanique:clutch_off").links.is_empty());
+    // Le script redit ces capacités quand il règle la vitesse d'une source.
+    assert_eq!(kinetic("mecanique:crank").capacity, 6.0);
+    assert_eq!(kinetic("mecanique:water_wheel").capacity, 24.0);
+}
+
+#[test]
+fn one_crank_is_just_enough_for_one_press() {
+    let h = press();
+    let streamer = h.streamer.borrow();
+    let entity = streamer.block_entity(AT).unwrap();
+    let kinetic = entity.caps.as_ref().unwrap().kinetic.as_ref().unwrap();
+    assert_eq!(kinetic.stress_impact, 24.0 * 6.0);
 }
 
 #[test]
@@ -131,40 +261,6 @@ fn the_press_menu_shows_slots_and_refreshes() {
             .iter()
             .any(|a| matches!(a, MachineAction::ShowMenu { .. }))
     );
-}
-
-#[test]
-fn shafts_and_gears_are_variant_conduits_in_boxes() {
-    let h = Harness::for_mod("mecanique").unwrap();
-    for key in ["mecanique:shaft", "mecanique:gear"] {
-        let def = h.registry.def(h.block_id(key));
-        assert_eq!(def.conduit, Some(engine_voxel::NetworkKind::Kinetic));
-        assert_eq!(def.variants.len(), 3, "axes Y, X, Z");
-        assert!(!def.boxes.is_empty());
-        let x = h.registry.def(h.block_id(&format!("{key}[axis=x]")));
-        assert_eq!(x.conduit, Some(engine_voxel::NetworkKind::Kinetic));
-    }
-}
-
-#[test]
-fn the_world_remembers_crank_turns_and_other_mods_can_ask() {
-    let mut h = Harness::for_mod("mecanique").unwrap();
-    h.place(AT, "mecanique:crank");
-    h.machines(MACHINES_PLACED, &[AT]).unwrap();
-    for _ in 0..3 {
-        h.use_block(AT).unwrap();
-    }
-    // La donnée est dans le monde de ce mod (sauvegardée avec lui par le jeu).
-    assert_eq!(
-        h.world_data.borrow().get("mecanique", "crank_turns"),
-        Some("3")
-    );
-    // Un autre mod peut la demander, ainsi que la vitesse réglée.
-    let turns = h.call("crank_turns", b"").unwrap().unwrap();
-    assert_eq!(u32::from_le_bytes(turns.try_into().unwrap()), 3);
-    let speed = h.call("crank_speed", b"").unwrap().unwrap();
-    assert_eq!(f32::from_le_bytes(speed.try_into().unwrap()), 32.0);
-    assert_eq!(h.call("inconnu", b"").unwrap(), None);
 }
 
 /// Le minerai de rubis n'a qu'une définition, celle du jeu : des filons dans la roche des pays
@@ -188,37 +284,6 @@ fn the_ruby_ore_is_only_defined_by_the_core_game() {
         .collect();
     assert_eq!(rubies.len(), 1);
     assert!(rubies[0].v3_only && rubies[0].biomes.is_some());
-}
-
-#[test]
-fn the_commands_are_declared_and_answer() {
-    let mut h = Harness::for_mod("mecanique").unwrap();
-    let names: Vec<String> = h.commands().into_iter().map(|(n, _)| n).collect();
-    assert_eq!(names, ["tours", "manivelle"]);
-    let (reply, _) = h.command("tours", "").unwrap();
-    assert!(reply.unwrap().contains("0 fois"));
-    // `/manivelle 100` règle la vitesse de la manivelle, comme la page d'options.
-    let (reply, _) = h.command("manivelle", "100").unwrap();
-    assert!(reply.unwrap().contains("100"));
-    assert_eq!(
-        h.settings.borrow().get("mecanique", "crank_speed"),
-        Some("100")
-    );
-    assert!(
-        h.command("manivelle", "9999")
-            .unwrap()
-            .0
-            .unwrap()
-            .contains("1 à 256")
-    );
-    assert!(
-        h.command("manivelle", "abc")
-            .unwrap()
-            .0
-            .unwrap()
-            .contains("Usage")
-    );
-    assert_eq!(h.command("inconnue", "").unwrap().0, None);
 }
 
 #[test]

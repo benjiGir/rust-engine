@@ -1,6 +1,6 @@
 [package]
 name = "mecanique_mod"
-description = "Le script du mod Mécanique : manivelle et presse."
+description = "Le script du mod Mécanique : sources, pièces commandées, clé et presse."
 edition.workspace = true
 version.workspace = true
 license.workspace = true

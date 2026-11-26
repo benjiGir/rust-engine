@@ -159,7 +159,121 @@ pub(super) fn generate(root: &Path) -> Vec<(PathBuf, Image)> {
         };
         out.push((root.join(format!("mods/forge/items/{name}.png")), image));
     }
+    for kind in [
+        "large_gear",
+        "gearbox",
+        "clutch",
+        "clutch_off",
+        "reverser",
+        "reverser_on",
+        "water_wheel",
+    ] {
+        out.push((
+            root.join(format!("mods/mecanique/textures/{kind}.png")),
+            transmission(kind),
+        ));
+    }
+    out.push((root.join("mods/mecanique/items/wrench.png"), wrench()));
     out
+}
+
+/// Les pièces de transmission de Mécanique : bois et ferrures pour les roues, carters d'ardoise
+/// pour les pièces commandées (un voyant s'allume quand un circuit les alimente).
+fn transmission(kind: &str) -> Image {
+    let wood = [0.50, 0.36, 0.22];
+    match kind {
+        "large_gear" | "water_wheel" => {
+            let wood = if kind == "large_gear" {
+                wood
+            } else {
+                scale(wood, 0.85)
+            };
+            let mut image = super::planks(wood, 531);
+            for y in 0..16 {
+                for x in 0..16 {
+                    let (dx, dy) = (x as f32 - 7.5, y as f32 - 7.5);
+                    let r = dx.hypot(dy);
+                    if r < 2.0 {
+                        image.set(x, y, scale(IRON, if x + y < 15 { 1.15 } else { 0.8 }));
+                    } else if kind == "large_gear" && (5.4..6.6).contains(&r) {
+                        image.set(x, y, scale(COPPER, if x + y < 15 { 1.1 } else { 0.75 }));
+                    } else if kind == "water_wheel" && (x == y || x + y == 15) {
+                        image.set(x, y, scale(wood, 0.55));
+                    }
+                }
+            }
+            if kind == "water_wheel" {
+                for y in [2, 13] {
+                    rect(&mut image, [0, y, 16, y + 1], scale(IRON, 0.7));
+                }
+            }
+            image
+        }
+        "gearbox" => {
+            let mut image = machines::draw("machine_frame", false);
+            for k in 3..13 {
+                image.set(k, k, scale(COPPER, 0.8));
+                image.set(15 - k, k, scale(COPPER, 0.8));
+            }
+            rect(&mut image, [5, 5, 11, 11], INK);
+            rect(&mut image, [6, 6, 10, 10], IRON);
+            rect(&mut image, [7, 7, 9, 9], scale(IRON, 1.25));
+            image
+        }
+        _ => {
+            let on = kind.ends_with("_off") || kind.ends_with("_on");
+            let mut image = machines::draw("machine_frame", false);
+            if kind.starts_with("clutch") {
+                // Deux plateaux : serrés quand il transmet, écartés sous tension.
+                let rows: [usize; 2] = if on { [4, 10] } else { [6, 8] };
+                for y in rows {
+                    rect(&mut image, [3, y, 13, y + 2], COPPER);
+                }
+            } else {
+                // Deux flèches opposées.
+                for (y, tip, step) in [(5, 12, -1i32), (10, 3, 1)] {
+                    rect(&mut image, [3, y, 13, y + 1], COPPER);
+                    for k in 1..3 {
+                        image.plot(tip + step * k, y as i32 - k, COPPER);
+                        image.plot(tip + step * k, y as i32 + k, COPPER);
+                    }
+                }
+            }
+            let lamp = if on {
+                [0.96, 0.68, 0.29]
+            } else {
+                scale(IRON, 0.5)
+            };
+            rect(&mut image, [7, 13, 9, 15], lamp);
+            image
+        }
+    }
+}
+
+/// La clé à molette : un manche en diagonale et une mâchoire ouverte.
+fn wrench() -> Image {
+    let mut image = Image::transparent();
+    for k in 0..8 {
+        image.plot(2 + k, 13 - k, scale(COPPER, 0.9));
+        image.plot(3 + k, 13 - k, scale(COPPER, 0.7));
+    }
+    for (x, y) in [
+        (9, 3),
+        (9, 4),
+        (9, 5),
+        (10, 2),
+        (10, 5),
+        (10, 6),
+        (11, 2),
+        (11, 6),
+        (12, 6),
+        (13, 4),
+        (13, 5),
+    ] {
+        image.plot(x, y, IRON);
+        image.plot(x, y + 1, scale(IRON, 0.8));
+    }
+    items::outlined(image)
 }
 
 fn forged_part(kind: &str) -> Image {

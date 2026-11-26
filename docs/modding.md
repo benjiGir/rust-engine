@@ -152,7 +152,7 @@ conduits aussi. Quatre sortes :
 |---|---|---|
 | `Energy` | de l'énergie | un stock d'énergie (`add_energy`) |
 | `Fluid` | un fluide (un par réseau) | un réservoir (`add_tank`) |
-| `Kinetic` | de la rotation | une rotation (`add_kinetic`) : sources et consommateurs |
+| `Kinetic` | de la rotation, à la même vitesse partout (pour des roues et des rapports, voir `kinetic:` plus bas) | une rotation (`add_kinetic`) : sources et consommateurs |
 | `Items` | des objets | un inventaire (`add_inventory`) |
 
 Trois réglages, tous facultatifs, pour fabriquer **ses propres types de réseau** :
@@ -191,6 +191,48 @@ sans passage par le script.
 À savoir : un bloc à boîtes est « transparent » pour ses voisins (ils gardent leurs faces) ; sa
 lumière est arrêtée par défaut s'il est `solid`, et passe sinon (`light_opacity` pour régler).
 Les créatures le traitent encore comme un cube plein.
+
+## La rotation : `kinetic:`
+
+Un bloc qui transmet un mouvement dit **par où** il passe. Le jeu relie les pièces en réseaux et
+donne à chacune un **rapport** : sa vitesse est celle de la source multipliée par ce rapport.
+
+```ron
+(id: "mon_mod:roue", name: "Roue", color: (0.5, 0.4, 0.3), states: [Axis], boxes: [(from: (6, 0, 6), to: (10, 16, 10))],
+ kinetic: (links: [ShaftEnds, SmallTeeth])),
+(id: "mon_mod:moulin", name: "Moulin", color: (0.6, 0.5, 0.4), behavior: "moulin",
+ kinetic: (links: [ShaftOn([NegY])], capacity: 16.0)),
+```
+
+| Liaison | Ce qu'elle relie |
+|---|---|
+| `ShaftEnds` | un arbre aux deux bouts de l'axe du bloc (axe : son état `Axis` ou `Facing`, sinon la verticale) |
+| `ReversedEnds` | de même, mais le bout du côté négatif tourne à l'envers de l'autre |
+| `ShaftOn([PosZ, ...])` | un bout d'arbre sur ces faces du modèle (l'avant est `NegZ`), tournées avec le bloc |
+| `Gearbox` | quatre sorties autour de l'axe ; vues de dehors, elles tournent toutes comme l'entrée |
+| `SmallTeeth` | une roue dentée : deux petites côte à côte (même axe) tournent en sens contraires |
+| `LargeTeeth` | une grande roue : en diagonale avec une petite, la grande va deux fois moins vite, à l'envers |
+
+Deux arbres ne se relient que si les deux blocs ont un bout d'arbre l'un vers l'autre, et un
+`channel` sépare des transmissions qui ne doivent pas se toucher.
+
+**Sources et machines.** `capacity` (ce que fournit une source) et `impact` (ce que demande une
+machine) comptent **par tr/min** : une manivelle de capacité 6 qui tourne à 24 tr/min offre 144. Le
+jeu donne au bloc sa capacité de rotation. Le script d'une source règle sa vitesse avec
+`set_kinetic(pos, vitesse, capacité, 0.0)` (redire la capacité de `blocks.ron`) ; une machine lit la
+sienne avec `kinetic_speed`.
+
+**Quand un réseau s'arrête**, rien ne casse : toutes ses pièces restent immobiles tant que la cause
+dure. C'est le cas de deux sources de sens contraires ou d'une boucle qui impose deux vitesses à une
+pièce, d'une pièce qui dépasserait 192 tr/min, et d'une demande plus forte que l'offre.
+
+**Compatibilité.** Un `conduit: Kinetic` sans `kinetic:` (`core:shaft`) relie ses six faces sans
+changer la vitesse. Une machine sans `kinetic:` qui appelle `add_kinetic` se branche sur le bout
+d'arbre qui la touche ; sa capacité et sa consommation sont alors des valeurs fixes. Un bloc ne peut
+pas avoir à la fois `conduit:` et `kinetic:`.
+
+Un script qui change la forme d'une transmission (un embrayage) échange deux blocs avec `set_block` :
+le réseau est refait. Remplacer un bloc efface son état (données, capacités), à redire ensuite.
 
 ## Les blocs taillables
 
@@ -295,7 +337,7 @@ bloc `(8, 8, 8)` en seizièmes. Le pied du rotor ci-dessus reste donc fixe.
 Les textures suivent la pièce et les limites de rendu couvrent toute son orbite.
 Cette animation est décorative : elle tourne en continu, indépendamment de la vitesse
 du réseau cinétique ; collision et sélection conservent les boîtes de repos. Elle ne
-se combine pas avec `sway`. Les arbres et engrenages de Mécanique en donnent un exemple.
+se combine pas avec `sway`.
 
 Un conteneur peut déclarer un couvercle avec `lid: (body: 0, boxes: [1, 2], hinge: (10, 15), inside: "chest_inside")`.
 `body` désigne la boîte rendue creuse et `boxes` les pièces mobiles. `hinge` donne la
@@ -502,17 +544,17 @@ que la partie.
 Un mod peut offrir des fonctions aux autres, et en appeler :
 
 ```rust
-// Dans le mod qui offre (mecanique) :
+// Dans le mod qui offre (example) :
 fn call(&mut self, name: &str, _args: &[u8]) -> Option<Vec<u8>> {
     match name {
-        "crank_speed" => Some(crank_speed().to_le_bytes().to_vec()),
+        "ruby_chance" => Some(ruby_chance().to_le_bytes().to_vec()),
         _ => None,   // « je ne sais pas faire ça »
     }
 }
 
-// Dans un autre mod (qui déclare `mecanique` dans ses dépendances) :
-if mod_sdk::mod_loaded("mecanique")
-    && let Some(bytes) = mod_sdk::call_mod("mecanique", "crank_speed", &[])
+// Dans un autre mod (qui déclare `example` dans ses dépendances) :
+if mod_sdk::mod_loaded("example")
+    && let Some(bytes) = mod_sdk::call_mod("example", "ruby_chance", &[])
 { /* ... */ }
 ```
 
@@ -640,8 +682,8 @@ d'un autre (le principe des « capabilities » de Forge).
 - **Unités** : énergie libre (comme les FE), fluides en millibuckets (1000 mB = un bloc), objets et
   fluides désignés par leur identifiant texte (`"core:water"`, `"core:ruby"`).
 
-Les **réseaux** (câbles, tuyaux, arbres de transmission) qui font circuler ces quantités
-d'elles-mêmes arrivent en phase 9c ; d'ici là, un script déplace ce qu'il veut entre voisins.
+Les **réseaux** (câbles, tuyaux, courroies : `conduit:` ; arbres et roues : `kinetic:`) font
+circuler ces quantités d'eux-mêmes ; un script peut aussi déplacer ce qu'il veut entre voisins.
 
 ### Les grilles
 
@@ -723,6 +765,7 @@ test vérifie que le jeu définit exactement ces fonctions.
 | `block_base(id: i32) -> i32` | Le bloc de base d'un bloc à états : `example:stairs[facing=east]` donne `example:stairs`. Un bloc ordinaire se renvoie lui-même. |
 | `get_block(g: i32, x: i32, y: i32, z: i32) -> i32` | Le bloc à cette position (0 : de l'air, ou une grille inconnue). |
 | `set_block(g: i32, x: i32, y: i32, z: i32, id: i32) -> i32` | Pose un bloc ; les voisins sont prévenus. Si le bloc remplacé avait un inventaire (coffre, machine), son contenu tombe au sol. 1 si c'est fait. |
+| `play_sound(ptr: i32, len: i32, x: i32, y: i32, z: i32)` | Joue un son (`core:place_metal`) à ce bloc du monde : les joueurs à moins de 24 blocs l'entendent. |
 | `get_power(g: i32, x: i32, y: i32, z: i32) -> i32` | La puissance émise par ce bloc (0 à 15). |
 | `received_power(g: i32, x: i32, y: i32, z: i32) -> i32` | La plus forte puissance reçue des 6 voisins. |
 | `set_power(g: i32, x: i32, y: i32, z: i32, power: i32) -> i32` | Change la puissance émise (0 à 15) ; les voisins sont prévenus. 1 si c'est fait. |
@@ -788,6 +831,8 @@ test vérifie que le jeu définit exactement ces fonctions.
 |---|---|
 | `player_info(out_ptr: i32, cap: i32) -> i32` | Écrit l'état du joueur : 9 décimaux (f32) `x, y, z` (ses yeux), `dx, dy, dz` (le regard, de longueur 1), `vie, vie max, niveau` ; renvoie leur nombre (0 s'il n'y a pas de joueur). |
 | `player_target(max_dist: f32, out_ptr: i32) -> i32` | Lance un rayon dans la direction du regard : si un bloc est touché à moins de `max_dist` blocs, écrit le point d'impact (3 f32) et renvoie 1 ; sinon 0. |
+| `player_target_block(max_dist: f32, out_ptr: i32) -> i32` | Le bloc que vise le joueur, à moins de `max_dist` blocs : écrit 4 entiers (i32) `x, y, z, face` (la face touchée : +X, −X, +Y, −Y, +Z, −Z, de 0 à 5) et renvoie 1 ; sinon 0. |
+| `held_item(ptr: i32, cap: i32) -> i32` | L'identifiant de l'objet que le joueur tient en main, écrit à `ptr` (au plus `cap` octets) ; renvoie sa taille, 0 s'il a la main vide. |
 | `player_heal(amount: f32)` | Rend de la vie au joueur. |
 | `player_teleport(x: f32, y: f32, z: f32)` | Téléporte le joueur (les pieds en x, y, z), à 64 blocs au plus de là où il est. |
 | `player_effect(ptr: i32, len: i32, seconds: f32, power: f32)` | Donne un effet au joueur : `speed`, `strength`, `regeneration`, `fire_resistance` ou `healing`. |
@@ -841,20 +886,23 @@ test vérifie que le jeu définit exactement ces fonctions.
 
 `mods/mecanique` est écrit **uniquement avec l'API publique** : c'est le test grandeur nature de ce
 document. Il contient :
-- des **arbres de transmission et des engrenages** (blocs en boîtes, orientables, `conduit: Kinetic`),
-  sans une ligne de script ;
-- une **manivelle** (source de rotation : clic droit, vitesse et durée réglables dans sa page
-  d'options) ;
-- une **presse** (machine à deux cases, branchée au réseau, avec son menu : cases, progression,
-  vitesse), qui transforme lingots et pavés en plaques et graviers selon `machine_recipes.ron` ;
-- des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`) et ses tests sans fenêtre
-  (`cargo xtask test-mod mecanique`).
+- des **arbres**, des **roues dentées** (petite et grande) et un **renvoi d'angle**, décrits en
+  données (`kinetic:`), sans une ligne de script ;
+- deux sources : une **manivelle** (clic droit : 24 tr/min pendant cinq secondes) et une **roue à
+  aubes** (12 tr/min tant que de l'eau touche ses aubes) ;
+- un **embrayage** et un **inverseur de marche**, commandés par les circuits : le script échange deux
+  blocs quand `received_power` change ;
+- une **clé à molette**, qui oriente les pièces et change le sens de la roue : un objet `usable`,
+  avec `held_item` et `player_target_block` pour savoir quelle face est visée, et `play_sound` ;
+- une **presse** (machine à deux cases, avec son menu : cases, progression, vitesse), qui transforme
+  lingots et pavés en plaques et graviers selon `machine_recipes.ron` ;
+- des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
+  tests sans fenêtre (`cargo xtask test-mod mecanique`).
 
-Ce qu'il a fallu ajouter à l'API pour l'écrire : les conduits de mods (`conduit:`), la lecture et
-l'écriture d'une case d'inventaire (`slot`, `set_slot`), et les réseaux d'objets pour ses **courroies**
-(`conduit: Items`, `channel`, `ports` sur la presse), puis le **sens unique** (`flow`) pour son convoyeur. La diode et le
-clapet anti-retour du mod d'exemple (`mods/example`) l'utilisent aussi ; les portails et la dimension de `mods/fonderie`
-montrent le reste.
+Ses **courroies** (`conduit: Items`, `channel`, `ports` sur la presse) et son convoyeur à **sens
+unique** (`flow`) montrent les réseaux d'objets. La diode et le clapet anti-retour du mod d'exemple
+(`mods/example`) utilisent aussi `flow` ; les portails et la dimension de `mods/fonderie` montrent le
+reste.
 
 ## Un mod de référence : Entrepôt
 

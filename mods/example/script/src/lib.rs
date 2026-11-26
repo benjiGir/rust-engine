@@ -168,6 +168,15 @@ impl Mod for Example {
         Some(format!("{count} rubis donné(s)."))
     }
 
+    /// Ce que ce mod offre aux autres (`mod_sdk::call_mod("example", nom, args)`) :
+    /// `ruby_chance` (u32, un rubis sur combien de pierres cassées).
+    fn call(&mut self, name: &str, _args: &[u8]) -> Option<Vec<u8>> {
+        match name {
+            "ruby_chance" => Some(ruby_chance().to_le_bytes().to_vec()),
+            _ => None,
+        }
+    }
+
     fn options(&mut self) -> Option<Menu> {
         Some(
             Menu::new("Mod d'exemple")

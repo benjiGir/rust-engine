@@ -19,6 +19,8 @@ pub struct PlayerSnapshot {
     pub max_health: f32,
     /// Son niveau d'expérience.
     pub level: f32,
+    /// L'objet qu'il tient en main.
+    pub held: Option<engine_voxel::ItemId>,
 }
 
 impl Default for PlayerSnapshot {
@@ -29,6 +31,7 @@ impl Default for PlayerSnapshot {
             health: 20.0,
             max_health: 20.0,
             level: 0.0,
+            held: None,
         }
     }
 }

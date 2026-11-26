@@ -178,3 +178,12 @@ fn a_chest_broken_by_a_script_spills_its_contents() {
         vec![("core:iron_ingot".into(), 5), ("core:stone".into(), 12)]
     );
 }
+
+#[test]
+fn other_mods_can_ask_how_rare_rubies_are() {
+    let mut h = Harness::for_mod("example").unwrap();
+    h.settings.borrow_mut().set("example", "ruby_chance", "12");
+    let bytes = h.call("ruby_chance", b"").unwrap().unwrap();
+    assert_eq!(u32::from_le_bytes(bytes.try_into().unwrap()), 12);
+    assert_eq!(h.call("inconnu", b"").unwrap(), None);
+}

@@ -23,6 +23,9 @@ impl crate::server::VoxelServer {
         if !clickable {
             return false;
         }
+        // Le script voit le joueur de ce clic : son regard, l'objet qu'il tient.
+        let snapshot = self.player_snapshot();
+        self.mods.set_player(snapshot);
         let (used, actions) = self.mods.use_block(hit.block_pos);
         // Le script peut ouvrir son menu, mais seulement en réponse à ce clic.
         self.allow_mod_menu = true;

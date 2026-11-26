@@ -56,6 +56,8 @@ unsafe extern "C" {
     pub fn get_block(g: i32, x: i32, y: i32, z: i32) -> i32;
     /// Pose un bloc ; les voisins sont prévenus. Si le bloc remplacé avait un inventaire (coffre, machine), son contenu tombe au sol. 1 si c'est fait.
     pub fn set_block(g: i32, x: i32, y: i32, z: i32, id: i32) -> i32;
+    /// Joue un son (`core:place_metal`) à ce bloc du monde : les joueurs à moins de 24 blocs l'entendent.
+    pub fn play_sound(ptr: i32, len: i32, x: i32, y: i32, z: i32);
     /// La puissance émise par ce bloc (0 à 15).
     pub fn get_power(g: i32, x: i32, y: i32, z: i32) -> i32;
     /// La plus forte puissance reçue des 6 voisins.
@@ -200,6 +202,10 @@ unsafe extern "C" {
     pub fn player_info(out_ptr: i32, cap: i32) -> i32;
     /// Lance un rayon dans la direction du regard : si un bloc est touché à moins de `max_dist` blocs, écrit le point d'impact (3 f32) et renvoie 1 ; sinon 0.
     pub fn player_target(max_dist: f32, out_ptr: i32) -> i32;
+    /// Le bloc que vise le joueur, à moins de `max_dist` blocs : écrit 4 entiers (i32) `x, y, z, face` (la face touchée : +X, −X, +Y, −Y, +Z, −Z, de 0 à 5) et renvoie 1 ; sinon 0.
+    pub fn player_target_block(max_dist: f32, out_ptr: i32) -> i32;
+    /// L'identifiant de l'objet que le joueur tient en main, écrit à `ptr` (au plus `cap` octets) ; renvoie sa taille, 0 s'il a la main vide.
+    pub fn held_item(ptr: i32, cap: i32) -> i32;
     /// Rend de la vie au joueur.
     pub fn player_heal(amount: f32);
     /// Téléporte le joueur (les pieds en x, y, z), à 64 blocs au plus de là où il est.
@@ -300,6 +306,8 @@ mod inert {
     pub unsafe fn set_block(_: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
         0
     }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn play_sound(_: i32, _: i32, _: i32, _: i32, _: i32) {}
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
     pub unsafe fn get_power(_: i32, _: i32, _: i32, _: i32) -> i32 {
         0
@@ -480,6 +488,14 @@ mod inert {
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
     pub unsafe fn player_target(_: f32, _: i32) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn player_target_block(_: f32, _: i32) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn held_item(_: i32, _: i32) -> i32 {
         0
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]

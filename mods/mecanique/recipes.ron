@@ -4,10 +4,17 @@
     shaped: [
         (pattern: ["s", "s", "s"], key: {"s": "core:stick"}, result: ("shaft", 3)),
         (pattern: [" p ", "pip", " p "], key: {"p": "#planks", "i": "core:iron_ingot"}, result: ("gear", 1)),
+        (pattern: ["ppp", "pgp", "ppp"], key: {"p": "#planks", "g": "gear"}, result: ("large_gear", 1)),
+        (pattern: [" g ", "g#g", " g "], key: {"g": "gear", "#": "#planks"}, result: ("gearbox", 1)),
+        (pattern: ["ppp", "psp", "ppp"], key: {"p": "#planks", "s": "shaft"}, result: ("water_wheel", 1)),
+        (pattern: ["i i", " s ", " i "], key: {"i": "core:iron_ingot", "s": "core:stick"}, result: ("wrench", 1)),
         (pattern: ["s", "#"], key: {"s": "core:stick", "#": "core:cobblestone"}, result: ("crank", 1)),
         (pattern: ["lll", "ppp"], key: {"l": "core:leather", "p": "iron_plate"}, result: ("belt", 6)),
         (pattern: ["###", "#g#", "###"], key: {"#": "core:cobblestone", "g": "gear"}, result: ("press", 1)),
         (pattern: ["b", "p"], key: {"b": "belt", "p": "iron_plate"}, result: ("conveyor", 2)),
     ],
-    shapeless: [],
+    shapeless: [
+        (ingredients: ["shaft", "#planks", "core:leather"], result: ("clutch", 1)),
+        (ingredients: ["shaft", "gear", "gear"], result: ("reverser", 1)),
+    ],
 )

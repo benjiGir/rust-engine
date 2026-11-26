@@ -155,8 +155,10 @@ impl ModEvent {
 pub struct Requests {
     /// Ticks à programmer : (position, délai en ticks).
     pub schedules: Vec<(GridPos, u32)>,
-    /// Blocs dont les voisins doivent être prévenus (un bloc ou une puissance a changé).
+    /// Blocs dont les voisins doivent être prévenus (leur puissance a changé).
     pub notify: Vec<GridPos>,
+    /// Blocs remplacés : voisins à prévenir et réseaux à reconstruire.
+    pub replaced: Vec<GridPos>,
     pub actions: Vec<MachineAction>,
 }
 
@@ -164,6 +166,7 @@ impl Requests {
     fn append(&mut self, other: Requests) {
         self.schedules.extend(other.schedules);
         self.notify.extend(other.notify);
+        self.replaced.extend(other.replaced);
         self.actions.extend(other.actions);
     }
 
@@ -174,6 +177,10 @@ impl Requests {
         }
         for pos in self.notify {
             ctx.notify_neighbors(pos);
+        }
+        for pos in self.replaced {
+            ctx.notify_neighbors(pos);
+            ctx.mark_network_dirty(pos);
         }
         for action in self.actions {
             ctx.act(action);

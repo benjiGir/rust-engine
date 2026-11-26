@@ -146,6 +146,9 @@ impl Default for InventoryView {
     }
 }
 
+/// Jusqu'où s'entend un son joué à un bloc par un mod.
+const SOUND_REACH: f32 = 24.0;
+
 /// Un son. Les sons de blocs portent le numéro du bloc : le client choisit la matière (bois,
 /// pierre...).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -400,6 +403,23 @@ impl crate::server::VoxelServer {
         let id = self.players.current_id();
         self.replies
             .push((id, ServerMsg::Feedback(Feedback::Toast(text.to_string()))));
+    }
+
+    /// Un son à un endroit du monde, pour les joueurs à moins de [`SOUND_REACH`] blocs.
+    pub fn sound_at(&mut self, key: &str, position: glam::Vec3) {
+        let near: Vec<_> = self
+            .players
+            .iter()
+            .filter(|p| {
+                let body = crate::player::body(&self.ecs, p.entity);
+                body.position.distance(position) < SOUND_REACH
+            })
+            .map(|p| p.id)
+            .collect();
+        for id in near {
+            self.replies
+                .push((id, ServerMsg::Feedback(Feedback::Sound(Sound::key(key)))));
+        }
     }
 
     /// Un son pour le joueur qui agit (celui du message en cours, sinon celui de la fenêtre).

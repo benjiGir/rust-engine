@@ -269,6 +269,28 @@ fn breaking_a_diagonal_wheel_splits_the_train() {
 }
 
 #[test]
+fn a_block_swapped_by_a_script_rebuilds_the_network() {
+    let mut rig = Rig::new();
+    rig.place(0, 0, 0, "test:source");
+    for y in 1..=3 {
+        rig.place(0, y, 0, "test:shaft");
+    }
+    rig.drive(0, 0, 0, 16.0);
+    rig.tick();
+    assert_eq!(rig.speed(0, 3, 0), 16.0);
+    // Comme le `set_block` d'un script : le bloc change, puis le jeu le signale.
+    let at = GridPos::world(Rig::at(0, 2, 0));
+    for (key, speed, networks) in [("test:shaft[axis=x]", 0.0, 3), ("test:shaft", 16.0, 1)] {
+        let block = rig.id(key);
+        assert!(rig.s.borrow_mut().set_block_quiet(at.pos, block));
+        rig.machines.block_replaced(Grids::new(&rig.s), at);
+        rig.tick();
+        assert_eq!(rig.speed(0, 3, 0), speed, "{key}");
+        assert_eq!(rig.count(), networks, "{key}");
+    }
+}
+
+#[test]
 fn the_old_blocks_of_the_game_connect_to_the_new_parts() {
     let mut rig = Rig::new();
     // Moteur du jeu, vieil arbre, puis une roue prise par un bout de son arbre.

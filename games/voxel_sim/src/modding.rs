@@ -390,6 +390,9 @@ impl ModSystem {
         for at in requests.notify {
             self.machines.notify_neighbors(Grids::new(&self.world), at);
         }
+        for at in requests.replaced {
+            self.machines.block_replaced(Grids::new(&self.world), at);
+        }
         requests.actions
     }
 

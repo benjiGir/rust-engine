@@ -298,8 +298,9 @@ fn define_blocks(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
                         damage: stack.damage,
                     });
                 }
-                // Le jeu préviendra les voisins après l'appel (le mod n'a pas à y penser).
-                state.requests.notify.push(at);
+                // Le jeu préviendra les voisins et reverra les réseaux après l'appel (le mod n'a
+                // pas à y penser).
+                state.requests.replaced.push(at);
             }
             done as i32
         },
@@ -1193,6 +1194,71 @@ fn define_player(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
                 .collect();
             write_guest(&mut caller, out_ptr, &bytes)?;
             Ok(1)
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
+        "player_target_block",
+        |mut caller: Caller<'_, HostState>, max_dist: f32, out_ptr: i32| -> HostResult<i32> {
+            let player = caller.data().player.get();
+            let max = max_dist.clamp(0.0, 128.0);
+            let hit = {
+                let streamer = caller.data().streamer.borrow();
+                engine_voxel::raycast(streamer.world(), player.eye, player.look, max)
+            };
+            let Some(hit) = hit else { return Ok(0) };
+            let Some(face) = Face::ALL
+                .into_iter()
+                .find(|&f| engine_voxel::FACINGS[f as usize] == hit.normal)
+            else {
+                return Ok(0);
+            };
+            let p = hit.block_pos;
+            let bytes: Vec<u8> = [p.x, p.y, p.z, face as i32]
+                .iter()
+                .flat_map(|v| v.to_le_bytes())
+                .collect();
+            write_guest(&mut caller, out_ptr, &bytes)?;
+            Ok(1)
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
+        "held_item",
+        |mut caller: Caller<'_, HostState>, ptr: i32, cap: i32| -> HostResult<i32> {
+            let state = caller.data();
+            let Some(item) = state.player.get().held else {
+                return Ok(0);
+            };
+            let key = state.content.items.get(item).key.clone();
+            let n = key.len().min(cap.max(0) as usize);
+            write_guest(&mut caller, ptr, &key.as_bytes()[..n])?;
+            Ok(key.len() as i32)
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
+        "play_sound",
+        |mut caller: Caller<'_, HostState>,
+         ptr: i32,
+         len: i32,
+         x: i32,
+         y: i32,
+         z: i32|
+         -> HostResult<()> {
+            if len > 64 {
+                return Ok(());
+            }
+            let key = read_string(&mut caller, ptr, len)?;
+            caller
+                .data_mut()
+                .requests
+                .actions
+                .push(MachineAction::PlaySound {
+                    key,
+                    position: Vec3::new(x as f32, y as f32, z as f32) + Vec3::splat(0.5),
+                });
+            Ok(())
         },
     )?;
     linker.func_wrap(
