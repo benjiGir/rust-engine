@@ -119,11 +119,22 @@ impl crate::server::VoxelServer {
         })
     }
 
-    /// La machine à données en `pos` (tout est nul pour une autre machine).
+    /// La machine à données ou le foyer en `pos` (tout est nul pour une autre machine).
     fn processor_view(&self, pos: IVec3) -> ProcessorView {
         let streamer = self.streamer();
         let world = streamer.world();
-        let Some(def) = self.registry.def(world.block(pos)).processor.as_ref() else {
+        let block = self.registry.def(world.block(pos));
+        if block.burner.is_some() {
+            // Un foyer : l'avancement est ce qu'il reste de son combustible.
+            return ProcessorView {
+                progress: streamer
+                    .block_entity(pos)
+                    .map_or(0.0, engine_voxel::burner_progress),
+                heat: block.heat,
+                ..ProcessorView::default()
+            };
+        }
+        let Some(def) = block.processor.as_ref() else {
             return ProcessorView::default();
         };
         let Some(entity) = streamer.block_entity(pos) else {

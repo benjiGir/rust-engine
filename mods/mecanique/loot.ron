@@ -2,4 +2,5 @@
 {
     "clutch_off": [(item: "clutch", count: (1, 1))],
     "reverser_on": [(item: "reverser", count: (1, 1))],
+    "hearth_lit": [(item: "hearth", count: (1, 1))],
 }

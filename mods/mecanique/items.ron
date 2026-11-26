@@ -1,9 +1,14 @@
-// Les objets qui ne sont pas des blocs : la clé à molette et ce que fabrique la presse.
+// Les objets qui ne sont pas des blocs : la clé à molette et ce que fabriquent les machines.
 (
     items: [
         // `usable: true` : un clic droit avec elle prévient le script, qui oriente la pièce visée.
         (id: "mecanique:wrench", name: "Clé à molette", category: Tool, color: (0.3529, 0.4289, 0.4339), icon: "wrench", max_stack: 1, usable: true),
         (id: "mecanique:iron_plate", name: "Plaque de fer", category: Material, color: (0.3529, 0.4289, 0.4339), icon: "iron_plate"),
         (id: "mecanique:copper_plate", name: "Plaque de cuivre", category: Material, color: (0.4726, 0.1843, 0.0641), icon: "copper_plate"),
+        // La meule broie le minerai brut en grenaille, que la cuve chauffée fond en lingot.
+        (id: "mecanique:iron_grit", name: "Grenaille de fer", category: Material, color: (0.3400, 0.2400, 0.2000), icon: "iron_grit"),
+        (id: "mecanique:copper_grit", name: "Grenaille de cuivre", category: Material, color: (0.4726, 0.1843, 0.0641), icon: "copper_grit"),
+        (id: "mecanique:tin_grit", name: "Grenaille d'étain", category: Material, color: (0.6000, 0.6500, 0.6100), icon: "tin_grit"),
+        (id: "mecanique:tinplate", name: "Fer-blanc", category: Material, color: (0.6700, 0.7500, 0.7800), icon: "tinplate"),
     ],
 )

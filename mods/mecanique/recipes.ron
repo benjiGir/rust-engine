@@ -12,6 +12,11 @@
         (pattern: ["lll", "ppp"], key: {"l": "core:leather", "p": "iron_plate"}, result: ("belt", 6)),
         (pattern: ["###", "#g#", "###"], key: {"#": "core:cobblestone", "g": "gear"}, result: ("press", 1)),
         (pattern: ["b", "p"], key: {"b": "belt", "p": "iron_plate"}, result: ("conveyor", 2)),
+        (pattern: [" c ", "cgc", "ppp"], key: {"c": "core:cobblestone", "g": "gear", "p": "#planks"}, result: ("millstone", 1)),
+        (pattern: ["p p", "ppp"], key: {"p": "iron_plate"}, result: ("basin", 1)),
+        (pattern: [" s ", "pgp", " p "], key: {"s": "shaft", "g": "gear", "p": "iron_plate"}, result: ("mixer", 1)),
+        (pattern: ["c c", "cpc", "ccc"], key: {"c": "core:cobblestone", "p": "#planks"}, result: ("hearth", 1)),
+        (pattern: [" t ", "tgt", "ppp"], key: {"t": "tinplate", "g": "gear", "p": "#planks"}, result: ("saw", 1)),
     ],
     shapeless: [
         (ingredients: ["shaft", "#planks", "core:leather"], result: ("clutch", 1)),

@@ -25,6 +25,10 @@ const BLOCKS: &str = r#"[
     (id: "test:motor", name: "Moteur", color: (1,1,1),
         kinetic: (links: [ShaftOn([NegY])], capacity: 8.0)),
     (id: "test:hearth", name: "Foyer", color: (1,1,1), heat: 1),
+    (id: "test:stove", name: "Poêle", color: (1,1,1), behavior: "core:burner",
+        states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], burner: (lit: "stove_lit")),
+    (id: "test:stove_lit", name: "Poêle", color: (1,1,1), behavior: "core:burner", heat: 1,
+        states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], burner: (unlit: "stove"), placeable: false),
     (id: "test:pipe", name: "Tuyau", color: (1,1,1), conduit: Fluid),
     (id: "test:cask", name: "Tonneau", color: (1,1,1)),
 ]"#;
@@ -71,7 +75,8 @@ impl Rig {
         pump_until_idle(&mut s, Vec3::new(5.0, 40.0, 5.0));
         let mut machines = Machines::with_natives(&registry);
         machines.set_item_rules(items.clone(), recipes.clone());
-        register(&mut machines, &registry, items, recipes);
+        let smelting = Arc::new(Smelting::builtin(&items).unwrap());
+        register(&mut machines, &registry, items, recipes, smelting);
         Self {
             s: RefCell::new(s),
             machines,
@@ -275,6 +280,10 @@ impl Rig {
             .flatten()
     }
 
+    fn block(&self, pos: IVec3) -> BlockId {
+        self.s.borrow().world().block(pos)
+    }
+
     fn pour(&mut self, pos: IVec3, fluid: &str, amount: u32) {
         self.write(pos, |e| {
             e.caps_mut().tanks[0].fill(None, fluid, amount, false);
@@ -354,4 +363,55 @@ fn a_chance_output_comes_some_of_the_time() {
         (16..=48).contains(&coal),
         "{coal} sur 64, à une chance sur deux"
     );
+}
+
+#[test]
+fn a_hearth_burns_fuel_only_when_a_hot_recipe_waits() {
+    let mut rig = basin();
+    let (below, motor) = (AT - IVec3::Y, AT + IVec3::Y * 2);
+    rig.write(motor, |e| {
+        e.caps_mut().kinetic.as_mut().expect("capacité").speed = 0.0;
+    });
+    rig.place(below, "test:stove[facing=east]");
+    rig.put(below, 0, "core:coal", 2);
+    rig.tick(5);
+    // Rien à chauffer : le charbon reste.
+    assert_eq!(rig.slot(below, 0), stack("core:coal", 2));
+    assert_eq!(rig.block(below), rig.id("test:stove[facing=east]"));
+    // La recette chaude attend, mais l'outil ne tourne pas encore.
+    rig.pour(AT, "core:water", 250);
+    rig.put(AT, 0, "core:iron_ingot", 1);
+    rig.tick(5);
+    assert_eq!(rig.slot(below, 0), stack("core:coal", 2));
+    rig.write(motor, |e| {
+        e.caps_mut().kinetic.as_mut().expect("capacité").speed = 16.0;
+    });
+    rig.machines.schedule(GridPos::world(AT), 1);
+    rig.tick(4);
+    // Il s'allume en gardant son contenu, et un seul charbon part.
+    assert_eq!(rig.block(below), rig.id("test:stove_lit[facing=east]"));
+    assert_eq!(rig.slot(below, 0), stack("core:coal", 1));
+    rig.tick(20);
+    assert_eq!(rig.tank(AT, 1), Some(("core:lava".to_string(), 100)));
+    // La recette faite, le charbon finit de brûler puis le foyer s'éteint sans en prendre un autre.
+    rig.tick(1700);
+    assert_eq!(rig.block(below), rig.id("test:stove[facing=east]"));
+    assert_eq!(rig.slot(below, 0), stack("core:coal", 1));
+}
+
+#[test]
+fn a_tube_only_brings_fuel_to_a_hearth() {
+    let mut rig = Rig::new();
+    rig.place(AT, "test:stove");
+    let feed = AT + IVec3::X * 2;
+    rig.place(feed, "test:box");
+    Grids::new(&rig.s).write_or_create(GridPos::world(feed), |e| {
+        e.caps_mut().inventory = Some(Inventory::new(2));
+    });
+    rig.put(feed, 0, "core:iron_ingot", 8);
+    rig.put(feed, 1, "core:coal", 8);
+    rig.place(AT + IVec3::X, "test:belt");
+    rig.tick(100);
+    assert_eq!(rig.slot(AT, 0), stack("core:coal", 8));
+    assert_eq!(rig.slot(feed, 0), stack("core:iron_ingot", 8));
 }

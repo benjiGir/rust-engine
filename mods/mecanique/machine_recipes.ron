@@ -1,11 +1,39 @@
-// Les recettes de la presse (type `mecanique:press`) : `time` en secondes à 16 tr/min (deux fois
-// plus vite, deux fois moins long).
+// Les recettes des machines : `time` en secondes à 16 tr/min (deux fois plus vite, deux fois
+// moins long). `extras` : un produit en plus, avec sa chance ; `heat: 1` : il faut un foyer
+// allumé sous la cuve.
 (
     machines: {
+        // La presse.
         "press": [
             (inputs: [("core:iron_ingot", 1)], outputs: [("mecanique:iron_plate", 1)], time: 2.0),
             (inputs: [("core:copper_ingot", 1)], outputs: [("mecanique:copper_plate", 1)], time: 2.0),
+        ],
+        // La meule.
+        "mill": [
+            (inputs: [("core:raw_iron", 1)], outputs: [("mecanique:iron_grit", 1)], extras: [("mecanique:iron_grit", 1, 0.25)], time: 4.0),
+            (inputs: [("core:raw_copper", 1)], outputs: [("mecanique:copper_grit", 1)], extras: [("mecanique:copper_grit", 1, 0.25)], time: 4.0),
+            (inputs: [("core:raw_tin", 1)], outputs: [("mecanique:tin_grit", 1)], extras: [("mecanique:tin_grit", 1, 0.25)], time: 4.0),
             (inputs: [("core:cobblestone", 1)], outputs: [("core:gravel", 1)], time: 3.0),
+            (inputs: [("core:gravel", 1)], outputs: [("core:sand", 1)], extras: [("core:flint", 1, 0.25)], time: 3.0),
+        ],
+        // La scie circulaire : six planches par bûche au lieu de quatre à la main.
+        "saw": [
+            (inputs: [("core:oak_log", 1)], outputs: [("core:oak_planks", 6)], time: 2.0),
+            (inputs: [("core:birch_log", 1)], outputs: [("core:birch_planks", 6)], time: 2.0),
+            (inputs: [("core:spruce_log", 1)], outputs: [("core:spruce_planks", 6)], time: 2.0),
+            (inputs: [("core:acacia_log", 1)], outputs: [("core:acacia_planks", 6)], time: 2.0),
+            (inputs: [("core:jungle_log", 1)], outputs: [("core:jungle_planks", 6)], time: 2.0),
+            (inputs: [("core:redwood_log", 1)], outputs: [("core:redwood_planks", 6)], time: 2.0),
+            (inputs: [("core:cherry_log", 1)], outputs: [("core:cherry_planks", 6)], time: 2.0),
+            (inputs: [("#planks", 1)], outputs: [("core:stick", 3)], time: 1.0),
+        ],
+        // Le malaxeur, dans la cuve.
+        "mix": [
+            (inputs: [("mecanique:iron_grit", 1)], heat: 1, outputs: [("core:iron_ingot", 1)], time: 3.0),
+            (inputs: [("mecanique:copper_grit", 1)], heat: 1, outputs: [("core:copper_ingot", 1)], time: 3.0),
+            (inputs: [("mecanique:tin_grit", 1)], heat: 1, outputs: [("core:tin_ingot", 1)], time: 3.0),
+            (inputs: [("mecanique:iron_plate", 2), ("core:tin_ingot", 1)], heat: 1, outputs: [("mecanique:tinplate", 2)], time: 5.0),
+            (inputs: [("core:dirt", 1), ("core:sand", 1)], fluid_inputs: [("core:water", 250)], outputs: [("core:clay", 2)], time: 3.0),
         ],
     },
 )

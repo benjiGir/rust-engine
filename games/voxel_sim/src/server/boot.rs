@@ -237,6 +237,14 @@ impl VoxelServer {
             content.brewing.clone(),
             &content.recipes,
         );
+        // Les machines à données des mods, leurs cuves, leurs outils et leurs foyers.
+        engine_voxel::register_processors(
+            &mut mods.machines,
+            &registry,
+            content.items.clone(),
+            content.machine_recipes.clone(),
+            content.smelting.clone(),
+        );
         enchanting::library::register(&mut mods.machines, &registry);
         // Les structures mobiles du monde : relues, et leurs machines redémarrent.
         if let Some(store) = &store {

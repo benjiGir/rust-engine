@@ -125,6 +125,7 @@ pub use tech::machines::{
 pub use tech::networks::{
     ENERGY_RATE, Endpoint, FLUID_RATE, Network, NetworkKind, NetworkStats, Networks,
 };
+pub use tech::processor::burner::{BURNER, BurnerDef, burner_progress};
 pub use tech::processor::{
     HeadDef, PROCESSOR, ProcessorDef, processor_progress, register as register_processors,
 };

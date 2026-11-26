@@ -57,7 +57,8 @@ use std::sync::Arc;
 
 use crate::items::ItemRegistry;
 use crate::registry::BlockRegistry;
-use crate::tech::crafting::MachineRecipes;
+use crate::tech::crafting::{MachineRecipes, Smelting};
+use crate::tech::processor::burner::FUEL_PORT;
 
 /// Un réseau plus grand que cela n'est pas parcouru jusqu'au bout.
 const MAX_NETWORK: usize = 200_000;
@@ -181,7 +182,9 @@ pub struct Networks {
     layouts: Vec<Option<crate::tech::storage::Layout>>,
     controllers: Vec<bool>,
     /// Ce qu'il faut savoir des objets pour les réseaux d'objets (voir `set_item_rules`).
-    rules: Option<(Arc<ItemRegistry>, Arc<MachineRecipes>)>,
+    rules: Option<ItemRules>,
+    /// Les combustibles : ce qu'un port de foyer laisse entrer (voir `set_fuels`).
+    fuels: Option<Arc<Smelting>>,
     /// Les ticks écoulés : les réseaux d'objets passent un tick sur [`ITEM_PERIOD`].
     ticks: u64,
     nets: HashMap<u32, Network>,
@@ -247,7 +250,12 @@ impl Networks {
     /// Les objets et les recettes de machines que connaissent les réseaux d'objets : sans eux,
     /// un réseau d'objets déplace tout, sans filtre de recette.
     pub fn set_item_rules(&mut self, items: Arc<ItemRegistry>, recipes: Arc<MachineRecipes>) {
-        self.rules = Some((items, recipes));
+        self.rules = Some(ItemRules { items, recipes });
+    }
+
+    /// Les combustibles : sans eux, les réseaux d'objets n'apportent rien aux foyers.
+    pub fn set_fuels(&mut self, smelting: Arc<Smelting>) {
+        self.fuels = Some(smelting);
     }
 
     fn class_of(&self, block: BlockId) -> Option<Class> {
@@ -508,6 +516,7 @@ impl Networks {
                         controllers: &self.controllers,
                     },
                     self.rules.as_ref(),
+                    self.fuels.as_deref(),
                     self.ticks / ITEM_PERIOD,
                     &mut movements,
                 ),
@@ -523,6 +532,13 @@ impl Networks {
 }
 
 // ----- Les objets -----
+
+/// Ce que les réseaux d'objets savent des objets (voir `set_item_rules`).
+#[derive(Debug)]
+struct ItemRules {
+    items: Arc<ItemRegistry>,
+    recipes: Arc<MachineRecipes>,
+}
 
 /// Une extrémité d'un réseau d'objets : les cases dont elle donne et celles qu'elle reçoit.
 struct ItemPort {
@@ -579,12 +595,12 @@ struct ItemTables<'a> {
 fn room_at(
     grid: &(impl BlockAccess + ?Sized),
     target: &ItemPort,
-    rules: Option<&(Arc<ItemRegistry>, Arc<MachineRecipes>)>,
+    rules: Option<&ItemRules>,
     stack: &ItemStack,
     count: u32,
 ) -> u32 {
     use crate::tech::capabilities::MAX_STACK;
-    let items = rules.map(|(items, _)| items.as_ref());
+    let items = rules.map(|r| r.items.as_ref());
     if target.controller {
         let members = crate::tech::storage::controller_members(grid, target.pos);
         return crate::tech::storage::controller_room(
@@ -632,12 +648,12 @@ fn room_at(
 fn put_at(
     grid: &mut (impl BlockAccess + ?Sized),
     target: &ItemPort,
-    rules: Option<&(Arc<ItemRegistry>, Arc<MachineRecipes>)>,
+    rules: Option<&ItemRules>,
     stack: &ItemStack,
     count: u32,
 ) {
     use crate::tech::capabilities::MAX_STACK;
-    let items = rules.map(|(items, _)| items.as_ref());
+    let items = rules.map(|r| r.items.as_ref());
     if target.controller {
         let members = crate::tech::storage::controller_members(&*grid, target.pos);
         crate::tech::storage::controller_insert(
@@ -693,7 +709,8 @@ fn tick_items(
     grid: &mut (impl BlockAccess + ?Sized),
     net: &Network,
     tables: ItemTables,
-    rules: Option<&(Arc<ItemRegistry>, Arc<MachineRecipes>)>,
+    rules: Option<&ItemRules>,
+    fuels: Option<&Smelting>,
     turn: u64,
     movements: &mut Vec<Movement>,
 ) -> Vec<IVec3> {
@@ -795,11 +812,17 @@ fn tick_items(
                     if target.only.as_ref().is_some_and(|only| *only != stack.item) {
                         continue;
                     }
-                    // Une machine n'accepte que ce que ses recettes consomment.
-                    if let (Some(kind), Some((items, recipes))) = (&target.accepts, rules)
-                        && !items
-                            .id(&stack.item)
-                            .is_some_and(|id| recipes.accepts(kind, id))
+                    // Une machine n'accepte que ce que ses recettes consomment (un foyer : que
+                    // des combustibles).
+                    if let (Some(kind), Some(ItemRules { items, recipes })) =
+                        (&target.accepts, rules)
+                        && !items.id(&stack.item).is_some_and(|id| {
+                            if kind == FUEL_PORT {
+                                fuels.is_some_and(|f| f.burn_ticks(id).is_some())
+                            } else {
+                                recipes.accepts(kind, id)
+                            }
+                        })
                     {
                         continue;
                     }

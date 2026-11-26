@@ -21,7 +21,9 @@
 //! chargement du contenu.
 
 use engine_render::egui::{self, RichText};
-use engine_voxel::{Choice, ItemDef, ItemId, Recipe, RecipeCategory, RecipeIndex, RecipeLayout};
+use engine_voxel::{
+    BlockRegistry, Choice, ItemDef, ItemId, Recipe, RecipeCategory, RecipeIndex, RecipeLayout,
+};
 
 use crate::VoxelGame;
 use crate::ui::skin;
@@ -134,8 +136,9 @@ fn fold(text: &str) -> String {
         .collect()
 }
 
-/// Le nom d'un onglet.
-pub fn category_name(category: &RecipeCategory) -> String {
+/// Le nom d'un onglet. Une machine de mod porte le nom du bloc qui fait ses recettes (la machine
+/// à données ou l'outil de cuve) ; sans un tel bloc, le nom du type de recette.
+pub fn category_name(blocks: &BlockRegistry, category: &RecipeCategory) -> String {
     match category {
         RecipeCategory::Crafting => "Artisanat".into(),
         RecipeCategory::Smelting => "Four".into(),
@@ -143,7 +146,12 @@ pub fn category_name(category: &RecipeCategory) -> String {
         RecipeCategory::Brewing => "Alambic".into(),
         RecipeCategory::Machine(kind) => {
             let (namespace, name) = kind.split_once(':').unwrap_or(("", kind));
-            let name = name.replace('_', " ");
+            let machine = blocks.iter().map(|(_, def)| def).find(|def| {
+                let own = def.processor.as_ref().and_then(|p| p.recipes.as_deref());
+                let tool = def.head.as_ref().map(|h| h.recipes.as_str());
+                own.or(tool) == Some(kind.as_str())
+            });
+            let name = machine.map_or_else(|| name.replace('_', " "), |def| def.name.clone());
             format!(
                 "{} · {name}",
                 crate::ui::info::origin(&format!("{namespace}:"))
@@ -513,7 +521,11 @@ impl VoxelGame {
                 let tab = focus.tab.min(groups.len() - 1);
                 ui.horizontal_wrapped(|ui| {
                     for (i, (category, views)) in groups.iter().enumerate() {
-                        let label = format!("{} ({})", category_name(category), views.len());
+                        let label = format!(
+                            "{} ({})",
+                            category_name(&self.client.registry, category),
+                            views.len()
+                        );
                         if ui.selectable_label(i == tab, label).clicked() {
                             actions.push(Action::Tab(i));
                         }
@@ -616,7 +628,7 @@ impl VoxelGame {
                     for choice in inputs {
                         self.choice_cell(ui, choice, actions);
                     }
-                    let mut text = category_name(&view.category);
+                    let mut text = category_name(&self.client.registry, &view.category);
                     if *seconds > 0.0 {
                         text.push_str(&format!("\n{}", duration(*seconds)));
                     }
@@ -849,10 +861,19 @@ mod tests {
 
     #[test]
     fn categories_have_readable_names() {
-        assert_eq!(category_name(&RecipeCategory::Smelting), "Four");
+        let mut blocks = (*engine_voxel::BlockRegistry::builtin()).clone();
+        let mill = r#"[(id: "forge:mill", name: "Meule", color: (1,1,1), behavior: "core:processor",
+            kinetic: (links: [ShaftOn([NegY])], impact: 1.0), processor: (recipes: "grind"))]"#;
+        blocks.add_source("forge", mill, "test").unwrap();
+        let name = |category| category_name(&blocks, &category);
+        assert_eq!(name(RecipeCategory::Smelting), "Four");
         assert_eq!(
-            category_name(&RecipeCategory::Machine("forge:anvil_plate".into())),
+            name(RecipeCategory::Machine("forge:anvil_plate".into())),
             "Forge · anvil plate"
+        );
+        assert_eq!(
+            name(RecipeCategory::Machine("forge:grind".into())),
+            "Forge · Meule"
         );
         assert_eq!(duration(10.0), "10 s");
         assert_eq!(duration(1.5), "1,5 s");

@@ -307,6 +307,21 @@ ce que fait la même cuve.
 Un bloc avec `heat: 1` (ou 2) chauffe la machine ou la cuve posée **dessus**. Une recette qui demande
 `heat` ne se fait qu'avec au moins cette chaleur.
 
+Pour une chaleur qui **coûte du combustible**, un foyer se déclare en deux blocs, l'éteint et
+l'allumé (leurs `states:` doivent être les mêmes) :
+
+```ron
+(id: "foyer", name: "Foyer", color: (0.1, 0.1, 0.1),
+ behavior: "core:burner", burner: (lit: "foyer_allume")),
+(id: "foyer_allume", name: "Foyer", color: (0.3, 0.1, 0.1), placeable: false, light_emission: 13,
+ behavior: "core:burner", burner: (unlit: "foyer"), heat: 1),
+```
+
+Il a une case à combustible (les mêmes combustibles et durées que le four, `smelting.ron`), que
+les réseaux d'objets remplissent avec des combustibles seulement. Il n'allume un nouveau
+combustible que si une recette à chaud attend au-dessus, dans une machine qui tourne. Pensez à
+`loot.ron` pour que le foyer allumé rende le foyer.
+
 ### Les recettes d'une machine à données
 
 En plus des objets et de la durée, une recette peut demander des fluides, de la chaleur, et donner des

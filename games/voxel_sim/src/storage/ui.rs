@@ -168,6 +168,8 @@ impl crate::server::VoxelServer {
                 || b == CONTROLLER_KEY
                 || b == "core:furnace"
                 || b == "core:brewing_stand"
+                || b == engine_voxel::PROCESSOR
+                || b == engine_voxel::BURNER
         ) || self.registry.def(self.registry.base(block)).key == "core:workbench"
             || def.key == "core:enchanting_table"
             || def.key == "core:simple_anvil"
@@ -224,7 +226,9 @@ impl crate::server::VoxelServer {
             Some(CONTROLLER_KEY) => Screen::Controller(hit.block_pos),
             Some("core:furnace") => Screen::Furnace(hit.block_pos),
             Some("core:brewing_stand") => Screen::Brewing(hit.block_pos),
-            Some(engine_voxel::PROCESSOR) => Screen::Processor(hit.block_pos),
+            Some(engine_voxel::PROCESSOR | engine_voxel::BURNER) => {
+                Screen::Processor(hit.block_pos)
+            }
             // Un outil de cuve ouvre la cuve du dessous.
             _ if def.head.is_some() && self.is_processor(hit.block_pos - IVec3::Y) => {
                 Screen::Processor(hit.block_pos - IVec3::Y)

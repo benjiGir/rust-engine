@@ -124,6 +124,8 @@ pub struct BlockDef {
     pub head: Option<Arc<crate::tech::processor::HeadDef>>,
     /// La chaleur qu'il donne à la machine posée dessus (0 : aucune).
     pub heat: u8,
+    /// Le réglage d'un foyer (`burner:`, voir `tech/processor/burner.rs`).
+    pub burner: Option<Arc<crate::tech::processor::burner::BurnerDef>>,
     /// Le canal d'un conduit (`mon_mod:vapeur`) : deux conduits de même sorte ne se relient que
     /// s'ils ont le même canal. Sans canal, tous les conduits de la sorte se relient.
     pub channel: Option<String>,
@@ -614,6 +616,8 @@ struct BlockFileEntry {
     #[serde(default)]
     heat: u8,
     #[serde(default)]
+    burner: Option<crate::tech::processor::burner::BurnerDef>,
+    #[serde(default)]
     channel: Option<String>,
     #[serde(default)]
     portal: Option<String>,
@@ -710,6 +714,7 @@ impl BlockRegistry {
             processor: None,
             head: None,
             heat: 0,
+            burner: None,
             channel: None,
             portal: None,
             rail: None,
@@ -998,6 +1003,30 @@ impl BlockRegistry {
             {
                 bail!("{origin} : « {} » : {why}", entry.id);
             }
+            if let Some(def) = &entry.burner
+                && let Err(why) = def.check(entry.behavior.as_deref(), entry.heat)
+            {
+                bail!("{origin} : « {} » : {why}", entry.id);
+            }
+            if entry.burner.is_none()
+                && entry.behavior.as_deref() == Some(crate::tech::processor::burner::BURNER)
+            {
+                bail!(
+                    "{origin} : « {} » : « core:burner » demande un réglage `burner:`",
+                    entry.id
+                );
+            }
+            if entry.burner.is_some() && entry.ports.is_some() {
+                bail!(
+                    "{origin} : « {} » : les ports d'un foyer viennent de `burner:`",
+                    entry.id
+                );
+            }
+            let burner = entry.burner.clone().map(|mut b| {
+                b.lit = b.lit.map(|k| qualify(&k, namespace));
+                b.unlit = b.unlit.map(|k| qualify(&k, namespace));
+                Arc::new(b)
+            });
             let processor = entry.processor.clone().map(|mut p| {
                 p.recipes = p.recipes.map(|r| qualify(&r, namespace));
                 Arc::new(p)
@@ -1161,16 +1190,20 @@ impl BlockRegistry {
                 processor: processor.clone(),
                 head,
                 heat: entry.heat,
+                burner: burner.clone(),
                 channel: entry.channel.as_ref().map(|c| qualify(c, namespace)),
                 portal: entry.portal.as_ref().map(|p| qualify(p, namespace)),
                 rail: entry.rail,
                 throughput: entry.throughput,
-                ports: processor.map(|p| p.ports()).or_else(|| {
-                    entry.ports.clone().map(|mut p| {
-                        p.accepts = p.accepts.map(|a| qualify(&a, namespace));
-                        p
-                    })
-                }),
+                ports: processor
+                    .map(|p| p.ports())
+                    .or_else(|| burner.map(|_| crate::tech::processor::burner::BurnerDef::ports()))
+                    .or_else(|| {
+                        entry.ports.clone().map(|mut p| {
+                            p.accepts = p.accepts.map(|a| qualify(&a, namespace));
+                            p
+                        })
+                    }),
                 enchanting: entry.enchanting.clone(),
                 directed: entry.flow,
                 flow: None,

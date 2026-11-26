@@ -1,12 +1,12 @@
 // Mécanique : arbres, roues dentées, sources de rotation et presse. Un mod de référence, écrit
 // uniquement avec l'API publique des mods (voir docs/modding.md) : il montre blocs en boîtes
-// avec états, transmissions déclarées en données, machine à inventaire et recettes, menu, outil.
+// avec états, transmissions et machines à recettes déclarées en données, outil.
 (
     id: "mecanique",
     name: "Mécanique",
-    version: "0.2.0",
+    version: "0.3.0",
     authors: ["benji"],
-    description: "Arbres, roues dentées, renvois, manivelle, roue à aubes et presse à plaques.",
+    description: "Arbres et roues dentées, manivelle et roue à aubes, presse, meule, scie, cuve à malaxeur et foyer.",
     dependencies: [(id: "core", version: "^0.1")],
     script: "mecanique.wasm",
 )

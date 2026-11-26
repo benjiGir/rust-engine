@@ -240,4 +240,136 @@
         hardness: 0.8, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La meule : une roue dentée surmontée d'une pierre. Un arbre vertical la prend par dessous, ou
+    // une roue dentée posée à côté d'elle engrène sur sa couronne.
+    (
+        id: "mecanique:millstone", name: "Meule", color: (0.1450, 0.1400, 0.1350), texture: "millstone",
+        boxes: [
+            (from: (0, 0, 0), to: (16, 5, 16)),
+            (from: (6, 5, 6), to: (10, 6, 10)),
+            (from: (3, 6, 3), to: (13, 10, 13)),
+            (from: (0, 6, 5), to: (3, 10, 8)),
+            (from: (0, 6, 9), to: (3, 10, 12)),
+            (from: (13, 6, 4), to: (16, 10, 7)),
+            (from: (13, 6, 8), to: (16, 10, 11)),
+            (from: (4, 6, 0), to: (7, 10, 3)),
+            (from: (8, 6, 0), to: (11, 10, 3)),
+            (from: (5, 6, 13), to: (8, 10, 16)),
+            (from: (9, 6, 13), to: (12, 10, 16)),
+            (from: (2, 10, 2), to: (14, 14, 14)),
+        ],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([NegY]), SmallTeeth], impact: 3.0, spin: [(face: NegY, boxes: [1, 2, 11],
+            hide: [3, 4, 5, 6, 7, 8, 9, 10], extra: [
+            (from: (3, 6.25, 3), to: (13, 9.75, 13), turn: 45),
+            (from: (13, 6.5, 6.75), to: (17, 9.5, 9.25), repeat: 8),
+            (from: (2, 10.1, 2), to: (14, 13.9, 14), turn: 45),
+        ])]),
+        // Deux cases de sortie : certaines pierres donnent un second produit.
+        processor: (recipes: "mill", outputs: 2),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_hard", break: "core:break_hard", place: "core:place_hard"),
+    ),
+    // La scie circulaire : son arbre la traverse comme celui de la presse, la lame dépasse du
+    // plateau.
+    (
+        id: "mecanique:saw", name: "Scie circulaire", color: (0.1900, 0.1850, 0.1800), texture: "saw",
+        boxes: [
+            (from: (1, 0, 1), to: (15, 10, 15)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
+            (from: (7, 10, 3), to: (9, 14, 13)),
+        ],
+        states: [Facing4],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 3.0, spin: [
+            (face: NegX, boxes: [1]),
+            // En tournant, la lame carrée devient une roue dentée verticale.
+            (face: PosX, boxes: [2], hide: [3], extra: [
+                (from: (7.25, 3, 3), to: (8.75, 13, 13)),
+                (from: (7.35, 3, 3), to: (8.65, 13, 13), turn: 45),
+                (from: (7.5, 13, 7), to: (8.5, 16, 9), repeat: 8),
+            ]),
+        ]),
+        processor: (recipes: "saw"),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La cuve : elle garde les ingrédients et l'eau ; l'outil posé dessus la fait travailler, un
+    // foyer dessous la chauffe.
+    (
+        id: "mecanique:basin", name: "Cuve", color: (0.1700, 0.1850, 0.1900), texture: "basin",
+        boxes: [
+            (from: (2, 0, 2), to: (14, 3, 14)),
+            (from: (0, 0, 0), to: (2, 14, 16)),
+            (from: (14, 0, 0), to: (16, 14, 16)),
+            (from: (2, 0, 0), to: (14, 14, 2)),
+            (from: (2, 0, 14), to: (14, 14, 16)),
+        ],
+        behavior: "core:processor",
+        processor: (inputs: 3, outputs: 2, fluid_input: 4000),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le malaxeur : posé sur une cuve, il tourne par un arbre venu d'en haut ou par sa couronne,
+    // et ses pales descendent dans la cuve.
+    (
+        id: "mecanique:mixer", name: "Malaxeur", color: (0.2200, 0.1450, 0.1000), texture: "mixer",
+        boxes: [
+            (from: (6, 10, 6), to: (10, 16, 10)),
+            (from: (3, 6, 3), to: (13, 10, 13)),
+            (from: (0, 6, 5), to: (3, 10, 8)),
+            (from: (0, 6, 9), to: (3, 10, 12)),
+            (from: (13, 6, 4), to: (16, 10, 7)),
+            (from: (13, 6, 8), to: (16, 10, 11)),
+            (from: (4, 6, 0), to: (7, 10, 3)),
+            (from: (8, 6, 0), to: (11, 10, 3)),
+            (from: (5, 6, 13), to: (8, 10, 16)),
+            (from: (9, 6, 13), to: (12, 10, 16)),
+            (from: (7, 0, 7), to: (9, 6, 9)),
+            (from: (4, 0, 7), to: (12, 2, 9)),
+        ],
+        kinetic: (links: [ShaftOn([PosY]), SmallTeeth], impact: 4.0, spin: [(face: PosY, boxes: [0, 1],
+            hide: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11], extra: [
+            (from: (3, 6.25, 3), to: (13, 9.75, 13), turn: 45),
+            (from: (13, 6.5, 6.75), to: (17, 9.5, 9.25), repeat: 8),
+            (from: (7, -7, 7), to: (9, 6, 9)),
+            (from: (8, -7, 7.25), to: (14, -5, 8.75), repeat: 4),
+        ])]),
+        head: (recipes: "mix"),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le foyer à soufflet : il brûle un combustible (ceux du four) quand une recette à chaud attend
+    // dans la machine posée dessus. Allumé, c'est un autre bloc.
+    (
+        id: "mecanique:hearth", name: "Foyer à soufflet", color: (0.1100, 0.1000, 0.0950), texture: "hearth",
+        boxes: [
+            (from: (0, 0, 0), to: (16, 4, 16)),
+            (from: (0, 4, 0), to: (3, 13, 16)),
+            (from: (13, 4, 0), to: (16, 13, 16)),
+            (from: (3, 4, 12), to: (13, 13, 16)),
+            (from: (0, 13, 0), to: (16, 16, 16)),
+            (from: (4, 4, 4), to: (12, 6, 12)),
+        ],
+        states: [Facing4],
+        behavior: "core:burner", burner: (lit: "hearth_lit"),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_hard", break: "core:break_hard", place: "core:place_hard"),
+    ),
+    (
+        id: "mecanique:hearth_lit", name: "Foyer à soufflet", color: (0.2600, 0.1200, 0.0600), texture: "hearth_lit",
+        boxes: [
+            (from: (0, 0, 0), to: (16, 4, 16)),
+            (from: (0, 4, 0), to: (3, 13, 16)),
+            (from: (13, 4, 0), to: (16, 13, 16)),
+            (from: (3, 4, 12), to: (13, 13, 16)),
+            (from: (0, 13, 0), to: (16, 16, 16)),
+            (from: (4, 4, 4), to: (12, 6, 12)),
+        ],
+        states: [Facing4],
+        behavior: "core:burner", burner: (unlit: "hearth"), heat: 1, light_emission: 13,
+        placeable: false, hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_hard", break: "core:break_hard", place: "core:place_hard"),
+    ),
 ]

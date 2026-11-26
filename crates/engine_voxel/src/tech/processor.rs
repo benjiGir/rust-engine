@@ -8,11 +8,13 @@
 //! - **cuve** (`processor:` sans `recipes`) : elle garde le contenu, et l'**outil** posé au-dessus
 //!   (`head: (recipes: "...")` et `kinetic:`) donne le type de recette et la vitesse.
 //!
-//! Le bloc **sous** la machine ou la cuve peut la chauffer (`heat:`).
+//! Le bloc **sous** la machine ou la cuve peut la chauffer (`heat:`). Un [`burner`] ne chauffe
+//! qu'en brûlant un combustible : la machine du dessus le réveille quand elle a froid.
 //!
 //! La machine dort tant qu'elle n'a rien à faire. Une case modifiée, un transport d'objets ou de
 //! fluide, un voisin qui change ou un changement de vitesse la réveillent.
 
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -26,9 +28,11 @@ use crate::registry::{BlockRegistry, InventoryPorts};
 use crate::tech::capabilities::{
     Capabilities, FluidTank, Inventory, Io, ItemStack, Kinetic, Sides,
 };
-use crate::tech::crafting::{MachineRecipe, MachineRecipes};
+use crate::tech::crafting::{MachineRecipe, MachineRecipes, Smelting};
 use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext, Machines};
+
+pub mod burner;
 
 /// Le nom du comportement dans `blocks.ron`.
 pub const PROCESSOR: &str = "core:processor";
@@ -486,6 +490,13 @@ impl BlockBehavior for Processor {
             if ctx.grids.write(at, |e| self.step(e, drive.as_ref(), seed)) == Some(true) {
                 ctx.schedule(at, 1);
             }
+            // Sans chaleur : un foyer posé dessous regarde s'il doit s'allumer.
+            let below = at.offset(IVec3::NEG_Y);
+            if drive.is_some_and(|d| d.heat == 0)
+                && self.blocks.def(ctx.block(below)).burner.is_some()
+            {
+                ctx.schedule(below, 1);
+            }
         }
     }
 }
@@ -522,13 +533,16 @@ impl BlockBehavior for Head {
     }
 }
 
-/// Branche les machines à données, les cuves et leurs outils sur leurs blocs.
+/// Branche les machines à données, les cuves, leurs outils et les foyers sur leurs blocs.
 pub fn register(
     machines: &mut Machines,
     blocks: &Arc<BlockRegistry>,
     items: Arc<ItemRegistry>,
     recipes: Arc<MachineRecipes>,
+    smelting: Arc<Smelting>,
 ) {
+    machines.set_fuels(smelting.clone());
+    let mut processors = HashMap::new();
     let head = Rc::new(Head);
     for (id, block) in blocks.iter() {
         if block.head.is_some() {
@@ -542,8 +556,37 @@ pub fn register(
                 items: items.clone(),
                 recipes: recipes.clone(),
             };
-            machines.register(id, Rc::new(processor));
+            let processor = Rc::new(processor);
+            processors.insert(id, processor.clone());
+            machines.register(id, processor);
         }
+    }
+    let processors = Rc::new(processors);
+    for (id, block) in blocks.iter() {
+        let Some(def) = &block.burner else {
+            continue;
+        };
+        let Some(other) = def.lit.as_ref().or(def.unlit.as_ref()) else {
+            continue;
+        };
+        // Une variante orientée donne la même variante de l'autre bloc.
+        let state = block.key.find('[').map_or("", |at| &block.key[at..]);
+        let other = format!("{other}{state}");
+        let Some(other) = blocks.id(&other) else {
+            log::error!("« {} » : le foyer « {other} » n'existe pas", block.key);
+            continue;
+        };
+        let lit = def.unlit.is_some();
+        let burner = burner::Burner {
+            lit,
+            other,
+            heat: blocks.def(if lit { id } else { other }).heat,
+            blocks: blocks.clone(),
+            items: items.clone(),
+            smelting: smelting.clone(),
+            processors: processors.clone(),
+        };
+        machines.register(id, Rc::new(burner));
     }
 }
 

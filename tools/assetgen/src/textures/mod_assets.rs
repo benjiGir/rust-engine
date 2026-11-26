@@ -174,6 +174,26 @@ pub(super) fn generate(root: &Path) -> Vec<(PathBuf, Image)> {
         ));
     }
     out.push((root.join("mods/mecanique/items/wrench.png"), wrench()));
+    for kind in ["millstone", "saw", "basin", "mixer", "hearth", "hearth_lit"] {
+        out.push((
+            root.join(format!("mods/mecanique/textures/{kind}.png")),
+            workshop(kind),
+        ));
+    }
+    for (name, color) in [
+        ("iron_grit", [0.62, 0.53, 0.48]),
+        ("copper_grit", COPPER),
+        ("tin_grit", [0.80, 0.83, 0.80]),
+    ] {
+        out.push((
+            root.join(format!("mods/mecanique/items/{name}.png")),
+            items::material("dust", color),
+        ));
+    }
+    out.push((
+        root.join("mods/mecanique/items/tinplate.png"),
+        super::metal_plate([0.84, 0.88, 0.90]),
+    ));
     out
 }
 
@@ -245,6 +265,92 @@ fn transmission(kind: &str) -> Image {
                 scale(IRON, 0.5)
             };
             rect(&mut image, [7, 13, 9, 15], lamp);
+            image
+        }
+    }
+}
+
+/// Les machines à transformer : la meule, la scie, la cuve, le malaxeur et le foyer.
+fn workshop(kind: &str) -> Image {
+    match kind {
+        "millstone" => {
+            let mut image = super::cobblestone();
+            for y in 0..16 {
+                for x in 0..16 {
+                    let (dx, dy) = (x as f32 - 7.5, y as f32 - 7.5);
+                    let r = dx.hypot(dy);
+                    if r < 2.0 {
+                        image.set(x, y, scale(IRON, if x + y < 15 { 1.1 } else { 0.75 }));
+                    } else if (4.6..5.6).contains(&r) {
+                        image.set(x, y, scale(INK, 1.8));
+                    }
+                }
+            }
+            image
+        }
+        "saw" => {
+            let mut image = machines::draw("machine_frame", false);
+            for y in 0..16 {
+                for x in 0..16 {
+                    let (dx, dy) = (x as f32 - 7.5, y as f32 - 7.5);
+                    let r = dx.hypot(dy);
+                    let tooth = (dy.atan2(dx) * 8.0).cos() > 0.2;
+                    if r < 1.8 {
+                        image.set(x, y, scale(COPPER, 0.9));
+                    } else if r < 5.0 || (r < 6.6 && tooth) {
+                        image.set(x, y, scale(IRON, if x + y < 15 { 1.2 } else { 0.85 }));
+                    }
+                }
+            }
+            image
+        }
+        "basin" => {
+            let mut image = Image::filled(scale(IRON, 0.62)).noise(scale(IRON, 0.62), 0.12, 540);
+            for y in [0, 15] {
+                rect(&mut image, [0, y, 16, y + 1], scale(COPPER, 0.85));
+            }
+            rect(&mut image, [0, 7, 16, 8], scale(IRON, 0.42));
+            for x in [1, 6, 11] {
+                for y in [2, 12] {
+                    image.set(x, y, scale(IRON, 1.15));
+                }
+            }
+            image
+        }
+        "mixer" => {
+            let mut image = machines::draw("machine_frame", false);
+            for k in 3..13 {
+                for t in 7..9 {
+                    image.set(k, t, scale(COPPER, 1.05));
+                    image.set(t, k, scale(COPPER, 0.8));
+                }
+            }
+            rect(&mut image, [6, 6, 10, 10], IRON);
+            rect(&mut image, [7, 7, 9, 9], scale(IRON, 1.25));
+            image
+        }
+        _ => {
+            // Le foyer : des pierres sombres cerclées de fer ; allumé, la bande de la gueule rougeoie.
+            let lit = kind == "hearth_lit";
+            let mut image = super::cobblestone();
+            for y in 0..16 {
+                for x in 0..16 {
+                    for channel in &mut image.pixels[y * 16 + x][..3] {
+                        *channel = (f32::from(*channel) * 0.7) as u8;
+                    }
+                    if lit && (6..12).contains(&y) && (x * 5 + y * 3) % 11 < 7 - (11 - y) {
+                        let hot = if (x + y) % 3 == 0 {
+                            [0.99, 0.78, 0.30]
+                        } else {
+                            [0.93, 0.42, 0.12]
+                        };
+                        image.set(x, y, hot);
+                    }
+                }
+            }
+            for y in [3, 12] {
+                rect(&mut image, [0, y, 16, y + 1], scale(IRON, 0.55));
+            }
             image
         }
     }

@@ -228,3 +228,30 @@ fn belts_are_item_conduits_and_the_press_declares_its_ports() {
     // Seuls les objets que ses recettes consomment entrent : le type de recette est le sien.
     assert_eq!(ports.accepts.as_deref(), Some("mecanique:press"));
 }
+
+#[test]
+fn the_transforming_machines_are_declared_in_data() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    let def = |key: &str| h.registry.def(h.block_id(key));
+    for (block, kind) in [
+        ("mecanique:millstone", "mecanique:mill"),
+        ("mecanique:saw", "mecanique:saw"),
+    ] {
+        let processor = def(block).processor.as_ref().unwrap();
+        assert_eq!(processor.recipes.as_deref(), Some(kind));
+    }
+    // La cuve n'a pas de recettes à elle : le malaxeur posé dessus les lui donne.
+    assert_eq!(
+        def("mecanique:basin").processor.as_ref().unwrap().recipes,
+        None
+    );
+    let mixer = def("mecanique:mixer").head.as_ref().unwrap();
+    assert_eq!(mixer.recipes, "mecanique:mix");
+    // Le foyer allumé chauffe, dans la même orientation que l'éteint.
+    for facing in ["", "[facing=east]", "[facing=south]", "[facing=west]"] {
+        let off = def(&format!("mecanique:hearth{facing}"));
+        let lit = def(&format!("mecanique:hearth_lit{facing}"));
+        assert_eq!((off.heat, lit.heat), (0, 1));
+        assert!(off.burner.is_some() && lit.burner.is_some());
+    }
+}

@@ -669,6 +669,10 @@ impl Machines {
         self.networks.set_item_rules(items, recipes);
     }
 
+    pub fn set_fuels(&mut self, smelting: std::sync::Arc<crate::tech::crafting::Smelting>) {
+        self.networks.set_fuels(smelting);
+    }
+
     pub fn has_behavior(&self, block: BlockId) -> bool {
         self.active_blocks.contains(&block)
     }
