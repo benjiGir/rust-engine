@@ -224,7 +224,8 @@ sienne avec `kinetic_speed`.
 
 **Quand un réseau s'arrête**, rien ne casse : toutes ses pièces restent immobiles tant que la cause
 dure. C'est le cas de deux sources de sens contraires ou d'une boucle qui impose deux vitesses à une
-pièce, d'une pièce qui dépasserait 192 tr/min, et d'une demande plus forte que l'offre.
+pièce, d'une pièce qui dépasserait 192 tr/min, et d'une demande plus forte que l'offre. La fiche de
+visée d'une pièce dit sa vitesse et la charge de son réseau, ou la cause de l'arrêt.
 
 **Compatibilité.** Un `conduit: Kinetic` sans `kinetic:` (`core:shaft`) relie ses six faces sans
 changer la vitesse. Une machine sans `kinetic:` qui appelle `add_kinetic` se branche sur le bout

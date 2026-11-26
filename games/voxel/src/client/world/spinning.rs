@@ -8,7 +8,7 @@ use std::f64::consts::TAU;
 use std::sync::Arc;
 
 use engine_render::{Renderer, SpinInstance, SpinMesh, SpinVertex};
-use engine_voxel::{BlockId, BlockRegistry, Spinner};
+use engine_voxel::{BlockId, BlockRegistry, KineticState, Spinner};
 use glam::{IVec3, Vec3};
 use voxel_sim::net::kinetic_view::KineticChange;
 
@@ -18,7 +18,7 @@ const REBASE_SECONDS: f64 = 600.0;
 
 /// Un réseau tel que le client le suit.
 struct Network {
-    speed: f32,
+    state: KineticState,
     /// L'angle d'une pièce de rapport 1 à l'instant `since`, en radians (jamais ramené à un tour :
     /// une pièce de rapport 1/2 en a besoin de deux).
     angle: f64,
@@ -28,7 +28,7 @@ struct Network {
 
 impl Network {
     fn angle_at(&self, now: f64) -> f64 {
-        self.angle + radians_per_second(self.speed) * (now - self.since)
+        self.angle + radians_per_second(self.state.speed) * (now - self.since)
     }
 }
 
@@ -87,16 +87,16 @@ impl Spinning {
             for (change, angle) in batch.into_iter().zip(angles) {
                 match change {
                     KineticChange::Gone { root } => self.remove(root),
-                    KineticChange::Speed { root, speed } => {
+                    KineticChange::State { root, state } => {
                         if let Some(net) = self.networks.get_mut(&root) {
                             net.angle = net.angle_at(now);
                             net.since = now;
-                            net.speed = speed;
+                            net.state = state;
                         }
                     }
                     KineticChange::Network {
                         root,
-                        speed,
+                        state,
                         members,
                     } => {
                         self.remove(root);
@@ -104,7 +104,7 @@ impl Spinning {
                             self.parts.insert(cell, (root, ratio));
                         }
                         let network = Network {
-                            speed,
+                            state,
                             angle,
                             since: now,
                             members: members.into_iter().map(|m| m.0).collect(),
@@ -114,6 +114,14 @@ impl Spinning {
                 }
             }
         }
+    }
+
+    /// La vitesse de la pièce en `cell` et le bilan de son réseau, tels qu'au dernier envoi du
+    /// serveur.
+    pub fn rotation(&self, cell: IVec3) -> Option<(f32, KineticState)> {
+        let &(root, ratio) = self.parts.get(&cell)?;
+        let state = self.networks.get(&root)?.state;
+        Some((state.speed * ratio, state))
     }
 
     /// L'angle actuel de la pièce en `cell`, si son réseau est connu.
@@ -144,7 +152,7 @@ impl Spinning {
                     let net = self.networks.get(&root)?;
                     Some((
                         (f64::from(ratio) * net.angle_at(now)).rem_euclid(TAU),
-                        f64::from(ratio) * radians_per_second(net.speed),
+                        f64::from(ratio) * radians_per_second(net.state.speed),
                     ))
                 })
                 .unwrap_or_default();
@@ -230,10 +238,17 @@ fn shapes(registry: &BlockRegistry) -> Vec<(u16, SpinMesh)> {
 mod tests {
     use super::*;
 
+    fn at(speed: f32) -> KineticState {
+        KineticState {
+            speed,
+            ..KineticState::default()
+        }
+    }
+
     fn network(root: IVec3, speed: f32, members: &[(IVec3, f32)]) -> KineticChange {
         KineticChange::Network {
             root,
-            speed,
+            state: at(speed),
             members: members.to_vec(),
         }
     }
@@ -252,12 +267,13 @@ mod tests {
         );
 
         let before = spinning.angle_of(b, 2.0).unwrap();
-        spinning.apply(vec![KineticChange::Speed {
+        spinning.apply(vec![KineticChange::State {
             root: a,
-            speed: 0.0,
+            state: at(0.0),
         }]);
         spinning.advance(2.0);
         assert_eq!(spinning.angle_of(b, 9.0), Some(before));
+        assert_eq!(spinning.rotation(b), Some((0.0, at(0.0))));
 
         // Une pièce posée avant la racine : le réseau change de nom et de rapports.
         spinning.apply(vec![

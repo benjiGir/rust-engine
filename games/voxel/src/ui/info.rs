@@ -1,7 +1,10 @@
 //! Informations lisibles des objets et des blocs ; aucun identifiant technique affiché.
 use crate::ui::skin;
 use engine_render::egui::{self, Color32};
-use engine_voxel::{BlockDef, Capabilities, Category, FluidRegistry, ItemDef, ToolDef, ToolKind};
+use engine_voxel::{
+    BlockDef, Capabilities, Category, FluidRegistry, ItemDef, KineticState, KineticStatus, ToolDef,
+    ToolKind,
+};
 
 #[derive(Debug, Clone)]
 pub struct Card {
@@ -225,12 +228,52 @@ pub fn block(def: &BlockDef, held: Option<&ToolDef>) -> Card {
     }
 }
 
+/// La transmission regardée : la vitesse de la pièce, puis la charge de son réseau ou la cause de
+/// son blocage.
+pub fn rotation(speed: f32, state: KineticState) -> Vec<(String, Color32)> {
+    let load = || {
+        format!(
+            "Charge : {:.0} sur {:.0} disponibles",
+            state.demand, state.supply
+        )
+    };
+    match state.status {
+        KineticStatus::Idle => vec![("Rotation : à l’arrêt".into(), skin::MUTED)],
+        KineticStatus::Running => vec![
+            (format!("Rotation : {} tr/min", rpm(speed)), skin::COPPER),
+            (load(), skin::TEXT),
+        ],
+        KineticStatus::Overload => vec![
+            (capitalized(state.status.name()), skin::RED),
+            (load(), skin::RED),
+        ],
+        KineticStatus::Conflict | KineticStatus::Overspeed => {
+            vec![(capitalized(state.status.name()), skin::RED)]
+        }
+    }
+}
+
+/// Une vitesse sans son sens, au dixième quand il compte (une grande roue peut tourner à 1,5).
+fn rpm(speed: f32) -> String {
+    let tenths = (speed.abs() * 10.0).round() / 10.0;
+    tenths.to_string().replace('.', ",")
+}
+
+fn capitalized(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
+}
+
 /// Les capacités d'un bloc actif. `main` : le nombre de cases de contenu d'un coffre à paliers
 /// (les emplacements d'amélioration et les filtres ne comptent pas), `None` pour les autres.
+/// `networked` : sa rotation est déjà dite par [`rotation`].
 pub fn capabilities(
     caps: &Capabilities,
     fluids: Option<&FluidRegistry>,
     main: Option<usize>,
+    networked: bool,
 ) -> Vec<(String, Color32)> {
     let mut lines = Vec::new();
     if let Some(e) = &caps.energy {
@@ -252,7 +295,7 @@ pub fn capabilities(
             skin::WATER,
         ));
     }
-    if let Some(k) = &caps.kinetic {
+    if let Some(k) = caps.kinetic.as_ref().filter(|_| !networked) {
         lines.push((format!("Rotation : {:.0} tr/min", k.speed), skin::COPPER));
     }
     if let Some(i) = &caps.inventory {
@@ -316,6 +359,35 @@ pub fn hover(response: egui::Response, card: &Card) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rotation_card_says_the_speed_the_load_or_why_it_stopped() {
+        let text = |speed, status| {
+            let state = KineticState {
+                speed,
+                supply: 144.0,
+                demand: 288.0,
+                status,
+            };
+            rotation(speed, state)
+                .into_iter()
+                .map(|line| line.0)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            text(-1.5, KineticStatus::Running),
+            ["Rotation : 1,5 tr/min", "Charge : 288 sur 144 disponibles"]
+        );
+        assert_eq!(
+            text(0.0, KineticStatus::Overload),
+            ["Bloqué : surcharge", "Charge : 288 sur 144 disponibles"]
+        );
+        assert_eq!(
+            text(0.0, KineticStatus::Conflict),
+            ["Bloqué : mouvements contraires"]
+        );
+        assert_eq!(text(0.0, KineticStatus::Idle), ["Rotation : à l’arrêt"]);
+    }
 
     #[test]
     fn durability_decodes_enchantment_bits_and_clamps_broken_items() {

@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use glam::IVec3;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use serde::{Deserialize, Serialize};
 
 use crate::block::BlockId;
 use crate::grid::{BlockAccess, GridId, GridPos, Grids};
@@ -31,7 +32,7 @@ const MAX_NETWORK: usize = 100_000;
 const EPSILON: f32 = 1e-4;
 
 /// Pourquoi un réseau tourne, ou pas.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KineticStatus {
     /// Aucune source ne l'entraîne.
     #[default]
@@ -58,7 +59,7 @@ impl KineticStatus {
 }
 
 /// Le bilan d'un réseau au dernier tick.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct KineticState {
     /// La vitesse d'une pièce de rapport 1 ; 0 quand le réseau est arrêté ou bloqué.
     pub speed: f32,

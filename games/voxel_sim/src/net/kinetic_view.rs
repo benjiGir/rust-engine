@@ -1,25 +1,26 @@
-//! Les réseaux de rotation vus d'un client : de quoi faire tourner les pièces à l'écran. Les
-//! membres d'un réseau ne partent que quand il est neuf ou reconstruit ; ensuite, seule sa vitesse
-//! est envoyée, et seulement quand elle change.
+//! Les réseaux de rotation vus d'un client : de quoi faire tourner les pièces à l'écran et dire
+//! ce que fait la pièce regardée. Les membres d'un réseau ne partent que quand il est neuf ou
+//! reconstruit ; ensuite, seul son bilan (vitesse, charge, état) est envoyé, quand il change.
 
 use std::collections::{HashMap, HashSet};
 
-use engine_voxel::{GridId, Kinetics};
+use engine_voxel::{GridId, KineticState, Kinetics};
 use glam::IVec3;
 use serde::{Deserialize, Serialize};
 
 /// Un changement des réseaux du monde. Un réseau est nommé par sa racine.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum KineticChange {
-    /// Un réseau neuf ou reconstruit : sa vitesse, ses pièces et leur rapport à cette vitesse.
+    /// Un réseau neuf ou reconstruit : son bilan, ses pièces et leur rapport à sa vitesse.
     Network {
         root: IVec3,
-        speed: f32,
+        state: KineticState,
         members: Vec<(IVec3, f32)>,
     },
-    Speed {
+    /// Le bilan d'un réseau déjà connu.
+    State {
         root: IVec3,
-        speed: f32,
+        state: KineticState,
     },
     Gone {
         root: IVec3,
@@ -30,15 +31,15 @@ pub enum KineticChange {
 struct Seen<'a> {
     id: u32,
     root: IVec3,
-    speed: f32,
+    state: KineticState,
     members: &'a [(IVec3, f32)],
 }
 
 /// Ce qu'un joueur a déjà reçu.
 #[derive(Debug, Default)]
 pub struct KineticEcho {
-    /// Par racine : le numéro du réseau et sa dernière vitesse envoyée.
-    sent: HashMap<IVec3, (u32, f32)>,
+    /// Par racine : le numéro du réseau et son dernier bilan envoyé.
+    sent: HashMap<IVec3, (u32, KineticState)>,
 }
 
 impl KineticEcho {
@@ -51,7 +52,7 @@ impl KineticEcho {
             .map(|(id, net)| Seen {
                 id,
                 root: net.root,
-                speed: net.state.speed,
+                state: net.state,
                 members: &net.members,
             })
             .collect();
@@ -71,19 +72,19 @@ impl KineticEcho {
         for &Seen {
             id,
             root,
-            speed,
+            state,
             members,
         } in world
         {
-            match self.sent.insert(root, (id, speed)) {
+            match self.sent.insert(root, (id, state)) {
                 Some((known, old)) if known == id => {
-                    if old != speed {
-                        out.push(KineticChange::Speed { root, speed });
+                    if old != state {
+                        out.push(KineticChange::State { root, state });
                     }
                 }
                 _ => out.push(KineticChange::Network {
                     root,
-                    speed,
+                    state,
                     members: members.to_vec(),
                 }),
             }
@@ -97,17 +98,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn members_leave_once_then_only_changes_of_speed() {
+    fn members_leave_once_then_only_changes_of_state() {
         let members = [(IVec3::ZERO, 1.0), (IVec3::X, -1.0)];
+        let at = |speed| KineticState {
+            speed,
+            ..KineticState::default()
+        };
         let seen = |id, speed| Seen {
             id,
             root: IVec3::ZERO,
-            speed,
+            state: at(speed),
             members: &members,
         };
         let network = |speed| KineticChange::Network {
             root: IVec3::ZERO,
-            speed,
+            state: at(speed),
             members: members.to_vec(),
         };
         let mut echo = KineticEcho::default();
@@ -115,9 +120,9 @@ mod tests {
         assert_eq!(echo.diff(&[seen(0, 0.0)]), []);
         assert_eq!(
             echo.diff(&[seen(0, 12.0)]),
-            [KineticChange::Speed {
+            [KineticChange::State {
                 root: IVec3::ZERO,
-                speed: 12.0
+                state: at(12.0)
             }]
         );
         // Reconstruit sous le même nom : ses pièces repartent.

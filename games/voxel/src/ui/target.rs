@@ -35,9 +35,11 @@ impl VoxelGame {
         let mut item = None;
         let mut preview = None;
         let fluids = self.view_world().fluids().cloned();
-        let lines = |block: engine_voxel::BlockId, caps: Option<&engine_voxel::Capabilities>| {
+        let lines = |block: engine_voxel::BlockId,
+                     caps: Option<&engine_voxel::Capabilities>,
+                     networked: bool| {
             let main = engine_voxel::layout_of(&self.client.registry, block).map(|l| l.main);
-            caps.map(|caps| crate::ui::info::capabilities(caps, fluids.as_deref(), main))
+            caps.map(|caps| crate::ui::info::capabilities(caps, fluids.as_deref(), main, networked))
                 .unwrap_or_default()
         };
         // L'aperçu du contenu d'un bloc à inventaire (voir `ui/chest_preview.rs`).
@@ -120,14 +122,20 @@ impl VoxelGame {
                     .chunk(chunk)
                     .and_then(|c| c.block_entity(x, y, z))
                     .and_then(|e| e.caps.as_deref());
-                (block, lines(block, caps), summary(block, caps))
+                (block, lines(block, caps, false), summary(block, caps))
             } else if let Some(hit) = self.client.target {
                 let s = self.view_streamer();
                 // La moitié droite d'un grand coffre montre l'inventaire de la gauche.
                 let pos = engine_voxel::blocks::double_chest::storage_pos(s, hit.block_pos);
                 let block = s.world().block(pos);
                 let caps = s.block_entity(pos).and_then(|e| e.caps.as_deref());
-                (block, lines(block, caps), summary(block, caps))
+                // Une pièce d'une transmission : sa vitesse et la charge de son réseau d'abord.
+                let rotation = self.client.view.spinning.rotation(pos);
+                let mut text = rotation.map_or_else(Vec::new, |(speed, state)| {
+                    crate::ui::info::rotation(speed, state)
+                });
+                text.extend(lines(block, caps, rotation.is_some()));
+                (block, text, summary(block, caps))
             } else {
                 return 12.0;
             };
