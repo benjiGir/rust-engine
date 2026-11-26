@@ -19,8 +19,8 @@ mods/example/
 └── example.wasm       le script compilé (cargo xtask build-mods)
 ```
 
-Six mods accompagnent le jeu : `example`, `forge` (métallurgie), `entrepot` (stockage et tri),
-`mecanique` (rotation, à la Create), `magie`, `donjons`.
+Sept mods accompagnent le jeu : `example`, `forge` (métallurgie), `entrepot` (stockage et tri),
+`mecanique` (rotation, à la Create), `fonderie` (une dimension et ses portails), `magie`, `donjons`.
 
 ## Le chargement
 

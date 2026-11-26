@@ -852,7 +852,9 @@ document. Il contient :
 
 Ce qu'il a fallu ajouter à l'API pour l'écrire : les conduits de mods (`conduit:`), la lecture et
 l'écriture d'une case d'inventaire (`slot`, `set_slot`), et les réseaux d'objets pour ses **courroies**
-(`conduit: Items`, `channel`, `ports` sur la presse), puis le **sens unique** (`flow`) pour son convoyeur, sa diode et son clapet.
+(`conduit: Items`, `channel`, `ports` sur la presse), puis le **sens unique** (`flow`) pour son convoyeur. La diode et le
+clapet anti-retour du mod d'exemple (`mods/example`) l'utilisent aussi ; les portails et la dimension de `mods/fonderie`
+montrent le reste.
 
 ## Un mod de référence : Entrepôt
 

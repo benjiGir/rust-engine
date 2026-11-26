@@ -1,0 +1,8 @@
+// Les deux conduits à sens unique du mod d'exemple.
+(
+    shaped: [
+        (pattern: ["c", "i"], key: {"c": "core:cable", "i": "core:iron_ingot"}, result: ("diode", 2)),
+        (pattern: ["t", "i"], key: {"t": "core:pipe", "i": "core:iron_ingot"}, result: ("check_valve", 2)),
+    ],
+    shapeless: [],
+)

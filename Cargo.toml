@@ -16,6 +16,7 @@ members = [
     "mods/forge/script",
     "mods/entrepot/script",
     "mods/mecanique/script",
+    "mods/fonderie/script",
     "mods/magie/script",
     "mods/donjons/script",
     "crates/engine_inspect",

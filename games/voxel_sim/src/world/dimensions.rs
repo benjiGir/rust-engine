@@ -43,6 +43,9 @@ pub struct Dimensions {
     pub leaving: Option<String>,
     /// Le bloc d'arrivée à poser dès que son chunk est chargé : (case, bloc).
     pending_arrival: Option<(IVec3, BlockId)>,
+    /// La dimension enregistrée n'existe plus (mod retiré ou modifié) : le joueur, dont la hauteur
+    /// vaut pour l'autre monde, doit être reposé au sol.
+    stranded: bool,
     /// Le temps passé dans un portail, et s'il est armé (on n'enchaîne pas deux portails : après
     /// une arrivée il faut d'abord en sortir).
     portal_timer: f32,
@@ -90,6 +93,7 @@ pub fn open_versioned(
         .map(str::to_string)
         .or_else(|| meta.map(|m| m.dimension.clone()).filter(|d| !d.is_empty()))
         .unwrap_or_else(|| OVERWORLD.to_string());
+    let stranded = registry.get(&key).is_none();
     let current = registry.get(&key).cloned().unwrap_or_else(|| {
         log::warn!("dimension « {key} » inconnue (mod retiré ?) : retour à la dimension de départ");
         registry.overworld().clone()
@@ -111,6 +115,7 @@ pub fn open_versioned(
             generation,
             leaving: None,
             pending_arrival: None,
+            stranded,
             portal_timer: 0.0,
             // Arrivé par un portail : il faut en sortir avant de pouvoir en reprendre un.
             portal_armed: !arriving,
@@ -152,15 +157,15 @@ fn open_generation(
 }
 
 impl Dimensions {
-    /// Le joueur arrive par un portail : où le poser (au sol, aux mêmes x et z que dans l'autre
-    /// dimension) et où poser le bloc d'arrivée, à deux blocs de lui.
+    /// Le joueur arrive par un portail, ou sa dimension a disparu : où le poser (au sol, aux mêmes
+    /// x et z que dans l'autre dimension) et où poser le bloc d'arrivée, à deux blocs de lui.
     pub fn arrive(
         &mut self,
         eye: Vec3,
         meta: Option<&WorldMeta>,
         generator: &TerrainGenerator,
     ) -> Vec3 {
-        if !meta.is_some_and(|m| m.arriving) {
+        if !self.stranded && !meta.is_some_and(|m| m.arriving) {
             return eye;
         }
         log::info!("arrivée dans « {} »", self.current.name);
@@ -297,6 +302,12 @@ mod tests {
         let missing = meta("gone:mod_dimension", false);
         let (dims, _) = open(&blocks, &[], None, Some(&missing), None).unwrap();
         assert_eq!(dims.current.key, OVERWORLD);
+        // Sa hauteur ne vaut rien dans ce monde-ci : le joueur est reposé au sol, au même endroit.
+        let (mut dims, _) = open(&blocks, &[], None, Some(&missing), None).unwrap();
+        let generator = TerrainGenerator::with_registry(1, BlockRegistry::builtin()).unwrap();
+        let eye = dims.arrive(Vec3::new(10.5, 500.0, -4.5), Some(&missing), &generator);
+        let ground = generator.column(10, -5).height;
+        assert_eq!(eye, Vec3::new(10.5, ground as f32 + 2.62, -4.5));
         // La dimension demandée au lancement l'emporte sur celle du fichier.
         let (dims, _) = open(&blocks, &[], None, Some(&missing), Some(OVERWORLD)).unwrap();
         assert_eq!(dims.current.key, OVERWORLD);

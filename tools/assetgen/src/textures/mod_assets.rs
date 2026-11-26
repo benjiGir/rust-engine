@@ -17,7 +17,7 @@ pub(super) fn generate(root: &Path) -> Vec<(PathBuf, Image)> {
             image.set(x, y + 1, IRON);
         }
         out.push((
-            root.join(format!("mods/mecanique/textures/{kind}.png")),
+            root.join(format!("mods/fonderie/textures/{kind}.png")),
             image,
         ));
     }

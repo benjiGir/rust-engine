@@ -1,0 +1,7 @@
+// Le portail : huit lingots de fer autour d'une pierre lumineuse.
+(
+    shaped: [
+        (pattern: ["iii", "igi", "iii"], key: {"i": "core:iron_ingot", "g": "core:glowstone"}, result: ("gate", 1)),
+    ],
+    shapeless: [],
+)

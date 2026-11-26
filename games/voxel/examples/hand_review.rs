@@ -228,6 +228,7 @@ fn main() -> Result<()> {
     let mods: Vec<_> = [
         "example",
         "mecanique",
+        "fonderie",
         "magie",
         "donjons",
         "entrepot",

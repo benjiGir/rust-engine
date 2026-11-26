@@ -29,25 +29,6 @@
         hardness: 1.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
-    // Un portail : le joueur qui s'y tient 1,5 seconde passe dans la dimension `portal` (voir
-    // dimensions.ron). Il ne bloque pas le passage (`solid: false`) ; sa surface est translucide.
-    (
-        id: "mecanique:gate", name: "Portail de la Fonderie", color: (0.3788, 0.1566, 0.0740), texture: "gate",
-        boxes: [(from: (0, 0, 6), to: (2, 16, 10)), (from: (14, 0, 6), to: (16, 16, 10)),
-                (from: (2, 14, 6), to: (14, 16, 10)), (from: (2, 0, 7.5), to: (14, 14, 8.5))],
-        solid: false, alpha: 0.8, light_emission: 9, portal: "mecanique:foundry",
-        hardness: 1.0, tool: Pickaxe,
-        sounds: (step: "core:step_metal", break: "core:break_glass", place: "core:place_metal"),
-    ),
-    // Le portail de retour, posé par le jeu à l'arrivée dans la Fonderie.
-    (
-        id: "mecanique:return_gate", name: "Portail du retour", color: (0.0814, 0.1630, 0.2836), texture: "return_gate",
-        boxes: [(from: (0, 0, 6), to: (2, 16, 10)), (from: (14, 0, 6), to: (16, 16, 10)),
-                (from: (2, 14, 6), to: (14, 16, 10)), (from: (2, 0, 7.5), to: (14, 14, 8.5))],
-        solid: false, alpha: 0.8, light_emission: 9, portal: "core:overworld", placeable: false,
-        hardness: 1.0, tool: Pickaxe,
-        sounds: (step: "core:step_metal", break: "core:break_glass", place: "core:place_metal"),
-    ),
     // Une courroie : un conduit d'**objets** (`conduit: Items`). Elle relie les inventaires qui la
     // touchent : les machines rendent par leurs sorties, reçoivent dans leurs entrées, et les
     // coffres servent de tampon. `channel` sépare les réseaux (des courroies d'un autre canal ne
@@ -107,34 +88,6 @@
             (from: (7, 3, 2), to: (9, 6, 4)),
         ], states: [Facing4], conduit: Items, channel: "belt", flow: true,
         hardness: 0.8, tool: Pickaxe,
-        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
-    ),
-    // Une diode : un conduit d'**énergie** à sens unique. L'énergie ne va que vers la flèche ; une
-    // batterie ou un générateur derrière elle alimente ce qui est devant, jamais l'inverse. Elle
-    // se relie aux câbles du jeu.
-    (
-        id: "mecanique:diode", name: "Diode", color: (0.1822, 0.0835, 0.0492), texture: "core:cable",
-        boxes: [
-            (from: (4, 0, 0), to: (12, 4, 16)),
-            (from: (7, 4, 9), to: (9, 7, 15)),
-            (from: (4, 4, 7), to: (12, 7, 9)),
-            (from: (6, 4, 5), to: (10, 7, 7)),
-            (from: (7, 4, 3), to: (9, 7, 5)),
-        ], states: [Facing4], conduit: Energy, flow: true,
-        hardness: 1.0, tool: Pickaxe,
-        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
-    ),
-    // Un clapet anti-retour : un conduit de **fluide** à sens unique, relié aux tuyaux du jeu.
-    (
-        id: "mecanique:check_valve", name: "Clapet anti-retour", color: (0.1, 0.18, 0.3), texture: "core:pipe",
-        boxes: [
-            (from: (4, 0, 0), to: (12, 8, 16)),
-            (from: (7, 8, 9), to: (9, 11, 15)),
-            (from: (4, 8, 7), to: (12, 11, 9)),
-            (from: (6, 8, 5), to: (10, 11, 7)),
-            (from: (7, 8, 3), to: (9, 11, 5)),
-        ], states: [Facing4], conduit: Fluid, flow: true,
-        hardness: 1.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
 ]

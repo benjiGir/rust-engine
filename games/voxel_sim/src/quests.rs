@@ -1020,7 +1020,7 @@ pub mod tests {
             blocks: &blocks,
             guide_chapters: names(&["core:first_steps", "core:tools"]),
             creatures: names(&["core:zombie", "core:pig"]),
-            dimensions: names(&["core:overworld", "mecanique:foundry"]),
+            dimensions: names(&["core:overworld", "fonderie:foundry"]),
             biomes: names(&["core:plains", "core:mountains"]),
             structures: names(&["core:village"]),
             tiers: 5,

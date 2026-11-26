@@ -248,6 +248,22 @@ Tailles relatives : S, M, L, XL. Ce ne sont pas des durées.
 - **Fin** : un monde existant s'ouvre, les anciens portails sont des blocs inconnus, un monde quitté
   dans la Fonderie se rouvre correctement, tests verts.
 
+**Mesure du rendu en instances** (26 novembre 2026, M3 Pro, version optimisée, image de 1920×1080
+dessinée hors écran). Pire cas : chaque boîte d'une pièce est un cube instancié, et toute la liste est
+refaite, triée et renvoyée à chaque image.
+
+| Pièces (boîtes par pièce) | Instances | Liste, CPU | Envoi, CPU | Scène, GPU |
+|---|---|---|---|---|
+| 1 000 (10) | 10 000 | 0,02 ms | 0,13 ms | 0,5 ms |
+| 10 000 (4) | 40 000 | 0,10 ms | 0,48 ms | 1,3 ms |
+| 10 000 (10) | 100 000 | 0,24 ms | 1,18 ms | 2,9 ms |
+| 10 000 (24) | 240 000 | 0,61 ms | 3,18 ms | 2,6 ms |
+
+Une image à 60 par seconde dure 16,7 ms : **le rendu en instances convient**. Les temps de GPU ont du
+bruit (la dernière ligne n'est pas plus rapide que la précédente pour une bonne raison connue), et
+l'ombre du soleil n'est pas mesurée à part. La phase 1 fera mieux que cet essai : la liste ne sera
+renvoyée que quand un bloc change, et l'angle sera calculé sur le GPU.
+
 ### Phase 1 : la rotation qui se voit (L)
 
 - **Moteur** : graphe à rapports, pièces animées, grandes formes, message de vitesses, face et objet

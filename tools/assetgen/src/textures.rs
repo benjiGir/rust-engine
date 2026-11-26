@@ -2129,6 +2129,7 @@ mod seam_tests {
             "core",
             "example",
             "mecanique",
+            "fonderie",
             "donjons",
             "entrepot",
             "magie",

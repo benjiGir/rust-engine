@@ -1,0 +1,30 @@
+// Le chapitre de la Fonderie dans le livre de quêtes.
+(
+    chapters: [(
+        id: "fonderie:voyage",
+        group: "core:mods",
+        title: "La Fonderie",
+        icon: "gate",
+        quests: [
+            (
+                id: "fonderie:voyage/gate",
+                title: "Le portail de la Fonderie",
+                text: "Huit lingots de fer autour d'une pierre lumineuse. Les pierres lumineuses éclairent les cryptes du mod Donjons : casses-en une. Tiens-toi dans le portail une seconde et demie.",
+                x: 0.0, y: 0.0, shape: Square,
+                after: ["core:metal/ingot", "donjons:crypte/light"],
+                tasks: [Item(item: "gate")],
+                rewards: [Xp(25)],
+            ),
+            (
+                id: "fonderie:voyage/foundry",
+                icon: "gate",
+                title: "La Fonderie",
+                text: "Un désert sous un ciel rougeâtre, où la gravité est plus légère. Un portail de retour t'attend à l'arrivée.",
+                x: 3.5, y: 0.0, shape: Hexagon, size: 1.5,
+                after: ["fonderie:voyage/gate"],
+                tasks: [Dimension("fonderie:foundry")],
+                rewards: [Xp(40)],
+            ),
+        ],
+    )],
+)

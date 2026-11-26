@@ -17,6 +17,7 @@ fn main() -> Result<()> {
         for namespace in [
             "example",
             "mecanique",
+            "fonderie",
             "donjons",
             "entrepot",
             "forge",
