@@ -1100,7 +1100,9 @@ structures: [(id: "mon_mod:crypte", kind: Graph, dungeon: "crypte", spacing: 10,
   jusqu'à la surface. Avec `stairs`, il est fait de **demi-marches** (le bloc donné, tourné dans le sens de la
   montée : la partie haute du côté où l'on monte) : le joueur le monte en marchant, car un corps au sol monte
   seul une marche de 0,6 bloc au plus (dalles et escaliers de tous les mods en profitent). Sans `stairs`, ce
-  sont des marches pleines qu'on franchit en sautant. Les plans ne tournent pas.
+  sont des marches pleines qu'on franchit en sautant. Les plans ne tournent pas. Dans un monde v4,
+  l'escalier part du côté qui sort au sec (un donjon sans sortie au sec, ou dont la sortie tomberait dans un
+  village, n'est pas posé), ses parois s'arrêtent au sol et un **porche** éclairé marque l'entrée.
 - **Le butin à paliers** : la profondeur d'une salle donne son palier. Dans un plan, un coffre nomme sa table :
   `"@tier"` (le palier de la salle), `"@treasure"` (un palier au-dessus) ou `"@boss"` (le dernier), ou une
   table précise. Plus on s'enfonce, plus c'est riche.

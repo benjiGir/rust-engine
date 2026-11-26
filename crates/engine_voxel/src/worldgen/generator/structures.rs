@@ -20,6 +20,8 @@
 //! pour que la porte regarde le chemin ([`Frame`]).
 
 mod graph;
+mod mine;
+mod siting;
 
 use std::collections::HashMap;
 
@@ -1517,6 +1519,7 @@ impl TerrainGenerator {
         if !def.biomes.is_empty() && !def.biomes.contains(&column.biome) {
             return None;
         }
+        let modern = self.modern_structures();
         let ok = match def.kind {
             StructureKind::Village => {
                 column.height > SEA_LEVEL
@@ -1536,16 +1539,22 @@ impl TerrainGenerator {
                         h > SEA_LEVEL && (h - column.height).abs() <= 7
                     })
             }
-            StructureKind::Ruin => column.height > SEA_LEVEL,
+            StructureKind::Ruin => {
+                column.height > SEA_LEVEL && !(modern && self.near_village(&[(x, z)], def.radius))
+            }
             StructureKind::Dungeon => column.height > SEA_LEVEL - 2,
-            StructureKind::Mine => column.height > SEA_LEVEL + 3,
-            StructureKind::Template => column.height > SEA_LEVEL,
+            StructureKind::Mine => {
+                column.height > SEA_LEVEL + 3 && (!modern || self.mine_route(x, z).is_some())
+            }
+            StructureKind::Template => {
+                column.height > SEA_LEVEL && !(modern && self.near_village(&[(x, z)], def.radius))
+            }
             StructureKind::Graph => {
                 column.height > SEA_LEVEL + 3
-                    && def
-                        .graph
-                        .as_ref()
-                        .is_some_and(|g| column.height - g.depth() >= 12)
+                    && def.graph.as_ref().is_some_and(|g| {
+                        column.height - g.depth() >= 12
+                            && (!modern || self.dungeon_has_dry_entrance(g, x, z, seed))
+                    })
             }
         };
         ok.then_some(StructureSite {
@@ -1630,6 +1639,7 @@ impl TerrainGenerator {
             StructureKind::Village => builder.village(site.x, site.z, &biome_key),
             StructureKind::Ruin => builder.ruin(site.x, site.z),
             StructureKind::Dungeon => builder.dungeon(site.x, site.z),
+            StructureKind::Mine if self.modern_structures() => builder.mine_v4(site.x, site.z),
             StructureKind::Mine => builder.mine(site.x, site.z),
             StructureKind::Template => {
                 if let Some(template) = &def.template {

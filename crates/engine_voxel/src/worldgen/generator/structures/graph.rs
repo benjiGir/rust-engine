@@ -27,9 +27,11 @@ use anyhow::{Context as _, Result, bail};
 use glam::IVec3;
 use serde::Deserialize;
 
-use super::{Builder, StructureSet, Template, qualify_block, scoped};
+use super::{Builder, StructureSet, Template, TerrainGenerator, qualify_block, scoped};
 use crate::block::BlockId;
 use crate::registry::BlockRegistry;
+use crate::worldgen::generator::SEA_LEVEL;
+use crate::worldgen::trees::Rng64;
 use std::collections::HashMap;
 
 /// Le rôle d'une salle dans le donjon.
@@ -257,7 +259,7 @@ impl Layout {
 const DIRECTIONS: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
 /// Fait pousser le graphe d'un donjon à partir de sa graine.
-pub fn layout(def: &GraphDef, rng: &mut crate::worldgen::trees::Rng64) -> Layout {
+pub fn layout(def: &GraphDef, rng: &mut Rng64) -> Layout {
     let n = (def.count.0 + rng.below(def.count.1 - def.count.0 + 1)) as usize;
     let entry_room = def
         .rooms
@@ -394,35 +396,102 @@ pub(super) fn floor_y(
     (lowest - def.depth).max(12)
 }
 
+/// Le plancher d'un donjon dans ce monde : [`floor_y`], puis (en v3 et après) plus bas s'il
+/// le faut pour rester dans la roche pleine, loin des grandes salles des grottes.
+fn world_floor(world: &TerrainGenerator, def: &GraphDef, layout: &Layout, sx: i32, sz: i32) -> i32 {
+    let y0 = floor_y(def, layout, sx, sz, |x, z| world.column(x, z).height);
+    let center = |n: &Node| (sx + n.grid.0 * def.cell, sz + n.grid.1 * def.cell);
+    let mut points = Vec::new();
+    for node in &layout.nodes {
+        let (cx, cz) = center(node);
+        let t = &def.rooms[node.room].1;
+        let (hw, hd) = (t.w / 2 + 1, t.d / 2 + 1);
+        for (dx, dz) in [(0, 0), (-hw, -hd), (hw, -hd), (-hw, hd), (hw, hd)] {
+            points.push((cx + dx, cz + dz));
+        }
+    }
+    for (parent, child) in layout.edges() {
+        let (a, b) = (center(&layout.nodes[parent]), center(&layout.nodes[child]));
+        let steps = (b.0 - a.0).abs().max((b.1 - a.1).abs());
+        let (dx, dz) = ((b.0 - a.0).signum(), (b.1 - a.1).signum());
+        for s in (0..=steps).step_by(4) {
+            points.push((a.0 + dx * s, a.1 + dz * s));
+        }
+    }
+    let height = def.rooms.iter().map(|(_, t, _)| t.h).max().unwrap_or(6);
+    world.buried_floor((sx, sz), &points, y0, height)
+}
+
+/// Les directions de la grille où l'entrée n'a pas de salle voisine : l'escalier peut y partir.
+fn free_directions(layout: &Layout) -> impl Iterator<Item = (i32, i32)> + '_ {
+    DIRECTIONS
+        .into_iter()
+        .filter(|&d| !layout.nodes.iter().any(|n| n.grid == d))
+}
+
+/// La demi-largeur de la salle d'entrée dans la direction `dir` : l'escalier part de son mur.
+fn entry_reach(def: &GraphDef, layout: &Layout, dir: (i32, i32)) -> i32 {
+    let t = &def.rooms[layout.nodes[0].room].1;
+    (if dir.0 != 0 { t.w } else { t.d }) / 2
+}
+
+/// En v4, la direction de l'escalier : la plus courte dont toute la partie proche de la
+/// surface reste au sec. Rend aussi la case de sortie. `None` si aucune ne convient.
+fn dry_stairs(
+    world: &TerrainGenerator,
+    def: &GraphDef,
+    layout: &Layout,
+    (sx, sz): (i32, i32),
+    y0: i32,
+) -> Option<((i32, i32), (i32, i32))> {
+    free_directions(layout)
+        .filter_map(|dir| {
+            let reach = entry_reach(def, layout, dir);
+            let (px, pz) = (dir.1.abs(), dir.0.abs());
+            for step in 0..=200 {
+                let (x, z) = (sx + dir.0 * (reach + step), sz + dir.1 * (reach + step));
+                let floor = y0 + step;
+                let ground = world.column(x, z).height;
+                // Près de la surface, aucune eau sur toute la largeur.
+                let wet = floor + 6 >= ground
+                    && (-HALF_WIDTH - 1..=HALF_WIDTH + 1)
+                        .any(|side| world.column(x + px * side, z + pz * side).height < SEA_LEVEL);
+                if wet {
+                    return None;
+                }
+                if floor >= ground {
+                    return Some((step, dir, (x, z)));
+                }
+            }
+            None
+        })
+        .min_by_key(|&(length, _, _)| length)
+        .map(|(_, dir, exit)| (dir, exit))
+}
+
+impl TerrainGenerator {
+    /// En v4, un donjon n'existe que si son escalier sort au sec, hors d'un village.
+    pub(super) fn dungeon_has_dry_entrance(
+        &self,
+        def: &GraphDef,
+        x: i32,
+        z: i32,
+        seed: u64,
+    ) -> bool {
+        // Le même premier tirage que `Builder::graph` : la même disposition.
+        let layout = layout(def, &mut Rng64::new(seed));
+        let y0 = world_floor(self, def, &layout, x, z);
+        dry_stairs(self, def, &layout, (x, z), y0)
+            .is_some_and(|(_, exit)| !self.near_village(&[exit], 8))
+    }
+}
+
 impl Builder<'_> {
     /// Construit un donjon centré (en x, z) sur le point du site.
     pub(super) fn graph(&mut self, sx: i32, sz: i32, def: &GraphDef, set: &StructureSet) {
         let layout = layout(def, &mut self.rng);
-        let y0 = floor_y(def, &layout, sx, sz, |x, z| self.height(x, z));
         let center = |n: &Node| (sx + n.grid.0 * def.cell, sz + n.grid.1 * def.cell);
-        // En v3, le plancher descend jusqu'à de la roche pleine sur toute l'emprise (salles et
-        // couloirs) : les grandes salles des grottes ne doivent pas le traverser.
-        let y0 = {
-            let mut points = Vec::new();
-            for node in &layout.nodes {
-                let (cx, cz) = center(node);
-                let t = &def.rooms[node.room].1;
-                let (hw, hd) = (t.w / 2 + 1, t.d / 2 + 1);
-                for (dx, dz) in [(0, 0), (-hw, -hd), (hw, -hd), (-hw, hd), (hw, hd)] {
-                    points.push((cx + dx, cz + dz));
-                }
-            }
-            for (parent, child) in layout.edges() {
-                let (a, b) = (center(&layout.nodes[parent]), center(&layout.nodes[child]));
-                let steps = (b.0 - a.0).abs().max((b.1 - a.1).abs());
-                let (dx, dz) = ((b.0 - a.0).signum(), (b.1 - a.1).signum());
-                for s in (0..=steps).step_by(4) {
-                    points.push((a.0 + dx * s, a.1 + dz * s));
-                }
-            }
-            let height = def.rooms.iter().map(|(_, t, _)| t.h).max().unwrap_or(6);
-            self.world.buried_floor((sx, sz), &points, y0, height)
-        };
+        let y0 = world_floor(self.world, def, &layout, sx, sz);
         // En v3, une gaine de roche autour des salles et des couloirs : une grotte qui traverse le donjon
         // est comblée autour de lui (il ne flotte jamais dans le vide). Tout le reste l'écrase ensuite.
         if self.world.encases_buried_structures() {
@@ -510,19 +579,17 @@ impl Builder<'_> {
             }
         }
         // 5. L'escalier jusqu'à la surface, depuis l'entrée, du côté où il n'y a pas de salle.
-        let entry = layout.nodes[0];
-        let (ex, ez) = center(&entry);
-        let free = DIRECTIONS
-            .iter()
-            .find(|d| !layout.nodes.iter().any(|n| n.grid == (d.0, d.1)))
-            .copied()
-            .unwrap_or((1, 0));
-        let reach = if free.0 != 0 {
-            half(&entry, true)
-        } else {
-            half(&entry, false)
+        let entry = center(&layout.nodes[0]);
+        let modern = self.world.modern_structures();
+        let dry = modern
+            .then(|| dry_stairs(self.world, def, &layout, (sx, sz), y0))
+            .flatten();
+        let dir = match dry {
+            Some((dir, _)) => dir,
+            None => free_directions(&layout).next().unwrap_or((1, 0)),
         };
-        self.stairs((ex, ez), free, reach, y0, def);
+        let reach = entry_reach(def, &layout, dir);
+        self.stairs(entry, dir, reach, y0, def, modern);
     }
 
     /// Un couloir droit entre deux points (en x, z) : `shell` pose sa coque (5 × 5), sinon on
@@ -563,7 +630,18 @@ impl Builder<'_> {
     /// un petit tour de pierre à la sortie. Avec `stairs`, chaque case porte un bloc d'escalier
     /// (deux demi-marches, on le monte en marchant) ; sans, ce sont des marches pleines qu'on
     /// franchit en sautant.
-    fn stairs(&mut self, from: (i32, i32), dir: (i32, i32), reach: i32, y0: i32, def: &GraphDef) {
+    ///
+    /// `framed` (v4) : les parois s'arrêtent au sol au lieu de dépasser, la tranchée ouverte
+    /// est bordée d'une margelle et la sortie porte un porche.
+    fn stairs(
+        &mut self,
+        from: (i32, i32),
+        dir: (i32, i32),
+        reach: i32,
+        y0: i32,
+        def: &GraphDef,
+        framed: bool,
+    ) {
         let (sx, sz) = (dir.1.abs(), dir.0.abs());
         let start = reach; // juste après le mur de la salle
         // La partie haute de l'escalier est du côté où l'on monte.
@@ -594,7 +672,17 @@ impl Builder<'_> {
                 // La coque d'abord (sol et parois), puis l'intérieur dégagé.
                 self.put(IVec3::new(px, floor, pz), def.wall);
                 if !inside {
-                    for y in floor + 1..=floor + 4 + rise {
+                    let mut top = floor + 4 + rise;
+                    if framed {
+                        let ground = self.height(px, pz);
+                        // La margelle : un bloc au-dessus du sol là où la tranchée est ouverte.
+                        top = if ground <= top && ground >= floor {
+                            ground + 1
+                        } else {
+                            top.min(ground)
+                        };
+                    }
+                    for y in floor + 1..=top {
                         self.put(IVec3::new(px, y, pz), def.wall);
                     }
                 }
@@ -609,9 +697,29 @@ impl Builder<'_> {
                 }
             }
             if last {
+                if framed {
+                    self.porch((x, z), (sx, sz), floor, def);
+                }
                 break;
             }
             step += 1;
+        }
+    }
+
+    /// Le porche d'un donjon v4 : deux piliers et un linteau éclairé au-dessus de la sortie.
+    fn porch(&mut self, (x, z): (i32, i32), (sx, sz): (i32, i32), floor: i32, def: &GraphDef) {
+        for side in [-HALF_WIDTH - 1, HALF_WIDTH + 1] {
+            let (px, pz) = (x + sx * side, z + sz * side);
+            for y in self.height(px, pz).min(floor) + 1..=floor + 4 {
+                self.put(IVec3::new(px, y, pz), def.wall);
+            }
+        }
+        for side in -HALF_WIDTH - 1..=HALF_WIDTH + 1 {
+            let block = match def.light {
+                Some(light) if side == 0 => light,
+                _ => def.wall,
+            };
+            self.put(IVec3::new(x + sx * side, floor + 5, z + sz * side), block);
         }
     }
 }
@@ -621,7 +729,6 @@ mod tests {
     use super::*;
     use crate::worldgen::generator::TerrainGenerator;
     use crate::worldgen::generator::structures::{Blueprint, StructureKind};
-    use crate::worldgen::trees::Rng64;
 
     /// Un plan de salle de 7 × 7 (sol, murs, plafond) avec un coffre au centre.
     fn room(chest: &str) -> String {
@@ -839,6 +946,66 @@ mod tests {
                 assert_eq!(cells.get(&p), Some(&air), "couloir fermé en {p}");
             }
         }
+    }
+
+    #[test]
+    fn v4_stairs_come_out_dry_and_their_walls_stay_low() {
+        let generator = TerrainGenerator::new(42)
+            .with_version(crate::GenerationVersion::V4)
+            .expect("la génération v4");
+        let mut set = StructureSet::builtin(generator.biomes()).unwrap();
+        set.add_source(
+            "test",
+            &source(""),
+            "test",
+            generator.biomes(),
+            Some(generator.registry()),
+        )
+        .unwrap();
+        let def = crypt(&set);
+        let index = set
+            .defs()
+            .iter()
+            .position(|d| d.key == "test:crypt")
+            .unwrap();
+        let wall = generator.registry().id("core:cobblestone").unwrap();
+        let mut checked = 0;
+        for i in 0..200 {
+            let (x, z, seed) = (i * 211 - 20_000, i * 97 - 9_000, i as u64);
+            if generator.column(x, z).height <= SEA_LEVEL + 20
+                || !generator.dungeon_has_dry_entrance(&def, x, z, seed)
+            {
+                continue;
+            }
+            let site = crate::worldgen::generator::structures::StructureSite {
+                def: index,
+                kind: StructureKind::Graph,
+                x,
+                z,
+                seed,
+            };
+            let plan = generator.blueprint_with(&set, &site).expect("un plan");
+            let mut cells = std::collections::HashMap::new();
+            for &(p, b) in plan.blocks() {
+                cells.insert(p, b);
+            }
+            // Rien ne dépasse du sol de plus haut que le porche.
+            let tallest = cells
+                .iter()
+                .filter(|&(_, &b)| b == wall)
+                .map(|(p, _)| p.y - generator.column(p.x, p.z).height)
+                .max()
+                .unwrap();
+            assert!(
+                tallest <= 7,
+                "un mur dépasse de {tallest} blocs en ({x}, {z})"
+            );
+            checked += 1;
+            if checked == 12 {
+                break;
+            }
+        }
+        assert!(checked >= 6, "{checked} donjons examinés");
     }
 
     #[test]
