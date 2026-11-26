@@ -167,11 +167,11 @@ fn the_world_remembers_crank_turns_and_other_mods_can_ask() {
     assert_eq!(h.call("inconnu", b"").unwrap(), None);
 }
 
-/// Le monde généré avec les mods contient les ateliers de Mécanique, tels que décrits par
-/// `structures.ron`.
+/// Le minerai de rubis n'a qu'une définition, celle du jeu : des filons dans la roche des pays
+/// chauds, comme les autres minerais (aucun mod n'en ajoute partout).
 #[test]
-fn the_generator_places_workshops_with_their_machines_and_loot() {
-    use engine_voxel::{StructureKind, TerrainGenerator};
+fn the_ruby_ore_is_only_defined_by_the_core_game() {
+    use engine_voxel::TerrainGenerator;
     let h = Harness::for_mod("mecanique").unwrap();
     let mods = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let dirs: Vec<(String, std::path::PathBuf)> = ["example", "mecanique"]
@@ -179,27 +179,6 @@ fn the_generator_places_workshops_with_their_machines_and_loot() {
         .map(|m| (m.to_string(), mods.join(m)))
         .collect();
     let generator = TerrainGenerator::with_mods(7, h.registry.clone(), &dirs).unwrap();
-    let site = generator
-        .structure_sites_in((-3000, -3000), (3000, 3000))
-        .into_iter()
-        .find(|s| s.kind == StructureKind::Template)
-        .expect("un atelier quelque part");
-    let plan = generator.blueprint(&site).unwrap();
-    let press = h.block_id("mecanique:press");
-    let crank = h.block_id("mecanique:crank");
-    assert!(plan.blocks().iter().any(|&(_, b)| b == press), "la presse");
-    assert!(
-        plan.blocks().iter().any(|&(_, b)| b == crank),
-        "la manivelle"
-    );
-    // Le plan n'est pas tourné : la chaîne reste alignée sur X, et le coffre a son butin.
-    let [(chest, inventory)] = plan.chests() else {
-        panic!("un coffre");
-    };
-    assert!(inventory.slots.iter().flatten().count() >= 2);
-    assert!(chest.y > 0);
-    // Le minerai de rubis n'a qu'une définition, celle du jeu : des filons dans la roche des pays
-    // chauds, comme les autres minerais (aucun mod n'en ajoute partout).
     let ruby = h.block_id("core:ruby_ore");
     let rubies: Vec<_> = generator
         .biomes()

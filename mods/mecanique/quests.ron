@@ -63,17 +63,6 @@
                 rewards: [Xp(15)],
             ),
             (
-                id: "mecanique:rotation/workshop",
-                icon: "press",
-                title: "Un atelier abandonné",
-                text: "Quelque part sur les terres, un atelier de pierre garde une manivelle, des arbres, un engrenage et une presse déjà en ligne, avec un coffre. Va voir comment c'est monté.",
-                x: 0.0, y: 7.5, shape: Pentagon,
-                optional: true,
-                after: ["mecanique:rotation/crank"],
-                tasks: [Structure("mecanique:workshop")],
-                rewards: [Xp(25)],
-            ),
-            (
                 id: "mecanique:rotation/gate",
                 title: "Le portail de la Fonderie",
                 text: "Huit plaques de fer autour d'une pierre lumineuse. Les pierres lumineuses éclairent les cryptes du mod Donjons : casses-en une. Tiens-toi dans le portail une seconde et demie.",
