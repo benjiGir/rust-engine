@@ -170,13 +170,13 @@
         ]))),
 
         // Les volcans (lot 5, vague 3) : des cônes dans les régions chaudes et assez sèches de l'intérieur,
-        // un par carré de 320 blocs au plus. Leur hauteur (en blocs) s'ajoute au relief : une pente de
+        // un par carré de 900 blocs au plus (en v4 : quelques volcans par région, pas une forêt de cônes). Leur hauteur (en blocs) s'ajoute au relief : une pente de
         // 1/128 par bloc dans « depth ».
         "volcano_mask": Min(Add(Ref("temperature"), Constant(-0.55)),
             Min(Add(Ref("humidity"), Constant(0.2)),
             Min(Add(Constant(0.1), Mul(Ref("humidity"), Constant(-1.0))),
                 Add(Ref("continents"), Constant(0.05))))),
-        "volcano_cones": Cones(cell: 320, chance: 0.85, salt: 1, mask: Ref("volcano_mask"),
+        "volcano_cones": Cones(cell: 900, chance: 0.6, salt: 1, mask: Ref("volcano_mask"),
             radius: 80.0, height: 75.0, crater_radius: 11.0, crater_depth: 16.0),
         "volcano": FlatCache(Ref("volcano_cones")),
         // Les bassins des sources chaudes : là où ce bruit est fort (voir la génération).

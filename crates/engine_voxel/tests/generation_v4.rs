@@ -278,3 +278,28 @@ fn v4_humidity_falls_with_the_distance_from_the_sea() {
         mean(&ridge)
     );
 }
+
+/// Les volcans de la v4 sont rares : quelques-uns par région, bien séparés (la v3 en pose un tous les
+/// 300 blocs environ).
+#[test]
+fn v4_volcanoes_are_sparse() {
+    for seed in [7, 99] {
+        let g = generator(GenerationVersion::V4, seed);
+        let sites = g.volcano_sites((-12_000, 2_000), (12_000, 10_000));
+        assert!(
+            (3..=40).contains(&sites.len()),
+            "graine {seed} : {} volcans",
+            sites.len()
+        );
+        // Les carrés de la grille imposent au moins la distance des rayons entre deux cônes.
+        for (i, a) in sites.iter().enumerate() {
+            for b in &sites[i + 1..] {
+                let (dx, dz) = (f64::from(a.0 - b.0), f64::from(a.1 - b.1));
+                assert!(
+                    dx.hypot(dz) >= 160.0,
+                    "graine {seed} : {a:?} et {b:?} se chevauchent"
+                );
+            }
+        }
+    }
+}

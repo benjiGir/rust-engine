@@ -656,7 +656,9 @@ impl Neighbourhood {
         if self.enclosed_leaf(p + face.normal()) {
             return None;
         }
-        let visible = other.transparent && (neighbour != block || def.cutout);
+        // Un liquide ne cache jamais la face d'un autre bloc, même opaque (la lave) : sa surface est
+        // un peu sous le haut du bloc, on voit les parois entre les deux.
+        let visible = (other.transparent || other.liquid) && (neighbour != block || def.cutout);
         visible.then_some(block)
     }
 
@@ -673,7 +675,7 @@ impl Neighbourhood {
         Face::ALL.iter().all(|face| {
             let neighbour = self.get(p + face.normal());
             let def = self.registry.def(neighbour);
-            !neighbour.is_air() && (!def.transparent || is_leaf(def))
+            !neighbour.is_air() && ((!def.transparent && !def.liquid) || is_leaf(def))
         })
     }
 
@@ -1176,6 +1178,7 @@ fn model_boxes(
                     && lid.is_none()
                     && on_edge
                     && !hood.registry.is_transparent(neighbour)
+                    && !hood.registry.def(neighbour).liquid
                 {
                     continue;
                 }
@@ -1834,6 +1837,19 @@ mod tests {
         assert_eq!(mesh.quad_count(), 6 + 4 + 5);
         // Le verre est translucide : ses 9 faces vont dans la seconde liste.
         assert_eq!(mesh.translucent_indices.len(), 9 * 6);
+    }
+
+    #[test]
+    fn opaque_liquids_never_hide_the_walls_around_them() {
+        // La lave est opaque, mais sa surface est sous le haut du bloc : la pierre qui la touche garde
+        // sa face, sinon on voit à travers (le cratère d'un volcan).
+        let lava = id("core:lava");
+        let mut world = World::new();
+        world.set_block(IVec3::new(0, 0, 0), stone());
+        world.set_block(IVec3::new(1, 0, 0), lava);
+        // La pierre : ses 6 faces ; la lave : 5 (pas de face contre la pierre, opaque).
+        assert_eq!(mesh_culled(&world, IVec3::ZERO).quad_count(), 6 + 5);
+        assert_eq!(mesh_binary(&world, IVec3::ZERO).quad_count(), 6 + 5);
     }
 
     #[test]

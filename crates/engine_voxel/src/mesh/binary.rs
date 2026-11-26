@@ -57,7 +57,7 @@ fn at(p: IVec3) -> usize {
 const FAST: u8 = 1;
 /// Un cube à dessiner par la voie complète (feuilles, liquides, verre...).
 const REST: u8 = 2;
-/// Cache la face de son voisin : pas de l'air, et opaque ou feuille enfouie.
+/// Cache la face de son voisin : pas de l'air, et opaque (hors liquides) ou feuille enfouie.
 const COVER: u8 = 4;
 /// Une feuille au cœur du feuillage (voir `Neighbourhood::enclosed_leaf`).
 const ENCLOSED: u8 = 8;
@@ -279,7 +279,11 @@ fn classify(s: &mut Scratch, hood: &Neighbourhood) {
             class |= REST;
         }
         if !kind.transparent {
-            class |= COVER | OCCLUDES;
+            class |= OCCLUDES;
+            // Un liquide (la lave) fait de l'ombre mais ne cache la face de personne.
+            if !kind.liquid {
+                class |= COVER;
+            }
         }
         s.class[i] = class;
     }
@@ -295,7 +299,8 @@ fn classify(s: &mut Scratch, hood: &Neighbourhood) {
                     let enclosed = STRIDE.iter().all(|&stride| {
                         [i - stride, i + stride].iter().all(|&j| {
                             let neighbour = s.kind(s.blocks[j]);
-                            !neighbour.air && (!neighbour.transparent || neighbour.leaf)
+                            !neighbour.air
+                                && ((!neighbour.transparent && !neighbour.liquid) || neighbour.leaf)
                         })
                     });
                     if enclosed {
@@ -360,7 +365,7 @@ fn rest_visible(s: &Scratch, p: IVec3, face: Face, block: BlockId) -> bool {
     if s.class[neighbour_index] & ENCLOSED != 0 {
         return false;
     }
-    neighbour.transparent && (neighbour_block != block || kind.cutout)
+    (neighbour.transparent || neighbour.liquid) && (neighbour_block != block || kind.cutout)
 }
 
 /// L'apparence de la face `face` du cube `block` en `p` : `Neighbourhood::face_look` pour un bloc qui
