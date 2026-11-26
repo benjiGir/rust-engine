@@ -114,6 +114,7 @@ pub use tech::crafting::{
     BrewRecipe, Brewing, Ingredient, LootEntry, LootTables, MachineRecipe, MachineRecipes, Recipe,
     Recipes, Smelting, SmeltingRecipe,
 };
+pub use tech::explosives::{FUSE_TICKS, KEG_KEY, TRIGGER_CHEST_KEY};
 pub use tech::machines::{
     BlockBehavior, Clock, Lamp, MACHINE_TICKS_PER_SECOND, MAX_POWER, MachineAction, MachineContext,
     Machines, Scheduler, TickReport, received_power,

@@ -173,6 +173,13 @@ pub fn chest_tier_of(key: &str) -> Option<usize> {
 
 /// La disposition des cases d'un coffre à paliers, d'après son comportement.
 pub fn chest_layout(behavior: &str) -> Option<Layout> {
+    // Le coffre à déclencheur range comme le coffre de base, sans être un palier (aucun kit
+    // ne le change : il garderait son piège).
+    let behavior = if behavior == crate::tech::explosives::TRIGGER_CHEST_KEY {
+        CHEST_TIERS[0].key
+    } else {
+        behavior
+    };
     chest_tier_of(behavior).map(|t| CHEST_TIERS[t].layout)
 }
 

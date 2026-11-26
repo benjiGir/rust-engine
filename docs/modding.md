@@ -38,6 +38,7 @@ mods/example/
 ├── blocks.ron         # ses blocs (facultatif)
 ├── fluids.ron         # ses fluides (facultatif)
 ├── entities.ron       # ses créatures, avec ou sans `brain: true` (facultatif)
+├── trades.ron         # les échanges de ses créatures qui commercent (facultatif)
 ├── ores.ron, biomes.ron, structures.ron   # le monde généré (facultatifs)
 ├── dimensions.ron     # ses dimensions et leurs portails (facultatif)
 ├── items.ron          # ses objets (facultatif)
@@ -945,6 +946,23 @@ l'éviter). Une palette peut citer un bloc à états par son identifiant complet
 plan qui en contient. Les tables de butin d'un mod sont à son nom (`mon_mod:butin`) ; il peut aussi
 utiliser celles du jeu (`ruin`, `village`...). Un fichier invalide est refusé avec la raison dans
 les logs, et le monde se génère sans ce que les mods apportent.
+
+**Une tour habitée.** `kind: Tower` réutilise la tour du jeu : le mod choisit son habitant, les meubles
+de son laboratoire et son butin (voir `mods/magie/structures.ron`).
+
+```ron
+(id: "mon_mod:tour", kind: Tower, era: Modern, spacing: 28, chance: 0.6, biomes: [], loot: "butin",
+ tower: (style: Mage, inhabitant: "mon_mod:ermite", furniture: ["mon_mod:alambic"])),
+```
+
+`style: Abandoned` donne la tour en ruine du jeu et sa cave piégée ; il lui faut `treasure`, la table
+de butin du coffre piégé. L'habitant est une créature de `entities.ron` (`spawn_on: [], weight: 0`),
+et ses échanges vont dans `trades.ron`, au même format que `assets/core/trades.ron` (un mod n'y décrit
+que ses propres créatures).
+
+`era: Modern` réserve une structure aux mondes de génération v4 (`era: Legacy` : aux mondes plus
+anciens ; sans `era` : partout). Toute structure ajoutée à un jeu existant gagne à être `Modern` : elle
+ne déplace rien dans les mondes déjà créés.
 
 **4. Du code, pour décorer** — l'événement `ChunkGenerated` : quand un chunk **non vide** est généré
 pour la première fois (jamais pour un chunk relu d'une sauvegarde), le script peut le décorer.

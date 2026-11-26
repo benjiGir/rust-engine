@@ -541,6 +541,8 @@ pub fn natives(registry: &BlockRegistry) -> Vec<(&'static str, Rc<dyn BlockBehav
             ));
         }
     }
+    // Les pièges (tonnelet de poudre) vivent dans leur propre fichier.
+    out.extend(crate::tech::explosives::natives(registry));
     out
 }
 

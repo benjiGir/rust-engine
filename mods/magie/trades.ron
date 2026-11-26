@@ -1,0 +1,17 @@
+// Ce que le mage achète et vend, dans sa tour. Même format que `assets/core/trades.ron` ; un
+// nom d'objet sans « : » est un objet de ce mod.
+(
+    trades: {
+        "magie:mage": [
+            (give: ("core:sapphire", 1), get: ("core:gold_ingot", 2), uses: 6),
+            (give: ("core:shadow_dust", 4), get: ("mana_crystal", 3), uses: 6),
+            (give: ("core:gold_ingot", 2), get: ("mana_crystal", 3), uses: 8),
+            (give: ("core:gold_ingot", 4), get: ("rune_flame", 1), uses: 3),
+            (give: ("core:gold_ingot", 4), get: ("rune_heal", 1), uses: 3),
+            (give: ("core:gold_ingot", 6), get: ("rune_blink", 1), uses: 2),
+            (give: ("core:gold_ingot", 6), get: ("rune_power", 1), uses: 2),
+            (give: ("core:gold_ingot", 5), get: ("rune_reach", 1), uses: 2),
+            (give: ("core:gold_ingot", 6), get: ("wand", 1), uses: 1),
+        ],
+    },
+)

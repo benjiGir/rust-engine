@@ -28,6 +28,8 @@
     "farmland": [(item: "dirt", count: (1, 1))],
     "farmland_wet": [(item: "dirt", count: (1, 1))],
     "lamp_lit": [(item: "lamp", count: (1, 1))],
+    "powder_keg_lit": [(item: "powder_keg", count: (1, 1))],
+    "powder_keg_flash": [(item: "powder_keg", count: (1, 1))],
     "glass": [],
     "ice": [],
     "gravel": [(item: "gravel", count: (1, 1)), (item: "flint", count: (1, 1), chance: 0.1)],

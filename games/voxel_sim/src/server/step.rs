@@ -24,6 +24,7 @@ impl VoxelServer {
         self.pick_up_drops(dt);
         self.update_backpacks(dt);
         self.update_quests(dt);
+        self.update_trigger_chests();
         let (actions, machine_tick) = self.mods.fixed_step(eye);
         self.apply_machine_actions(actions);
         let snapshot = self.player_snapshot();

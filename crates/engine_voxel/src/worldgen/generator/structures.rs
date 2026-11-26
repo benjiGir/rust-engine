@@ -20,8 +20,15 @@
 //! pour que la porte regarde le chemin ([`Frame`]).
 
 mod graph;
+mod hamlet;
+mod houses;
 mod mine;
+#[cfg(test)]
+mod modern_tests;
+mod shapes;
 mod siting;
+mod styles;
+mod tower;
 
 use std::collections::HashMap;
 
@@ -39,6 +46,10 @@ use crate::world::World;
 use crate::worldgen::biome::{BiomeId, BiomeRegistry};
 use crate::worldgen::trees::Rng64;
 
+/// Les arbres s'arrêtent à cette distance (en blocs) du centre d'un village, et d'une tour.
+const VILLAGE_CLEARING: i32 = 40;
+const TOWER_CLEARING: i32 = 13;
+
 const BUILTIN_STRUCTURES: &str = include_str!("../../../../../assets/core/structures.ron");
 
 // ----- Les données -----
@@ -53,6 +64,17 @@ pub enum StructureKind {
     Template,
     /// Un donjon : des salles reliées en graphe, enterrées (`dungeons` de `structures.ron`).
     Graph,
+    /// Une tour isolée, habitée ou abandonnée (`tower` de `structures.ron`).
+    Tower,
+}
+
+/// Les mondes où une sorte de structure apparaît (toutes les générations sans cela).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Era {
+    /// Les mondes v1 et v3 seulement.
+    Legacy,
+    /// Les mondes v4 et plus.
+    Modern,
 }
 
 impl StructureKind {
@@ -60,6 +82,7 @@ impl StructureKind {
     pub fn radius(self) -> i32 {
         match self {
             Self::Village => 46,
+            Self::Tower => 14,
             Self::Ruin => 12,
             Self::Dungeon => 10,
             Self::Mine => 70,
@@ -87,6 +110,12 @@ struct StructureEntry {
     /// Pour `kind: Graph` : le nom du donjon.
     #[serde(default)]
     dungeon: Option<String>,
+    /// Pour `kind: Tower` : quelle tour.
+    #[serde(default)]
+    tower: Option<tower::TowerEntry>,
+    /// Les mondes concernés (tous sans cela).
+    #[serde(default)]
+    era: Option<Era>,
 }
 
 /// Un plan dans un fichier : une palette (un caractère → un bloc), des couches de texte
@@ -207,6 +236,13 @@ pub struct StructureDef {
     pub template: Option<Template>,
     /// Son graphe de salles, pour `kind: Graph`.
     pub graph: Option<graph::GraphDef>,
+    /// Sa tour, pour `kind: Tower`.
+    tower: Option<tower::TowerDef>,
+    era: Option<Era>,
+    /// Ce qui distingue son tirage d'emplacements de celui des autres sortes. Une sorte
+    /// réservée aux mondes modernes tire le sien de son nom : en ajouter une ne déplace pas
+    /// les structures des mondes déjà créés.
+    salt: u32,
 }
 
 /// Toutes les structures du jeu et leurs tables de butin.
@@ -214,6 +250,14 @@ pub struct StructureDef {
 pub struct StructureSet {
     defs: Vec<StructureDef>,
     loot: HashMap<String, ChestLoot>,
+}
+
+/// Un nombre tiré d'un nom (FNV-1a), au-delà des rangs que prennent les anciennes sortes.
+fn name_salt(key: &str) -> u32 {
+    let hash = key.bytes().fold(0x811C_9DC5u32, |h, b| {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    });
+    hash | 0x4000_0000
 }
 
 /// Le nom d'une table de butin ou d'un plan : `ruin` dans le fichier de `core` reste `ruin`
@@ -361,7 +405,27 @@ impl StructureSet {
                         .with_context(|| format!("{origin} : biome « {key} » inconnu"))
                 })
                 .collect::<Result<Vec<_>>>()?;
+            let tower = match (entry.kind, &entry.tower) {
+                (StructureKind::Tower, Some(tower)) => Some(
+                    tower
+                        .resolve(namespace, blocks, &self.loot)
+                        .with_context(|| format!("{origin} : « {} »", entry.id))?,
+                ),
+                (StructureKind::Tower, None) => {
+                    bail!("{origin} : « {} » : `tower` manque", entry.id)
+                }
+                _ => None,
+            };
+            let salt = if entry.era == Some(Era::Modern) {
+                name_salt(&entry.id)
+            } else {
+                let legacy = |d: &&StructureDef| d.era != Some(Era::Modern);
+                self.defs.iter().filter(legacy).count() as u32
+            };
             self.defs.push(StructureDef {
+                tower,
+                era: entry.era,
+                salt,
                 key: entry.id,
                 kind: entry.kind,
                 spacing: entry.spacing,
@@ -534,6 +598,50 @@ const KEYS: &[&str] = &[
     "core:coal_ore",
     "core:iron_ore",
     "core:copper_ore",
+    // Les hameaux et les tours des mondes v4.
+    "core:shaped",
+    "core:wooden_door",
+    "core:glowstone",
+    "core:coarse_dirt",
+    "core:mossy_cobblestone",
+    "core:deepstone",
+    "core:terracotta",
+    "core:terracotta_pale",
+    "core:terracotta_dark",
+    "core:red_sand",
+    "core:snow",
+    "core:redwood_planks",
+    "core:cherry_planks",
+    "core:cherry_log",
+    "core:oak_x_log",
+    "core:oak_z_log",
+    "core:spruce_x_log",
+    "core:spruce_z_log",
+    "core:acacia_x_log",
+    "core:acacia_z_log",
+    "core:oak_leaves",
+    "core:acacia_leaves",
+    "core:simple_anvil",
+    "core:cabbage_3",
+    "core:melon_3",
+    "core:poppy",
+    "core:dandelion",
+    "core:cornflower",
+    "core:daisy",
+    "core:lavender",
+    "core:tulip",
+    "core:allium",
+    "core:vine",
+    "core:moss_block",
+    "core:crystal_block",
+    "core:crystal_cluster",
+    "core:shelf_oak",
+    "core:enchanting_table",
+    "core:brewing_stand",
+    "core:iron_block",
+    "core:wire",
+    "core:powder_keg",
+    "core:trigger_chest",
 ];
 
 /// Les blocs des structures, retrouvés une fois par leur nom.
@@ -560,7 +668,7 @@ impl StructureBlocks {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Spot {
     pub pos: IVec3,
-    pub mob: &'static str,
+    pub mob: String,
 }
 
 /// Une structure à poser : des blocs, des coffres, des habitants.
@@ -568,6 +676,10 @@ pub struct Spot {
 pub struct Blueprint {
     ops: Vec<(IVec3, BlockId)>,
     chests: Vec<(IVec3, Inventory)>,
+    /// Les cases de formes : leur contenu (`BlockEntity::data`).
+    shapes: Vec<(IVec3, BlockId, Vec<u8>)>,
+    /// Les coffres qui ne sont pas des coffres ordinaires (piégés, tournés).
+    chest_blocks: Vec<(IVec3, BlockId)>,
     pub spots: Vec<Spot>,
     min: IVec3,
     max: IVec3,
@@ -632,10 +744,29 @@ impl Blueprint {
                 chunk.set_block_entity(l.x as usize, l.y as usize, l.z as usize, state);
             }
         }
+        // Les cases de formes reçoivent leur contenu, si rien ne les a remplacées.
+        for (p, block, data) in &self.shapes {
+            if let Some(l) = inside(*p) {
+                let (x, y, z) = (l.x as usize, l.y as usize, l.z as usize);
+                if chunk.get(x, y, z) == *block {
+                    let entity = BlockEntity {
+                        data: data.clone(),
+                        ..BlockEntity::default()
+                    };
+                    chunk.set_block_entity(x, y, z, Some(entity));
+                }
+            }
+        }
         for (p, inventory) in &self.chests {
             if let Some(l) = inside(*p) {
                 let (x, y, z) = (l.x as usize, l.y as usize, l.z as usize);
-                chunk.set(x, y, z, chest);
+                let block = self
+                    .chest_blocks
+                    .iter()
+                    .rev()
+                    .find(|(at, _)| at == p)
+                    .map_or(chest, |&(_, block)| block);
+                chunk.set(x, y, z, block);
                 let mut entity = BlockEntity::default();
                 entity.caps_mut().inventory = Some(inventory.clone());
                 chunk.set_block_entity(x, y, z, Some(entity));
@@ -1052,7 +1183,7 @@ impl Builder<'_> {
                 if !ruined {
                     self.bp.spots.push(Spot {
                         pos: f.map(w / 2, floor, d / 2),
-                        mob: "core:smith",
+                        mob: "core:smith".to_string(),
                     });
                 }
             }
@@ -1083,7 +1214,7 @@ impl Builder<'_> {
                     if self.rng.next_f32() < 0.3 {
                         self.bp.spots.push(Spot {
                             pos: f.map(w / 2, floor, d / 2),
-                            mob: "core:merchant",
+                            mob: "core:merchant".to_string(),
                         });
                     }
                 }
@@ -1120,7 +1251,7 @@ impl Builder<'_> {
         self.put(door, gravel);
         self.bp.spots.push(Spot {
             pos: f.map(f.w / 2 + 1, y + 1, 0),
-            mob: "core:farmer",
+            mob: "core:farmer".to_string(),
         });
     }
 
@@ -1504,7 +1635,14 @@ impl TerrainGenerator {
         let set = self.structures.as_ref()?;
         let def = set.defs.get(d)?;
         let cell = def.spacing * CHUNK_SIZE as i32;
-        let mut rng = Rng64::new(hash3(self.seed, cx, d as i32, cz, 700 + d as u64));
+        let modern = self.modern_structures();
+        match def.era {
+            Some(Era::Modern) if !modern => return None,
+            Some(Era::Legacy) if modern => return None,
+            _ => {}
+        }
+        let salt = def.salt;
+        let mut rng = Rng64::new(hash3(self.seed, cx, salt as i32, cz, 700 + u64::from(salt)));
         let present = rng.next_f32() < def.chance;
         // Loin des bords de la case : deux structures voisines ne se touchent pas.
         let margin = (cell / 4).min(def.radius);
@@ -1519,8 +1657,11 @@ impl TerrainGenerator {
         if !def.biomes.is_empty() && !def.biomes.contains(&column.biome) {
             return None;
         }
-        let modern = self.modern_structures();
         let ok = match def.kind {
+            StructureKind::Village if modern => self.hamlet_ground(x, z, column.height),
+            StructureKind::Tower => {
+                self.tower_ground(x, z, column.height) && !self.near_village(&[(x, z)], def.radius)
+            }
             StructureKind::Village => {
                 column.height > SEA_LEVEL
                     && [
@@ -1636,7 +1777,13 @@ impl TerrainGenerator {
             .key
             .clone();
         match site.kind {
+            StructureKind::Village if self.modern_structures() => builder.hamlet(site, &biome_key),
             StructureKind::Village => builder.village(site.x, site.z, &biome_key),
+            StructureKind::Tower => {
+                if let Some(tower) = &def.tower {
+                    builder.tower(site.x, site.z, tower, set);
+                }
+            }
             StructureKind::Ruin => builder.ruin(site.x, site.z),
             StructureKind::Dungeon => builder.dungeon(site.x, site.z),
             StructureKind::Mine if self.modern_structures() => builder.mine_v4(site.x, site.z),
@@ -1655,8 +1802,9 @@ impl TerrainGenerator {
         Some(builder.bp)
     }
 
-    /// Les centres des villages qui touchent la colonne de chunks (cx, cz).
-    pub(super) fn village_clearings(&self, cx: i32, cz: i32) -> Vec<(i32, i32)> {
+    /// Les lieux sans arbres qui touchent la colonne de chunks (cx, cz) : les villages et les
+    /// tours, chacun avec son centre et sa demi-largeur.
+    pub(super) fn tree_clearings(&self, cx: i32, cz: i32) -> Vec<(i32, i32, i32)> {
         if self.structures.is_none() {
             return Vec::new();
         }
@@ -1666,8 +1814,14 @@ impl TerrainGenerator {
             (cx * size + size - 1, cz * size + size - 1),
         )
         .iter()
-        .filter(|s| s.kind == StructureKind::Village)
-        .map(|s| (s.x, s.z))
+        .filter_map(|s| {
+            let half = match s.kind {
+                StructureKind::Village => VILLAGE_CLEARING,
+                StructureKind::Tower => TOWER_CLEARING,
+                _ => return None,
+            };
+            Some((s.x, s.z, half))
+        })
         .collect()
     }
 
@@ -1769,7 +1923,7 @@ mod tests {
         let generator = generator();
         assert!(generator.has_structures());
         let set = generator.structures().unwrap();
-        assert_eq!(set.defs().len(), 4);
+        assert_eq!(set.defs().len(), 6);
         let items = ItemRegistry::builtin(generator.registry()).unwrap();
         for key in set.loot_items() {
             assert!(
@@ -1832,7 +1986,7 @@ mod tests {
             );
         }
         assert!(!plan.spots.is_empty(), "au moins un habitant");
-        let kinds: Vec<_> = plan.spots.iter().map(|s| s.mob).collect();
+        let kinds: Vec<_> = plan.spots.iter().map(|s| s.mob.as_str()).collect();
         assert!(kinds.iter().all(|k| k.starts_with("core:")));
     }
 

@@ -20,6 +20,8 @@
         (pattern: ["ii", "ii", "ii"], key: {"i": "iron_ingot"}, result: ("gate", 1)),
         (pattern: ["PPP", "#i#", "#c#"], key: {"P": "#planks", "#": "cobblestone", "i": "iron_ingot", "c": "cinnabar_dust"}, result: ("piston", 1)),
         (pattern: [" s ", "#s#", "###"], key: {"s": "sapphire", "#": "cobblestone"}, result: ("enchanting_table", 1)),
+        // Les pièges : le tonnelet de poudre (il ne saute que sous tension).
+        (pattern: ["pcp", "crc", "pcp"], key: {"p": "#planks", "c": "#coals", "r": "cinnabar_dust"}, result: ("powder_keg", 1)),
         // L'aventure : les tables du butin et les sceaux des gemmes.
         (pattern: ["ii", "pp"], key: {"i": "iron_ingot", "p": "#planks"}, result: ("salvage_table", 1)),
         (pattern: ["gsg", "###"], key: {"g": "gold_ingot", "s": "sapphire", "#": "cobblestone"}, result: ("reforge_table", 1)),
@@ -180,6 +182,7 @@
         (ingredients: ["fan", "iron_ingot"], result: ("propeller", 1)),
         (ingredients: ["flint", "iron_ingot"], result: ("torch", 8)),
         (ingredients: ["minecart", "chest"], result: ("chest_cart", 1)),
+        (ingredients: ["chest", "cinnabar_dust"], result: ("trigger_chest", 1)),
         (ingredients: ["minecart", "chest", "iron_ingot"], result: ("hopper_cart", 1)),
         (ingredients: ["minecart", "furnace"], result: ("locomotive", 1)),
         // Le stockage : un bloc de métal se défait en neuf lingots ; les kits directs réunissent les

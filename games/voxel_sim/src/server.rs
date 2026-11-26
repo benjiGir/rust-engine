@@ -17,6 +17,7 @@ pub mod sends;
 pub mod stats;
 pub mod step;
 pub mod stress;
+pub mod traps;
 pub mod ui;
 pub mod world_edit;
 
@@ -71,6 +72,9 @@ pub struct VoxelServer {
     pub fluid_steps: u32,
     /// Le bilan de la dernière étape des fluides.
     pub fluid_report: engine_voxel::FluidReport,
+    /// Les coffres à déclencheur tenus ouverts, qui émettent leur signal (voir
+    /// `server/traps.rs`).
+    pub open_triggers: std::collections::HashSet<glam::IVec3>,
     /// Le monde de blocs du **serveur**, partagé avec l'ECS (ressource `SharedStreamer`) et les
     /// mods. Il charge, éclaire et sauvegarde, mais ne maille rien.
     pub world: Rc<RefCell<ChunkStreamer>>,

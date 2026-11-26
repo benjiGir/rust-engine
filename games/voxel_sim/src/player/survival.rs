@@ -332,6 +332,8 @@ pub enum DamageCause {
     Command,
     /// La faim.
     Starvation,
+    /// Le souffle d'un tonnelet de poudre.
+    Explosion,
 }
 
 impl DamageCause {
@@ -350,6 +352,7 @@ impl DamageCause {
             Self::Burning => "Mort dans les flammes.",
             Self::Command => "Tué par une commande.",
             Self::Starvation => "Mort de faim.",
+            Self::Explosion => "Soufflé par une explosion.",
         }
     }
 
@@ -362,6 +365,7 @@ impl DamageCause {
             Self::Burning => "feu",
             Self::Command => "commande",
             Self::Starvation => "faim",
+            Self::Explosion => "explosion",
         }
     }
 }
@@ -840,7 +844,7 @@ impl crate::server::VoxelServer {
     }
 
     /// Un coup venu de `from` : le joueur recule (pas en vol).
-    fn knock_back(&mut self, from: Vec3) {
+    pub(crate) fn knock_back(&mut self, from: Vec3) {
         if player::mode(&self.ecs, self.players.entity()) == MoveMode::Fly {
             return;
         }

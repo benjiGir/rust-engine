@@ -46,8 +46,6 @@ const CANDIDATES: u32 = 24;
 const CANDIDATES_V3: u32 = 64;
 /// Le facteur de bosquet maximal (au cœur d'un bosquet).
 const MAX_GROVE: f32 = 1.0 / 0.45;
-/// Les arbres s'arrêtent à cette distance (en blocs) du centre d'un village.
-const VILLAGE_CLEARING: i32 = 40;
 
 /// Un arbre à planter.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -172,8 +170,9 @@ impl TerrainGenerator {
         let mut sites: Vec<TreeSite> = Vec::new();
         let v3 = self.v3.is_some();
         let candidates = if v3 { CANDIDATES_V3 } else { CANDIDATES };
-        // Pas d'arbres dans un village : on les cherche une fois pour la colonne de chunks.
-        let villages = self.village_clearings(cx, cz);
+        // Pas d'arbres dans un village ni contre une tour : on les cherche une fois pour la
+        // colonne de chunks.
+        let clearings = self.tree_clearings(cx, cz);
         // La plus forte chance d'arbre, tous biomes confondus : un tirage au-dessus est rejeté
         // sans évaluer la colonne (le plus cher).
         let best = self
@@ -195,9 +194,10 @@ impl TerrainGenerator {
             if accept >= best {
                 continue;
             }
-            if villages.iter().any(|&(vx, vz)| {
-                (x - vx).abs() <= VILLAGE_CLEARING && (z - vz).abs() <= VILLAGE_CLEARING
-            }) {
+            if clearings
+                .iter()
+                .any(|&(sx, sz, half)| (x - sx).abs() <= half && (z - sz).abs() <= half)
+            {
                 continue;
             }
             let column = self.column(x, z);

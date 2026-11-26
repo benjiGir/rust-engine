@@ -277,6 +277,32 @@ fn panel(name: &str) -> Vec<Pixel> {
         .collect()
 }
 
+/// La face du coffre à déclencheur : celle du coffre, la serrure et deux clous en cinabre.
+pub(super) fn trigger_front(rock: &[Pixel]) -> Vec<Pixel> {
+    let mut face = draw("chest_side", rock);
+    let side = face.len().isqrt();
+    let unit = side / 16;
+    let mut paint = |x0: usize, y0: usize, x1: usize, y1: usize, color: Pixel| {
+        for y in y0..y1 {
+            face[y * side + x0..y * side + x1].fill(color);
+        }
+    };
+    let [dark, red, light] = [[108, 24, 16, 255], [194, 38, 23, 255], [255, 140, 97, 255]];
+    paint(6 * unit, 4 * unit, 10 * unit, 8 * unit, dark);
+    paint(6 * unit + 2, 4 * unit + 2, 10 * unit - 2, 8 * unit - 2, red);
+    paint(7 * unit, 5 * unit, 8 * unit, 5 * unit + 3, light);
+    for x in [3, 12] {
+        paint(
+            x * unit + 1,
+            8 * unit + 1,
+            (x + 1) * unit - 1,
+            9 * unit - 1,
+            red,
+        );
+    }
+    face
+}
+
 pub(super) fn draw(name: &str, rock: &[Pixel]) -> Vec<Pixel> {
     if name.contains("chest_") || name.starts_with("vault_") {
         chest(name)

@@ -1,7 +1,9 @@
 //! Le commerce avec les habitants des villages : des échanges décrits en données
-//! (`assets/core/trades.ron`), un nombre d'utilisations par habitant.
+//! (`assets/core/trades.ron`, puis le `trades.ron` de chaque mod), un nombre d'utilisations
+//! par habitant.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use anyhow::{Context as _, Result, bail};
 use engine_voxel::{ItemId, ItemRegistry};
@@ -44,19 +46,54 @@ impl TradeBook {
         Self::parse(BUILTIN_TRADES, "trades.ron intégré", items)
     }
 
+    /// Les échanges du jeu, puis ceux de chaque mod, dans l'ordre.
+    pub fn load(items: &ItemRegistry, mods: &[(String, PathBuf)]) -> Result<Self> {
+        let mut book = Self::builtin(items)?;
+        for (namespace, dir) in mods {
+            let path = dir.join("trades.ron");
+            if path.exists() {
+                let text = std::fs::read_to_string(&path)
+                    .with_context(|| format!("lecture de {}", path.display()))?;
+                book.add(namespace, &text, &path.display().to_string(), items)?;
+            }
+        }
+        Ok(book)
+    }
+
     pub fn parse(text: &str, origin: &str, items: &ItemRegistry) -> Result<Self> {
+        let mut book = Self::default();
+        book.add("core", text, origin, items)?;
+        Ok(book)
+    }
+
+    /// Ajoute le fichier d'un espace de noms : il ne décrit que ses propres créatures. Un nom
+    /// d'objet sans « : » est dans cet espace de noms.
+    fn add(
+        &mut self,
+        namespace: &str,
+        text: &str,
+        origin: &str,
+        items: &ItemRegistry,
+    ) -> Result<()> {
         let file: TradesFile = ron::Options::default()
             .from_str(text)
             .with_context(|| format!("{origin} : RON invalide"))?;
-        let mut by_mob = HashMap::new();
         for (mob, entries) in file.trades {
+            if mob.split_once(':').map(|(ns, _)| ns) != Some(namespace) {
+                bail!("{origin} : « {mob} » doit commencer par « {namespace}: »");
+            }
             let mut trades = Vec::new();
             for entry in entries {
-                let resolve = |(key, count): &(String, u32)| -> Result<(ItemId, u32)> {
+                let resolve = |(name, count): &(String, u32)| -> Result<(ItemId, u32)> {
                     if *count == 0 {
                         bail!("{origin} : « {mob} » : un nombre nul");
                     }
-                    let id = items.id(key).with_context(|| {
+                    let key = if name.contains(':') {
+                        name.clone()
+                    } else {
+                        format!("{namespace}:{name}")
+                    };
+                    let id = items.id(&key).with_context(|| {
                         format!("{origin} : « {mob} » : objet « {key} » inconnu")
                     })?;
                     Ok((id, *count))
@@ -67,9 +104,9 @@ impl TradeBook {
                     uses: entry.uses,
                 });
             }
-            by_mob.insert(mob, trades);
+            self.by_mob.insert(mob, trades);
         }
-        Ok(Self { by_mob })
+        Ok(())
     }
 
     /// Les échanges d'une créature (vide si elle ne commerce pas).

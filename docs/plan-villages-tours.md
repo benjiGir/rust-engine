@@ -29,29 +29,61 @@ Mesuré sur la graine 7, zone de 6 000 × 6 000 blocs :
   l'entrée.
 - Ruines, plans de mods, mines et sorties de crypte restent hors des villages (`structures/siting.rs`).
 
-## Lot V1 : les villages (à valider)
+## Décisions de benji (26 nov. 2026)
 
-Constats : seulement 3 villages sur la zone mesurée (la liste des biomes ignore les biomes de la v4,
-et le terrain doit être très plat) ; des maisons toutes pareilles ; deux routes droites en croix ; le
-même bois pour les murs et le toit.
+1. De vrais hameaux travaillés, pas un village avec une route en croix.
+2. Des tours habitées et des tours abandonnées avec un trésor caché. Le coffre est piégé : un bloc
+   explosif à créer, déclenché par un mécanisme à l'ouverture du coffre. Casser le bloc ne le fait pas
+   sauter, on le récupère comme n'importe quel bloc.
 
-Proposition :
-- **Disposition** : une place centrale (puits, grand arbre ou étal), des chemins qui suivent le
-  relief, des maisons tournées vers eux sur des terrasses.
-- **Bâtiments** : trois ou quatre maisons différentes, forge, grange, champs clos, une maison
-  commune. Portes, toits en pente et clôtures taillés (`core:shaped`), lanternes, jardins.
-- **Quatre styles** selon le biome : colombages (tempéré), rondins et toits raides (froid), terrasses
-  de grès et terre cuite (désert), pilotis et acacia (savane).
-- **Fréquence** : environ un village tous les 600 à 800 blocs.
+## Lot P1 : le tonnelet de poudre et le coffre à déclencheur (fait)
 
-## Lot T1 : les tours de mages (à valider)
+- **Tonnelet de poudre** (`core:powder_keg`, `tech/explosives.rs`) : inerte tant qu'il ne reçoit pas de
+  signal. Sous tension, une mèche de 2 s clignote, puis il saute (rayon 3,5 ; 22 dégâts au cœur). Le
+  casser le rend, même la mèche allumée. Recette : planches, charbon et poudre de cinabre.
+- **Coffre à déclencheur** (`core:trigger_chest`) : émet un signal tant qu'un joueur le tient ouvert
+  (`server/traps.rs`). Recette : un coffre et de la poudre de cinabre. Refermer ne coupe pas la mèche.
+- Le souffle épargne les coffres et les machines à inventaire : un piège ne détruit pas son trésor. Il
+  allume les autres tonnelets.
 
-Proposition :
-- Des tours rondes isolées, dans le mod **magie** (ses cristaux et ses runes en butin), trois
-  silhouettes : tour droite à toit conique, tour penchée en ruine, tour à plateforme et cristal.
-- Un escalier intérieur, une bibliothèque, un atelier de runes, un sommet éclairé visible de loin.
-- Un **mage** habite la tour et échange des runes contre des saphirs et des cristaux.
-- Rares (environ une tous les 1 000 blocs), hors des villages, jamais dans l'eau.
+## Lot V1 : les hameaux (fait)
+
+Réservés aux mondes v4 (`core:hamlet`, `era: Modern`) ; les mondes plus anciens gardent leur village.
+
+- `structures/hamlet.rs` : une place au bord irrégulier, un étal de marchand, au centre un puits couvert
+  ou un grand arbre à bancs, trois ou quatre chemins sinueux qui suivent le relief, des réverbères.
+- `structures/houses.rs` : chaumière, maison à étage, grande salle, forge ouverte, grange, champ clos,
+  jardin, la porte tournée vers le chemin.
+- `structures/styles.rs` : colombages (tempéré), rondins et neige au faîte (froid), grès à toit en
+  terrasse (désert), pilotis d'acacia (savane).
+- Au loin, les silhouettes sont celles du vrai plan.
+
+## Lot T1 : les tours (fait)
+
+- **Tour abandonnée** (`core:abandoned_tower`, jeu de base) : ruine moussue à pan effondré, un coffre
+  ordinaire à l'étage et un tonnelet oublié au rez-de-chaussée. Trois dalles de terre cuite sombre
+  cachent l'escalier d'une cave : coffre à déclencheur (table `treasure`), câble visible, tonnelet
+  enterré. Couper le câble ou casser le tonnelet désamorce le piège.
+- **Tour du mage** (`magie:mage_tower`, mod magie) : trois étages (atelier, bibliothèque, laboratoire
+  avec la table des runes), toit en pointe et cristal. Le **mage** vend des runes et des cristaux
+  (`mods/magie/trades.ron`).
+- La tour penchée et la tour à plateforme proposées au départ ne sont pas faites : deux silhouettes
+  pour commencer.
+- Les arbres s'arrêtent à 13 blocs d'une tour.
+
+## Mesures
+
+Sur trois graines (zones de 6 000 × 6 000 blocs), le voisin le plus proche d'un hameau est en moyenne à
+630 à 960 blocs, celui d'une tour abandonnée à 680 à 1 140 blocs. La tour du mage est plus rare.
+
+Les tests `structures/modern_tests.rs` parcourent à pied le plan : chaque coffre et chaque habitant d'un
+hameau, le laboratoire du mage, et la cave (inaccessible tant que les trois dalles sont là).
+
+## Limites connues
+
+- Pas d'effet de particules à l'explosion (son et cratère seulement).
+- Un monde v4 déjà exploré ne change pas dans ses chunks sauvegardés ; ailleurs, les nouvelles
+  structures remplacent les anciens villages.
 
 ## Vérifications de chaque lot
 

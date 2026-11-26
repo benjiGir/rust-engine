@@ -287,6 +287,11 @@ impl crate::server::VoxelServer {
                 | MachineAction::ConsumeHeld { .. }
                 | MachineAction::HudBar { .. }
                 | MachineAction::HudClear { .. }) => self.apply_player_action(action),
+                MachineAction::Explode {
+                    center,
+                    radius,
+                    damage,
+                } => self.explode(center, radius, damage),
                 MachineAction::Travel { dimension } => {
                     self.travel(&dimension);
                 }

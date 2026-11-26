@@ -74,8 +74,8 @@ impl VoxelServer {
         let registry = Arc::new(registry);
         let content = content::Content::load(&registry, &assets, &mod_dirs)
             .context("chargement des objets")?;
-        let trades =
-            trading::TradeBook::builtin(&content.items).context("chargement des échanges")?;
+        let trades = trading::TradeBook::load(&content.items, &mod_dirs)
+            .context("chargement des échanges")?;
         let potions =
             potions::Potions::builtin(&content.items).context("chargement des potions")?;
         log::info!("{} types de créatures", mob_registry.len());
@@ -401,6 +401,7 @@ impl VoxelServer {
             fluids,
             fluid_steps: 0,
             fluid_report: engine_voxel::FluidReport::default(),
+            open_triggers: Default::default(),
             world,
             mods,
             mod_dirs,

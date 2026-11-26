@@ -1,0 +1,25 @@
+// Le mage : il vit dans sa tour (structures.ron) et vend des runes (trades.ron).
+[
+    (
+        id: "magie:mage", name: "Mage", health: 30.0, speed: 0.8, size: (0.6, 1.9),
+        spawn_on: [], weight: 0,
+        parts: [
+            // La robe, longue et sombre, et sa ceinture.
+            (offset: (0.0, 0.84, 0.0), size: (0.40, 0.88, 0.58), color: (0.050, 0.045, 0.200)),
+            (offset: (0.0, 0.24, 0.0), size: (0.46, 0.48, 0.62), color: (0.050, 0.045, 0.200)),
+            (offset: (0.0, 0.66, 0.0), size: (0.43, 0.08, 0.61), color: (0.420, 0.270, 0.050)),
+            (offset: (0.2, 1.0, 0.0), size: (0.22, 0.2, 0.62), color: (0.090, 0.070, 0.290)),
+            // La tête, la barbe blanche et le chapeau pointu.
+            (offset: (0.0, 1.52, 0.0), size: (0.46, 0.46, 0.46), color: (0.72, 0.50, 0.36), bone: Head),
+            (offset: (0.24, 1.56, 0.11), size: (0.04, 0.05, 0.06), color: (0.03, 0.25, 0.55), bone: Head),
+            (offset: (0.24, 1.56, -0.11), size: (0.04, 0.05, 0.06), color: (0.03, 0.25, 0.55), bone: Head),
+            (offset: (0.27, 1.47, 0.0), size: (0.08, 0.09, 0.10), color: (0.62, 0.40, 0.29), bone: Head),
+            (offset: (0.235, 1.28, 0.0), size: (0.07, 0.34, 0.34), color: (0.66, 0.66, 0.68), bone: Head),
+            (offset: (0.0, 1.78, 0.0), size: (0.70, 0.07, 0.70), color: (0.050, 0.045, 0.200), bone: Head),
+            (offset: (0.0, 1.89, 0.0), size: (0.40, 0.16, 0.40), color: (0.050, 0.045, 0.200), bone: Head),
+            (offset: (-0.03, 2.03, 0.0), size: (0.26, 0.14, 0.26), color: (0.050, 0.045, 0.200), bone: Head),
+            (offset: (-0.08, 2.15, 0.0), size: (0.13, 0.12, 0.13), color: (0.090, 0.070, 0.290), bone: Head),
+            (offset: (0.205, 1.82, 0.0), size: (0.02, 0.09, 0.09), color: (0.80, 0.62, 0.12), bone: Head),
+        ],
+    ),
+]

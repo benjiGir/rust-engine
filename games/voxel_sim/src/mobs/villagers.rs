@@ -65,7 +65,9 @@ impl Villages {
             player.z.floor() as i32,
             NEAR as i32 + 40,
         );
-        for site in sites.iter().filter(|s| s.kind == StructureKind::Village) {
+        // Les villages, et les tours qu'un habitant occupe.
+        let inhabited = |kind| matches!(kind, StructureKind::Village | StructureKind::Tower);
+        for site in sites.iter().filter(|s| inhabited(s.kind)) {
             let key = (site.x, site.z);
             self.known.entry(key).or_insert_with(|| {
                 generator
@@ -93,7 +95,7 @@ impl Villages {
                 if (at.x - player.x).hypot(at.z - player.z) > NEAR || place.cooldown > 0.0 {
                     continue;
                 }
-                let Some(kind) = registry.id(place.spot.mob) else {
+                let Some(kind) = registry.id(&place.spot.mob) else {
                     continue;
                 };
                 if present
@@ -102,7 +104,7 @@ impl Villages {
                 {
                     continue;
                 }
-                to_spawn.push((kind, at, place.spot.mob.to_string()));
+                to_spawn.push((kind, at, place.spot.mob.clone()));
                 place.cooldown = RESPAWN_SECONDS;
             }
         }

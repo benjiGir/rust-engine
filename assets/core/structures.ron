@@ -1,7 +1,8 @@
 // Les structures du monde (phase O9) : villages, ruines, donjons, mines abandonnées.
 //
-// - structures : une par sorte. `kind` : Village, Ruin, Dungeon ou Mine (le dessin est dans
-//   crates/engine_voxel/src/generator/structures.rs) ; `spacing` : la taille, en chunks, d'une
+// - structures : une par sorte. `kind` : Village, Ruin, Dungeon, Mine ou Tower (le dessin est
+//   dans crates/engine_voxel/src/worldgen/generator/structures/) ; `era` : Legacy (mondes v1
+//   et v3) ou Modern (mondes v4), tous les mondes sans cela ; `spacing` : la taille, en chunks, d'une
 //   case de la grille où elle peut apparaître (plus grand = plus rare) ; `chance` : la
 //   probabilité qu'une case en contienne une ; `biomes` : où (vide : toutes les terres) ;
 //   `loot` : la table de butin de ses coffres.
@@ -12,14 +13,37 @@
 // mêmes structures, chaque chunk dessine sa part sans parler à ses voisins.
 (
     structures: [
-        (id: "core:village", kind: Village, spacing: 14, chance: 0.6,
+        // Le village des mondes v1 et v3 : des maisons le long de deux chemins en croix.
+        (id: "core:village", kind: Village, era: Legacy, spacing: 14, chance: 0.6,
          biomes: ["core:plains", "core:forest", "core:birch_forest", "core:taiga", "core:savanna", "core:desert", "core:snowy_tundra", "core:flower_meadow", "core:steppe", "core:shrubland", "core:snowy_taiga", "core:mixed_forest"],
          loot: "village"),
         (id: "core:ruin", kind: Ruin, spacing: 10, chance: 0.4, biomes: [], loot: "ruin"),
         (id: "core:dungeon", kind: Dungeon, spacing: 8, chance: 0.5, biomes: [], loot: "dungeon"),
         (id: "core:mine", kind: Mine, spacing: 9, chance: 0.5, biomes: [], loot: "mine"),
+        // Les mondes v4 : des hameaux autour d'une place, dans le style de leur pays.
+        (id: "core:hamlet", kind: Village, era: Modern, spacing: 18, chance: 0.85,
+         biomes: ["core:plains", "core:forest", "core:birch_forest", "core:taiga", "core:savanna", "core:desert", "core:snowy_tundra", "core:flower_meadow", "core:steppe", "core:shrubland", "core:snowy_taiga", "core:mixed_forest", "core:dark_forest", "core:wooded_hills", "core:old_taiga", "core:orchard", "core:prairie", "core:great_prairie", "core:sunflower_plains", "core:cherry_grove", "core:maple_woods", "core:autumn_maples", "core:lavender_field", "core:tundra", "core:snowy_plains", "core:highland", "core:moor", "core:maquis", "core:flowering_desert"],
+         loot: "village"),
+        // Une tour de mage abandonnée : son trésor est caché sous le sol, et le coffre piégé.
+        (id: "core:abandoned_tower", kind: Tower, era: Modern, spacing: 24, chance: 0.6,
+         biomes: [], loot: "ruin", tower: (style: Abandoned, treasure: "treasure")),
     ],
     loot: {
+        "treasure": (rolls: (6, 9), entries: [
+            (item: "core:gold_ingot", count: (3, 8), weight: 10),
+            (item: "core:sapphire", count: (1, 4), weight: 7),
+            (item: "core:jade", count: (1, 3), weight: 4),
+            (item: "core:diamond", count: (1, 2), weight: 2),
+            (item: "core:gem_ruby_2", count: (1, 1), weight: 2),
+            (item: "core:gem_topaz_2", count: (1, 1), weight: 2),
+            (item: "core:gem_dust", count: (2, 5), weight: 4),
+            (item: "core:seal_socket", count: (1, 2), weight: 2),
+            (item: "core:book", count: (1, 3), weight: 4),
+            (item: "core:iron_sword", count: (1, 1), weight: 2, affixed: true, min_rarity: 2),
+            (item: "core:iron_chestplate", count: (1, 1), weight: 2, affixed: true, min_rarity: 2),
+            (item: "core:golden_chestplate", count: (1, 1), weight: 1, affixed: true, min_rarity: 2),
+            (item: "core:powder_keg", count: (1, 3), weight: 3),
+        ]),
         "village": (rolls: (2, 4), entries: [
             (item: "core:bread", count: (1, 3), weight: 10),
             (item: "core:carrot", count: (2, 5), weight: 8),

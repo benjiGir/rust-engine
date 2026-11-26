@@ -19,6 +19,7 @@ pub(crate) mod circuits;
 pub(crate) mod conduit_shell;
 pub(crate) mod containers;
 pub(crate) mod crafting;
+pub(crate) mod explosives;
 pub(crate) mod machines;
 pub(crate) mod network_visual;
 pub(crate) mod networks;

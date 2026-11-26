@@ -130,6 +130,13 @@ pub enum MachineAction {
         radius: f32,
         damage: f32,
     },
+    /// Le souffle d'une explosion (un tonnelet de poudre) : des blocs sautent, les
+    /// créatures et les joueurs proches sont blessés.
+    Explode {
+        center: Vec3,
+        radius: f32,
+        damage: f32,
+    },
     /// Une jauge de mod à l'écran (`fraction` de 0 à 1).
     HudBar {
         mod_id: String,

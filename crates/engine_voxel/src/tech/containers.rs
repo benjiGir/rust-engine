@@ -339,6 +339,7 @@ pub fn register(
         items.clone(),
         recipes,
     ));
+    let trigger = std::rc::Rc::new(crate::tech::explosives::TriggerChest::new(storage.clone()));
     let controller = std::rc::Rc::new(crate::tech::storage::Controller);
     let stand = std::rc::Rc::new(BrewingStand::new(items.clone(), brewing));
     let furnace = std::rc::Rc::new(Furnace::new(items, smelting));
@@ -346,6 +347,9 @@ pub fn register(
     for (id, def) in blocks.iter() {
         match def.behavior.as_deref() {
             Some("core:furnace") => machines.register(id, furnace.clone()),
+            Some(crate::tech::explosives::TRIGGER_CHEST_KEY) => {
+                machines.register(id, trigger.clone())
+            }
             Some(b) if crate::tech::storage::chest_layout(b).is_some() => {
                 machines.register(id, storage.clone())
             }

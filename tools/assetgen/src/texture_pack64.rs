@@ -162,6 +162,8 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
     {
         pack.write("core", "textures", &name, &workshop::draw(&name, &masonry))?;
     }
+    let trap = workshop::trigger_front(&masonry);
+    pack.write("core", "textures", "trigger_chest_front", &trap)?;
     for (namespace, faces) in [
         ("forge", machine_faces::FORGE_FACES),
         ("entrepot", &["vault_side", "vault_top"][..]),

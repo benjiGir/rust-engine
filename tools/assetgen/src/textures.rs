@@ -19,6 +19,7 @@ mod nature;
 mod rails;
 mod shaping;
 mod storage;
+mod traps;
 mod workstations;
 use items::item_icons;
 
@@ -2037,6 +2038,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     textures.extend(item_icons(&root.join("assets/core/items")));
     textures.extend(rails::generate(&core, &root.join("assets/core/items")));
     textures.extend(storage::generate(&core, &root.join("assets/core/items")));
+    textures.extend(traps::generate(&core));
     textures.extend(adventure::generate(&core, &root.join("assets/core/items")));
     textures.extend(shaping::generate(&core, &root.join("assets/core/items")));
     textures.extend(enchanting::generate(&core, &root.join("assets/core/items")));

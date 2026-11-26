@@ -168,6 +168,37 @@ pub(crate) fn props_for_tile(
             let mut rng = Rng64::new(site.seed ^ 0x0057_A71C);
             match site.kind {
                 StructureKind::Village => {
+                    // Les hameaux des mondes v4 : leurs vrais bâtiments.
+                    if let Some(buildings) = generator.hamlet_silhouettes(&site) {
+                        for b in buildings {
+                            let (bx, bz) = (b.x as i32, b.z as i32);
+                            if !inside(b.x, b.z) || edited(bx, bz, b.floor - 1) {
+                                continue;
+                            }
+                            let (ground, walls) = (b.floor as f32, b.walls as f32);
+                            props.push(Prop::Box {
+                                x: b.x,
+                                z: b.z,
+                                ground,
+                                half_x: b.half_x,
+                                half_z: b.half_z,
+                                height: walls,
+                                color: b.wall_color,
+                            });
+                            if let Some(color) = b.roof_color {
+                                props.push(Prop::Pyramid {
+                                    x: b.x,
+                                    z: b.z,
+                                    ground: ground + walls,
+                                    radius: b.half_x.max(b.half_z) + 0.5,
+                                    base: 0.0,
+                                    top: 3.5,
+                                    color,
+                                });
+                            }
+                        }
+                        continue;
+                    }
                     let houses = 5 + rng.below(4);
                     for _ in 0..houses {
                         let angle = rng.next_f32() * std::f32::consts::TAU;
@@ -225,6 +256,40 @@ pub(crate) fn props_for_tile(
                         height: 5.0,
                         color: [0.42, 0.42, 0.40],
                     });
+                }
+                StructureKind::Tower => {
+                    let (x, z) = (site.x as f32 + 0.5, site.z as f32 + 0.5);
+                    let Some((walls, roof)) = generator.tower_silhouette(&site) else {
+                        continue;
+                    };
+                    if !inside(x, z) {
+                        continue;
+                    }
+                    let ground = generator.column(site.x, site.z).height;
+                    if ground < SEA_LEVEL || edited(site.x, site.z, ground) {
+                        continue;
+                    }
+                    let ground = ground as f32 + 1.0;
+                    props.push(Prop::Box {
+                        x,
+                        z,
+                        ground,
+                        half_x: 5.0,
+                        half_z: 5.0,
+                        height: walls,
+                        color: [0.36, 0.36, 0.34],
+                    });
+                    if roof > 0.0 {
+                        props.push(Prop::Pyramid {
+                            x,
+                            z,
+                            ground: ground + walls,
+                            radius: 6.0,
+                            base: 0.0,
+                            top: roof,
+                            color: [0.20, 0.09, 0.07],
+                        });
+                    }
                 }
                 _ => {}
             }

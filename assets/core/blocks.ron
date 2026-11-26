@@ -2181,4 +2181,59 @@
         sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
         hardness: 2.0, tool: Axe,
     ),
+    // Les pièges des circuits (voir `tech/explosives.rs`). Le tonnelet de poudre ne saute que
+    // sous tension : le casser le rend, même la mèche allumée.
+    (
+        id: "core:powder_keg", name: "Tonnelet de poudre", color: (0.1678, 0.0802, 0.0319),
+        boxes: [
+            (from: (2, 0, 2), to: (14, 14, 14)),
+            (from: (1, 3, 1), to: (15, 11, 15)),
+            (from: (7, 14, 7), to: (9, 16, 9)),
+        ],
+        textures: (top: "powder_keg_top", side: "powder_keg_side", bottom: "powder_keg_bottom"),
+        behavior: "core:powder_keg",
+        sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
+        hardness: 0.5, tool: Axe,
+    ),
+    (
+        id: "core:powder_keg_lit", name: "Tonnelet de poudre (allumé)", color: (0.1678, 0.0802, 0.0319),
+        boxes: [
+            (from: (2, 0, 2), to: (14, 14, 14)),
+            (from: (1, 3, 1), to: (15, 11, 15)),
+            (from: (7, 14, 7), to: (9, 16, 9)),
+        ],
+        textures: (top: "powder_keg_top", side: "powder_keg_lit", bottom: "powder_keg_bottom"),
+        behavior: "core:powder_keg", placeable: false, light_emission: 9,
+        sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
+        hardness: 0.5, tool: Axe,
+    ),
+    (
+        id: "core:powder_keg_flash", name: "Tonnelet de poudre (allumé)", color: (0.1678, 0.0802, 0.0319),
+        boxes: [
+            (from: (2, 0, 2), to: (14, 14, 14)),
+            (from: (1, 3, 1), to: (15, 11, 15)),
+            (from: (7, 14, 7), to: (9, 16, 9)),
+        ],
+        textures: (top: "powder_keg_top", side: "powder_keg_flash", bottom: "powder_keg_bottom"),
+        behavior: "core:powder_keg", placeable: false, light_emission: 13,
+        sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
+        hardness: 0.5, tool: Axe,
+    ),
+    // Un coffre qui envoie un signal tant qu'on le tient ouvert ; sa serrure est cuivrée de
+    // cinabre. Il ne se réunit pas en grand coffre.
+    (
+        id: "core:trigger_chest", name: "Coffre à déclencheur", color: (0.18074, 0.08395, 0.03776),
+        boxes: [
+            (from: (1, 1, 1), to: (15, 10, 15)),
+            (from: (1, 10, 1), to: (15, 13, 15)),
+            (from: (2, 13, 2), to: (14, 14, 14)),
+            (from: (6, 8, 0), to: (10, 12, 1)),
+        ],
+        textures: (top: "chest_top", side: "chest_side_panel", bottom: "chest_inside", front: "trigger_chest_front", back: "chest_back_panel"),
+        behavior: "core:trigger_chest",
+        sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
+        hardness: 2.0, tool: Axe,
+        states: [Facing4],
+        lid: (body: 0, boxes: [1, 2, 3], hinge: (10, 15), inside: "chest_inside"),
+    ),
 ]
