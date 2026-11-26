@@ -118,6 +118,8 @@ pub struct BlockDef {
     pub conduit: Option<crate::tech::networks::NetworkKind>,
     /// Sa place dans une transmission (`kinetic:` : liaisons, capacité, impact).
     pub kinetic: Option<Arc<crate::tech::kinetics::def::KineticDef>>,
+    /// Le réglage d'une machine à données (`processor:`, voir `tech/processor.rs`).
+    pub processor: Option<Arc<crate::tech::processor::ProcessorDef>>,
     /// Le canal d'un conduit (`mon_mod:vapeur`) : deux conduits de même sorte ne se relient que
     /// s'ils ont le même canal. Sans canal, tous les conduits de la sorte se relient.
     pub channel: Option<String>,
@@ -203,6 +205,9 @@ pub struct InventoryPorts {
     /// cases d'entrée (un trieur). Vide : tout entre. Elle n'est jamais vidée par le réseau.
     #[serde(default)]
     pub filter: Option<usize>,
+    /// Chaque objet n'occupe qu'une case d'entrée (les machines à plusieurs ingrédients).
+    #[serde(skip)]
+    pub distinct: bool,
 }
 
 /// Une boîte alignée sur les axes, en coordonnées de bloc (0 à 1 sur chaque axe).
@@ -598,6 +603,8 @@ struct BlockFileEntry {
     #[serde(default)]
     kinetic: Option<crate::tech::kinetics::def::KineticDef>,
     #[serde(default)]
+    processor: Option<crate::tech::processor::ProcessorDef>,
+    #[serde(default)]
     channel: Option<String>,
     #[serde(default)]
     portal: Option<String>,
@@ -691,6 +698,7 @@ impl BlockRegistry {
             states: Vec::new(),
             conduit: None,
             kinetic: None,
+            processor: None,
             channel: None,
             portal: None,
             rail: None,
@@ -957,6 +965,27 @@ impl BlockRegistry {
             if let Some(Err(why)) = entry.kinetic.as_ref().map(|k| k.check(boxes.len())) {
                 bail!("{origin} : « {} » : {why}", entry.id);
             }
+            if let Some(def) = &entry.processor
+                && let Err(why) = def.check(
+                    entry.behavior.as_deref(),
+                    entry.kinetic.as_ref(),
+                    entry.ports.is_some(),
+                )
+            {
+                bail!("{origin} : « {} » : {why}", entry.id);
+            }
+            if entry.processor.is_none()
+                && entry.behavior.as_deref() == Some(crate::tech::processor::PROCESSOR)
+            {
+                bail!(
+                    "{origin} : « {} » : « core:processor » demande un réglage `processor:`",
+                    entry.id
+                );
+            }
+            let processor = entry.processor.clone().map(|mut p| {
+                p.recipes = qualify(&p.recipes, namespace);
+                Arc::new(p)
+            });
             ensure!(
                 entry.glazing.is_none_or(|i| i < boxes.len()
                     && connections.is_none()
@@ -1109,13 +1138,16 @@ impl BlockRegistry {
                 states: entry.states.clone(),
                 conduit: entry.conduit,
                 kinetic: entry.kinetic.map(Arc::new),
+                processor: processor.clone(),
                 channel: entry.channel.as_ref().map(|c| qualify(c, namespace)),
                 portal: entry.portal.as_ref().map(|p| qualify(p, namespace)),
                 rail: entry.rail,
                 throughput: entry.throughput,
-                ports: entry.ports.clone().map(|mut p| {
-                    p.accepts = p.accepts.map(|a| qualify(&a, namespace));
-                    p
+                ports: processor.map(|p| p.ports()).or_else(|| {
+                    entry.ports.clone().map(|mut p| {
+                        p.accepts = p.accepts.map(|a| qualify(&a, namespace));
+                        p
+                    })
                 }),
                 enchanting: entry.enchanting.clone(),
                 directed: entry.flow,

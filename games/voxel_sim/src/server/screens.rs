@@ -45,6 +45,8 @@ pub enum Screen {
     Mod(IVec3),
     /// La console de commandes (voir `ui/console.rs`).
     Console,
+    /// Une machine à données (`core:processor`).
+    Processor(IVec3),
 }
 
 /// L'établi de taille.

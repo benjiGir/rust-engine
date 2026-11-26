@@ -14,6 +14,7 @@ pub mod inspect;
 pub mod layout;
 pub mod menus;
 pub mod options;
+pub mod processor;
 pub mod recipe_browser;
 pub mod skin;
 pub mod target;
@@ -876,6 +877,7 @@ impl VoxelGame {
             Screen::Inventory => "Inventaire".to_string(),
             Screen::Workbench => "Établi".to_string(),
             Screen::Furnace(_) => "Four".to_string(),
+            Screen::Processor(pos) => self.processor_title(pos),
             Screen::Brewing(_) => "Alambic".to_string(),
             Screen::Chest(_) | Screen::Bag(_) | Screen::Controller(_) => self.storage_title(),
             Screen::Cart(_) => self.cart_title(),
@@ -925,6 +927,7 @@ impl VoxelGame {
                         }
                     }
                     Screen::Furnace(_) => self.furnace_panel(ui),
+                    Screen::Processor(pos) => self.processor_panel(ui, pos),
                     Screen::Brewing(_) => self.brewing_panel(ui),
                     Screen::Chest(_) => self.chest_panel(ui),
                     Screen::Bag(_) => {

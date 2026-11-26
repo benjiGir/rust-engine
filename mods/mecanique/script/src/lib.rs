@@ -7,12 +7,10 @@
 //! - **la manivelle** est une source : un clic droit la fait tourner quelques secondes ;
 //! - **la roue à aubes** est une source qui tourne tant que de l'eau touche ses aubes ;
 //! - **l'embrayage** et **l'inverseur de marche** changent de bloc quand un circuit les alimente ;
-//! - **la clé à molette** oriente les pièces et change le sens d'une roue à aubes ;
-//! - **la presse** consomme de la rotation : elle transforme l'objet de sa case d'entrée selon
-//!   les recettes `mecanique:press` de `machine_recipes.ron`, d'autant plus vite qu'elle tourne
-//!   vite. Son menu (clic droit) montre les deux cases, la progression et la vitesse.
+//! - **la clé à molette** oriente les pièces et change le sens d'une roue à aubes.
+//!
+//! La presse n'a pas de script non plus : c'est une machine à données (`core:processor`).
 
-use mod_sdk::ui::{Menu, UiEvent};
 use mod_sdk::{Block, DIRECTIONS, Event, EventKind, Face, Item, MachineCall, Mod, Pos, Sides};
 
 /// La manivelle : sa vitesse (tr/min), sa durée (ticks) et sa capacité par tr/min, qui doit
@@ -24,14 +22,6 @@ const CRANK_CAPACITY: f32 = 6.0;
 const WHEEL_SPEED: f32 = 12.0;
 const WHEEL_CAPACITY: f32 = 24.0;
 const WHEEL_PERIOD: u32 = 10;
-/// Ce que la presse demande au réseau : exactement ce que fournit une manivelle.
-const PRESS_IMPACT: f32 = CRANK_SPEED * CRANK_CAPACITY;
-/// À cette vitesse (tr/min) la presse avance d'un tick de recette par tick de jeu.
-const REFERENCE_SPEED: f32 = 16.0;
-const INPUT: usize = 0;
-const OUTPUT: usize = 1;
-const STACK: u32 = 64;
-const PRESS_RECIPES: &str = "mecanique:press";
 /// La portée de la clé à molette, en blocs.
 const REACH: f32 = 6.0;
 const WRENCH: &str = "mecanique:wrench";
@@ -43,7 +33,6 @@ const AXES: [&str; 3] = ["y", "x", "z"];
 struct Mecanique {
     crank: Block,
     wheel: Block,
-    press: Block,
     clutch: Block,
     clutch_off: Block,
     reverser: Block,
@@ -119,91 +108,6 @@ fn drive(pos: Pos, speed: f32, capacity: f32) {
     }
 }
 
-/// La progression de la presse (en ticks de recette), rangée dans les données du bloc.
-fn progress(pos: Pos) -> f32 {
-    match mod_sdk::data(pos).as_deref() {
-        Some(&[a, b, c, d, ..]) => f32::from_le_bytes([a, b, c, d]),
-        _ => 0.0,
-    }
-}
-
-fn set_progress(pos: Pos, value: f32) {
-    mod_sdk::set_data(pos, &value.to_le_bytes());
-}
-
-/// La recette que la presse peut faire avec le contenu de sa case d'entrée.
-fn current_recipe(pos: Pos) -> Option<mod_sdk::Recipe> {
-    let (item, count) = mod_sdk::slot(pos, INPUT)?;
-    mod_sdk::find_recipe(PRESS_RECIPES, &[(&item, count)])
-}
-
-/// La case de sortie peut-elle recevoir ces objets ?
-fn output_has_room(pos: Pos, outputs: &[(String, u32)]) -> bool {
-    let Some((item, count)) = outputs.first() else {
-        return false;
-    };
-    match mod_sdk::slot(pos, OUTPUT) {
-        None => *count <= STACK,
-        Some((have, n)) => have == *item && n + count <= STACK,
-    }
-}
-
-/// Un tick de presse : avance la recette si elle tourne, la termine si c'est le moment.
-/// Renvoie vrai si la presse doit se réveiller au tick suivant.
-fn run_press(pos: Pos) -> bool {
-    let speed = mod_sdk::kinetic_speed(pos).abs();
-    let recipe = current_recipe(pos);
-    let Some(recipe) = recipe.filter(|r| output_has_room(pos, &r.outputs)) else {
-        // Rien à faire : la presse dort (une case modifiée ou la rotation la réveillera).
-        set_progress(pos, 0.0);
-        return false;
-    };
-    if speed == 0.0 {
-        return false;
-    }
-    let done = progress(pos) + speed / REFERENCE_SPEED;
-    if done < recipe.ticks as f32 {
-        set_progress(pos, done);
-        return true;
-    }
-    // Terminé : on consomme l'entrée et on range la sortie.
-    set_progress(pos, 0.0);
-    if let Some((item, count)) = mod_sdk::slot(pos, INPUT) {
-        let need = recipe.inputs.first().map_or(1, |(_, n)| *n);
-        let left = count.saturating_sub(need);
-        mod_sdk::set_slot(pos, INPUT, (left > 0).then_some((item.as_str(), left)));
-    }
-    if let Some((item, n)) = recipe.outputs.first() {
-        let total = mod_sdk::slot(pos, OUTPUT).map_or(0, |(_, have)| have) + n;
-        mod_sdk::set_slot(pos, OUTPUT, Some((item.as_str(), total)));
-    }
-    true
-}
-
-fn press_menu(pos: Pos) -> Menu {
-    let speed = mod_sdk::kinetic_speed(pos).abs();
-    let (label, fraction) = match current_recipe(pos) {
-        Some(recipe) if recipe.ticks > 0 => (
-            "Pressage".to_string(),
-            (progress(pos) / recipe.ticks as f32).clamp(0.0, 1.0),
-        ),
-        Some(_) => ("Pressage".to_string(), 1.0),
-        None => ("Dépose un lingot ou un pavé".to_string(), 0.0),
-    };
-    let status = if speed > 0.0 {
-        format!("Rotation : {speed:.0} tr/min")
-    } else {
-        "À l'arrêt : amène un arbre qui tourne, avec assez de force".to_string()
-    };
-    Menu::new("Presse")
-        .label(&status)
-        .row_begin()
-        .slots(INPUT as u16, 1, 1)
-        .bar(&label, fraction)
-        .slots(OUTPUT as u16, 1, 1)
-        .row_end()
-}
-
 impl Mecanique {
     fn setup(&self, pos: Pos, block: Block) {
         if block == self.crank {
@@ -215,11 +119,6 @@ impl Mecanique {
             mod_sdk::set_kinetic(pos, 0.0, WHEEL_CAPACITY, 0.0);
             self.run_wheel(pos);
             mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
-        } else if block == self.press {
-            mod_sdk::add_kinetic(pos, Sides::ALL);
-            mod_sdk::set_kinetic(pos, 0.0, 0.0, PRESS_IMPACT);
-            mod_sdk::add_inventory(pos, 2, Sides::ALL);
-            mod_sdk::schedule_tick(pos, 1);
         } else {
             self.switch(pos, block);
         }
@@ -332,7 +231,6 @@ impl Mod for Mecanique {
     fn init(&mut self) {
         self.crank = block("mecanique:crank");
         self.wheel = block("mecanique:water_wheel");
-        self.press = block("mecanique:press");
         self.clutch = block("mecanique:clutch");
         self.clutch_off = block("mecanique:clutch_off");
         self.reverser = block("mecanique:reverser");
@@ -369,9 +267,7 @@ impl Mod for Mecanique {
             match call {
                 MachineCall::Placed => self.setup(pos, block),
                 MachineCall::Loaded => {
-                    if block == self.press {
-                        mod_sdk::schedule_tick(pos, 1);
-                    } else if block == self.crank {
+                    if block == self.crank {
                         // Les ticks programmés ne sont pas sauvegardés : le tour est fini.
                         drive(pos, 0.0, CRANK_CAPACITY);
                     } else if block == self.wheel {
@@ -388,11 +284,7 @@ impl Mod for Mecanique {
                     }
                 }
                 MachineCall::ScheduledTick => {
-                    if block == self.press {
-                        if run_press(pos) {
-                            mod_sdk::schedule_tick(pos, 1);
-                        }
-                    } else if block == self.crank {
+                    if block == self.crank {
                         // Fin du tour : la manivelle s'arrête.
                         drive(pos, 0.0, CRANK_CAPACITY);
                     } else if block == self.wheel {
@@ -417,17 +309,8 @@ impl Mod for Mecanique {
             drive(pos, CRANK_SPEED, CRANK_CAPACITY);
             mod_sdk::schedule_tick(pos, CRANK_TICKS);
             true
-        } else if block == self.press {
-            mod_sdk::show_menu(pos, &press_menu(pos));
-            true
         } else {
             false
-        }
-    }
-
-    fn ui(&mut self, pos: Pos, event: UiEvent) {
-        if event == UiEvent::Refresh {
-            mod_sdk::show_menu(pos, &press_menu(pos));
         }
     }
 }

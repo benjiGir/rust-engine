@@ -423,6 +423,40 @@ pub struct MachineRecipe {
     pub energy: u64,
 }
 
+impl MachineRecipe {
+    /// Ce que la recette prendrait dans ces cases (objet, nombre) : une liste (case, nombre à
+    /// retirer), ou `None` s'il manque quelque chose. Un même exemplaire ne sert qu'une fois.
+    pub fn take_from(&self, slots: &[Option<(ItemId, u32)>]) -> Option<Vec<(usize, u32)>> {
+        let mut takes: Vec<(usize, u32)> = Vec::new();
+        for (ingredient, need) in &self.inputs {
+            let mut left = *need;
+            for (index, slot) in slots.iter().enumerate() {
+                let Some((item, have)) = *slot else {
+                    continue;
+                };
+                if left == 0 || !ingredient.matches(item) {
+                    continue;
+                }
+                let planned = takes.iter().position(|t| t.0 == index);
+                let free = have - planned.map_or(0, |i| takes[i].1);
+                let n = left.min(free);
+                if n == 0 {
+                    continue;
+                }
+                left -= n;
+                match planned {
+                    Some(i) => takes[i].1 += n,
+                    None => takes.push((index, n)),
+                }
+            }
+            if left > 0 {
+                return None;
+            }
+        }
+        Some(takes)
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MachineEntry {

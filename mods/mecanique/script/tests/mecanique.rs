@@ -1,86 +1,14 @@
 //! Les tests de Mécanique, sans fenêtre : le vrai script dans un petit monde.
 //! Lancer : `cargo xtask test-mod mecanique`.
 
-use engine_mods::menu::UI_REFRESH;
 use engine_mods::player::PlayerSnapshot;
 use engine_mods::testing::{
     Harness, MACHINES_LOADED, MACHINES_NEIGHBOR, MACHINES_PLACED, MACHINES_TICK,
 };
-use engine_voxel::{GridPos, MachineAction};
+use engine_voxel::GridPos;
 use glam::{IVec3, Vec3};
 
 const AT: IVec3 = IVec3::new(0, 100, 0);
-
-fn press() -> Harness {
-    let mut h = Harness::for_mod("mecanique").unwrap();
-    h.place(AT, "mecanique:press");
-    h.machines(MACHINES_PLACED, &[AT]).unwrap();
-    h
-}
-
-/// Fait tourner la presse `ticks` ticks (en la réveillant tant qu'elle demande à l'être).
-fn run(h: &mut Harness, ticks: u32) {
-    for _ in 0..ticks {
-        let requests = h.machines(MACHINES_TICK, &[AT]).unwrap();
-        if requests.schedules.is_empty() {
-            break;
-        }
-    }
-}
-
-#[test]
-fn the_press_turns_an_ingot_into_a_plate_when_the_shaft_spins() {
-    let mut h = press();
-    h.put(AT, 0, "core:iron_ingot", 3);
-    // À 32 tr/min la presse avance de 2 ticks de recette par tick de jeu : la recette (2 s =
-    // 40 ticks de recette) dure donc 20 ticks.
-    h.set_speed(AT, 32.0);
-    run(&mut h, 20);
-    assert_eq!(h.slot_of(AT, 0), Some(("core:iron_ingot".into(), 2)));
-    assert_eq!(h.slot_of(AT, 1), Some(("mecanique:iron_plate".into(), 1)));
-    run(&mut h, 20);
-    assert_eq!(h.slot_of(AT, 1), Some(("mecanique:iron_plate".into(), 2)));
-}
-
-#[test]
-fn without_rotation_nothing_happens_and_the_press_sleeps() {
-    let mut h = press();
-    h.put(AT, 0, "core:iron_ingot", 1);
-    let requests = h.machines(MACHINES_TICK, &[AT]).unwrap();
-    assert!(requests.schedules.is_empty(), "la presse s'endort");
-    assert_eq!(h.slot_of(AT, 1), None);
-}
-
-#[test]
-fn a_full_output_blocks_the_press_and_a_different_item_too() {
-    let mut h = press();
-    h.set_speed(AT, 64.0);
-    h.put(AT, 0, "core:iron_ingot", 1);
-    h.put(AT, 1, "mecanique:copper_plate", 3);
-    run(&mut h, 100);
-    assert_eq!(
-        h.slot_of(AT, 0),
-        Some(("core:iron_ingot".into(), 1)),
-        "sortie occupée par autre chose"
-    );
-    h.put(AT, 1, "mecanique:iron_plate", 64);
-    run(&mut h, 100);
-    assert_eq!(
-        h.slot_of(AT, 0),
-        Some(("core:iron_ingot".into(), 1)),
-        "sortie pleine"
-    );
-}
-
-#[test]
-fn an_item_without_a_recipe_is_left_alone() {
-    let mut h = press();
-    h.set_speed(AT, 64.0);
-    h.put(AT, 0, "core:stick", 5);
-    run(&mut h, 50);
-    assert_eq!(h.slot_of(AT, 0), Some(("core:stick".into(), 5)));
-    assert_eq!(h.slot_of(AT, 1), None);
-}
 
 fn placed(key: &str) -> Harness {
     let mut h = Harness::for_mod("mecanique").unwrap();
@@ -234,35 +162,6 @@ fn the_pieces_declare_how_they_transmit() {
     assert_eq!(kinetic("mecanique:water_wheel").capacity, 24.0);
 }
 
-#[test]
-fn one_crank_is_just_enough_for_one_press() {
-    let h = press();
-    let streamer = h.streamer.borrow();
-    let entity = streamer.block_entity(AT).unwrap();
-    let kinetic = entity.caps.as_ref().unwrap().kinetic.as_ref().unwrap();
-    assert_eq!(kinetic.stress_impact, 24.0 * 6.0);
-}
-
-#[test]
-fn the_press_menu_shows_slots_and_refreshes() {
-    let mut h = press();
-    let (taken, requests) = h.use_block(AT).unwrap();
-    assert!(taken);
-    assert!(
-        requests
-            .actions
-            .iter()
-            .any(|a| matches!(a, MachineAction::ShowMenu { mod_id, .. } if mod_id == "mecanique"))
-    );
-    let again = h.ui(AT, UI_REFRESH, 0, 0).unwrap();
-    assert!(
-        again
-            .actions
-            .iter()
-            .any(|a| matches!(a, MachineAction::ShowMenu { .. }))
-    );
-}
-
 /// Le minerai de rubis n'a qu'une définition, celle du jeu : des filons dans la roche des pays
 /// chauds, comme les autres minerais (aucun mod n'en ajoute partout).
 #[test]
@@ -284,6 +183,33 @@ fn the_ruby_ore_is_only_defined_by_the_core_game() {
         .collect();
     assert_eq!(rubies.len(), 1);
     assert!(rubies[0].v3_only && rubies[0].biomes.is_some());
+}
+
+/// Une manivelle fournit exactement ce que demande une presse à sa vitesse.
+#[test]
+fn one_crank_is_just_enough_for_one_press() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    let kinetic = |key: &str| h.registry.def(h.block_id(key)).kinetic.clone().unwrap();
+    let crank = kinetic("mecanique:crank").capacity;
+    assert_eq!(kinetic("mecanique:press").impact, crank);
+}
+
+#[test]
+fn the_press_is_a_data_machine_with_its_recipes() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    let press = h.registry.def(h.block_id("mecanique:press"));
+    assert_eq!(press.behavior.as_deref(), Some(engine_voxel::PROCESSOR));
+    let processor = press.processor.as_ref().unwrap();
+    assert_eq!(processor.recipes, "mecanique:press");
+    assert_eq!((processor.inputs, processor.outputs), (1, 1));
+    // L'arbre la traverse : les deux bouts tournent ensemble.
+    assert_eq!(
+        press.kinetic.as_ref().unwrap().links,
+        [engine_voxel::KineticLink::ShaftOn(vec![
+            engine_voxel::Face::PosX,
+            engine_voxel::Face::NegX
+        ])]
+    );
 }
 
 #[test]

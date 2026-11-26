@@ -198,7 +198,9 @@
         behavior: "water_wheel", hardness: 1.5, tool: Axe,
         sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
     ),
-    // Une machine : elle consomme de la rotation pour transformer ce qu'on met dedans.
+    // Une **machine à données** (`core:processor`) : elle transforme ce qu'on met dedans selon les
+    // recettes `mecanique:press`, sans script. Son arbre la traverse de gauche à droite (vu par
+    // qui la pose) : des presses côte à côte le partagent. Elle demande 6 par tr/min.
     (
         id: "mecanique:press", name: "Presse", color: (0.1657, 0.1442, 0.1462), texture: "press",
         boxes: [
@@ -209,11 +211,16 @@
             (from: (6, 10, 6), to: (10, 14, 10)),
             (from: (4, 8, 4), to: (12, 10, 12)),
             (from: (4, 3, 4), to: (12, 4, 12)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
         ],
-        behavior: "press", hardness: 2.0, tool: Pickaxe,
-        // Pour les courroies : la case 0 reçoit (seulement ce que ses recettes consomment), la
-        // case 1 rend.
-        ports: (inputs: [0], outputs: [1], accepts: "press"),
+        states: [Facing4],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 6.0,
+            spin: [(face: NegX, boxes: [7]), (face: PosX, boxes: [8])]),
+        // La case 0 reçoit (seulement ce que ses recettes consomment), la case 1 rend.
+        processor: (recipes: "press"),
+        hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     // Un convoyeur : une courroie **à sens unique** (`flow: true`). Il pointe où regarde le joueur

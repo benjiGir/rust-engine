@@ -257,6 +257,65 @@ pub fn brewing(ui: &mut egui::Ui, progress: f32, mut add: impl FnMut(&mut egui::
     });
 }
 
+/// Une machine à données : ses entrées, l'avancement, puis ses sorties.
+pub fn processor(
+    ui: &mut egui::Ui,
+    inputs: usize,
+    outputs: usize,
+    progress: f32,
+    mut add: impl FnMut(&mut egui::Ui, usize),
+) {
+    // Au plus trois cases l'une sous l'autre.
+    const ROWS: usize = 3;
+    let cell = slot_size(ui.ctx());
+    let available = ui.available_width();
+    let gap = (cell * 0.5).min(24.0);
+    let side = |count: usize| {
+        let columns = count.div_ceil(ROWS) as f32;
+        (columns * (cell + SLOT_GAP)).max(cell).max(64.0)
+    };
+    let (left, right) = (side(inputs), side(outputs));
+    let width = (available - left - right - 2.0 * gap).clamp(28.0, 112.0);
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        let inset = ((available - left - right - width - 2.0 * gap) * 0.5).max(0.0);
+        if inset > 0.0 {
+            ui.add_space(inset);
+        }
+        let mut slots = |ui: &mut egui::Ui, text: &str, first: usize, count: usize, wide: f32| {
+            column(ui, wide, |ui| {
+                ui.vertical_centered(|ui| {
+                    machine_label(ui, text, wide);
+                    let columns = count.div_ceil(ROWS);
+                    for row in 0..count.div_ceil(columns) {
+                        let here = columns.min(count - row * columns);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = SLOT_GAP;
+                            let used = here as f32 * (cell + SLOT_GAP) - SLOT_GAP;
+                            ui.add_space(((wide - used) * 0.5).max(0.0));
+                            for i in 0..here {
+                                add(ui, first + row * columns + i);
+                            }
+                        });
+                    }
+                });
+            });
+        };
+        slots(ui, "Entrée", 0, inputs, left);
+        column(ui, width, |ui| {
+            ui.add_space(20.0 + (cell - 16.0) * 0.5 + ui.spacing().item_spacing.y);
+            ui.add(
+                egui::ProgressBar::new(progress)
+                    .desired_width(width)
+                    .desired_height(16.0)
+                    .corner_radius(0)
+                    .show_percentage(),
+            );
+        });
+        slots(ui, "Sortie", inputs, outputs, right);
+    });
+}
+
 pub enum InventorySection {
     Armor,
     Craft,

@@ -35,6 +35,8 @@ pub struct ContainerView {
     pub furnace: [f32; 2],
     /// Un alambic : l'avancement (0 à 1).
     pub brewing: f32,
+    /// Une machine à données : l'avancement (0 à 1) et sa vitesse (tr/min).
+    pub processor: [f32; 2],
     /// Un wagon : sa sorte et son feu (une locomotive).
     pub cart: Option<(CartKind, f32)>,
 }
@@ -63,9 +65,21 @@ impl crate::server::VoxelServer {
     // (lot 4b) Méthodes du serveur.
     /// Le conteneur ouvert par le joueur courant, décrit pour sa fenêtre.
     pub fn open_container_view(&mut self) -> Option<ContainerView> {
+        let mut processor = [0.0; 2];
         let (target, furnace, brewing, cart) = match self.players.me().open? {
             OpenContainer::Chest(pos) => (Target::Block(pos), [0.0; 2], 0.0, None),
             OpenContainer::Machine(pos) => {
+                processor = self
+                    .streamer()
+                    .block_entity(pos)
+                    .map_or([0.0; 2], |entity| {
+                        let speed = entity
+                            .caps
+                            .as_ref()
+                            .and_then(|c| c.kinetic.as_ref())
+                            .map_or(0.0, |k| k.speed.abs());
+                        [engine_voxel::processor_progress(entity), speed]
+                    });
                 let (furnace, brewing) = {
                     let streamer = self.streamer();
                     let entity = streamer.block_entity(pos)?;
@@ -96,6 +110,7 @@ impl crate::server::VoxelServer {
             tiered: shown.3,
             furnace,
             brewing,
+            processor,
             cart,
         })
     }
@@ -161,6 +176,7 @@ mod tests {
             tiered: false,
             furnace: [0.5, 0.25],
             brewing: 0.0,
+            processor: [0.0; 2],
             cart: None,
         }
     }

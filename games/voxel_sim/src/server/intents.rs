@@ -250,9 +250,10 @@ impl crate::server::VoxelServer {
         let open = match screen {
             Screen::Chest(pos) => Some(OpenContainer::Chest(pos)),
             // Une machine de mod garde ses cases dans son entité de bloc, comme un four.
-            Screen::Furnace(pos) | Screen::Brewing(pos) | Screen::Mod(pos) => {
-                Some(OpenContainer::Machine(pos))
-            }
+            Screen::Furnace(pos)
+            | Screen::Brewing(pos)
+            | Screen::Mod(pos)
+            | Screen::Processor(pos) => Some(OpenContainer::Machine(pos)),
             Screen::Controller(pos) => Some(OpenContainer::Controller(pos)),
             Screen::Cart(cart) => self.server_entity(cart).map(OpenContainer::Cart),
             Screen::Bag(number) => Some(OpenContainer::Bag(number)),

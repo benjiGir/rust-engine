@@ -219,6 +219,7 @@ impl crate::server::VoxelServer {
             Some(CONTROLLER_KEY) => Screen::Controller(hit.block_pos),
             Some("core:furnace") => Screen::Furnace(hit.block_pos),
             Some("core:brewing_stand") => Screen::Brewing(hit.block_pos),
+            Some(engine_voxel::PROCESSOR) => Screen::Processor(hit.block_pos),
             _ if self.registry.def(self.registry.base(block)).key == "core:workbench" => {
                 Screen::Workbench
             }

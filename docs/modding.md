@@ -258,6 +258,35 @@ la carte graphique calcule leur angle. La collision et la sélection gardent les
 dents de deux roues voisines s'emboîtent si les petites en ont 8 et les grandes 16. Les pièces d'une
 structure mobile (bateau, contraption) restent fixes.
 
+## Les machines à données : `core:processor`
+
+Une machine qui transforme des objets en consommant de la rotation n'a besoin d'**aucun script** :
+
+```ron
+(
+    id: "mecanique:press", name: "Presse", color: (0.17, 0.14, 0.15),
+    states: [Facing4], behavior: "core:processor",
+    kinetic: (links: [ShaftOn([PosX, NegX])], impact: 6.0),
+    processor: (recipes: "press"),
+)
+```
+
+| Champ de `processor` | Rôle |
+|---|---|
+| `recipes` | le type de recette (`machine_recipes.ron`) : `press` devient `mon_mod:press` |
+| `inputs`, `outputs` | le nombre de cases (1 par défaut, 9 au plus) : les entrées d'abord, puis les sorties |
+| `speed` | la vitesse (tr/min) à laquelle un tick de jeu avance la recette d'un tick (16 par défaut) |
+
+- Il faut `kinetic:` avec un `impact` : la demande de la machine, par tr/min. Deux faces d'arbre
+  font passer le mouvement à travers elle.
+- La durée d'une recette (`time`) est celle à `speed` ; deux fois plus vite, deux fois moins long.
+- Parmi les recettes que les entrées permettent et dont les produits tiennent dans les sorties, la
+  plus exigeante (le plus d'ingrédients) passe avant ; à égalité, la première déclarée.
+- Les réseaux d'objets ne remplissent que les entrées, avec les seuls ingrédients de ses recettes
+  (pas de `ports` à écrire). Avec plusieurs entrées, un même objet n'en occupe qu'une.
+- Un clic droit ouvre son écran : les cases, l'avancement et la vitesse. Elle dort tant qu'elle n'a
+  rien à faire.
+
 ## Les blocs taillables
 
 Le jeu sait **tailler** les cubes en pièces (couches, dalles, pentes, microblocs) à l'établi de taille : aucun bloc
@@ -680,7 +709,8 @@ recette (un type est à lui, `press` devient `example:press` ; un autre mod peut
 })
 ```
 
-La machine demande au jeu ce qu'elle peut fabriquer : `find_recipe("example:press",
+Une machine qui consomme de la rotation n'a rien à écrire : voir « Les machines à données ». Une
+machine scriptée demande au jeu ce qu'elle peut fabriquer : `find_recipe("example:press",
 &[("core:iron_ingot", 5)])` renvoie la première recette faisable (`Recipe` : durée en ticks,
 énergie, entrées, sorties), ou `None`. Un ingrédient peut être un groupe (`#planks`).
 Le jeu ne retire rien tout seul : la machine consomme ses entrées (`item_extract`) et range ses
@@ -918,12 +948,12 @@ document. Il contient :
   blocs quand `received_power` change ;
 - une **clé à molette**, qui oriente les pièces et change le sens de la roue : un objet `usable`,
   avec `held_item` et `player_target_block` pour savoir quelle face est visée, et `play_sound` ;
-- une **presse** (machine à deux cases, avec son menu : cases, progression, vitesse), qui transforme
-  lingots et pavés en plaques et graviers selon `machine_recipes.ron` ;
+- une **presse**, une machine à données (`core:processor`) sans script, qui transforme lingots et
+  pavés en plaques et graviers selon `machine_recipes.ron` ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).
 
-Ses **courroies** (`conduit: Items`, `channel`, `ports` sur la presse) et son convoyeur à **sens
+Ses **courroies** (`conduit: Items`, `channel`) et son convoyeur à **sens
 unique** (`flow`) montrent les réseaux d'objets. La diode et le clapet anti-retour du mod d'exemple
 (`mods/example`) utilisent aussi `flow` ; les portails et la dimension de `mods/fonderie` montrent le
 reste.

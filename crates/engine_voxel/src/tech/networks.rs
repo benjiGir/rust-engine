@@ -42,6 +42,7 @@
 //! (voir les tests).
 
 use crate::tech::network_visual::{Movement, TransferVisuals, TransitContent, pair_flows};
+use std::borrow::Cow;
 use std::collections::VecDeque;
 
 use glam::IVec3;
@@ -540,6 +541,30 @@ struct ItemPort {
     layout: Option<crate::tech::storage::Layout>,
     /// Le contrôleur de stockage : il dépose dans les coffres qui lui sont reliés.
     controller: bool,
+    /// Chaque objet n'occupe qu'une de ses cases d'entrée.
+    distinct: bool,
+}
+
+impl ItemPort {
+    /// Les cases où cet objet peut entrer : une machine à plusieurs ingrédients n'en ouvre qu'une
+    /// par objet, celle qui le contient déjà ou la première libre.
+    fn open_slots(&self, slots: &[Option<ItemStack>], item: &str) -> Cow<'_, [usize]> {
+        if !self.distinct {
+            return Cow::Borrowed(&self.take);
+        }
+        let holding = |&&i: &&usize| {
+            slots
+                .get(i)
+                .and_then(Option::as_ref)
+                .is_some_and(|s| s.item == item)
+        };
+        let free = |&&i: &&usize| matches!(slots.get(i), Some(None));
+        let mut chosen: Vec<usize> = self.take.iter().filter(holding).copied().collect();
+        if chosen.is_empty() {
+            chosen.extend(self.take.iter().find(free));
+        }
+        Cow::Owned(chosen)
+    }
 }
 
 /// Ce que les réseaux d'objets savent de chaque bloc, par numéro de bloc.
@@ -593,7 +618,7 @@ fn room_at(
         }
         None => crate::tech::storage::room_in(
             &inventory.slots,
-            &target.take,
+            &target.open_slots(&inventory.slots, &stack.item),
             &stack.item,
             stack.damage,
             MAX_STACK,
@@ -647,9 +672,10 @@ fn put_at(
             );
         }
         None => {
+            let open = target.open_slots(&inventory.slots, &stack.item);
             crate::tech::storage::put_in(
                 &mut inventory.slots,
-                &target.take,
+                &open,
                 &stack.item,
                 stack.damage,
                 count,
@@ -716,6 +742,7 @@ fn tick_items(
             buffer: declared.is_none() && io == Io::Both,
             layout,
             controller,
+            distinct: declared.is_some_and(|p| p.distinct),
             accepts: declared.and_then(|p| p.accepts.clone()),
             only: declared
                 .and_then(|p| p.filter)

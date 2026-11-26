@@ -1,4 +1,5 @@
-// Les recettes de la presse (type `mecanique:press`) : `time` en secondes à pleine vitesse.
+// Les recettes de la presse (type `mecanique:press`) : `time` en secondes à 16 tr/min (deux fois
+// plus vite, deux fois moins long).
 (
     machines: {
         "press": [

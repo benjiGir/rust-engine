@@ -38,7 +38,7 @@
                 id: "mecanique:rotation/press",
                 title: "Une presse",
                 subtitle: "Du métal en plaques",
-                text: "Huit moellons autour d'un engrenage. Un bout d'arbre qui la touche l'entraîne, et elle transforme un lingot de fer ou de cuivre en plaque. Elle demande toute la force d'une manivelle : deux presses sur la même les bloquent.",
+                text: "Huit moellons autour d'un engrenage. Un arbre la traverse de gauche à droite : amènes-en un sur un de ces côtés. Elle transforme un lingot de fer ou de cuivre en plaque. Elle demande toute la force d'une manivelle : deux presses sur la même les bloquent.",
                 x: 6.5, y: 3.75, shape: Hexagon, size: 2.0,
                 after: ["mecanique:rotation/shaft", "mecanique:rotation/gear"],
                 tasks: [Item(item: "press")],
@@ -47,7 +47,7 @@
             (
                 id: "mecanique:rotation/plate",
                 title: "Des plaques de fer",
-                text: "Mets un lingot de fer dans la case d'entrée de la presse, et fais tourner la manivelle : deux secondes à pleine vitesse par plaque.",
+                text: "Mets un lingot de fer dans la case d'entrée de la presse, et fais tourner la manivelle : une plaque en un peu plus d'une seconde. Plus elle reçoit de tours, plus elle va vite.",
                 x: 10.0, y: 1.25, shape: RoundSquare,
                 after: ["mecanique:rotation/press"],
                 tasks: [Item(item: "iron_plate", count: 4)],

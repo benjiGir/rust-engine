@@ -24,6 +24,7 @@ pub(crate) mod kinetics;
 pub(crate) mod machines;
 pub(crate) mod network_visual;
 pub(crate) mod networks;
+pub(crate) mod processor;
 pub(crate) mod recipe_index;
 pub(crate) mod storage;
 
