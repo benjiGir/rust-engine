@@ -109,6 +109,29 @@ impl ConduitFx {
     pub fn clear_models(&mut self) {
         self.models.clear();
     }
+
+    /// Le modèle d'un objet, réduit à `size` et centré en `center`, pièce par pièce.
+    pub fn item(
+        &mut self,
+        item: ItemId,
+        items: &ItemRegistry,
+        blocks: &engine_voxel::BlockRegistry,
+        center: Vec3,
+        size: f32,
+        push: impl FnMut(CubeInstance),
+    ) {
+        self.models
+            .entry(item)
+            .or_insert_with(|| crate::render::item_models::build(item, items, blocks))
+            .iter()
+            .map(|part| {
+                let mut part = *part;
+                part.center = (center + Vec3::from_array(part.center) * size).to_array();
+                part.size = (Vec3::from_array(part.size) * size).to_array();
+                part
+            })
+            .for_each(push);
+    }
     pub fn advance(&mut self, dt: f32) {
         self.time += dt;
         for f in &mut self.flights {
@@ -163,9 +186,10 @@ impl ConduitFx {
         out: &mut Vec<CubeInstance>,
         limit: usize,
     ) {
-        for flight in &self.flights {
+        let flights = std::mem::take(&mut self.flights);
+        for flight in &flights {
             if out.len() >= limit {
-                return;
+                break;
             }
             let transfer = &flight.transfer;
             if transfer.grid != id || !valid(transfer, grid) {
@@ -196,17 +220,7 @@ impl ConduitFx {
                     let a = point(transfer.path[index], grid, true);
                     let b = point(transfer.path[index + 1], grid, true);
                     let center = a.lerp(b, t.fract());
-                    let size = 0.24;
-                    let parts = self
-                        .models
-                        .entry(item)
-                        .or_insert_with(|| crate::render::item_models::build(item, items, blocks));
-                    for part in parts {
-                        let mut part = *part;
-                        part.center = (center + Vec3::from_array(part.center) * size).to_array();
-                        part.size = (Vec3::from_array(part.size) * size).to_array();
-                        push(part);
-                    }
+                    self.item(item, items, blocks, center, 0.24, &mut push);
                 }
                 TransitContent::Fluid(key) => {
                     let Some(fluid) = fluids.get(key) else {
@@ -247,6 +261,7 @@ impl ConduitFx {
                 }
             }
         }
+        self.flights = flights;
     }
 }
 

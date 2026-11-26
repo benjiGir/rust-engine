@@ -16,6 +16,7 @@
 //! jeu, vidée à chaque image. `VoxelGame::streamer()` désigne le monde du serveur,
 //! `VoxelGame::view_world()` celui que voit la fenêtre.
 
+pub mod belts;
 pub mod spinning;
 
 use crate::VoxelGame;
@@ -38,6 +39,8 @@ pub struct ClientWorld {
     pub me: ClientPlayer,
     /// Les pièces de rotation à dessiner en mouvement.
     pub spinning: spinning::Spinning,
+    /// Les piles en route sur les courroies.
+    pub belts: belts::Belts,
 }
 
 impl ClientWorld {
@@ -51,6 +54,7 @@ impl ClientWorld {
             entities: ClientEntities::new(voxel_sim::server::sends::entity_interval()),
             me: ClientPlayer::default(),
             spinning: spinning::Spinning::default(),
+            belts: belts::Belts::default(),
         }
     }
 
@@ -116,6 +120,17 @@ impl ClientWorld {
     /// remaillent à sa prochaine mise à jour.
     pub fn apply_received(&mut self) {
         if !self.incoming.is_empty() {
+            let registry = self.replica.world().registry();
+            for update in &self.incoming {
+                match update {
+                    ChunkUpdate::Chunk { pos, chunk } | ChunkUpdate::Changed { pos, chunk, .. } => {
+                        self.belts.read_chunk(*pos, chunk, registry);
+                    }
+                    ChunkUpdate::Empty(pos) | ChunkUpdate::Unload(pos) => {
+                        self.belts.forget_chunk(*pos);
+                    }
+                }
+            }
             self.replica
                 .apply_updates(std::mem::take(&mut self.incoming));
         }

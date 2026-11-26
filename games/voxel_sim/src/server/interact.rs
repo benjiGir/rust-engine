@@ -2,6 +2,7 @@
 //! multijoueur ; la fenêtre reste dans `client/interact.rs`).
 
 use crate::mobs::MobRegistry;
+use crate::storage::ui::{to_engine, to_game};
 use crate::{components, mobs::breeding, player::inventory};
 use glam::IVec3;
 
@@ -36,6 +37,77 @@ impl crate::server::VoxelServer {
             self.sound("core:place_hard");
         }
         used
+    }
+
+    /// Un clic droit sur une courroie : à main vide, on reprend la pile qu'elle porte ; sur son
+    /// dessus, la pile en main s'y pose si elle est libre. Sinon le clic continue (poser un bloc
+    /// contre elle, par exemple).
+    pub fn use_belt(&mut self) -> bool {
+        let Some(hit) = self.aim().hit else {
+            return false;
+        };
+        let pos = hit.block_pos;
+        let block = self.streamer().world().block(pos);
+        if self.registry.def(block).belt.is_none() {
+            return false;
+        }
+        let items = self.content.items.clone();
+        let Some(carried) = self
+            .streamer()
+            .block_entity(pos)
+            .map(|e| engine_voxel::belt_load(e).cloned())
+        else {
+            return false;
+        };
+        let held = self.players.me().inventory.selected_stack();
+        match (held, carried) {
+            (None, Some(carried)) => {
+                // Un objet inconnu (mod absent) reste sur la courroie.
+                let Some(stack) = to_game(&items, &carried) else {
+                    return false;
+                };
+                let left = self.players.me_mut().inventory.add_stack(stack, &items);
+                if left == stack.count {
+                    return false;
+                }
+                if let Some(entity) = self.streamer_mut().block_entity_mut(pos) {
+                    if left == 0 {
+                        engine_voxel::belt_take(entity);
+                    } else if let Some(inventory) =
+                        entity.caps.as_mut().and_then(|c| c.inventory.as_mut())
+                        && let Some(Some(rest)) = inventory.slots.first_mut()
+                    {
+                        rest.count = left;
+                    }
+                }
+            }
+            (Some(held), None) => {
+                // La courroie en main prolonge la ligne au lieu de se poser dessus.
+                let extends = items
+                    .get(held.item)
+                    .block
+                    .is_some_and(|b| self.registry.def(b).belt.is_some());
+                if hit.normal != IVec3::Y || extends {
+                    return false;
+                }
+                let stack = to_engine(&items, held);
+                let put = self
+                    .streamer_mut()
+                    .block_entity_mut(pos)
+                    .is_some_and(|e| engine_voxel::belt_put(e, stack).is_ok());
+                if !put {
+                    return false;
+                }
+                let inventory = &mut self.players.me_mut().inventory;
+                let selected = inventory.selected;
+                inventory.slots[selected] = None;
+            }
+            _ => return false,
+        }
+        self.mods.machines.wake(engine_voxel::GridPos::world(pos));
+        self.punch();
+        self.sound("core:place_hard");
+        true
     }
 
     /// Une fiole vide, face à de l'eau : elle se remplit.

@@ -230,6 +230,22 @@ fn tubes_are_item_conduits_and_the_press_declares_its_ports() {
 }
 
 #[test]
+fn belts_are_native_segments_that_pass_the_rotation_on_all_sides() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    let belt = h.registry.def(h.block_id("mecanique:belt"));
+    assert_eq!(belt.behavior.as_deref(), Some("core:belt"));
+    assert_eq!(belt.conduit, None);
+    assert_eq!(belt.variants.len(), 4);
+    let kinetic = belt.kinetic.as_ref().unwrap();
+    // Une roue à eau entraîne une centaine de segments.
+    assert_eq!(kinetic.impact, 0.25);
+    assert!(matches!(
+        &kinetic.links[..],
+        [engine_voxel::KineticLink::ShaftOn(faces)] if faces.len() == 4
+    ));
+}
+
+#[test]
 fn the_transforming_machines_are_declared_in_data() {
     let h = Harness::for_mod("mecanique").unwrap();
     let def = |key: &str| h.registry.def(h.block_id(key));

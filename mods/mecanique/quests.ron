@@ -142,7 +142,7 @@
             (
                 id: "mecanique:rotation/belt",
                 title: "Des courroies",
-                text: "Trois cuirs au-dessus de trois plaques de fer : six courroies. Elles portent les objets entre les machines et les coffres qu'elles touchent.",
+                text: "Trois cuirs au-dessus de trois plaques de fer : six courroies. Posez-les en ligne dans le sens du regard et faites-les tourner : un clic sur le dessus y pose la pile en main, à main vide on la reprend.",
                 x: 13.0, y: 1.25,
                 after: ["mecanique:rotation/plate"],
                 tasks: [Item(item: "belt", count: 6)],

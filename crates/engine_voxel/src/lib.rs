@@ -100,6 +100,7 @@ pub use streaming::transfer::{TransferBudget, TransferStats};
 pub use streaming::{
     ChunkChange, ChunkStreamer, ChunkUpdate, StreamEvent, StreamStats, StreamingConfig, View,
 };
+pub use tech::belt::{BELT, BeltDef, BeltMotion, belt_load, belt_motion, belt_put, belt_take};
 pub use tech::capabilities::{
     Capabilities, EnergyStorage, Face, FluidTank, Inventory, Io, ItemStack, Kinetic, MAX_STACK,
     Sides,

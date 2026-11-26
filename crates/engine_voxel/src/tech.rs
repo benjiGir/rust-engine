@@ -14,6 +14,7 @@
 //! | Moteur | énergie `In` + rotation | 8 d'énergie par tick pour 64 tr/min, 512 de contrainte |
 //! | Ventilateur | rotation | consomme 128 de contrainte ; tourne quand il reçoit de la vitesse |
 
+pub(crate) mod belt;
 pub(crate) mod capabilities;
 pub(crate) mod circuits;
 pub(crate) mod conduit_shell;

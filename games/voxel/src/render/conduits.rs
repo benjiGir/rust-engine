@@ -4,6 +4,9 @@ use engine_render::CubeInstance;
 use engine_voxel::GridId;
 use glam::Vec3;
 const MAX_INSTANCES: usize = 8192;
+/// La taille d'un objet posé sur une courroie, et jusqu'où on le dessine.
+const BELT_ITEM: f32 = 0.4;
+const BELT_DISTANCE: f32 = 64.0;
 impl VoxelGame {
     pub(crate) fn draw_conduit_contents(&mut self, out: &mut Vec<CubeInstance>) {
         self.client
@@ -26,6 +29,27 @@ impl VoxelGame {
             out,
             limit,
         );
+        let eye = self.client.camera.position;
+        for (key, surface) in self.client.view.belts.items() {
+            if out.len() >= limit {
+                break;
+            }
+            if surface.distance_squared(eye) > BELT_DISTANCE * BELT_DISTANCE {
+                continue;
+            }
+            let items = &self.client.content.items;
+            let Some(item) = items.id(key) else {
+                continue;
+            };
+            let blocks = streamer.world().registry();
+            let start = out.len();
+            self.client
+                .conduit_fx
+                .item(item, items, blocks, Vec3::ZERO, BELT_ITEM, |part| {
+                    out.push(part)
+                });
+            crate::client::world::belts::rest_on(&mut out[start..], surface);
+        }
         let grids = self.server.mods.subgrids.borrow();
         for id in grids.ids() {
             let Some(cell) = grids.get(id) else {

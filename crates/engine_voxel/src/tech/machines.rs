@@ -212,6 +212,12 @@ pub trait BlockBehavior {
     fn neighbor_changed(&self, _ctx: &mut MachineContext, _positions: &[GridPos]) {}
     /// Son tick programmé est arrivé.
     fn scheduled_tick(&self, _ctx: &mut MachineContext, _positions: &[GridPos]) {}
+    /// Son réseau de rotation vient de changer sa vitesse. Par défaut, un tick au suivant.
+    fn speed_changed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            ctx.schedule(at, 1);
+        }
+    }
     /// Un « tick aléatoire » : le bloc a été tiré au sort (voir [`Machines::run_random_ticks`]).
     /// Pour ce qui évolue lentement et sans prévenir : l'herbe, les pousses, les feuilles.
     fn random_tick(&self, _ctx: &mut MachineContext, _positions: &[GridPos]) {}
@@ -229,8 +235,9 @@ pub struct Scheduler {
     /// Le numéro de séquence garde l'ordre d'arrivée entre deux ticks à la même date.
     queue: BinaryHeap<Reverse<(u64, u64, GridPos)>>,
     sequence: u64,
-    /// Une position n'a qu'un tick en attente à la fois (comme dans Minecraft).
-    scheduled: HashSet<GridPos>,
+    /// Une position n'a qu'un tick en attente à la fois (comme dans Minecraft) : le numéro de
+    /// séquence de celui qui compte. Un tick reporté laisse dans la file une entrée périmée.
+    scheduled: HashMap<GridPos, u64>,
     /// Les blocs dont un voisin a changé, à prévenir au prochain tick.
     neighbors: Vec<GridPos>,
     /// L'état du générateur pseudo-aléatoire des ticks aléatoires et des comportements.
@@ -244,16 +251,23 @@ impl Scheduler {
         self.tick
     }
 
+    /// Programme un tick, sauf si la position en attend déjà un.
     pub fn schedule(&mut self, at: GridPos, delay: u32) {
-        if self.scheduled.insert(at) {
-            self.sequence += 1;
-            let when = self.tick + delay.max(1) as u64;
-            self.queue.push(Reverse((when, self.sequence, at)));
+        if !self.scheduled.contains_key(&at) {
+            self.reschedule(at, delay);
         }
     }
 
+    /// Programme un tick à la place de celui que la position attendait, s'il y en avait un.
+    pub fn reschedule(&mut self, at: GridPos, delay: u32) {
+        self.sequence += 1;
+        self.scheduled.insert(at, self.sequence);
+        let when = self.tick + delay.max(1) as u64;
+        self.queue.push(Reverse((when, self.sequence, at)));
+    }
+
     pub fn pending(&self) -> usize {
-        self.queue.len()
+        self.scheduled.len()
     }
 
     /// Un nombre pseudo-aléatoire (splitmix64).
@@ -329,6 +343,11 @@ impl MachineContext<'_> {
 
     pub fn schedule(&mut self, at: GridPos, delay: u32) {
         self.scheduler.schedule(at, delay);
+    }
+
+    /// Comme [`MachineContext::schedule`], mais remplace le tick déjà attendu.
+    pub fn reschedule(&mut self, at: GridPos, delay: u32) {
+        self.scheduler.reschedule(at, delay);
     }
 
     /// Un conduit vient d'apparaître ou son voisinage a changé : son réseau sera reconstruit.
@@ -449,6 +468,7 @@ impl Machines {
         let circuits = crate::tech::circuits::natives(registry);
         let conduit: Rc<dyn BlockBehavior> = Rc::new(crate::tech::networks::Conduit);
         let tech = crate::tech::natives(registry);
+        let belt: Rc<dyn BlockBehavior> = Rc::new(crate::tech::belt::Belt::new(registry));
         let farmland: Option<Rc<dyn BlockBehavior>> =
             crate::blocks::farming::Farmland::new(registry).map(|f| Rc::new(f) as _);
         let crop: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::Crop);
@@ -480,6 +500,7 @@ impl Machines {
                         machines.register(id, behavior.clone());
                     }
                 }
+                Some(crate::tech::belt::BELT) => machines.register(id, belt.clone()),
                 Some("core:crop") => machines.register_random(id, crop.clone()),
                 Some(crate::blocks::farming::BERRY_BUSH) => {
                     machines.register_random(id, berry_bush.clone())
@@ -686,6 +707,12 @@ impl Machines {
         self.scheduler.schedule(at, delay);
     }
 
+    /// Le contenu d'une machine vient d'être changé de l'extérieur : un tick au suivant, même si
+    /// elle en attendait un plus tard.
+    pub fn wake(&mut self, at: GridPos) {
+        self.scheduler.reschedule(at, 1);
+    }
+
     /// Prévient les voisins actifs de `at` (au prochain tick), en dehors d'un tick :
     /// par exemple quand un mod change un bloc en réponse à un événement.
     pub fn notify_neighbors(&mut self, grids: Grids, at: GridPos) {
@@ -837,13 +864,15 @@ impl Machines {
 
         // 1. Les ticks programmés arrivés à échéance.
         let mut due = Vec::new();
-        while let Some(Reverse((when, _, at))) = self.scheduler.queue.peek().copied() {
+        while let Some(Reverse((when, sequence, at))) = self.scheduler.queue.peek().copied() {
             if when > now {
                 break;
             }
             self.scheduler.queue.pop();
-            self.scheduler.scheduled.remove(&at);
-            due.push(at);
+            if self.scheduler.scheduled.get(&at) == Some(&sequence) {
+                self.scheduler.scheduled.remove(&at);
+                due.push(at);
+            }
         }
         let scheduled = due.len();
         for (behavior, list) in self.group(grids, due.into_iter()) {
@@ -870,12 +899,15 @@ impl Machines {
             let _span = engine_trace::span("réseaux");
             self.networks.rebuild(grids, &dirty);
             self.kinetics.rebuild(grids, &dirty);
-            let mut woken = self.networks.tick(grids);
-            woken.extend(self.kinetics.tick(grids));
-            for at in woken {
+            for at in self.networks.tick(grids) {
                 if self.active_blocks.contains(&grids.block(at)) {
                     self.scheduler.schedule(at, 1);
                 }
+            }
+            let turned = self.kinetics.tick(grids);
+            for (behavior, list) in self.group(grids, turned.into_iter()) {
+                let mut ctx = self.context(grids, actions);
+                behavior.speed_changed(&mut ctx, &list);
             }
         }
 

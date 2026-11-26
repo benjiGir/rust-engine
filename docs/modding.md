@@ -342,6 +342,29 @@ produits au hasard :
 
 Un script (`find_recipe`) ne voit pas les recettes qui utilisent ces champs.
 
+## Les courroies : `core:belt`
+
+Une courroie porte une pile d'objets vers son avant, à la vitesse de sa rotation, puis la passe à
+la courroie de devant. Un bloc est un segment :
+
+```ron
+(id: "tapis", name: "Tapis", color: (0.2, 0.1, 0.1),
+ boxes: [(from: (0, 10, 0), to: (16, 13, 16))], states: [Facing4],
+ behavior: "core:belt", belt: (speed: 16.0),
+ kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25)),
+```
+
+- `speed` : la rotation (tr/min) à laquelle une pile parcourt une case par seconde (16 par défaut).
+- Il faut `states: [Facing4]` et un `kinetic:` avec un `impact`. Les `ShaftOn` des quatre côtés
+  font passer la rotation d'un segment au suivant.
+- Posée, la courroie mène **dans le sens du regard**.
+- Une pile entre à l'arrière en ligne droite, au milieu par le côté. Elle attend au bout tant que
+  la place devant n'est pas libre ; deux courroies face à face ne se donnent rien.
+- Un clic sur le dessus pose la pile en main ; à main vide, on la reprend.
+- Les tubes (`conduit: Items`) ne remplissent ni ne vident une courroie.
+
+La fenêtre dessine la pile aux 13/16 de la hauteur de la case : placez-y le dessus du tapis.
+
 ## Les blocs taillables
 
 Le jeu sait **tailler** les cubes en pièces (couches, dalles, pentes, microblocs) à l'établi de taille : aucun bloc
@@ -401,7 +424,7 @@ Les transferts `Items` et `Fluid` produisent automatiquement des traces de dessi
 dans le monde et dans les structures mobiles. Les objets utilisent leurs modèles
 texturés. Les fluides utilisent la couleur et la lumière propre de `fluids.ron` ; une
 densité négative donne une brume gazeuse. Aucun champ ni appel de script supplémentaire
-n'est nécessaire. Les courroies basses montrent les objets au-dessus du tapis.
+n'est nécessaire. Un conduit d'objets bas (un tapis) montre les objets au-dessus de lui.
 
 Un modèle fermé de fluide, ou un transporteur d'objets fermé à `connections`/`boxes`,
 reçoit un cadre métallique et des fenêtres transparentes pour voir son contenu.

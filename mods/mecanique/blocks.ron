@@ -148,17 +148,29 @@
         behavior: "reverser", hardness: 2.0, tool: Pickaxe, placeable: false,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
-    // Une courroie : un conduit d'**objets** (`conduit: Items`). Elle relie les inventaires qui la
-    // touchent : les machines rendent par leurs sorties, reçoivent dans leurs entrées, et les
-    // coffres servent de tampon. `channel` sépare les réseaux (des courroies d'un autre canal ne
-    // s'y relient pas) ; `throughput` plafonne le débit du réseau (objets par passage).
+    // La courroie : un bloc par segment, posé dans le sens du regard. Elle porte une pile à la
+    // vitesse de sa rotation (une case par seconde à 16 tr/min) ; son arbre se raccorde sur ses
+    // quatre côtés, donc d'un segment à l'autre.
     (
         id: "mecanique:belt", name: "Courroie", color: (0.1415, 0.0722, 0.0567), texture: "belt",
         boxes: [
-            (from: (0, 2, 1), to: (16, 4, 15)),
-            (from: (1, 0, 2), to: (4, 2, 14)),
-            (from: (12, 0, 2), to: (15, 2, 14)),
-        ], conduit: Items, channel: "belt",
+            (from: (1, 11, 0), to: (15, 13, 16)),
+            (from: (0, 10, 0), to: (1, 14, 16)),
+            (from: (15, 10, 0), to: (16, 14, 16)),
+            // Les repères de l'avant.
+            (from: (0, 14, 1), to: (1, 15, 4)),
+            (from: (15, 14, 1), to: (16, 15, 4)),
+            // L'arbre et les pieds.
+            (from: (0, 6, 6), to: (16, 10, 10)),
+            (from: (0, 0, 7), to: (1, 6, 9)),
+            (from: (15, 0, 7), to: (16, 6, 9)),
+        ],
+        states: [Facing4],
+        behavior: "core:belt",
+        kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25, spin: [
+            (face: PosX, boxes: [5]),
+        ]),
+        belt: (),
         hardness: 0.8, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),

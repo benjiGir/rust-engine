@@ -682,19 +682,13 @@ fn mechanism(kind: &str) -> Image {
                 }
             }
         }
+        // Le dessus d'un bloc orienté ne tourne pas avec lui : un cuir sans sens, à losanges.
         "belt" => {
             for y in 0..SIZE {
                 for x in 0..SIZE {
-                    let factor = if y % 4 == 0 { 1.7 } else { 1.0 };
-                    image.set(
-                        x,
-                        y,
-                        if !(2..=13).contains(&x) {
-                            COPPER
-                        } else {
-                            scale(INK, factor)
-                        },
-                    );
+                    let away = |v: usize| (2 * (v % 8)).abs_diff(7) / 2;
+                    let factor = if away(x) + away(y) == 3 { 0.68 } else { 0.5 };
+                    image.set(x, y, scale(COPPER, factor));
                 }
             }
         }
