@@ -11,23 +11,32 @@
 //! Troisième scénario, « réseaux » (phase 9c) : un réseau de N câbles, des batteries et des
 //! lampes ; le coût d'un tick de réseau en régime établi, puis la reconstruction après avoir
 //! cassé un câble.
+//!
+//! Quatrième scénario, « machines à données » : N machines à recettes entraînées par des arbres,
+//! toutes au travail à chaque tick.
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use engine_voxel::{
-    BlockEntity, Capabilities, ChunkStreamer, ChunkToSave, EnergyStorage, FluidTank, Machines,
-    SaveStore, StreamingConfig, TerrainGenerator, UnknownBlocks, World,
+    BlockEntity, BlockRegistry, Capabilities, ChunkStreamer, ChunkToSave, EnergyStorage, FluidTank,
+    GridPos, Grids, ItemRegistry, ItemStack, MachineRecipes, Machines, SaveStore, Smelting,
+    StreamingConfig, TerrainGenerator, UnknownBlocks, World, register_processors,
 };
 use glam::{IVec3, Vec3};
 
-/// Un monde chargé autour de l'origine, avec `n` horloges dans le ciel (une case sur deux).
+/// Un monde chargé autour de l'origine.
 fn loaded_world() -> ChunkStreamer {
+    loaded(TerrainGenerator::new(1))
+}
+
+fn loaded(generator: TerrainGenerator) -> ChunkStreamer {
     let config = StreamingConfig {
         view_radius: 3,
         ..StreamingConfig::default()
     };
-    let mut streamer = ChunkStreamer::new(TerrainGenerator::new(1), config);
+    let mut streamer = ChunkStreamer::new(generator, config);
     loop {
         streamer.update(Vec3::new(5.0, 60.0, 5.0));
         while streamer.next_event().is_some() {}
@@ -274,5 +283,109 @@ fn networks(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench, conduits, networks);
+const PROCESSOR_BLOCKS: &str = r#"[
+    (id: "bench:motor", name: "Moteur", color: (1,1,1),
+        kinetic: (links: [ShaftOn([PosX])], capacity: 1000.0)),
+    (id: "bench:mill", name: "Meule", color: (1,1,1), behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 3.0),
+        processor: (recipes: "mill", outputs: 2)),
+]"#;
+
+/// Cinq recettes, comme la meule de Mécanique ; assez longues pour ne jamais finir pendant la
+/// mesure, qui paie donc à chaque tick le choix de la recette et l'avancement.
+const PROCESSOR_RECIPES: &str = r#"(machines: { "mill": [
+    (inputs: [("core:raw_iron", 1)], outputs: [("core:iron_ingot", 1)], time: 100000.0),
+    (inputs: [("core:raw_copper", 1)], outputs: [("core:copper_ingot", 1)], time: 100000.0),
+    (inputs: [("core:raw_gold", 1)], outputs: [("core:gold_ingot", 1)], time: 100000.0),
+    (inputs: [("core:cobblestone", 1)], outputs: [("core:gravel", 1)], time: 100000.0),
+    (inputs: [("core:gravel", 1)], outputs: [("core:sand", 1)],
+        extras: [("core:flint", 1, 0.25)], time: 100000.0),
+] })"#;
+
+/// `n` machines en rangées le long d'un arbre, chaque rangée avec son moteur.
+fn mills(n: usize) -> (RefCell<ChunkStreamer>, Machines) {
+    const ROW: usize = 95;
+    let mut registry = (*BlockRegistry::builtin()).clone();
+    registry
+        .add_source("bench", PROCESSOR_BLOCKS, "bench")
+        .unwrap();
+    let registry = Arc::new(registry);
+    let items = Arc::new(ItemRegistry::builtin(&registry).unwrap());
+    let mut recipes = MachineRecipes::default();
+    recipes
+        .add_source("bench", PROCESSOR_RECIPES, "bench", &items)
+        .unwrap();
+    let recipes = Arc::new(recipes);
+    let smelting = Arc::new(Smelting::builtin(&items).unwrap());
+    let generator = TerrainGenerator::with_registry(1, registry.clone()).unwrap();
+    let streamer = RefCell::new(loaded(generator));
+    let mut machines = Machines::with_natives(&registry);
+    machines.set_item_rules(items.clone(), recipes.clone());
+    register_processors(&mut machines, &registry, items, recipes, smelting);
+    let (motor, mill) = (
+        registry.id("bench:motor").unwrap(),
+        registry.id("bench:mill").unwrap(),
+    );
+    let mut actions = Vec::new();
+    let mut placed = Vec::new();
+    let mut motors = Vec::new();
+    let rows = (64..160)
+        .step_by(2)
+        .flat_map(|y| (-48..48).step_by(2).map(move |z| IVec3::new(-48, y, z)))
+        .take(n.div_ceil(ROW));
+    for start in rows {
+        streamer.borrow_mut().set_block_raw(start, motor);
+        machines.block_changed(&streamer, start, &mut actions);
+        motors.push(start);
+        for x in 1..=ROW.min(n - placed.len()) {
+            let pos = start + IVec3::X * x as i32;
+            streamer.borrow_mut().set_block_raw(pos, mill);
+            machines.block_changed(&streamer, pos, &mut actions);
+            placed.push(pos);
+        }
+    }
+    assert_eq!(placed.len(), n);
+    for _ in 0..3 {
+        machines.run_tick(&streamer, &mut actions);
+    }
+    let grids = Grids::new(&streamer);
+    for &pos in &motors {
+        grids.write(GridPos::world(pos), |e| {
+            e.caps_mut().kinetic.as_mut().unwrap().speed = 16.0;
+        });
+    }
+    for &pos in &placed {
+        grids.write(GridPos::world(pos), |e| {
+            let inventory = e.caps_mut().inventory.as_mut().unwrap();
+            inventory.slots[0] = Some(ItemStack {
+                item: "core:gravel".to_string(),
+                count: 64,
+                damage: 0,
+            });
+        });
+        machines.schedule(GridPos::world(pos), 1);
+    }
+    for _ in 0..3 {
+        machines.run_tick(&streamer, &mut actions);
+    }
+    (streamer, machines)
+}
+
+fn processors(c: &mut Criterion) {
+    let mut group = c.benchmark_group("tick de machines à données");
+    group.sample_size(20);
+    for n in [1_000, 10_000] {
+        let (streamer, mut machines) = mills(n);
+        let mut actions = Vec::new();
+        group.bench_function(BenchmarkId::from_parameter(n), |b| {
+            b.iter(|| {
+                let report = machines.run_tick(&streamer, &mut actions);
+                assert_eq!(report.scheduled, n);
+            })
+        });
+    }
+    group.finish();
+}
+
+criterion_group!(benches, bench, conduits, networks, processors);
 criterion_main!(benches);
