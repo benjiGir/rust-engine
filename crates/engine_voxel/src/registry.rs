@@ -116,6 +116,8 @@ pub struct BlockDef {
     /// Ce bloc est un conduit d'un réseau (câble, tuyau, arbre) : il relie ses voisins de la
     /// même sorte, et le jeu répartit énergie, fluide ou rotation entre les machines branchées.
     pub conduit: Option<crate::tech::networks::NetworkKind>,
+    /// Sa place dans une transmission (`kinetic:` : liaisons, capacité, impact).
+    pub kinetic: Option<Arc<crate::tech::kinetics::def::KineticDef>>,
     /// Le canal d'un conduit (`mon_mod:vapeur`) : deux conduits de même sorte ne se relient que
     /// s'ils ont le même canal. Sans canal, tous les conduits de la sorte se relient.
     pub channel: Option<String>,
@@ -366,7 +368,7 @@ impl StateKind {
     }
 
     /// Où va le point `c` (repère centré sur le bloc) quand l'état vaut `value`.
-    fn apply(self, value: u8, c: Vec3) -> Vec3 {
+    pub(crate) fn apply(self, value: u8, c: Vec3) -> Vec3 {
         match (self, value) {
             (Self::Facing4 | Self::Facing6, 1) => Vec3::new(-c.z, c.y, c.x),
             (Self::Facing4 | Self::Facing6, 2) => Vec3::new(-c.x, c.y, -c.z),
@@ -594,6 +596,8 @@ struct BlockFileEntry {
     #[serde(default)]
     conduit: Option<crate::tech::networks::NetworkKind>,
     #[serde(default)]
+    kinetic: Option<crate::tech::kinetics::def::KineticDef>,
+    #[serde(default)]
     channel: Option<String>,
     #[serde(default)]
     portal: Option<String>,
@@ -686,6 +690,7 @@ impl BlockRegistry {
             connections: None,
             states: Vec::new(),
             conduit: None,
+            kinetic: None,
             channel: None,
             portal: None,
             rail: None,
@@ -878,7 +883,23 @@ impl BlockRegistry {
                     entry.id
                 );
             }
-            if (entry.channel.is_some() || entry.throughput.is_some()) && entry.conduit.is_none() {
+            if let Some(kinetic) = &entry.kinetic {
+                if entry.conduit.is_some() {
+                    bail!(
+                        "{origin} : « {} » : `kinetic` remplace `conduit`, pas les deux",
+                        entry.id
+                    );
+                }
+                if !(kinetic.capacity >= 0.0 && kinetic.impact >= 0.0) {
+                    bail!(
+                        "{origin} : « {} » : capacité et impact ne sont pas négatifs",
+                        entry.id
+                    );
+                }
+            }
+            if (entry.channel.is_some() && entry.conduit.is_none() && entry.kinetic.is_none())
+                || (entry.throughput.is_some() && entry.conduit.is_none())
+            {
                 bail!(
                     "{origin} : « {} » : `channel` et `throughput` ne vont qu'avec `conduit`",
                     entry.id
@@ -1092,6 +1113,7 @@ impl BlockRegistry {
                 connections,
                 states: entry.states.clone(),
                 conduit: entry.conduit,
+                kinetic: entry.kinetic.map(Arc::new),
                 channel: entry.channel.as_ref().map(|c| qualify(c, namespace)),
                 portal: entry.portal.as_ref().map(|p| qualify(p, namespace)),
                 rail: entry.rail,

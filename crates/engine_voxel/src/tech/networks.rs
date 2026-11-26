@@ -222,7 +222,10 @@ impl Networks {
                 layouts.resize(i + 1, None);
                 controllers.resize(i + 1, false);
             }
-            kinds[i] = kind.map(|k| (k, channel));
+            // La rotation a son propre graphe, à rapports : `tech/kinetics.rs`.
+            kinds[i] = kind
+                .filter(|&k| k != NetworkKind::Kinetic)
+                .map(|k| (k, channel));
             throughputs[i] = def.throughput;
             flows[i] = def.flow;
             ports[i] = def.ports.clone();
@@ -495,7 +498,6 @@ impl Networks {
             let changed = match net.kind {
                 NetworkKind::Energy => tick_energy(&mut *grid, net),
                 NetworkKind::Fluid => tick_fluid(&mut *grid, net, &mut movements),
-                NetworkKind::Kinetic => tick_kinetic(&mut *grid, net),
                 NetworkKind::Items if items_pass => tick_items(
                     &mut *grid,
                     net,
@@ -508,7 +510,7 @@ impl Networks {
                     self.ticks / ITEM_PERIOD,
                     &mut movements,
                 ),
-                NetworkKind::Items => Vec::new(),
+                NetworkKind::Items | NetworkKind::Kinetic => Vec::new(),
             };
             for movement in movements {
                 self.visuals.record(net, &*grid, movement);
@@ -1241,54 +1243,6 @@ fn tick_fluid(
             tank.fill(Some(slot.face), &fluid, d as u32, false);
         }
         changed.push(slot.pos);
-    }
-    changed
-}
-
-fn tick_kinetic(grid: &mut (impl BlockAccess + ?Sized), net: &Network) -> Vec<IVec3> {
-    let mut capacity = 0.0f32;
-    let mut impact = 0.0f32;
-    let mut drive = 0.0f32;
-    let mut forward = false;
-    let mut backward = false;
-    let mut consumers: Vec<IVec3> = Vec::new();
-    for e in &net.endpoints {
-        let Some(k) = grid
-            .block_entity(e.pos)
-            .and_then(|b| b.caps.as_ref())
-            .and_then(|c| c.kinetic.as_ref())
-        else {
-            continue;
-        };
-        if k.stress_capacity > 0.0 && k.speed != 0.0 {
-            capacity += k.stress_capacity;
-            forward |= k.speed > 0.0;
-            backward |= k.speed < 0.0;
-            if k.speed.abs() > drive.abs() {
-                drive = k.speed;
-            }
-        }
-        if k.stress_impact > 0.0 {
-            impact += k.stress_impact;
-            consumers.push(e.pos);
-        }
-    }
-    // Des sources de sens contraires, ou trop de contrainte : le réseau est bloqué.
-    let blocked = (forward && backward) || impact > capacity;
-    let speed = if blocked { 0.0 } else { drive };
-    let mut changed = Vec::new();
-    for pos in consumers {
-        let Some(k) = grid
-            .block_entity_mut(pos)
-            .and_then(|b| b.caps.as_mut())
-            .and_then(|c| c.kinetic.as_mut())
-        else {
-            continue;
-        };
-        if (k.speed - speed).abs() > f32::EPSILON {
-            k.speed = speed;
-            changed.push(pos);
-        }
     }
     changed
 }

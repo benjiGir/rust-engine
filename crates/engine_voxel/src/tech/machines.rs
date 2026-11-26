@@ -296,6 +296,7 @@ impl MachineContext<'_> {
             .is_some_and(|g| g.borrow_mut().set_block(at.pos, block));
         if done {
             self.notify_neighbors(at);
+            self.mark_network_dirty(at);
         }
         done
     }
@@ -420,6 +421,7 @@ pub struct Machines {
     scheduler: Scheduler,
     /// Les réseaux de câbles, de tuyaux et d'arbres.
     networks: crate::tech::networks::Networks,
+    kinetics: crate::tech::kinetics::Kinetics,
 }
 
 impl Machines {
@@ -438,6 +440,7 @@ impl Machines {
         let sapling: Option<Rc<dyn BlockBehavior>> =
             plants::Sapling::new(registry).map(|s| Rc::new(s) as _);
         machines.networks = crate::tech::networks::Networks::new(registry);
+        machines.kinetics = crate::tech::kinetics::Kinetics::new(registry);
         let circuits = crate::tech::circuits::natives(registry);
         let conduit: Rc<dyn BlockBehavior> = Rc::new(crate::tech::networks::Conduit);
         let tech = crate::tech::natives(registry);
@@ -452,8 +455,9 @@ impl Machines {
                 machines.register(id, rail.clone());
                 continue;
             }
-            // Un conduit déclaré par un mod (`conduit: Kinetic`) : le même comportement.
-            if def.conduit.is_some() {
+            // Un conduit déclaré par un mod (`conduit: Kinetic`), ou une pièce de transmission sans
+            // script : le même comportement.
+            if def.conduit.is_some() || (def.kinetic.is_some() && def.behavior.is_none()) {
                 machines.register(id, conduit.clone());
                 continue;
             }
@@ -595,6 +599,7 @@ impl Machines {
         positions: &[GridPos],
         actions: &mut Vec<MachineAction>,
     ) {
+        self.mark_kinetics(grids, positions.iter().copied());
         for (behavior, list) in self.group(grids, positions.iter().copied()) {
             let mut ctx = self.context(grids, actions);
             behavior.loaded(&mut ctx, &list);
@@ -633,6 +638,11 @@ impl Machines {
         };
         let mut ctx = self.context(grids, actions);
         behavior.used(&mut ctx, at)
+    }
+
+    /// Les réseaux de rotation (pour le jeu, l'inspecteur et les tests).
+    pub fn kinetics(&self) -> &crate::tech::kinetics::Kinetics {
+        &self.kinetics
     }
 
     /// Les réseaux de conduits (pour les mesures, l'inspecteur et les tests).
@@ -713,6 +723,9 @@ impl Machines {
         let mut ctx = self.context(grids, actions);
         ctx.notify_neighbors(at);
         ctx.notify_rail_ring(at);
+        // Une grande roue cassée change le réseau de sa voisine en diagonale, qui n'est pas
+        // prévenue : la rotation regarde elle-même si ce bloc la concerne.
+        ctx.mark_network_dirty(at);
         if let Some(behavior) = self.behaviors.get(&block).cloned() {
             let mut ctx = self.context(grids, actions);
             behavior.placed(&mut ctx, &[at]);
@@ -727,9 +740,19 @@ impl Machines {
         actions: &mut Vec<MachineAction>,
     ) {
         let grids = Grids::new(world);
+        self.mark_kinetics(grids, positions.iter().map(|&p| GridPos::world(p)));
         for (behavior, list) in self.group(grids, positions.iter().map(|&p| GridPos::world(p))) {
             let mut ctx = self.context(grids, actions);
             behavior.loaded(&mut ctx, &list);
+        }
+    }
+
+    /// Les pièces de rotation qui viennent d'apparaître : leurs réseaux sont à construire.
+    fn mark_kinetics(&mut self, grids: Grids, positions: impl Iterator<Item = GridPos>) {
+        for at in positions {
+            if self.kinetics.concerns(grids, at) {
+                self.scheduler.network_dirty.push(at);
+            }
         }
     }
 
@@ -825,10 +848,13 @@ impl Machines {
         // 3. Les réseaux : reconstruire ceux qui ont changé, puis un bilan par réseau. Les
         //    machines dont le contenu a bougé sont réveillées au tick suivant.
         let dirty = std::mem::take(&mut self.scheduler.network_dirty);
-        if !dirty.is_empty() || !self.networks.is_empty() {
+        if !dirty.is_empty() || !self.networks.is_empty() || !self.kinetics.is_empty() {
             let _span = engine_trace::span("réseaux");
             self.networks.rebuild(grids, &dirty);
-            for at in self.networks.tick(grids) {
+            self.kinetics.rebuild(grids, &dirty);
+            let mut woken = self.networks.tick(grids);
+            woken.extend(self.kinetics.tick(grids));
+            for at in woken {
                 if self.active_blocks.contains(&grids.block(at)) {
                     self.scheduler.schedule(at, 1);
                 }
