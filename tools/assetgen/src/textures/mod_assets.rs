@@ -174,7 +174,15 @@ pub(super) fn generate(root: &Path) -> Vec<(PathBuf, Image)> {
         ));
     }
     out.push((root.join("mods/mecanique/items/wrench.png"), wrench()));
-    for kind in ["millstone", "saw", "basin", "mixer", "hearth", "hearth_lit"] {
+    for kind in [
+        "millstone",
+        "saw",
+        "basin",
+        "mixer",
+        "hearth",
+        "hearth_lit",
+        "tube",
+    ] {
         out.push((
             root.join(format!("mods/mecanique/textures/{kind}.png")),
             workshop(kind),
@@ -270,9 +278,18 @@ fn transmission(kind: &str) -> Image {
     }
 }
 
-/// Les machines à transformer : la meule, la scie, la cuve, le malaxeur et le foyer.
+/// Les machines à transformer (la meule, la scie, la cuve, le malaxeur, le foyer) et le tube.
 fn workshop(kind: &str) -> Image {
     match kind {
+        "tube" => {
+            let glass = [0.58, 0.72, 0.74];
+            let mut image = Image::filled(scale(glass, 0.8)).noise(scale(glass, 0.8), 0.08, 541);
+            for k in [0, 1, 7, 8, 14, 15] {
+                rect(&mut image, [k, 0, k + 1, 16], scale(IRON, 0.65));
+            }
+            rect(&mut image, [0, 4, 16, 5], scale(glass, 1.15));
+            image
+        }
         "millstone" => {
             let mut image = super::cobblestone();
             for y in 0..16 {

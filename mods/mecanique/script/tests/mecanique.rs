@@ -213,11 +213,11 @@ fn the_press_is_a_data_machine_with_its_recipes() {
 }
 
 #[test]
-fn belts_are_item_conduits_and_the_press_declares_its_ports() {
+fn tubes_are_item_conduits_and_the_press_declares_its_ports() {
     let h = Harness::for_mod("mecanique").unwrap();
-    let belt = h.registry.def(h.block_id("mecanique:belt"));
-    assert_eq!(belt.conduit, Some(engine_voxel::NetworkKind::Items));
-    assert_eq!(belt.channel.as_deref(), Some("mecanique:belt"));
+    let tube = h.registry.def(h.block_id("mecanique:tube"));
+    assert_eq!(tube.conduit, Some(engine_voxel::NetworkKind::Items));
+    assert_eq!(tube.channel.as_deref(), Some("mecanique:tube"));
     let ports = h
         .registry
         .def(h.block_id("mecanique:press"))

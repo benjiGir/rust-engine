@@ -1008,10 +1008,9 @@ document. Il contient :
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).
 
-Ses **courroies** (`conduit: Items`, `channel`) et son convoyeur à **sens
-unique** (`flow`) montrent les réseaux d'objets. La diode et le clapet anti-retour du mod d'exemple
-(`mods/example`) utilisent aussi `flow` ; les portails et la dimension de `mods/fonderie` montrent le
-reste.
+Ses **tubes** (`conduit: Items`, `channel`, `connections`) montrent les réseaux d'objets. La diode
+et le clapet anti-retour du mod d'exemple (`mods/example`) montrent les sens uniques (`flow`) ; les
+portails et la dimension de `mods/fonderie` montrent le reste.
 
 ## Un mod de référence : Entrepôt
 
@@ -1029,7 +1028,7 @@ reste.
   garde le butin (`block_drops` : la pierre donne des pavés). Elle s'arrête sur la roche mère, l'eau,
   la lave, ou quand ses cases sont pleines.
 
-Les objets circulent par les courroies de Mécanique (ou tout conduit `Items`) : harvester ou foreuse
+Les objets circulent par les tubes de Mécanique (ou tout conduit `Items`) : harvester ou foreuse
 *produisent* (leurs `outputs`), trieurs et coffres *reçoivent*. Un réseau envoie d'abord aux machines
 (trieur), puis aux coffres : la moissonneuse + trieur de graines + grand coffre trie donc la récolte
 toute seule. Tests : `cargo xtask test-mod entrepot`.

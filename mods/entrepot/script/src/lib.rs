@@ -6,7 +6,7 @@
 //! - **La moissonneuse** (`entrepot:harvester`) : récolte et replante les cultures mûres autour d'elle.
 //! - **La foreuse** (`entrepot:drill`) : alimentée, creuse un puits droit et garde le butin.
 //!
-//! Les objets circulent entre ces blocs par les conduits d'objets (les courroies de Mécanique) :
+//! Les objets circulent entre ces blocs par les conduits d'objets (les tubes de Mécanique) :
 //! ce sont les `ports` de `blocks.ron` qui disent où le réseau peut déposer et prendre.
 
 use mod_sdk::ui::{Menu, UiEvent};

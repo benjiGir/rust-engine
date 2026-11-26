@@ -131,6 +131,15 @@
                 rewards: [Xp(20)],
             ),
             (
+                id: "mecanique:rotation/tube",
+                title: "Des tubes d'objets",
+                text: "Une vitre entre deux plaques de fer : quatre tubes. Ils font passer les objets d'un coup entre les machines et les coffres qu'ils touchent.",
+                x: 13.0, y: -1.25,
+                after: ["mecanique:rotation/plate"],
+                tasks: [Item(item: "tube", count: 4)],
+                rewards: [Xp(15)],
+            ),
+            (
                 id: "mecanique:rotation/belt",
                 title: "Des courroies",
                 text: "Trois cuirs au-dessus de trois plaques de fer : six courroies. Elles portent les objets entre les machines et les coffres qu'elles touchent.",

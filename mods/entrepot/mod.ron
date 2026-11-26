@@ -1,6 +1,6 @@
 // Entrepôt : stockage et automatisation. Un grand coffre qui se range, un trieur à filtre, une
 // moissonneuse qui récolte et replante les cultures, une foreuse qui creuse un puits. Les
-// objets circulent entre eux par les courroies de Mécanique (ou tout conduit `Items`).
+// objets circulent entre eux par les tubes de Mécanique (ou tout conduit `Items`).
 // Écrit uniquement avec l'API publique des mods.
 (
     id: "entrepot",
