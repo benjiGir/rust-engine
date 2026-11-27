@@ -8,4 +8,6 @@
     "piston_head": [(item: "piston_rod", count: (1, 1))],
     "hinge": [(item: "bearing", count: (1, 1))],
     "hinge_open": [(item: "bearing", count: (1, 1))],
+    "programmer_forward": [(item: "programmer", count: (1, 1))],
+    "programmer_backward": [(item: "programmer", count: (1, 1))],
 }

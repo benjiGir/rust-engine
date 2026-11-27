@@ -26,6 +26,8 @@ const PARTS: &str = r#"[
         kinetic: (links: [ReversedEnds])),
     (id: "test:machine", name: "Machine", color: (1,1,1),
         kinetic: (links: [ShaftOn([NegY])], impact: 3.0)),
+    (id: "test:regulator", name: "Régulateur", color: (1,1,1), states: [Facing4], boxes: [(from: (6,6,0), to: (10,10,16))],
+        kinetic: (links: [ShaftOn([PosZ])], regulator: (out: NegZ))),
 ]"#;
 
 struct Rig {
@@ -337,4 +339,114 @@ fn a_reloaded_line_of_shafts_finds_its_network_again() {
     rig.tick();
     assert_eq!(rig.count(), 1);
     assert_eq!(rig.speed(0, 3, 0), 16.0);
+}
+
+/// Une source, un renvoi, un régulateur vers l'est, un arbre, un renvoi et sa machine.
+fn regulated_line() -> Rig {
+    let mut rig = Rig::new();
+    rig.place(0, 0, 0, "test:source");
+    rig.place(0, 1, 0, "test:corner[axis=z]");
+    rig.place(1, 1, 0, "test:regulator[facing=east]");
+    rig.place(2, 1, 0, "test:shaft[axis=x]");
+    rig.place(3, 1, 0, "test:corner[axis=z]");
+    rig.place(3, 2, 0, "test:machine");
+    rig.drive(0, 0, 0, 24.0);
+    rig.tick();
+    rig
+}
+
+#[test]
+fn a_regulator_drives_its_output_at_the_chosen_speed() {
+    let mut rig = regulated_line();
+    assert_eq!(rig.count(), 2, "le régulateur sépare deux réseaux");
+    assert_eq!(rig.speed(1, 1, 0).abs(), 24.0, "il tourne avec son entrée");
+    // La vitesse par défaut, quelle que soit celle de l'entrée.
+    let forward = rig.speed(2, 1, 0);
+    assert_eq!(forward.abs(), 16.0);
+    assert_eq!(rig.received(3, 2, 0).abs(), 16.0);
+    assert_eq!(rig.state(3, 2, 0).demand, 48.0);
+    assert_eq!(
+        rig.state(0, 0, 0).demand,
+        48.0,
+        "la demande retombe sur l'entrée"
+    );
+    // L'entrée change de sens : la sortie aussi, à la même vitesse.
+    rig.drive(0, 0, 0, -8.0);
+    rig.tick();
+    assert_eq!(rig.state(0, 0, 0).status, KineticStatus::Running);
+    assert_eq!(rig.speed(2, 1, 0), -forward);
+    // Réglé à 8 tr/min.
+    rig.drive(1, 1, 0, 8.0);
+    rig.tick();
+    assert_eq!(rig.speed(2, 1, 0), -forward / 2.0);
+}
+
+#[test]
+fn a_regulator_loads_its_input_and_stops_with_it() {
+    let mut rig = regulated_line();
+    // 3 × 96 dépasse les 8 × 24 de la source.
+    rig.drive(1, 1, 0, 96.0);
+    rig.tick();
+    assert_eq!(rig.state(0, 0, 0).status, KineticStatus::Overload);
+    assert_eq!(rig.state(0, 0, 0).demand, 288.0);
+    assert_eq!(rig.state(2, 1, 0).status, KineticStatus::Idle);
+    assert_eq!(rig.received(3, 2, 0), 0.0);
+    // Vitesse nulle : la sortie est à l'arrêt et ne coûte rien.
+    rig.drive(1, 1, 0, 0.0);
+    rig.tick();
+    assert_eq!(rig.state(0, 0, 0).status, KineticStatus::Running);
+    assert_eq!(rig.state(0, 0, 0).demand, 0.0);
+    assert_eq!(rig.state(2, 1, 0).status, KineticStatus::Idle);
+    // Sans source, tout s'arrête.
+    rig.drive(1, 1, 0, 16.0);
+    rig.remove(0, 0, 0);
+    rig.tick();
+    assert_eq!(rig.state(2, 1, 0).status, KineticStatus::Idle);
+    assert_eq!(rig.received(3, 2, 0), 0.0);
+}
+
+#[test]
+fn a_regulator_refuses_a_second_source_and_a_loop() {
+    // Une source du côté de la sortie.
+    let mut rig = regulated_line();
+    rig.place(3, 0, 0, "test:source");
+    rig.drive(3, 0, 0, 16.0);
+    rig.tick();
+    assert_eq!(rig.state(3, 2, 0).status, KineticStatus::Conflict);
+    assert_eq!(rig.state(0, 0, 0).status, KineticStatus::Running);
+    assert_eq!(rig.state(0, 0, 0).demand, 0.0);
+
+    // La sortie revient sur l'entrée.
+    let mut rig = Rig::new();
+    rig.place(0, 0, 0, "test:source");
+    rig.place(0, 1, 0, "test:corner[axis=z]");
+    rig.place(1, 1, 0, "test:regulator[facing=east]");
+    rig.place(2, 1, 0, "test:corner[axis=z]");
+    rig.place(2, 2, 0, "test:corner[axis=z]");
+    rig.place(1, 2, 0, "test:shaft[axis=x]");
+    rig.place(0, 2, 0, "test:corner[axis=z]");
+    rig.drive(0, 0, 0, 24.0);
+    rig.tick();
+    assert_eq!(rig.count(), 1);
+    assert_eq!(rig.state(0, 0, 0).status, KineticStatus::Conflict);
+}
+
+#[test]
+fn regulators_chain_from_source_to_machine() {
+    let mut rig = Rig::new();
+    rig.place(0, 0, 0, "test:source");
+    rig.place(0, 1, 0, "test:corner[axis=z]");
+    rig.place(1, 1, 0, "test:regulator[facing=east]");
+    rig.place(2, 1, 0, "test:shaft[axis=x]");
+    rig.place(3, 1, 0, "test:regulator[facing=east]");
+    rig.place(4, 1, 0, "test:corner[axis=z]");
+    rig.place(4, 2, 0, "test:machine");
+    rig.drive(0, 0, 0, 24.0);
+    rig.drive(3, 1, 0, 48.0);
+    rig.tick();
+    assert_eq!(rig.count(), 3);
+    assert_eq!(rig.speed(2, 1, 0).abs(), 16.0);
+    assert_eq!(rig.received(4, 2, 0).abs(), 48.0);
+    assert_eq!(rig.state(2, 1, 0).demand, 144.0);
+    assert_eq!(rig.state(0, 0, 0).demand, 144.0);
 }

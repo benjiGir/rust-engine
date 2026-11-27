@@ -227,6 +227,22 @@ dure. C'est le cas de deux sources de sens contraires ou d'une boucle qui impose
 pièce, d'une pièce qui dépasserait 192 tr/min, et d'une demande plus forte que l'offre. La fiche de
 visée d'une pièce dit sa vitesse et la charge de son réseau, ou la cause de l'arrêt.
 
+**Régulateur d'allure.** `regulator:` sépare deux réseaux : le bloc fait partie de celui que ses
+`links` rejoignent (l'entrée), et par sa face `out` il en entraîne un autre à la vitesse choisie,
+dans le sens de l'entrée.
+
+```ron
+kinetic: (links: [ShaftOn([PosZ])], regulator: (out: NegZ, speed: 16.0)),
+```
+
+- `speed` est la vitesse d'un régulateur neuf (16 par défaut). Le script en choisit une autre avec
+  `set_kinetic(pos, vitesse, 0.0, 0.0)` et la relit avec `kinetic_speed` ; 0 coupe la sortie.
+- Ce que demande le réseau de sortie, à la vitesse choisie, s'ajoute à la demande de l'entrée : si
+  la source ne suit pas, l'entrée est en surcharge et la sortie s'arrête.
+- Un réseau de sortie ne reçoit rien d'autre : une source ou un second régulateur le bloque, comme
+  une chaîne de régulateurs qui revient sur elle-même.
+- La face de sortie ne fait pas partie des `links`, et le bloc n'a ni `capacity` ni `impact`.
+
 **Compatibilité.** Un `conduit: Kinetic` sans `kinetic:` (`core:shaft`) relie ses six faces sans
 changer la vitesse. Une machine sans `kinetic:` qui appelle `add_kinetic` se branche sur le bout
 d'arbre qui la touche ; sa capacité et sa consommation sont alors des valeurs fixes. Un bloc ne peut
@@ -1334,6 +1350,9 @@ document. Il contient :
   pavés en plaques et graviers selon `machine_recipes.ron` ;
 - un **poseur**, lui aussi en données, qui assemble par étapes ce que porte une courroie : avec la
   presse, il fait le mécanisme de précision à partir de fer-blanc, d'engrenages et de maillechort ;
+- un **régulateur d'allure** (`regulator:`) et un **programmateur de rotation**, réglés dans leur
+  menu (`script/src/control.rs`) : sur un signal, le programmateur enchaîne jusqu'à cinq étapes en
+  avant, en arrière ou en pause, mesurées en secondes, en quarts de tour ou en cases de vérin ;
 - une **foreuse**, une **scie à arbres**, une **faucheuse** et une **main mécanique**
   (`script/src/work.rs`) : des machines à script entraînées par la rotation, avec
   `block_hardness`, `break_block`, `harvest_block` et `place_block` ;

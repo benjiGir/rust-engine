@@ -7,8 +7,12 @@
 //! Un réseau **se bloque**, sans rien casser, quand deux sources tournent en sens contraires,
 //! quand une boucle impose deux vitesses à la même pièce, quand une pièce dépasserait
 //! [`MAX_SPEED`] ou quand les machines demandent plus que les sources ne fournissent.
+//!
+//! Un **régulateur d'allure** sépare deux réseaux : celui de sa sortie tourne à la vitesse
+//! choisie (voir [`regulate`]).
 
 pub mod def;
+mod regulate;
 pub mod shape;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -24,6 +28,7 @@ use crate::tech::belt::BeltPath;
 use crate::tech::capabilities::{Face, Kinetic, Sides};
 use crate::tech::networks::NetworkKind;
 use def::{Ports, Teeth, normal};
+use regulate::{Feed, Linked};
 
 /// La vitesse qu'aucune pièce ne peut dépasser, en tours par minute.
 pub const MAX_SPEED: f32 = 192.0;
@@ -79,6 +84,18 @@ struct Part {
     declared: bool,
     capacity: f32,
     impact: f32,
+    /// Un régulateur d'allure : la vitesse qu'il impose tant qu'on ne l'a pas réglée.
+    regulator: Option<f32>,
+}
+
+/// Un régulateur d'allure vu du réseau de son entrée.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Regulator {
+    pos: IVec3,
+    ratio: f32,
+    /// La face par laquelle il entraîne l'autre réseau.
+    out: Face,
+    channel: u16,
 }
 
 /// Une capacité à lire à chaque tick : une source ou une machine.
@@ -99,6 +116,7 @@ pub struct KineticNetwork {
     /// Ses pièces et leur rapport (celui de `root` vaut 1).
     pub members: Vec<(IVec3, f32)>,
     drivers: Vec<Driver>,
+    regulators: Vec<Regulator>,
     /// Le graphe lui-même est impossible (une boucle à deux vitesses).
     incoherent: bool,
     max_ratio: f32,
@@ -139,6 +157,7 @@ impl Kinetics {
                     declared: true,
                     capacity: def.capacity,
                     impact: def.impact,
+                    regulator: def.regulator.map(|r| r.speed),
                 }),
                 None => (kind == Some(NetworkKind::Kinetic)).then_some(Part {
                     ports: Ports::ALL_SIDES,
@@ -146,6 +165,7 @@ impl Kinetics {
                     declared: false,
                     capacity: 0.0,
                     impact: 0.0,
+                    regulator: None,
                 }),
             };
             let i = id.0 as usize;
@@ -397,6 +417,19 @@ impl Kinetics {
         let scale = ratios[&root];
         let members: Vec<(IVec3, f32)> = members.iter().map(|&p| (p, ratios[&p] / scale)).collect();
         let (drivers, missing) = self.drivers(&*grid, &members);
+        let regulators = members
+            .iter()
+            .filter_map(|&(pos, ratio)| {
+                let part = self.part(grid.block(pos))?;
+                part.regulator?;
+                Some(Regulator {
+                    pos,
+                    ratio,
+                    out: part.ports.output?,
+                    channel: part.channel,
+                })
+            })
+            .collect();
         // Un chunk relu ne signale que les blocs qui ont un état : sans cela, une ligne d'arbres
         // rechargée ne retrouverait jamais son réseau.
         let stateless: Vec<IVec3> = members
@@ -412,7 +445,7 @@ impl Kinetics {
         for (pos, part) in missing {
             grids.write_or_create(GridPos::new(seed.grid, pos), |entity| {
                 entity.caps_mut().kinetic.get_or_insert(Kinetic {
-                    speed: 0.0,
+                    speed: part.regulator.unwrap_or(0.0),
                     stress_capacity: part.capacity,
                     stress_impact: part.impact,
                     sides: Sides::ALL,
@@ -439,6 +472,7 @@ impl Kinetics {
                 root,
                 members,
                 drivers,
+                regulators,
                 incoherent,
                 max_ratio,
                 state: KineticState::default(),
@@ -461,14 +495,16 @@ impl Kinetics {
             let Some(&part) = self.part(grid.block(pos)) else {
                 continue;
             };
-            if part.declared && (part.capacity > 0.0 || part.impact > 0.0) {
-                if grid
+            let driving = part.declared && (part.capacity > 0.0 || part.impact > 0.0);
+            if (driving || part.regulator.is_some())
+                && grid
                     .block_entity(pos)
                     .and_then(|e| e.caps.as_ref()?.kinetic.as_ref())
                     .is_none()
-                {
-                    missing.push((pos, part));
-                }
+            {
+                missing.push((pos, part));
+            }
+            if driving {
                 drivers.push(Driver {
                     pos,
                     ratio,
@@ -501,30 +537,23 @@ impl Kinetics {
     /// machines dont la vitesse a changé.
     pub fn tick(&mut self, grids: Grids) -> Vec<GridPos> {
         let mut changed = Vec::new();
-        for net in self.networks.values_mut() {
-            let Some(cell) = grids.get(net.grid) else {
-                continue;
-            };
-            let mut grid = cell.borrow_mut();
-            let (state, consumers) = balance(&*grid, net);
-            net.state = state;
-            for (pos, ratio) in consumers {
-                let speed = state.speed * ratio;
-                // Lire d'abord : un accès en écriture ferait sauvegarder et renvoyer le chunk à
-                // chaque tick.
-                let current = grid
-                    .block_entity(pos)
-                    .and_then(|b| b.caps.as_ref()?.kinetic.as_ref())
-                    .map(|k| k.speed);
-                if current.is_none_or(|current| (current - speed).abs() <= f32::EPSILON) {
-                    continue;
+        match regulate::plan(self, grids) {
+            None => {
+                for net in self.networks.values_mut() {
+                    apply(grids, net, Linked::default(), None, &mut changed);
                 }
-                if let Some(k) = grid
-                    .block_entity_mut(pos)
-                    .and_then(|b| b.caps.as_mut()?.kinetic.as_mut())
-                {
-                    k.speed = speed;
-                    changed.push(GridPos::new(net.grid, pos));
+            }
+            Some((order, links)) => {
+                for id in order {
+                    let linked = links.get(&id).copied().unwrap_or_default();
+                    // L'ordre garantit que le réseau d'entrée a déjà sa vitesse de ce tick.
+                    let input = linked.feed.map(|feed| {
+                        let speed = self.networks.get(&feed.source);
+                        speed.map_or(0.0, |n| n.state.speed * feed.input_ratio)
+                    });
+                    if let Some(net) = self.networks.get_mut(&id) {
+                        apply(grids, net, linked, input, &mut changed);
+                    }
                 }
             }
         }
@@ -532,16 +561,143 @@ impl Kinetics {
     }
 }
 
-/// L'offre, la demande et la vitesse d'un réseau, et les machines à qui la donner.
-fn balance(
-    grid: &(impl BlockAccess + ?Sized),
-    net: &KineticNetwork,
-) -> (KineticState, Vec<(IVec3, f32)>) {
-    let mut supply = 0.0f32;
-    let mut drive = 0.0f32;
-    let (mut forward, mut backward) = (false, false);
-    let mut consumers = Vec::new();
-    let mut loads = Vec::new();
+/// Fait le bilan d'un réseau et donne leur vitesse à ses machines. `input` est la vitesse du
+/// régulateur qui l'entraîne, s'il y en a un.
+fn apply(
+    grids: Grids,
+    net: &mut KineticNetwork,
+    linked: Linked,
+    input: Option<f32>,
+    changed: &mut Vec<GridPos>,
+) {
+    let Some(cell) = grids.get(net.grid) else {
+        return;
+    };
+    let mut grid = cell.borrow_mut();
+    let survey = survey(&*grid, net);
+    let state = match (linked.feed, input) {
+        _ if linked.stuck => survey.stopped(KineticStatus::Conflict, linked.load),
+        (Some(feed), Some(input)) => survey.regulated(net, feed, input, linked.load),
+        _ => survey.balance(net, linked.load),
+    };
+    net.state = state;
+    for (pos, ratio) in survey.consumers {
+        let speed = state.speed * ratio;
+        // Lire d'abord : un accès en écriture ferait sauvegarder et renvoyer le chunk à
+        // chaque tick.
+        let current = grid
+            .block_entity(pos)
+            .and_then(|b| b.caps.as_ref()?.kinetic.as_ref())
+            .map(|k| k.speed);
+        if current.is_none_or(|current| (current - speed).abs() <= f32::EPSILON) {
+            continue;
+        }
+        if let Some(k) = grid
+            .block_entity_mut(pos)
+            .and_then(|b| b.caps.as_mut()?.kinetic.as_mut())
+        {
+            k.speed = speed;
+            changed.push(GridPos::new(net.grid, pos));
+        }
+    }
+}
+
+/// Ce que les sources et les machines d'un réseau annoncent à ce tick.
+struct Survey {
+    supply: f32,
+    /// La vitesse que la plus rapide des sources imposerait à une pièce de rapport 1.
+    drive: f32,
+    forward: bool,
+    backward: bool,
+    consumers: Vec<(IVec3, f32)>,
+    loads: Vec<(f32, f32, bool)>,
+}
+
+impl Survey {
+    /// La demande des machines quand une pièce de rapport 1 tourne à `drive`.
+    fn demand(&self, drive: f32) -> f32 {
+        self.loads
+            .iter()
+            .map(|&(impact, ratio, per_rpm)| {
+                impact * if per_rpm { (drive * ratio).abs() } else { 1.0 }
+            })
+            .sum()
+    }
+
+    /// Le bilan d'un réseau arrêté.
+    fn stopped(&self, status: KineticStatus, load: f32) -> KineticState {
+        KineticState {
+            speed: 0.0,
+            supply: self.supply,
+            demand: self.demand(0.0) + load,
+            status,
+        }
+    }
+
+    /// Le bilan d'un réseau que ses propres sources entraînent ; `load` s'ajoute à la demande de
+    /// ses machines (celle des réseaux que ses régulateurs entraînent).
+    fn balance(&self, net: &KineticNetwork, load: f32) -> KineticState {
+        let demand = self.demand(self.drive) + load;
+        let status = if !self.forward && !self.backward {
+            KineticStatus::Idle
+        } else if net.incoherent || (self.forward && self.backward) {
+            KineticStatus::Conflict
+        } else if self.drive.abs() * net.max_ratio > MAX_SPEED + EPSILON {
+            KineticStatus::Overspeed
+        } else if demand > self.supply + EPSILON {
+            KineticStatus::Overload
+        } else {
+            KineticStatus::Running
+        };
+        let speed = if status == KineticStatus::Running {
+            self.drive
+        } else {
+            0.0
+        };
+        KineticState {
+            speed,
+            supply: self.supply,
+            demand,
+            status,
+        }
+    }
+
+    /// Le bilan d'un réseau qu'un régulateur entraîne : le réseau d'entrée fournit ce qu'il
+    /// demande, ou rien du tout.
+    fn regulated(&self, net: &KineticNetwork, feed: Feed, input: f32, load: f32) -> KineticState {
+        let demand = self.demand(feed.nominal) + load;
+        let status = if net.incoherent || self.forward || self.backward {
+            KineticStatus::Conflict
+        } else if feed.nominal.abs() * net.max_ratio > MAX_SPEED + EPSILON {
+            KineticStatus::Overspeed
+        } else if input == 0.0 || feed.nominal == 0.0 {
+            KineticStatus::Idle
+        } else {
+            KineticStatus::Running
+        };
+        let running = status == KineticStatus::Running;
+        KineticState {
+            speed: if running {
+                feed.nominal * input.signum()
+            } else {
+                0.0
+            },
+            supply: if running { demand } else { 0.0 },
+            demand,
+            status,
+        }
+    }
+}
+
+fn survey(grid: &(impl BlockAccess + ?Sized), net: &KineticNetwork) -> Survey {
+    let mut found = Survey {
+        supply: 0.0,
+        drive: 0.0,
+        forward: false,
+        backward: false,
+        consumers: Vec::new(),
+        loads: Vec::new(),
+    };
     for d in &net.drivers {
         let Some(k) = grid
             .block_entity(d.pos)
@@ -550,47 +706,21 @@ fn balance(
             continue;
         };
         if k.stress_capacity > 0.0 && k.speed != 0.0 {
-            supply += k.stress_capacity * if d.per_rpm { k.speed.abs() } else { 1.0 };
+            found.supply += k.stress_capacity * if d.per_rpm { k.speed.abs() } else { 1.0 };
             // La vitesse que cette source imposerait à une pièce de rapport 1.
             let wanted = k.speed / d.ratio;
-            forward |= wanted > 0.0;
-            backward |= wanted < 0.0;
-            if wanted.abs() > drive.abs() {
-                drive = wanted;
+            found.forward |= wanted > 0.0;
+            found.backward |= wanted < 0.0;
+            if wanted.abs() > found.drive.abs() {
+                found.drive = wanted;
             }
         }
         if k.stress_impact > 0.0 {
-            loads.push((k.stress_impact, d.ratio, d.per_rpm));
-            consumers.push((d.pos, d.ratio));
+            found.loads.push((k.stress_impact, d.ratio, d.per_rpm));
+            found.consumers.push((d.pos, d.ratio));
         }
     }
-    let demand: f32 = loads
-        .iter()
-        .map(|&(impact, ratio, per_rpm)| impact * if per_rpm { (drive * ratio).abs() } else { 1.0 })
-        .sum();
-    let status = if !forward && !backward {
-        KineticStatus::Idle
-    } else if net.incoherent || (forward && backward) {
-        KineticStatus::Conflict
-    } else if drive.abs() * net.max_ratio > MAX_SPEED + EPSILON {
-        KineticStatus::Overspeed
-    } else if demand > supply + EPSILON {
-        KineticStatus::Overload
-    } else {
-        KineticStatus::Running
-    };
-    let speed = if status == KineticStatus::Running {
-        drive
-    } else {
-        0.0
-    };
-    let state = KineticState {
-        speed,
-        supply,
-        demand,
-        status,
-    };
-    (state, consumers)
+    found
 }
 
 #[cfg(test)]

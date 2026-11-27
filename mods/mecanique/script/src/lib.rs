@@ -13,13 +13,19 @@
 //! - **la foreuse**, **la scie à arbres**, **la faucheuse** et **la main mécanique** agissent
 //!   devant elles quand un arbre les entraîne (`work.rs`). La main pose ce qu'on lui confie.
 //!
+//! - **le régulateur d'allure** et **le programmateur de rotation** se règlent dans leur menu
+//!   (`control.rs`).
+//!
 //! La presse n'a pas de script non plus : c'est une machine à données (`core:processor`).
 
+mod control;
 mod work;
 
 use std::collections::HashMap;
 
-use mod_sdk::{Block, DIRECTIONS, Event, EventKind, Face, Item, MachineCall, Mod, Pos, Sides};
+use mod_sdk::{
+    Block, DIRECTIONS, Event, EventKind, Face, Item, MachineCall, Mod, Pos, Sides, ui::UiEvent,
+};
 
 /// La manivelle : sa vitesse (tr/min), sa durée (ticks) et sa capacité par tr/min, qui doit
 /// être celle de `blocks.ron`.
@@ -67,6 +73,8 @@ struct Mecanique {
     peg: Option<Item>,
     /// Le premier coin choisi avec une cheville, en attendant le second.
     corner: Option<Pos>,
+    /// Le régulateur d'allure et les programmateurs de rotation.
+    controls: control::Controls,
 }
 
 fn block(key: &str) -> Block {
@@ -211,7 +219,7 @@ impl Mecanique {
         mod_sdk::schedule_tick(pos, work::PERIOD);
     }
 
-    fn setup(&self, pos: Pos, block: Block) {
+    fn setup(&mut self, pos: Pos, block: Block) {
         if let Some(kind) = self.actor(block) {
             if kind == work::Kind::Hand {
                 mod_sdk::add_inventory(pos, 1, Sides::ALL);
@@ -226,6 +234,8 @@ impl Mecanique {
             mod_sdk::set_kinetic(pos, 0.0, WHEEL_CAPACITY, 0.0);
             self.run_wheel(pos);
             mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
+        } else if self.controls.is_programmer(block) {
+            self.controls.wake(pos);
         } else {
             self.switch(pos, block);
         }
@@ -334,6 +344,25 @@ impl Mecanique {
             };
             mod_sdk::set_block(pos, next);
             mod_sdk::say(text);
+        } else if base == self.controls.regulator || self.controls.is_programmer(base) {
+            let facing = state_value(current, "north");
+            let wanted = facing_of(face);
+            let next = if facing == wanted {
+                opposite(wanted)
+            } else {
+                wanted
+            };
+            if base == self.controls.regulator {
+                let speed = control::Controls::target(pos);
+                let Some(next) = variant(base, "facing", next, "north") else {
+                    return false;
+                };
+                mod_sdk::set_block(pos, next);
+                control::Controls::set_target(pos, speed);
+            } else if !self.controls.turn_programmer(pos, next) {
+                mod_sdk::say("Le programme tourne : attends qu'il finisse.");
+                return true;
+            }
         } else if base == self.windmill {
             // Le sens des ailes : pris en compte au prochain quart de tour.
             set_reversed(pos, !reversed(pos));
@@ -455,6 +484,9 @@ impl Mod for Mecanique {
         self.hinges = ["hinge", "hinge_open"].map(|k| block(&format!("mecanique:{k}")));
         self.windmill = block("mecanique:windmill");
         self.peg = mod_sdk::item_id(PEG);
+        self.controls.regulator = block("mecanique:speed_controller");
+        self.controls.programmers = ["programmer", "programmer_forward", "programmer_backward"]
+            .map(|k| block(&format!("mecanique:{k}")));
         mod_sdk::subscribe(EventKind::ItemUsed);
     }
 
@@ -485,6 +517,8 @@ impl Mod for Mecanique {
                         mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
                     } else if self.actor(block).is_some() {
                         mod_sdk::schedule_tick(pos, work::PERIOD);
+                    } else if self.controls.is_programmer(block) {
+                        self.controls.wake(pos);
                     } else {
                         self.switch(pos, block);
                     }
@@ -494,6 +528,8 @@ impl Mod for Mecanique {
                         self.run_wheel(pos);
                     } else if self.actor(block).is_some() {
                         mod_sdk::schedule_tick(pos, work::PERIOD);
+                    } else if self.controls.is_programmer(block) {
+                        self.controls.signal(pos);
                     } else {
                         self.switch(pos, block);
                     }
@@ -507,6 +543,8 @@ impl Mod for Mecanique {
                         mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
                     } else if let Some(kind) = self.actor(block) {
                         self.act(pos, kind);
+                    } else if self.controls.is_programmer(block) {
+                        self.controls.tick(pos);
                     }
                 }
             }
@@ -532,8 +570,22 @@ impl Mod for Mecanique {
             drive(pos, CRANK_SPEED, CRANK_CAPACITY);
             mod_sdk::schedule_tick(pos, CRANK_TICKS);
             true
+        } else if let Some(menu) = self.controls.menu(pos) {
+            mod_sdk::show_menu(pos, &menu);
+            true
         } else {
             false
+        }
+    }
+
+    fn ui(&mut self, pos: Pos, event: UiEvent) {
+        if event == UiEvent::Closed {
+            return;
+        }
+        self.controls.ui(pos, event);
+        // Le menu montre l'état à jour.
+        if let Some(menu) = self.controls.menu(pos) {
+            mod_sdk::show_menu(pos, &menu);
         }
     }
 }

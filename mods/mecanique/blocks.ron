@@ -840,4 +840,64 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le régulateur d'allure : sa sortie (l'avant) tourne à la vitesse choisie dans son menu,
+    // quelle que soit celle de l'entrée (l'arrière).
+    (
+        id: "mecanique:speed_controller", name: "Régulateur d'allure", color: (0.1800, 0.1500, 0.1100), texture: "gearbox",
+        boxes: [
+            (from: (6, 6, 12), to: (10, 10, 16)),
+            (from: (2, 2, 3), to: (14, 14, 12)),
+            (from: (5, 5, 0), to: (11, 11, 3)),
+            (from: (5, 14, 5), to: (11, 15, 10)),
+        ],
+        states: [Facing6],
+        kinetic: (links: [ShaftOn([PosZ])], regulator: (out: NegZ, speed: 16.0),
+            spin: [(face: PosZ, boxes: [0])]),
+        behavior: "speed_controller", hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le programmateur de rotation : un signal lance ses étapes. Le script le remplace par la
+    // variante qui correspond à l'étape : la sortie (l'avant) coupée, droite ou inversée.
+    (
+        id: "mecanique:programmer", name: "Programmateur de rotation", color: (0.1500, 0.1350, 0.1500), texture: "reverser",
+        boxes: [
+            (from: (6, 6, 13), to: (10, 10, 16)),
+            (from: (2, 2, 3), to: (14, 14, 13)),
+            (from: (6, 6, 0), to: (10, 10, 3)),
+            (from: (4, 14, 5), to: (12, 16, 11)),
+        ],
+        states: [Facing6],
+        kinetic: (links: [ShaftOn([PosZ])], impact: 0.5,
+            spin: [(face: PosZ, boxes: [0])]),
+        behavior: "programmer", hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:programmer_forward", name: "Programmateur en marche avant", color: (0.1500, 0.1350, 0.1500), texture: "reverser",
+        boxes: [
+            (from: (6, 6, 13), to: (10, 10, 16)),
+            (from: (2, 2, 3), to: (14, 14, 13)),
+            (from: (6, 6, 0), to: (10, 10, 3)),
+            (from: (4, 14, 5), to: (12, 16, 11)),
+        ],
+        states: [Facing6],
+        kinetic: (links: [ShaftEnds], impact: 0.5,
+            spin: [(face: PosZ, boxes: [0]), (face: NegZ, boxes: [2])]),
+        behavior: "programmer", hardness: 2.0, tool: Pickaxe, placeable: false,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:programmer_backward", name: "Programmateur en marche arrière", color: (0.1500, 0.1350, 0.1500), texture: "reverser",
+        boxes: [
+            (from: (6, 6, 13), to: (10, 10, 16)),
+            (from: (2, 2, 3), to: (14, 14, 13)),
+            (from: (6, 6, 0), to: (10, 10, 3)),
+            (from: (4, 14, 5), to: (12, 16, 11)),
+        ],
+        states: [Facing6],
+        kinetic: (links: [ReversedEnds], impact: 0.5,
+            spin: [(face: PosZ, boxes: [0]), (face: NegZ, boxes: [2])]),
+        behavior: "programmer", hardness: 2.0, tool: Pickaxe, placeable: false,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

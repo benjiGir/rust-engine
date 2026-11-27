@@ -1,6 +1,7 @@
 //! Les tests de Mécanique, sans fenêtre : le vrai script dans un petit monde.
 //! Lancer : `cargo xtask test-mod mecanique`.
 
+use engine_mods::menu::{UI_BUTTON, UI_SLIDER};
 use engine_mods::player::PlayerSnapshot;
 use engine_mods::testing::{
     Harness, MACHINES_LOADED, MACHINES_NEIGHBOR, MACHINES_PLACED, MACHINES_TICK,
@@ -169,6 +170,60 @@ fn power_disengages_the_clutch_and_flips_the_reverser_on_the_same_axis() {
         h.machines(MACHINES_NEIGHBOR, &[AT]).unwrap();
         assert_eq!(h.block(AT), format!("{off}[axis=x]"));
     }
+}
+
+#[test]
+fn the_menu_sets_the_speed_of_a_regulator_and_the_wrench_keeps_it() {
+    let mut h = placed("mecanique:speed_controller");
+    let (taken, _) = h.use_block(AT).unwrap();
+    assert!(taken, "un clic ouvre le menu");
+    let slider = |value: f32| value.to_bits() as i32;
+    h.ui(AT, UI_SLIDER, 3, slider(47.6)).unwrap();
+    assert_eq!(h.speed_of(AT), 48.0);
+    // Le quatrième réglage tout prêt : 64 tr/min.
+    h.ui(AT, UI_BUTTON, 103, 0).unwrap();
+    assert_eq!(h.speed_of(AT), 64.0);
+    aim_with_wrench(&mut h, Vec3::X);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:speed_controller[facing=east]");
+    assert_eq!(h.speed_of(AT), 64.0);
+}
+
+#[test]
+fn a_signal_runs_the_programmer_through_its_steps() {
+    let mut h = placed("mecanique:programmer");
+    let lever = AT + IVec3::Y;
+    h.place(lever, "core:stone");
+    h.set_power(lever, 15);
+    h.machines(MACHINES_NEIGHBOR, &[AT]).unwrap();
+    assert_eq!(h.block(AT), "mecanique:programmer_forward");
+    // Le programme d'origine : quatre cases, une pause, quatre cases en arrière. À 32 tr/min,
+    // une case par seconde.
+    let mut seen = vec![h.block(AT)];
+    for _ in 0..240 {
+        h.set_speed(AT, 32.0);
+        h.machines(MACHINES_TICK, &[AT]).unwrap();
+        if seen.last() != Some(&h.block(AT)) {
+            seen.push(h.block(AT));
+        }
+    }
+    assert_eq!(
+        seen,
+        [
+            "mecanique:programmer_forward",
+            "mecanique:programmer",
+            "mecanique:programmer_backward",
+            "mecanique:programmer",
+        ]
+    );
+    // Le signal toujours là ne le relance pas ; un nouveau signal, si.
+    h.machines(MACHINES_NEIGHBOR, &[AT]).unwrap();
+    assert_eq!(h.block(AT), "mecanique:programmer");
+    for power in [0, 15] {
+        h.set_power(lever, power);
+        h.machines(MACHINES_NEIGHBOR, &[AT]).unwrap();
+    }
+    assert_eq!(h.block(AT), "mecanique:programmer_forward");
 }
 
 #[test]

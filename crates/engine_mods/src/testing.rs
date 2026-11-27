@@ -19,8 +19,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
 use engine_voxel::{
-    BlockAccess, BlockId, BlockRegistry, ChunkStreamer, GridPos, ItemRegistry, MachineRecipes,
-    StreamingConfig, TerrainGenerator,
+    BlockAccess, BlockId, BlockRegistry, ChunkStreamer, GridPos, ItemRegistry, Kinetic,
+    MachineRecipes, Sides, StreamingConfig, TerrainGenerator,
 };
 use glam::{IVec3, Vec3};
 
@@ -305,13 +305,16 @@ impl Harness {
 
     /// Impose la vitesse de rotation du bloc, comme le ferait un réseau qui lui en donne.
     pub fn set_speed(&mut self, pos: IVec3, speed: f32) {
-        let mut streamer = self.streamer.borrow_mut();
-        if let Some(k) = streamer
-            .block_entity_mut(pos)
-            .and_then(|e| e.caps.as_mut())
-            .and_then(|c| c.kinetic.as_mut())
-        {
-            k.speed = speed;
+        // Un bloc que le script vient de remplacer n'a plus de capacité : le jeu la lui rend en
+        // reconstruisant le réseau.
+        if let Some(e) = self.streamer.borrow_mut().ensure_block_entity(pos) {
+            e.caps_mut()
+                .kinetic
+                .get_or_insert_with(|| Kinetic {
+                    sides: Sides::ALL,
+                    ..Kinetic::default()
+                })
+                .speed = speed;
         }
     }
 

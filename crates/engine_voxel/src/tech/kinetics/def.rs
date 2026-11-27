@@ -24,6 +24,25 @@ pub struct KineticDef {
     /// Ce qui tourne à l'écran (voir [`super::shape`]). Vide : le bloc reste fixe.
     #[serde(default)]
     pub spin: Vec<Spin>,
+    /// Un régulateur d'allure : par sa face de sortie, il entraîne un réseau à part à la
+    /// vitesse choisie.
+    #[serde(default)]
+    pub regulator: Option<RegulatorDef>,
+}
+
+/// La sortie d'un régulateur d'allure.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegulatorDef {
+    /// La face de sortie, dans le repère du modèle ; elle ne fait pas partie des `links`.
+    pub out: Face,
+    /// La vitesse (tr/min) d'un régulateur qui n'a pas été réglé.
+    #[serde(default = "regulator_speed")]
+    pub speed: f32,
+}
+
+fn regulator_speed() -> f32 {
+    16.0
 }
 
 /// Un groupe qui tourne autour de l'axe d'une face, à la vitesse du bout d'arbre de cette face.
@@ -80,6 +99,17 @@ impl KineticDef {
     pub fn check(&self, boxes: usize) -> Result<(), String> {
         if !(self.capacity >= 0.0 && self.impact >= 0.0) {
             return Err("`capacity` et `impact` ne sont pas négatifs".into());
+        }
+        if let Some(regulator) = self.regulator {
+            if self.capacity > 0.0 || self.impact > 0.0 {
+                return Err("`regulator` : ni `capacity` ni `impact`".into());
+            }
+            if !(regulator.speed > 0.0 && regulator.speed <= super::MAX_SPEED) {
+                return Err(format!(
+                    "`regulator` : `speed` va de plus de 0 à {}",
+                    super::MAX_SPEED
+                ));
+            }
         }
         let mut seen = std::collections::BTreeSet::new();
         for spin in &self.spin {
@@ -143,6 +173,8 @@ pub struct Ports {
     pub(super) belt: Option<BeltPath>,
     /// L'axe du bloc : 0 = X, 1 = Y, 2 = Z.
     pub axis: usize,
+    /// La face de sortie d'un régulateur d'allure : le réseau voisin ne se mêle pas au sien.
+    pub(super) output: Option<Face>,
 }
 
 impl Ports {
@@ -152,6 +184,7 @@ impl Ports {
         teeth: None,
         belt: None,
         axis: 1,
+        output: None,
     };
 
     pub fn of(def: &KineticDef, block: &BlockDef) -> Self {
@@ -184,6 +217,7 @@ impl Ports {
                     slope: belt.slope,
                 }),
             axis,
+            output: None,
         };
         for link in &def.links {
             match link {
@@ -217,6 +251,11 @@ impl Ports {
                 Link::SmallTeeth => ports.teeth = Some(Teeth::Small),
                 Link::LargeTeeth => ports.teeth = Some(Teeth::Large),
             }
+        }
+        if let Some(regulator) = def.regulator {
+            let face = face_toward(oriented(normal(regulator.out).as_vec3()));
+            ports.shafts[face as usize] = 0;
+            ports.output = Some(face);
         }
         ports
     }
