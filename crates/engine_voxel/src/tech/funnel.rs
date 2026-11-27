@@ -18,7 +18,7 @@ use crate::block::BlockId;
 use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
 use crate::registry::{BlockRegistry, InventoryPorts, StateKind};
-use crate::tech::belt::{belt_arrived, belt_load, belt_put, belt_take};
+use crate::tech::belt::{BeltSlope, belt_arrived, belt_load, belt_put, belt_take};
 use crate::tech::capabilities::{Inventory, ItemStack};
 use crate::tech::machines::{BlockBehavior, MachineContext};
 
@@ -103,7 +103,7 @@ enum Shape {
 /// Le comportement commun aux trémies et aux goulottes.
 pub(crate) struct Movers {
     movers: HashMap<BlockId, (Shape, MoverDef)>,
-    /// Le sens de chaque variante de courroie.
+    /// Le sens de chaque variante de courroie à plat (une trémie ne sert pas une pente).
     belts: HashMap<BlockId, IVec3>,
 }
 
@@ -116,7 +116,9 @@ impl Movers {
                 Some(FUNNEL) => Shape::Funnel(front_of(def.facing_turns())),
                 Some(CHUTE) => Shape::Chute,
                 _ => {
-                    if let (Some(_), Some(forward)) = (&def.belt, def.flow) {
+                    if let (Some(belt), Some(forward)) = (&def.belt, def.flow)
+                        && belt.slope == BeltSlope::Flat
+                    {
                         belts.insert(id, forward);
                     }
                     continue;

@@ -235,6 +235,15 @@ impl BlockDef {
         self.belt.is_some() || self.behavior.as_deref() == Some(crate::tech::belt::DEPOT)
     }
 
+    /// Un support où les machines travaillent : une courroie à plat ou un établi de pose.
+    pub fn is_work_surface(&self) -> bool {
+        let sloped = self
+            .belt
+            .as_ref()
+            .is_some_and(|b| b.slope != crate::tech::belt::BeltSlope::Flat);
+        self.is_carrier() && !sloped
+    }
+
     /// Une trémie ou une goulotte : un bloc à filtre.
     pub fn is_mover(&self) -> bool {
         matches!(

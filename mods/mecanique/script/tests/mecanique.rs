@@ -109,6 +109,35 @@ fn the_wrench_turns_pieces_that_have_no_behaviour() {
 }
 
 #[test]
+fn the_wrench_slopes_an_empty_belt_up_then_down_then_flat() {
+    let mut h = placed("mecanique:belt[facing=east]");
+    aim_with_wrench(&mut h, Vec3::Y);
+    for expected in ["belt_up", "belt_down", "belt"] {
+        h.use_item("mecanique:wrench").unwrap();
+        assert_eq!(h.block(AT), format!("mecanique:{expected}[facing=east]"));
+    }
+    // Chargée, elle garde sa forme et sa pile.
+    h.put(AT, 0, "core:coal", 3);
+    h.use_item("mecanique:wrench").unwrap();
+    assert_eq!(h.block(AT), "mecanique:belt[facing=east]");
+    assert_eq!(h.slot_of(AT, 0), Some(("core:coal".to_string(), 3)));
+}
+
+#[test]
+fn the_slopes_are_belts_that_machines_leave_alone() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    for (key, slope) in [
+        ("mecanique:belt_up", engine_voxel::BeltSlope::Up),
+        ("mecanique:belt_down", engine_voxel::BeltSlope::Down),
+    ] {
+        let def = h.registry.def(h.block_id(key));
+        assert_eq!(def.belt.as_ref().map(|b| b.slope), Some(slope));
+        assert!(def.is_carrier() && !def.is_work_surface() && !def.placeable);
+        assert_eq!(def.variants.len(), 4);
+    }
+}
+
+#[test]
 fn the_wrench_aims_the_crank_and_leaves_other_blocks_alone() {
     let mut h = placed("mecanique:crank");
     aim_with_wrench(&mut h, Vec3::NEG_Z);

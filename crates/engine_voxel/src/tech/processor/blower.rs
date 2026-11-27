@@ -172,7 +172,7 @@ impl Workers {
         for rank in 0..blower.def.range {
             let at = blower.at.offset(blower.front * (rank + 2));
             let block = ctx.block(at);
-            if self.blocks.def(block).is_carrier() {
+            if self.blocks.def(block).is_work_surface() {
                 found.push((rank as usize, at));
             } else if block != crate::block::BlockId::AIR {
                 break;

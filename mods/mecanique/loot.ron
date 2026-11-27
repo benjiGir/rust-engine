@@ -3,4 +3,6 @@
     "clutch_off": [(item: "clutch", count: (1, 1))],
     "reverser_on": [(item: "reverser", count: (1, 1))],
     "hearth_lit": [(item: "hearth", count: (1, 1))],
+    "belt_up": [(item: "belt", count: (1, 1))],
+    "belt_down": [(item: "belt", count: (1, 1))],
 }

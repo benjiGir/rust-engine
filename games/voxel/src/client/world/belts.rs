@@ -8,18 +8,22 @@ use std::time::Instant;
 
 use engine_render::CubeInstance;
 use engine_voxel::{
-    BeltMotion, BlockRegistry, CHUNK_SIZE, Chunk, MACHINE_TICKS_PER_SECOND, World, belt_load,
-    belt_motion,
+    BeltMotion, BeltSlope, BlockRegistry, CHUNK_SIZE, Chunk, MACHINE_TICKS_PER_SECOND, World,
+    belt_load, belt_motion,
 };
 use glam::{IVec3, Vec3};
 
 /// La hauteur du dessus d'un tapis dans sa case.
 const SURFACE: f32 = 13.0 / 16.0;
+/// Une pente est faite de marches : la pile y passe un peu au-dessus de la ligne droite, sauf aux
+/// deux bouts, pour ne pas s'y enfoncer.
+const STEP_LIFT: f32 = 2.0 / 16.0;
 
 struct Carried {
     cell: IVec3,
     /// Le sens de la courroie.
     forward: Vec3,
+    slope: BeltSlope,
     item: String,
     motion: Option<BeltMotion>,
     received: Instant,
@@ -37,10 +41,21 @@ impl Carried {
 
     /// Le point du tapis sous la pile.
     fn place(&self, now: Instant) -> Vec3 {
+        let progress = self.progress(now);
         self.cell.as_vec3()
             + Vec3::new(0.5, SURFACE, 0.5)
-            + self.forward * (self.progress(now) - 0.5)
+            + self.forward * (progress - 0.5)
+            + Vec3::Y * climb(self.slope, progress)
     }
+}
+
+/// La hauteur d'une pile par rapport au tapis d'un segment plat.
+fn climb(slope: BeltSlope, progress: f32) -> f32 {
+    if slope == BeltSlope::Flat {
+        return 0.0;
+    }
+    let from_an_end = progress.min(1.0 - progress);
+    slope.height(progress) + STEP_LIFT * (4.0 * from_an_end).min(1.0)
 }
 
 /// Pose sur le tapis un modèle d'objet centré sur l'origine : un modèle plat (une icône en
@@ -102,6 +117,7 @@ impl Belts {
                     cell,
                     // Un établi de pose n'a pas de sens : sa pile reste au milieu.
                     forward: def.flow.map_or(Vec3::ZERO, |f| f.as_vec3()),
+                    slope: def.belt.as_ref().map_or(BeltSlope::Flat, |b| b.slope),
                     item: item.clone(),
                     motion,
                     received,
@@ -133,6 +149,17 @@ mod tests {
 
     fn part(center: Vec3, size: Vec3) -> CubeInstance {
         CubeInstance::new(center, size, Vec3::ONE)
+    }
+
+    #[test]
+    fn a_slope_carries_a_stack_from_one_level_to_the_next() {
+        // Les bouts rejoignent les tapis voisins, un étage plus bas pour une montée.
+        assert_eq!(climb(BeltSlope::Up, 0.0), -1.0);
+        assert_eq!(climb(BeltSlope::Up, 1.0), 0.0);
+        assert_eq!(climb(BeltSlope::Down, 0.0), 0.0);
+        assert_eq!(climb(BeltSlope::Down, 1.0), -1.0);
+        assert_eq!(climb(BeltSlope::Up, 0.5), -0.5 + STEP_LIFT);
+        assert_eq!(climb(BeltSlope::Flat, 0.5), 0.0);
     }
 
     #[test]

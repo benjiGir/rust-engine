@@ -37,6 +37,8 @@ struct Mecanique {
     clutch_off: Block,
     reverser: Block,
     reverser_on: Block,
+    /// La courroie à plat, montante puis descendante : l'ordre où la clé les parcourt.
+    belts: [Block; 3],
     /// Les pièces que la clé couche sur un autre axe.
     axial: Vec<Block>,
     water: Block,
@@ -186,6 +188,18 @@ impl Mecanique {
             };
             mod_sdk::set_block(pos, next);
             self.setup(pos, base);
+        } else if let Some(slope) = self.belts.iter().position(|&b| b == base) {
+            // Remplacer un segment effacerait la pile qu'il porte.
+            if mod_sdk::slot(pos, 0).is_some() {
+                mod_sdk::say("Retire d'abord la pile de la courroie.");
+                return true;
+            }
+            let facing = state_value(current, "north");
+            let next = self.belts[(slope + 1) % self.belts.len()];
+            let Some(next) = variant(next, "facing", &facing, "north") else {
+                return false;
+            };
+            mod_sdk::set_block(pos, next);
         } else if base == self.wheel && state_value(current, "y") == axis_of(face) {
             // Sur un bout de son arbre : la roue change de sens.
             set_reversed(pos, !reversed(pos));
@@ -245,6 +259,7 @@ impl Mod for Mecanique {
             self.reverser,
             self.reverser_on,
         ];
+        self.belts = ["belt", "belt_up", "belt_down"].map(|k| block(&format!("mecanique:{k}")));
         self.water = block("core:water");
         self.wrench = mod_sdk::item_id(WRENCH);
         mod_sdk::subscribe(EventKind::ItemUsed);

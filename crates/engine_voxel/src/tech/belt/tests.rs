@@ -15,6 +15,12 @@ const BLOCKS: &str = r#"[
     (id: "test:belt", name: "Courroie", color: (1,1,1), behavior: "core:belt",
         states: [Facing4], boxes: [(from: (0, 8, 0), to: (16, 12, 16))], belt: (),
         kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25)),
+    (id: "test:up", name: "Montée", color: (1,1,1), behavior: "core:belt",
+        states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], belt: (slope: Up),
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25)),
+    (id: "test:down", name: "Descente", color: (1,1,1), behavior: "core:belt",
+        states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], belt: (slope: Down),
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25)),
     (id: "test:chute", name: "Tube", color: (1,1,1), conduit: Items),
     (id: "test:box", name: "Boîte", color: (1,1,1), ports: (inputs: [0], outputs: [0])),
 ]"#;
@@ -308,6 +314,69 @@ fn item_tubes_leave_what_a_belt_carries() {
     rig.tick(40);
     assert_eq!(rig.load(0), coal(4));
     assert_eq!(rig.load_at(chest), None);
+}
+
+#[test]
+fn a_stack_climbs_and_comes_down_while_the_rotation_follows_the_slopes() {
+    let mut rig = Rig::new();
+    rig.line(1);
+    let east = IVec3::X;
+    // À plat, deux montées, à plat, deux descentes, à plat : un dos d'âne de deux étages.
+    let track = [
+        (AT + east + IVec3::Y, "up"),
+        (AT + east * 2 + IVec3::Y * 2, "up"),
+        (AT + east * 3 + IVec3::Y * 2, "belt"),
+        (AT + east * 4 + IVec3::Y * 2, "down"),
+        (AT + east * 5 + IVec3::Y, "down"),
+        (AT + east * 6, "belt"),
+    ];
+    for (pos, kind) in track {
+        rig.place(pos, &format!("test:{kind}[facing=east]"));
+    }
+    rig.tick(3);
+    rig.turn(16.0);
+    let end = AT + east * 6;
+    let state = rig
+        .machines
+        .kinetics()
+        .network_at(GridPos::world(end))
+        .expect("réseau")
+        .state;
+    assert_eq!(state.demand, 7.0 * 0.25 * 16.0, "sept segments reliés");
+    rig.put(AT, "core:coal", 3);
+    // Un demi-bloc, puis six segments d'une seconde, jusqu'au milieu du dernier.
+    for (n, (pos, _)) in track.iter().enumerate() {
+        rig.tick(if n == 0 { 13 } else { 20 });
+        assert_eq!(rig.load_at(*pos), coal(3), "segment {n}");
+    }
+    rig.tick(40);
+    assert_eq!(rig.load_at(end), coal(3));
+    assert_eq!(rig.machines.scheduler().pending(), 0);
+}
+
+#[test]
+fn a_slope_added_later_takes_the_waiting_stack_and_refuses_one_from_the_side() {
+    let mut rig = Rig::new();
+    rig.line(1);
+    rig.turn(16.0);
+    rig.put(AT, "core:coal", 1);
+    rig.tick(20);
+    // En bout de ligne, la pile attend au milieu.
+    assert_eq!(rig.load(0), coal(1));
+    let slope = AT + IVec3::X + IVec3::Y;
+    rig.place(slope, "test:up[facing=east]");
+    rig.tick(30);
+    assert_eq!(rig.load_at(slope), coal(1));
+    // Une courroie qui arrive de côté, à l'étage d'où la pente reçoit, ne lui donne rien.
+    let side = AT + IVec3::X + IVec3::Z;
+    rig.belt(side, "north");
+    rig.write(slope, |e| assert!(belt_take(e).is_some()));
+    rig.machines.wake(GridPos::world(slope));
+    rig.tick(3);
+    rig.put(side, "core:coal", 2);
+    rig.tick(40);
+    assert_eq!(rig.load_at(side), coal(2));
+    assert_eq!(rig.load_at(slope), None);
 }
 
 #[test]

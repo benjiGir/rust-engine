@@ -2,6 +2,10 @@
 //! vers son avant, à la vitesse de sa rotation, puis la passe au segment suivant. Les segments
 //! voisins se transmettent la rotation par leurs arbres (`kinetic:`).
 //!
+//! Un segment peut être en **pente** ([`BeltSlope`]) : il monte ou descend d'une case, et il est
+//! posé à la hauteur de son bout le plus haut. Le segment d'en bas est donc en diagonale de lui ;
+//! [`BeltPath`] dit qui passe sa pile à qui, et les réseaux de rotation suivent les mêmes liens.
+//!
 //! Rien n'est écrit à chaque tick : l'entité garde la progression de la pile **à une date donnée**
 //! et ce qu'elle avance par tick ([`BeltMotion`]), et la courroie ne programme qu'un tick, à
 //! l'arrivée au bout. Le client en déduit la place de l'objet à chaque image. Mille courroies
@@ -45,6 +49,75 @@ pub struct BeltDef {
     /// La vitesse de rotation (tr/min) à laquelle une pile parcourt un segment par seconde.
     #[serde(default = "reference_speed")]
     pub speed: f32,
+    /// À plat par défaut.
+    #[serde(default)]
+    pub slope: BeltSlope,
+}
+
+/// La pente d'un segment : à plat, ou une case de dénivelé vers son avant.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+pub enum BeltSlope {
+    #[default]
+    Flat,
+    Up,
+    Down,
+}
+
+impl BeltSlope {
+    /// La hauteur à laquelle une pile y entre, en cases par rapport à la sienne.
+    fn entry(self) -> i32 {
+        match self {
+            Self::Up => -1,
+            Self::Flat | Self::Down => 0,
+        }
+    }
+
+    /// La hauteur à laquelle elle en sort.
+    fn exit(self) -> i32 {
+        match self {
+            Self::Down => -1,
+            Self::Flat | Self::Up => 0,
+        }
+    }
+
+    /// La hauteur d'une pile à cette progression (de 0 à 1), en cases par rapport au tapis d'un
+    /// segment plat à la même place.
+    pub fn height(self, progress: f32) -> f32 {
+        let (from, to) = (self.entry() as f32, self.exit() as f32);
+        from + (to - from) * progress
+    }
+}
+
+/// Le trajet d'un segment : son sens et sa pente.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct BeltPath {
+    pub forward: IVec3,
+    pub slope: BeltSlope,
+}
+
+impl BeltPath {
+    /// Les deux cases où peut se trouver le segment qui suit celui posé en `at` : au niveau de sa
+    /// sortie, ou une case au-dessus (un segment qui monte reçoit par le bas).
+    pub(crate) fn ahead(self, at: IVec3) -> [IVec3; 2] {
+        let out = at + self.forward + IVec3::Y * self.slope.exit();
+        [out, out + IVec3::Y]
+    }
+
+    /// Les cases d'où un segment pourrait alimenter celui posé en `at`.
+    pub(crate) fn around(at: IVec3) -> impl Iterator<Item = IVec3> {
+        FLAT_SIDES
+            .into_iter()
+            .flat_map(move |side| (-1..=1).map(move |y| at + side + IVec3::Y * y))
+    }
+
+    /// Le segment `next`, posé en `to`, prend-il ce que celui-ci, posé en `at`, apporte ? Jamais
+    /// de face ; par le côté, seulement s'il est à plat.
+    pub(crate) fn feeds(self, at: IVec3, next: Self, to: IVec3) -> bool {
+        let rise = self.slope.exit() - next.slope.entry();
+        to == at + self.forward + IVec3::Y * rise
+            && next.forward != -self.forward
+            && (next.forward == self.forward || next.slope == BeltSlope::Flat)
+    }
 }
 
 fn reference_speed() -> f32 {
@@ -191,7 +264,7 @@ fn arrival(progress: f32, goal: f32, rate: f32) -> u32 {
 #[derive(Debug, Clone, Copy)]
 struct Segment {
     speed: f32,
-    forward: IVec3,
+    path: BeltPath,
     impact: f32,
 }
 
@@ -209,9 +282,13 @@ impl Belt {
         let segments = blocks
             .iter()
             .filter_map(|(id, def)| {
+                let belt = def.belt.as_ref()?;
                 let segment = Segment {
-                    speed: def.belt.as_ref()?.speed,
-                    forward: def.flow?,
+                    speed: belt.speed,
+                    path: BeltPath {
+                        forward: def.flow?,
+                        slope: belt.slope,
+                    },
                     impact: def.kinetic.as_ref()?.impact,
                 };
                 Some((id, segment))
@@ -249,14 +326,30 @@ impl Belt {
         (rpm.abs() / segment.speed / crate::MACHINE_TICKS_PER_SECOND as f32).min(1.0)
     }
 
-    /// Jusqu'où va la pile : le bout si une courroie continue devant (même occupée) ou si une
-    /// trémie l'y attend, sinon le milieu.
-    fn goal(&self, ctx: &MachineContext, at: GridPos, forward: IVec3) -> f32 {
-        let ahead = at.offset(forward);
-        let leads_on = self
-            .segment(ctx, ahead)
-            .is_some_and(|next| next.forward != -forward)
-            || self.mouths.get(&ctx.block(ahead)) == Some(&-forward);
+    /// Le segment qui prend ce que celui-ci apporte.
+    fn next(
+        &self,
+        ctx: &MachineContext,
+        at: GridPos,
+        segment: Segment,
+    ) -> Option<(GridPos, Segment)> {
+        segment.path.ahead(at.pos).into_iter().find_map(|pos| {
+            let to = GridPos::new(at.grid, pos);
+            let next = self.segment(ctx, to)?;
+            segment
+                .path
+                .feeds(at.pos, next.path, pos)
+                .then_some((to, next))
+        })
+    }
+
+    /// Jusqu'où va la pile : le bout si une courroie continue (même occupée) ou si une trémie
+    /// l'attend au bout d'un segment plat, sinon le milieu.
+    fn goal(&self, ctx: &MachineContext, at: GridPos, segment: Segment) -> f32 {
+        let BeltPath { forward, slope } = segment.path;
+        let leads_on = self.next(ctx, at, segment).is_some()
+            || slope == BeltSlope::Flat
+                && self.mouths.get(&ctx.block(at.offset(forward))) == Some(&-forward);
         if leads_on { 1.0 } else { END_OF_LINE }
     }
 
@@ -293,7 +386,7 @@ impl Belt {
         if !held
             && reached >= 1.0 - NEAR
             && rate > 0.0
-            && self.hand_over(ctx, at, segment.forward, reached - 1.0)
+            && self.hand_over(ctx, at, segment, reached - 1.0)
         {
             self.wake_feeders(ctx, at);
             return;
@@ -302,7 +395,7 @@ impl Belt {
         let goal = if held {
             END_OF_LINE
         } else {
-            self.goal(ctx, at, segment.forward).max(start)
+            self.goal(ctx, at, segment).max(start)
         };
         let arrived = reached >= goal - NEAR;
         let motion = BeltMotion {
@@ -330,25 +423,23 @@ impl Belt {
         }
     }
 
-    /// Passe la pile au segment de devant, s'il est libre et ne vient pas en sens inverse.
-    /// `excess` : ce qu'elle avait déjà fait au-delà du bout.
+    /// Passe la pile au segment suivant, s'il y en a un et qu'il est libre. `excess` : ce qu'elle
+    /// avait déjà fait au-delà du bout.
     fn hand_over(
         &self,
         ctx: &mut MachineContext,
         from: GridPos,
-        forward: IVec3,
+        segment: Segment,
         excess: f32,
     ) -> bool {
-        let to = from.offset(forward);
-        let Some(next) = self.segment(ctx, to) else {
+        let Some((to, next)) = self.next(ctx, from, segment) else {
             return false;
         };
-        if next.forward == -forward || ctx.grids.read(to, |e| belt_load(e).is_none()) != Some(true)
-        {
+        if ctx.grids.read(to, |e| belt_load(e).is_none()) != Some(true) {
             return false;
         }
         let rate = Self::rate(ctx, to, next);
-        let entry = if next.forward == forward {
+        let entry = if next.path.forward == segment.path.forward {
             FROM_BEHIND
         } else {
             FROM_SIDE
@@ -373,11 +464,14 @@ impl Belt {
 
     /// La place est libre : les courroies chargées qui mènent ici réessaient.
     fn wake_feeders(&self, ctx: &mut MachineContext, at: GridPos) {
-        for offset in FLAT_SIDES {
-            let from = at.offset(offset);
+        let Some(segment) = self.segment(ctx, at) else {
+            return;
+        };
+        for pos in BeltPath::around(at.pos) {
+            let from = GridPos::new(at.grid, pos);
             if self
                 .segment(ctx, from)
-                .is_some_and(|s| s.forward == -offset)
+                .is_some_and(|s| s.path.feeds(pos, segment.path, at.pos))
                 && ctx.grids.read(from, |e| belt_load(e).is_some()) == Some(true)
             {
                 ctx.schedule(from, 1);
@@ -408,6 +502,8 @@ impl BlockBehavior for Belt {
                 kinetic.stress_impact = impact;
             });
             ctx.schedule(at, 1);
+            // Une pente met ses voisins en diagonale : ils ne sont pas prévenus autrement.
+            self.wake_feeders(ctx, at);
         }
     }
 

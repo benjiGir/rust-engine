@@ -5,6 +5,7 @@ use glam::{IVec3, Vec3};
 use serde::Deserialize;
 
 use crate::registry::{BlockDef, StateKind};
+use crate::tech::belt::BeltPath;
 use crate::tech::capabilities::Face;
 
 /// Ce qu'un bloc dit de sa place dans une transmission.
@@ -138,6 +139,8 @@ pub struct Ports {
     /// d'arbre, comptée autour de l'axe positif de la face, pour une unité de vitesse du bloc.
     pub shafts: [i8; 6],
     pub teeth: Option<Teeth>,
+    /// Le trajet d'une courroie : elle se relie aussi aux segments qui la suivent ou la précèdent.
+    pub(super) belt: Option<BeltPath>,
     /// L'axe du bloc : 0 = X, 1 = Y, 2 = Z.
     pub axis: usize,
 }
@@ -147,6 +150,7 @@ impl Ports {
     pub const ALL_SIDES: Ports = Ports {
         shafts: [1; 6],
         teeth: None,
+        belt: None,
         axis: 1,
     };
 
@@ -171,6 +175,14 @@ impl Ports {
         let mut ports = Ports {
             shafts: [0; 6],
             teeth: None,
+            belt: block
+                .belt
+                .as_ref()
+                .zip(block.flow)
+                .map(|(belt, forward)| BeltPath {
+                    forward,
+                    slope: belt.slope,
+                }),
             axis,
         };
         for link in &def.links {

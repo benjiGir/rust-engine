@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::block::BlockId;
 use crate::grid::{BlockAccess, GridId, GridPos, Grids};
 use crate::registry::BlockRegistry;
+use crate::tech::belt::BeltPath;
 use crate::tech::capabilities::{Face, Kinetic, Sides};
 use crate::tech::networks::NetworkKind;
 use def::{Ports, Teeth, normal};
@@ -286,6 +287,9 @@ impl Kinetics {
                 found.push((next, f32::from(own) / f32::from(theirs)));
             }
         }
+        if let Some(path) = part.ports.belt {
+            self.belt_links(grid, pos, path, part.channel, found);
+        }
         let Some(teeth) = part.ports.teeth else {
             return;
         };
@@ -319,6 +323,30 @@ impl Kinetics {
         for offset in [u + v, u - v, v - u, -u - v] {
             meshes(offset, wanted, ratio);
         }
+    }
+
+    /// Les segments de courroie qui se suivent partagent leur rotation, même quand une pente les
+    /// met en diagonale.
+    fn belt_links(
+        &self,
+        grid: &(impl BlockAccess + ?Sized),
+        pos: IVec3,
+        path: BeltPath,
+        channel: u16,
+        found: &mut Vec<(IVec3, f32)>,
+    ) {
+        let belt = |at: IVec3| {
+            self.part(grid.block(at))
+                .filter(|other| other.channel == channel)
+                .and_then(|other| other.ports.belt)
+        };
+        let after = path
+            .ahead(pos)
+            .into_iter()
+            .filter(|&to| belt(to).is_some_and(|next| path.feeds(pos, next, to)));
+        let before = BeltPath::around(pos)
+            .filter(|&from| belt(from).is_some_and(|b| b.feeds(from, path, pos)));
+        found.extend(after.chain(before).map(|next| (next, 1.0)));
     }
 
     /// Le parcours en largeur d'un réseau neuf à partir d'une pièce.

@@ -483,4 +483,55 @@
         hardness: 2.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Les pentes de la courroie : la clé à molette change une courroie à plat en montante, puis
+    // en descendante. Un segment monte ou descend d'une case ; on le pose à la hauteur de son bout
+    // le plus haut, et il se raccorde en diagonale au segment d'en bas.
+    (
+        id: "mecanique:belt_up", name: "Courroie montante", color: (0.1415, 0.0722, 0.0567), texture: "belt",
+        // Quatre marches, de l'arrière (+Z) à l'avant, puis leurs deux bords.
+        boxes: [
+            (from: (1, 0, 12), to: (15, 1, 16)),
+            (from: (1, 0, 8), to: (15, 5, 12)),
+            (from: (1, 4, 4), to: (15, 9, 8)),
+            (from: (1, 8, 0), to: (15, 13, 4)),
+            (from: (0, 0, 12), to: (1, 2, 16)),
+            (from: (0, 0, 8), to: (1, 6, 12)),
+            (from: (0, 4, 4), to: (1, 10, 8)),
+            (from: (0, 8, 0), to: (1, 14, 4)),
+            (from: (15, 0, 12), to: (16, 2, 16)),
+            (from: (15, 0, 8), to: (16, 6, 12)),
+            (from: (15, 4, 4), to: (16, 10, 8)),
+            (from: (15, 8, 0), to: (16, 14, 4)),
+        ],
+        states: [Facing4],
+        behavior: "core:belt",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25),
+        belt: (slope: Up),
+        hardness: 0.8, tool: Pickaxe, placeable: false,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:belt_down", name: "Courroie descendante", color: (0.1415, 0.0722, 0.0567), texture: "belt",
+        // Quatre marches, de l'arrière (+Z) à l'avant, puis leurs deux bords.
+        boxes: [
+            (from: (1, 8, 12), to: (15, 13, 16)),
+            (from: (1, 4, 8), to: (15, 9, 12)),
+            (from: (1, 0, 4), to: (15, 5, 8)),
+            (from: (1, 0, 0), to: (15, 1, 4)),
+            (from: (0, 8, 12), to: (1, 14, 16)),
+            (from: (0, 4, 8), to: (1, 10, 12)),
+            (from: (0, 0, 4), to: (1, 6, 8)),
+            (from: (0, 0, 0), to: (1, 2, 4)),
+            (from: (15, 8, 12), to: (16, 14, 16)),
+            (from: (15, 4, 8), to: (16, 10, 12)),
+            (from: (15, 0, 4), to: (16, 6, 8)),
+            (from: (15, 0, 0), to: (16, 2, 4)),
+        ],
+        states: [Facing4],
+        behavior: "core:belt",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25),
+        belt: (slope: Down),
+        hardness: 0.8, tool: Pickaxe, placeable: false,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

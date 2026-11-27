@@ -378,6 +378,21 @@ la courroie de devant. Un bloc est un segment :
 
 La fenêtre dessine la pile aux 13/16 de la hauteur de la case : placez-y le dessus du tapis.
 
+### Les pentes
+
+`belt: (slope: Up)` ou `belt: (slope: Down)` fait un segment qui monte ou descend d'une case vers
+son avant (`Flat` par défaut). Il est posé **à la hauteur de son bout le plus haut** :
+
+- une montée reçoit du segment placé derrière elle et une case plus bas, et donne à celui de devant,
+  au même niveau ou en montée une case au-dessus ;
+- une descente reçoit de derrière elle, au même niveau, et donne devant une case plus bas.
+
+La rotation suit les mêmes liens, diagonales comprises. Une pente ne reçoit rien par le côté, et
+ni les trémies, ni les machines, ni la soufflerie ne travaillent sur elle. Sa forme est libre : le
+mod Mécanique dessine quatre marches, du bas du tapis voisin au haut de l'autre, et la pile les suit.
+Mécanique n'a qu'un objet `courroie` : la clé à molette change une courroie vide en montée
+(`mecanique:belt_up`), puis en descente (`mecanique:belt_down`).
+
 ## La soufflerie : `core:blower`
 
 Elle souffle vers son avant à travers le bloc qui la touche, le **passage**, et travaille les piles
