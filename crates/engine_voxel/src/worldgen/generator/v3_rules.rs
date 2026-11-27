@@ -17,6 +17,7 @@ use crate::block::BlockId;
 use crate::registry::BlockRegistry;
 use crate::worldgen::biome::{BiomeId, BiomeRegistry};
 use crate::worldgen::density_graph::noise::{NoiseDef, NormalNoise};
+use crate::worldgen::generation::fnv1a;
 
 fn any() -> (f64, f64) {
     (-2.0, 2.0)
@@ -24,7 +25,15 @@ fn any() -> (f64, f64) {
 
 #[derive(Debug, Clone, Deserialize)]
 struct BiomeEntry {
-    biome: String,
+    /// Le biome de la case, ou, à la place, une famille et ses variantes (v5).
+    #[serde(default)]
+    biome: Option<String>,
+    /// Le nom de la famille : il fixe le tirage de ses variantes dans chaque région.
+    #[serde(default)]
+    family: Option<String>,
+    /// Les variantes de la famille et leur poids.
+    #[serde(default)]
+    variants: Vec<(String, u32)>,
     #[serde(default = "any")]
     temperature: (f64, f64),
     #[serde(default = "any")]
@@ -58,8 +67,50 @@ pub(super) struct Climate6 {
     pub variety: f64,
 }
 
-/// Une case de la table : le biome, ses plages (dans l'ordre de [`Climate6`]) et son décalage.
-type Cell = (BiomeId, [(f64, f64); 6], f64);
+/// Le lecteur des tables de biomes : `biome: "core:plains"` plutôt que `biome: Some("core:plains")`.
+fn read_table(text: &str) -> Result<BiomeFile> {
+    ron::Options::default()
+        .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
+        .from_str(text)
+        .context("table de biomes (biomes_v*.ron) illisible")
+}
+
+impl BiomeEntry {
+    /// Les biomes que la case propose, avec leur poids : son biome seul, ou les variantes de sa
+    /// famille.
+    fn choices(&self) -> Result<Vec<(&str, u32)>> {
+        let choices: Vec<(&str, u32)> = match (&self.biome, &self.family, self.variants.as_slice())
+        {
+            (Some(biome), None, []) => vec![(biome.as_str(), 1)],
+            (None, Some(_), [_, ..]) => self
+                .variants
+                .iter()
+                .map(|(biome, weight)| (biome.as_str(), *weight))
+                .collect(),
+            _ => bail!(
+                "une case a soit « biome », soit « family » et des « variants » : {:?} / {:?}",
+                self.biome,
+                self.family
+            ),
+        };
+        if choices.iter().any(|&(_, weight)| weight == 0) {
+            bail!("poids nul dans la famille {:?}", self.family);
+        }
+        Ok(choices)
+    }
+}
+
+/// Une case de la table.
+#[derive(Debug, Clone)]
+struct Cell {
+    /// Les biomes possibles et leur poids (un seul hors des familles).
+    choices: Vec<(BiomeId, u32)>,
+    /// Ce qui distingue le tirage de cette famille de celui des autres.
+    salt: u64,
+    /// Les plages, dans l'ordre de [`Climate6`].
+    ranges: [(f64, f64); 6],
+    offset: f64,
+}
 
 /// Le choix des biomes par paramètres.
 #[derive(Debug, Clone)]
@@ -69,17 +120,24 @@ pub(super) struct BiomeTable {
 
 impl BiomeTable {
     pub(super) fn parse(text: &str, biomes: &BiomeRegistry) -> Result<Self> {
-        let file: BiomeFile = ron::from_str(text).context("biomes_v3.ron illisible")?;
+        let file = read_table(text)?;
         let mut entries = Vec::new();
         for e in file.biomes {
-            // Un biome d'un mod absent est ignoré (la table du jeu de base reste valable).
-            let Some(id) = biomes.id(&e.biome) else {
-                log::warn!("biomes v3 : biome « {} » inconnu, ignoré", e.biome);
+            let mut choices = Vec::new();
+            for (key, weight) in e.choices()? {
+                // Un biome d'un mod absent est ignoré (la table du jeu de base reste valable).
+                match biomes.id(key) {
+                    Some(id) => choices.push((id, weight)),
+                    None => log::warn!("biomes v3 : biome « {key} » inconnu, ignoré"),
+                }
+            }
+            if choices.is_empty() {
                 continue;
-            };
-            entries.push((
-                id,
-                [
+            }
+            entries.push(Cell {
+                choices,
+                salt: e.family.as_deref().map_or(0, |f| fnv1a(f.as_bytes())),
+                ranges: [
                     e.temperature,
                     e.humidity,
                     e.continentalness,
@@ -87,8 +145,8 @@ impl BiomeTable {
                     e.pv,
                     e.variety,
                 ],
-                e.offset,
-            ));
+                offset: e.offset,
+            });
         }
         if entries.is_empty() {
             bail!("biomes v3 : aucun biome connu");
@@ -96,8 +154,9 @@ impl BiomeTable {
         Ok(Self { entries })
     }
 
-    /// Le biome le plus proche des paramètres.
-    pub(super) fn pick(&self, p: Climate6) -> BiomeId {
+    /// Le biome de la case la plus proche des paramètres. Pour une famille, `roll(salt)` donne le
+    /// tirage de la région du point (il n'est demandé que s'il y a plusieurs variantes).
+    pub(super) fn pick(&self, p: Climate6, roll: impl FnOnce(u64) -> u64) -> BiomeId {
         let values = [
             p.temperature,
             p.humidity,
@@ -120,11 +179,23 @@ impl BiomeTable {
             }
             d
         };
-        self.entries
+        let cell = self
+            .entries
             .iter()
-            .min_by(|a, b| distance(&a.1, a.2).total_cmp(&distance(&b.1, b.2)))
-            .map(|e| e.0)
-            .expect("table non vide")
+            .min_by(|a, b| distance(&a.ranges, a.offset).total_cmp(&distance(&b.ranges, b.offset)))
+            .expect("table non vide");
+        if let [(only, _)] = cell.choices[..] {
+            return only;
+        }
+        let total: u64 = cell.choices.iter().map(|&(_, w)| u64::from(w)).sum();
+        let mut target = roll(cell.salt) % total;
+        for &(id, weight) in &cell.choices {
+            match target.checked_sub(u64::from(weight)) {
+                Some(rest) => target = rest,
+                None => return id,
+            }
+        }
+        unreachable!("le tirage est inférieur à la somme des poids")
     }
 }
 
@@ -314,24 +385,47 @@ mod tests {
         (blocks, biomes)
     }
 
+    /// Les clés de biomes qu'une table nomme, familles comprises.
+    fn named(text: &str) -> Vec<String> {
+        let file = read_table(text).unwrap();
+        file.biomes
+            .iter()
+            .flat_map(|e| e.choices().unwrap())
+            .map(|(key, _)| key.to_string())
+            .collect()
+    }
+
     #[test]
     fn the_core_tables_only_name_known_biomes_and_blocks() {
         let (blocks, biomes) = registries();
-        let text = include_str!("../../../../../assets/core/worldgen/biomes_v3.ron");
-        let file: BiomeFile = ron::from_str(text).unwrap();
-        // La v4 (climat par latitude) : mêmes vérifications, avec ses biomes de plus.
-        let v4_text = include_str!("../../../../../assets/core/worldgen/biomes_v4.ron");
-        let v4_file: BiomeFile = ron::from_str(v4_text).unwrap();
-        for e in file.biomes.iter().chain(&v4_file.biomes) {
-            assert!(biomes.id(&e.biome).is_some(), "biome inconnu : {}", e.biome);
+        let v3 = named(include_str!(
+            "../../../../../assets/core/worldgen/biomes_v3.ron"
+        ));
+        // La v4 (climat par latitude) et la v5 (familles) : mêmes vérifications, avec leurs biomes de
+        // plus.
+        let v4 = named(include_str!(
+            "../../../../../assets/core/worldgen/biomes_v4.ron"
+        ));
+        let v5 = named(include_str!(
+            "../../../../../assets/core/worldgen/biomes_v5.ron"
+        ));
+        for key in v3.iter().chain(&v4).chain(&v5) {
+            assert!(biomes.id(key).is_some(), "biome inconnu : {key}");
         }
+        // La v5 ne garde pas les deux anciennes versions que de meilleures ont remplacées.
+        const REPLACED_IN_V5: [&str; 2] = ["core:prairie", "core:maple_woods"];
         for (_, def) in biomes
             .iter()
             .filter(|(_, d)| d.key != "core:volcano" && !d.underground)
         {
             assert!(
-                v4_file.biomes.iter().any(|e| e.biome == def.key),
+                v4.contains(&def.key),
                 "{} n'a pas de case dans biomes_v4.ron",
+                def.key
+            );
+            assert!(
+                v5.contains(&def.key) != REPLACED_IN_V5.contains(&def.key.as_str()),
+                "{} : mauvaise présence dans biomes_v5.ron",
                 def.key
             );
         }
@@ -350,7 +444,7 @@ mod tests {
             d.key != "core:volcano" && !d.underground && !V4_ONLY.contains(&d.key.as_str())
         }) {
             assert!(
-                file.biomes.iter().any(|e| e.biome == def.key),
+                v3.contains(&def.key),
                 "{} n'a pas de case dans biomes_v3.ron",
                 def.key
             );
@@ -376,10 +470,13 @@ mod tests {
         )
         .unwrap();
         let at = |t: f64| {
-            table.pick(Climate6 {
-                temperature: t,
-                ..Climate6::default()
-            })
+            table.pick(
+                Climate6 {
+                    temperature: t,
+                    ..Climate6::default()
+                },
+                |_| unreachable!("aucune famille ici"),
+            )
         };
         assert_eq!(
             at(0.0),
@@ -390,6 +487,32 @@ mod tests {
         // Entre les deux cases, la plus proche.
         assert_eq!(at(0.35), biomes.id("core:plains").unwrap());
         assert_eq!(at(0.45), biomes.id("core:desert").unwrap());
+    }
+
+    #[test]
+    fn a_family_shares_its_regions_between_variants_by_weight() {
+        let (_, biomes) = registries();
+        let table = BiomeTable::parse(
+            r#"(biomes: [
+                (family: "essai", variants: [("core:plains", 3), ("mod_absent:biome", 5), ("core:desert", 1)]),
+            ])"#,
+            &biomes,
+        )
+        .unwrap();
+        let picks: Vec<_> = (0..8)
+            .map(|roll| table.pick(Climate6::default(), |_| roll))
+            .collect();
+        let plains = biomes.id("core:plains").unwrap();
+        // Le biome du mod absent est ignoré : trois régions sur quatre en plaine.
+        assert_eq!(picks.iter().filter(|&&id| id == plains).count(), 6);
+        // Une case dit un biome ou une famille, pas les deux, ni aucun.
+        for bad in [
+            r#"(biomes: [(biome: "core:plains", family: "x", variants: [("core:desert", 1)])])"#,
+            r#"(biomes: [(temperature: (0.0, 1.0))])"#,
+            r#"(biomes: [(family: "x", variants: [("core:desert", 0)])])"#,
+        ] {
+            assert!(BiomeTable::parse(bad, &biomes).is_err(), "{bad}");
+        }
     }
 
     #[test]

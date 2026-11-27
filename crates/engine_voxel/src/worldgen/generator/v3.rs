@@ -16,6 +16,7 @@ use anyhow::{Context as _, Result};
 use glam::IVec3;
 
 use super::column_cache::{ColumnCache, ColumnKey};
+use super::regions::Regions;
 use super::v3_rules::{BiomeTable, Climate6, Material, SurfaceRules, SurfaceSpot};
 use super::{CHUNK_SIZE, Chunk, Column, FREEZING, SEA_LEVEL, TerrainGenerator, World, hash3};
 use crate::BlockId;
@@ -28,11 +29,15 @@ use crate::worldgen::generator::{MAX_CHUNK_Y, MIN_CHUNK_Y};
 /// Le relief v3, embarqué dans le binaire (comme les autres données de génération du jeu de base).
 const TERRAIN: &str = include_str!("../../../../../assets/core/worldgen/terrain_v3.ron");
 const TERRAIN_V4: &str = include_str!("../../../../../assets/core/worldgen/terrain_v4.ron");
+const TERRAIN_V5: &str = include_str!("../../../../../assets/core/worldgen/terrain_v5.ron");
 /// Les biomes par paramètres et les règles de surface (lot 4).
 const BIOMES: &str = include_str!("../../../../../assets/core/worldgen/biomes_v3.ron");
 const SURFACE: &str = include_str!("../../../../../assets/core/worldgen/surface_v3.ron");
 const BIOMES_V4: &str = include_str!("../../../../../assets/core/worldgen/biomes_v4.ron");
 const SURFACE_V4: &str = include_str!("../../../../../assets/core/worldgen/surface_v4.ron");
+/// La v5 a son relief et sa table de familles. Ses règles de surface sont encore celles de la v4 :
+/// elle aura les siennes quand un lot les changera.
+const BIOMES_V5: &str = include_str!("../../../../../assets/core/worldgen/biomes_v5.ron");
 
 const SIZE: i32 = CHUNK_SIZE as i32;
 /// Le bas et le haut du monde v3, en blocs.
@@ -78,6 +83,8 @@ pub(super) struct V3State {
     cave_kind: NodeId,
     caves: Option<CaveBiomes>,
     biome_table: BiomeTable,
+    /// Le tirage des variantes d'une famille de biomes (v5).
+    biome_regions: Regions,
     surface: SurfaceRules,
     contexts: ColumnCache<V3Column>,
 }
@@ -97,11 +104,11 @@ impl V3State {
         blocks: &BlockRegistry,
         biomes: &BiomeRegistry,
     ) -> Result<Self> {
-        // La v4 a ses propres fichiers : les mondes v3 gardent exactement les leurs.
-        let (terrain, biome_text, surface_text) = if version == GenerationVersion::V4 {
-            (TERRAIN_V4, BIOMES_V4, SURFACE_V4)
-        } else {
-            (TERRAIN, BIOMES, SURFACE)
+        // Chaque version a ses fichiers : les mondes d'une version gardent exactement les leurs.
+        let (terrain, biome_text, surface_text) = match version {
+            GenerationVersion::V5 => (TERRAIN_V5, BIOMES_V5, SURFACE_V4),
+            GenerationVersion::V4 => (TERRAIN_V4, BIOMES_V4, SURFACE_V4),
+            GenerationVersion::V3 | GenerationVersion::V1 => (TERRAIN, BIOMES, SURFACE),
         };
         let graph = DensityGraph::parse(terrain, u64::from(seed)).context("relief v3")?;
         let id = |name: &str| {
@@ -134,6 +141,7 @@ impl V3State {
             springs_biome: biomes.id("core:hot_springs"),
             graph,
             biome_table: BiomeTable::parse(biome_text, biomes)?,
+            biome_regions: Regions::new(seed),
             surface: SurfaceRules::parse(surface_text, u64::from(seed), blocks, biomes)?,
             contexts: ColumnCache::with_limit(CONTEXT_LIMIT),
         })
@@ -441,7 +449,7 @@ impl TerrainGenerator {
                 let b = corner(ci, ck + 1) + tx * (corner(ci + 1, ck + 1) - corner(ci, ck + 1));
                 ctx.sea[lx as usize + lz as usize * CHUNK_SIZE] =
                     a + tz * (b - a) < 0.3 || height >= SEA_LEVEL - 3;
-                let biome = self.v3_biome_with_volcano(params, volcano);
+                let biome = self.v3_biome_with_volcano(params, volcano, (x0 + lx, z0 + lz));
                 // Il fait plus froid en altitude : la neige descend des sommets.
                 // Même règle que `plants::is_cold` (la neige que posent les ticks aléatoires) : sinon la
                 // génération et le jeu se contrediraient et l'herbe changerait sans fin.
@@ -580,11 +588,16 @@ impl TerrainGenerator {
     }
 
     /// Le biome d'une colonne, les volcans compris : au-dessus de 12 blocs de cône, c'est le volcan.
-    fn v3_biome_with_volcano(&self, p: V3Parameters, volcano: f64) -> BiomeId {
-        match self.v3_state().volcano_biome {
+    fn v3_biome_with_volcano(&self, p: V3Parameters, volcano: f64, (x, z): (i32, i32)) -> BiomeId {
+        let state = self.v3_state();
+        match state.volcano_biome {
             Some(id) if volcano > 12.0 => id,
-            // Le biome le plus proche des paramètres dans `biomes_v3.ron`.
-            _ => self.v3_state().biome_table.pick(p.climate()),
+            // La case la plus proche des paramètres dans la table de la version ; si c'est une
+            // famille (v5), la région du bloc choisit la variante.
+            _ => state.biome_table.pick(p.climate(), |salt| {
+                let regions = &state.biome_regions;
+                regions.roll(regions.at(x, z), salt)
+            }),
         }
     }
 
@@ -602,7 +615,8 @@ impl TerrainGenerator {
         let state = self.v3_state();
         let height = self.v3_surface_estimate(x, z);
         let p = state.parameters(x, z);
-        let biome = self.v3_biome_with_volcano(p, state.graph.sample(state.volcano, x, 0, z));
+        let volcano = state.graph.sample(state.volcano, x, 0, z);
+        let biome = self.v3_biome_with_volcano(p, volcano, (x, z));
         // Même règle que `plants::is_cold` (la neige que posent les ticks aléatoires) : sinon la
         // génération et le jeu se contrediraient et l'herbe changerait sans fin.
         let altitude = (height - (SEA_LEVEL + 40)).max(0) as f32;

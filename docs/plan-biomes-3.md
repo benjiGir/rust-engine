@@ -1,6 +1,6 @@
 # Plan : beaucoup plus de biomes et de paysages (génération v5)
 
-**Statut : proposition, aucun code écrit.** J'attends ton go.
+**Statut : go reçu le 27 novembre. Lot L0 fait (voir §7), en attente de ton avis avant L1.**
 
 ## En bref
 
@@ -76,7 +76,8 @@ descriptions des 51 biomes du dépôt. **Les formes de terrain et d'arbres ci-de
 
 ### 3.1 Une génération v5
 
-La v4 reste telle quelle. La v5 a ses fichiers `terrain_v5.ron`, `biomes_v5.ron`, `surface_v5.ron`.
+La v4 reste telle quelle. La v5 a ses fichiers `terrain_v5.ron` et `biomes_v5.ron` ; elle lit encore
+`surface_v4.ron` et recevra son `surface_v5.ron` au lot L1 (falaises par biome).
 Modifier la v4 changerait les chunks pas encore générés de tes mondes et créerait des coupures (le jeu ne ferait
 qu'afficher un avertissement).
 
@@ -202,3 +203,26 @@ Chaque lot se termine par des tests, une carte, des captures, un commit, et ton 
    manque le plus dans les mesures.*
 3. **Taille des plaques** : environ 700 blocs (environ 2 minutes en courant, un peu moins de 3 en marchant), plus ou moins ?
    Aujourd'hui elles vont d'environ 100 à 1 900 blocs selon le biome.
+
+## 7. État des lots
+
+### L0 : le socle de la v5 (fait)
+
+La v5 se choisit à la création d'un monde avec `VOXEL_GENERATION=5`. Les nouveaux mondes restent en v4 tant que
+la v5 est en construction. Le relief est celui de la v4 : seuls le choix des biomes et le bruit d'humidité changent.
+
+- **Familles et variantes** : `biomes_v5.ron` (une case dit `biome`, ou `family` et ses `variants` pondérées) ;
+  les régions sont dans `generator/regions.rs` (cellules de Voronoï aux bords ondulés).
+- **Écarts avec le plan** : les cellules mesurent 820 blocs pour des plaques de biome d'environ 700 blocs (médiane
+  de 685 à 780 sur cinq graines, contre environ 1 000 en v4) ; chaque bande de latitude n'a que deux seuils
+  d'humidité (sec, humide), sauf le grand sud qui en a un moyen ; l'humidité varie deux fois plus lentement
+  (`first_octave: -12`).
+- **Cases de relief** : plus aucun décalage. Côtes, rivières, pics et montagnes s'arrêtent à leurs bornes et les
+  familles de terres couvrent le reste. Les fjords sont limités aux côtes froides (hors glacial).
+- **Mesuré** (graine 42, hors océans, v4 puis v5) : savane 0,02 % puis 4,7 % ; plaine 0,11 % puis 2,1 % ; jungle
+  13,3 % puis 4,4 %. Les trois déserts ensemble passent de 4,3 % à 2,5 %. Les champs de lavande apparaissent.
+- **Tests** : `tests/generation_v5.rs` (répartition sur les graines 7, 42 et 99, frontières cohérentes, accord
+  entre terrain proche et lointain). Les empreintes de terrain des v1, v3 et v4 sont inchangées.
+- **Coût** : pas de surcoût mesuré à la génération (programme temporaire, 6 zones à froid : 2,5 ms par chunk en
+  v5 contre 3,3 ms en v4, les biomes tirés n'étant pas les mêmes ; terrain lointain égal).
+

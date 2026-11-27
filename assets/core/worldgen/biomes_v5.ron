@@ -1,0 +1,107 @@
+// Le choix des biomes de la génération v5 (docs/plan-biomes-3.md, lot L0) : la table climatique
+// choisit une **famille** (une case large), puis la **région** du point (des cellules d'environ 820
+// blocs, voir generator/regions.rs) choisit une variante selon son poids. Une région garde le même
+// tirage dans toute la famille. Les familles coupent des régions : les plaques font environ 700 blocs.
+//
+// Une case dit soit `biome`, soit `family` et ses `variants` [(biome, poids)]. La colonne prend la case
+// la plus proche (distance nulle dedans, carré de l'écart dehors, plus le décalage `offset`) ; à
+// égalité, la première de la liste. Un paramètre omis couvre tout. Ajouter un biome à une famille
+// tient en une ligne ; changer son nom (`family`) retire au sort toutes ses régions.
+//
+// Repères (de -1 à 1 environ), les mêmes que la v4 :
+// - temperature : la latitude : -1 pôle nord, +1 pôle chaud du sud ; cinq bandes : glacial (< -0,45),
+//   froid, tempéré (-0,15 à 0,2), chaud (0,2 à 0,55), brûlant (> 0,55) ;
+// - humidity : les seuils « sec / humide » de chaque bande suivent l'humidité réellement mesurée (à
+//   peu près la moitié des terres chacun) : elle n'a pas la même plage au nord et au sud. Peu de
+//   seuils, pour de grandes plaques ; le grand sud en garde deux (sec, moyen, humide), le moyen
+//   séparant la jungle du désert ;
+// - continentalness : < -0,45 mer profonde, < -0,15 mer, < -0,115 côte, puis les terres ;
+// - erosion : bas = montagnes escarpées, haut = plaines usées ;
+// - pv : -1 au fond des vallées, +1 sur les crêtes.
+//
+// Aucune case n'a de décalage : les cases de relief, en tête de liste, l'emportent là où elles
+// s'appliquent et s'arrêtent à leurs bornes ; les familles de terres, ensuite, couvrent tout le
+// reste.
+(
+    biomes: [
+        // Les mers.
+        (biome: "core:deep_ocean", continentalness: (-2.0, -0.45), temperature: (-0.45, 0.55)),
+        (biome: "core:ocean", continentalness: (-0.45, -0.15), temperature: (-0.45, 0.55)),
+        (biome: "core:warm_ocean", continentalness: (-2.0, -0.15), temperature: (0.55, 2.0)),
+        (biome: "core:cold_ocean", continentalness: (-2.0, -0.15), temperature: (-2.0, -0.45)),
+
+        // Les côtes.
+        (biome: "core:beach", continentalness: (-0.15, -0.115), erosion: (-0.3, 2.0), temperature: (-0.45, 2.0)),
+        (biome: "core:snowy_beach", continentalness: (-0.15, -0.115), erosion: (-0.3, 2.0), temperature: (-2.0, -0.45)),
+        (biome: "core:stony_shore", continentalness: (-0.15, -0.115), erosion: (-2.0, -0.3)),
+        (biome: "core:fjord", continentalness: (-0.115, 0.15), erosion: (-2.0, 0.0), temperature: (-0.45, -0.3)),
+
+        // Les rivières, au fond des vallées de l'intérieur.
+        (biome: "core:river", continentalness: (-0.115, 2.0), pv: (-2.0, -0.9), erosion: (-0.45, 2.0)),
+
+        // Les pics.
+        (biome: "core:snowy_peaks", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.45), pv: (0.6, 2.0), temperature: (-2.0, 0.25)),
+        (biome: "core:stony_peaks", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.45), pv: (0.6, 2.0), temperature: (0.25, 2.0)),
+
+        // Les plateaux rouges : les reliefs secs du grand sud.
+        (biome: "core:badlands", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (-2.0, 0.0), erosion: (-2.0, -0.2)),
+
+        // Les montagnes.
+        (family: "montagne_froide", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.3), pv: (0.15, 0.6), temperature: (-2.0, -0.15),
+         variants: [("core:crag", 2), ("core:wooded_mountains", 1), ("core:mountains", 1)]),
+        (family: "montagne_douce", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.3), pv: (0.15, 0.6), temperature: (-0.15, 0.55),
+         variants: [("core:mountains", 1), ("core:wooded_mountains", 1), ("core:alpine_meadow", 2)]),
+        (family: "montagne_chaude", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.3), pv: (0.15, 0.6), temperature: (0.55, 2.0),
+         variants: [("core:mountains", 1)]),
+
+        // Les collines.
+        (family: "collines_froides", continentalness: (-0.115, 2.0), erosion: (-0.3, 0.05), pv: (0.2, 0.7), temperature: (-0.45, -0.15),
+         variants: [("core:highland", 2), ("core:crag", 1)]),
+        (family: "collines_temperees", continentalness: (-0.115, 2.0), erosion: (-0.3, 0.05), pv: (0.2, 0.7), temperature: (-0.15, 0.2),
+         variants: [("core:wooded_hills", 3), ("core:cherry_grove", 2), ("core:highland", 1)]),
+
+        // Les bas-fonds détrempés.
+        (biome: "core:swamp", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (0.2, 2.0), erosion: (0.3, 2.0), pv: (-2.0, 0.2)),
+        (biome: "core:bayou", continentalness: (-0.115, 2.0), temperature: (0.2, 0.55), humidity: (0.35, 2.0), erosion: (0.3, 2.0), pv: (-2.0, 0.2)),
+
+        // ----- Les terres, par bande de latitude. -----
+
+        // Glacial (le grand nord).
+        (family: "glacial_sec", continentalness: (-0.115, 2.0), temperature: (-2.0, -0.45), humidity: (-2.0, 0.1),
+         variants: [("core:snowy_tundra", 4), ("core:snowy_plains", 3), ("core:snowy_taiga", 1)]),
+        (family: "glacial_humide", continentalness: (-0.115, 2.0), temperature: (-2.0, -0.45), humidity: (0.1, 2.0),
+         variants: [("core:snowy_fir_forest", 3), ("core:snowy_taiga", 3), ("core:snowy_plains", 1), ("core:snowy_tundra", 1)]),
+
+        // Froid.
+        (family: "froid_sec", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.15), humidity: (-2.0, 0.16),
+         variants: [("core:steppe", 3), ("core:tundra", 3), ("core:birch_forest", 2), ("core:taiga", 2), ("core:autumn_maples", 1)]),
+        (family: "froid_humide", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.15), humidity: (0.16, 2.0),
+         variants: [("core:taiga", 3), ("core:old_taiga", 2), ("core:moor", 2), ("core:autumn_maples", 2), ("core:birch_forest", 1)]),
+
+        // Tempéré (le milieu, où l'on apparaît).
+        (family: "tempere_sec", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (-2.0, 0.16),
+         variants: [("core:plains", 3), ("core:great_prairie", 3), ("core:flower_meadow", 2), ("core:sunflower_plains", 3), ("core:lavender_field", 2), ("core:orchard", 2), ("core:forest", 1)]),
+        (family: "tempere_humide", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (0.16, 2.0),
+         variants: [("core:forest", 3), ("core:mixed_forest", 2), ("core:dark_forest", 2), ("core:redwood_forest", 3), ("core:orchard", 1), ("core:plains", 1)]),
+
+        // Chaud : la lisière du tempéré (0,2 à 0,32) sépare la jungle des forêts tempérées.
+        (family: "doux_sec", continentalness: (-0.115, 2.0), temperature: (0.2, 0.32), humidity: (-2.0, 0.4),
+         variants: [("core:great_prairie", 2), ("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1)]),
+        (family: "chaud_sec", continentalness: (-0.115, 2.0), temperature: (0.32, 0.55), humidity: (-2.0, 0.4),
+         variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1)]),
+        (family: "doux_humide", continentalness: (-0.115, 2.0), temperature: (0.2, 0.32), humidity: (0.4, 2.0),
+         variants: [("core:rainforest", 3), ("core:sparse_jungle", 2), ("core:hot_springs", 1)]),
+        (family: "chaud_humide", continentalness: (-0.115, 2.0), temperature: (0.32, 0.55), humidity: (0.4, 2.0),
+         variants: [("core:jungle", 2), ("core:rainforest", 2), ("core:sparse_jungle", 2), ("core:hot_springs", 1)]),
+
+        // Brûlant (le grand sud) : l'aridité monte avec la latitude.
+        (family: "brulant_humide", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (0.16, 2.0),
+         variants: [("core:jungle", 3), ("core:rainforest", 2), ("core:sparse_jungle", 1)]),
+        (family: "brulant_moyen", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (-0.17, 0.16),
+         variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 1), ("core:sparse_jungle", 1)]),
+        (family: "brulant_sec", continentalness: (-0.115, 2.0), temperature: (0.55, 0.8), humidity: (-2.0, -0.17),
+         variants: [("core:desert", 3), ("core:flowering_desert", 3), ("core:volcanic_plains", 2)]),
+        (family: "ardent_sec", continentalness: (-0.115, 2.0), temperature: (0.8, 2.0), humidity: (-2.0, -0.17),
+         variants: [("core:arid_desert", 4), ("core:desert", 1), ("core:flowering_desert", 2), ("core:volcanic_plains", 1)]),
+    ],
+)

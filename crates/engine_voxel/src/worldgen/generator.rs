@@ -1431,6 +1431,7 @@ fn spline(x: f64, points: &[(f64, f64)]) -> f64 {
 mod column_cache;
 mod features;
 mod ground;
+mod regions;
 mod structures;
 #[cfg(test)]
 mod tests;
@@ -1454,12 +1455,14 @@ impl TerrainGenerator {
     pub fn with_version(mut self, version: GenerationVersion) -> Result<Self> {
         self.version = version;
         self.v3 = match version {
-            GenerationVersion::V3 | GenerationVersion::V4 => Some(Arc::new(v3::V3State::new(
-                version,
-                self.seed,
-                &self.registry,
-                &self.biomes,
-            )?)),
+            GenerationVersion::V3 | GenerationVersion::V4 | GenerationVersion::V5 => {
+                Some(Arc::new(v3::V3State::new(
+                    version,
+                    self.seed,
+                    &self.registry,
+                    &self.biomes,
+                )?))
+            }
             GenerationVersion::V1 => None,
         };
         // Les grands arbres : à l'échelle du relief v3 ; la v1 garde les siens.

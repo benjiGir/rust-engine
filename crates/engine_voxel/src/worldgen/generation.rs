@@ -65,16 +65,21 @@ pub enum GenerationVersion {
     /// par latitude (froid au nord, chaud au sud), des biomes plus grands et de nouveaux paysages.
     /// Celle des nouveaux mondes ; les mondes v3 gardent leurs fichiers de données d'origine.
     V4,
+    /// La génération v5 (`docs/plan-biomes-3.md`), **en construction** : le climat de la v4, mais des
+    /// familles de biomes dont la variante est tirée par grandes régions. Elle ne se choisit qu'avec
+    /// [`GenerationVersion::ENV_OVERRIDE`] tant que ses lots changent le terrain d'un lot à l'autre.
+    V5,
 }
 
 impl GenerationVersion {
     /// Ce que sélectionne un monde sans métadonnée de génération.
     pub const LEGACY: Self = Self::V1;
-    /// Ce que choisit la création d'un nouveau monde : la v3, depuis le lot 6 du plan v3.
+    /// Ce que choisit la création d'un nouveau monde.
     pub const FOR_NEW_WORLDS: Self = Self::V4;
     /// La variable d'environnement qui choisit la version d'un monde **créé** : `VOXEL_GENERATION=1`
-    /// (ou `v1`) pour un monde historique, `3` (ou `v3`, la valeur par défaut). Elle n'est lue qu'à
-    /// la création d'un monde ; un monde existant garde la version de son `world.ron`.
+    /// (ou `v1`) pour un monde historique, `3` (ou `v3`), `4` (ou `v4`, la valeur par défaut), `5` (ou
+    /// `v5`, en construction). Elle n'est lue qu'à la création d'un monde ; un monde existant garde la
+    /// version de son `world.ron`.
     pub const ENV_OVERRIDE: &'static str = "VOXEL_GENERATION";
 
     /// La version d'un monde que l'on crée maintenant : [`Self::FOR_NEW_WORLDS`], ou la version
@@ -91,13 +96,14 @@ impl GenerationVersion {
             Some("1" | "v1") => Self::V1,
             Some("3" | "v3") => Self::V3,
             Some("4" | "v4") => Self::V4,
+            Some("5" | "v5") => Self::V5,
             _ => Self::FOR_NEW_WORLDS,
         }
     }
 
-    /// Vrai pour les générations à densité 3D (v3 et v4), faux pour la v1 historique.
+    /// Vrai pour les générations à densité 3D (v3 et suivantes), faux pour la v1 historique.
     pub fn is_density(self) -> bool {
-        matches!(self, Self::V3 | Self::V4)
+        matches!(self, Self::V3 | Self::V4 | Self::V5)
     }
 
     /// Le numéro écrit dans `world.ron`.
@@ -106,6 +112,7 @@ impl GenerationVersion {
             Self::V1 => 1,
             Self::V3 => 3,
             Self::V4 => 4,
+            Self::V5 => 5,
         }
     }
 
@@ -120,6 +127,7 @@ impl GenerationVersion {
             ),
             3 => Ok(Self::V3),
             4 => Ok(Self::V4),
+            5 => Ok(Self::V5),
             other => bail!(
                 "version de génération {other} inconnue : ce monde vient d'une version plus récente du jeu"
             ),
@@ -133,6 +141,7 @@ impl std::fmt::Display for GenerationVersion {
             Self::V1 => f.write_str("v1 (historique)"),
             Self::V3 => f.write_str("v3 (densité 3D)"),
             Self::V4 => f.write_str("v4 (densité 3D, climat par latitude)"),
+            Self::V5 => f.write_str("v5 (familles de biomes, en construction)"),
         }
     }
 }
@@ -400,6 +409,17 @@ mod tests {
                 GenerationVersion::V1
             );
         }
+        // La v5, en construction : seulement sur demande.
+        for v5 in ["5", "v5", " V5 "] {
+            assert_eq!(
+                GenerationVersion::for_new_world_with(Some(v5)),
+                GenerationVersion::V5
+            );
+        }
+        assert_eq!(
+            GenerationVersion::from_number(GenerationVersion::V5.number()).unwrap(),
+            GenerationVersion::V5
+        );
         // La v2 retirée, une valeur inconnue : la version par défaut.
         for v4 in ["4", "v4", "2", "v2", "", "n'importe quoi"] {
             assert_eq!(
