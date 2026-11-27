@@ -1,0 +1,204 @@
+# Plan : beaucoup plus de biomes et de paysages (génération v5)
+
+**Statut : proposition, aucun code écrit.** J'attends ton go.
+
+## En bref
+
+Ajouter des biomes aujourd'hui donnerait surtout des confettis posés sur le même relief. Je recommande de
+construire d'abord trois outils, puis d'ajouter les paysages par vagues :
+
+1. **Familles et variantes** : le climat choisit une famille, un bruit de région choisit la variante.
+2. **Formes de relief** : mesas, canyons, dunes, plateaux, lacs.
+3. **Une roche par région** : des falaises rouges, blanches ou blondes au lieu du gris partout.
+
+Cible : environ **24 nouveaux paysages** en trois vagues (on passe de 59 biomes à environ 83), dans une
+**génération v5** qui ne touche pas à tes mondes existants.
+
+## 1. Ce qu'on a aujourd'hui (mesuré)
+
+Mesure faite le 27 novembre sur une zone de 24,6 km sur 12,3 km (d'un pôle à l'autre), un point tous les 16
+blocs, graines 42 et 7, sur la copie de travail du dépôt. L'outil est un petit programme temporaire hors du
+dépôt.
+
+| Constat | Graine 42 | Graine 7 |
+|---|---|---|
+| Part de la jungle et des 3 biomes enneigés (plaines, taïga, sapinière), hors océans | 33,5 % | 34,4 % |
+| Biomes de terre ou de côte sous 0,5 % de la surface | 16 sur 49 | 17 sur 50 |
+| Savane | 0,02 % | 0,19 % |
+| Plaine | 0,11 % | 0,06 % |
+| Biomes de la famille « terres » dont le dénivelé médian sur 80 blocs reste sous 20 blocs | 33 sur 38 | 33 sur 39 |
+
+Ces 33 biomes couvrent 94 % de la surface de leur famille. En marchant, la couleur et les arbres changent, la
+forme du sol presque pas.
+
+Pourquoi :
+
+- **La v4 ignore les réglages de relief des biomes.** `relief` (décalage, amplitude, terrasses) et `rock_above`
+  de `biomes.ron` ne servent qu'à la v1 (`generator.rs`, fonctions `land_relief` et `layer`). Les terrasses des
+  plateaux rouges n'existent donc pas dans un monde v4. Seules les formes tirées de la continentalité, de
+  l'érosion, des vallées et les volcans façonnent le sol.
+- **Les falaises sont grises partout** : `surface_v4.ron` met `core:stone` sur tout versant raide.
+- **La table des biomes est serrée** : six paramètres et des cases ajustées à la main. Chaque ajout vole de la
+  place aux voisins. L'humidité chaude est si forte que la savane sèche n'a presque plus de case.
+- **Les formations sont rares** : à part les arbres, les volcans, les sources chaudes et les rochers
+  erratiques, rien ne dessine de repère dans le paysage.
+
+## 2. Ce que fait Nature's Spirit
+
+Sources : [page Modrinth](https://modrinth.com/mod/natures-spirit),
+[dépôt GitHub](https://github.com/Team-Hibiscus/NaturesSpirit) (branche 26.1.2). J'ai fait lire les
+descriptions des 51 biomes du dépôt. **Les formes de terrain et d'arbres ci-dessous sont déduites des noms des
+éléments placés** : leur configuration détaillée et le code de placement n'ont pas été lus, et le mod n'a pas
+été testé en jeu.
+
+- **51 biomes**, inspirés de lieux réels « du Mexique au Vietnam ».
+- **Des familles** : un même thème se décline (forêt dense, clairsemée, enneigée, ventée ; plusieurs déserts ;
+  plusieurs hautes terres). C'est la source principale de leur variété.
+- **Une signature par biome** : en général une essence ou un buisson, une fleur ou une herbe, souvent une roche
+  de falaise ou de rocher propre à la famille (plusieurs roches claires, rouges, grises).
+- **De nombreuses essences** à silhouettes très différentes (conifères, arbres de désert, palmiers, saules,
+  arbres à fleurs).
+- **De l'eau décorée** : marais, mares, plantes aquatiques, sources.
+- **Une ambiance par biome** : couleur du brouillard et du ciel, musique.
+- **Placement** : les versions publiées demandent TerraBlender (des régions de biomes pondérées) ; le dépôt
+  récent annonce Lithostitched. Je n'ai pas vérifié leurs réglages.
+- **Licence** : propre au mod, texte non vérifié. On n'en reprend rien : ni code, ni textures, ni noms.
+
+| À prendre | À laisser |
+|---|---|
+| familles et variantes | fromage, pizza, ascenseurs de lotus, générateur de calcite (jeu, pas génération) |
+| une signature par paysage | le nombre pour le nombre |
+| roches et rochers propres à une région | les noms et l'identité visuelle de ses biomes |
+| mares et plantes aquatiques | les villages par biome (un chantier à part, plus tard) |
+| brouillard et ciel par biome | la musique par biome (à voir avec le son) |
+
+## 3. Les recommandations
+
+### 3.1 Une génération v5
+
+La v4 reste telle quelle. La v5 a ses fichiers `terrain_v5.ron`, `biomes_v5.ron`, `surface_v5.ron`.
+Modifier la v4 changerait les chunks pas encore générés de tes mondes et créerait des coupures (le jeu ne ferait
+qu'afficher un avertissement).
+
+Point à soigner : `biomes.ron` est partagé. Les nouveaux biomes s'ajoutent à la fin et sont exclus de la v1. Un
+biome existant qu'on veut enrichir (roche, arbres, plantes) reçoit des champs propres à la v5, pour que la v3 et
+la v4 ne bougent pas.
+
+### 3.2 Familles et variantes
+
+La table climatique choisit une **famille** (une vingtaine de cases larges). Un **bruit de région** (des cellules
+d'environ 700 blocs aux bords ondulés) choisit ensuite une variante selon des poids.
+
+```ron
+(family: "tempere_sec", temperature: (-0.15, 0.2), humidity: (-2.0, -0.1),
+ variants: [("core:plains", 3), ("core:great_prairie", 3), ("core:lavender_field", 1)])
+```
+
+Ce que ça apporte : ajouter un biome tient en une ligne, les proportions se règlent par un nombre, les plaques
+ont une taille minimale, et deux voisins d'une même famille restent cohérents.
+
+Test imposé sur trois graines : aucun biome de surface ordinaire sous 0,3 % des terres, aucun au-dessus de 8 %.
+Les biomes liés au relief (pics, volcan, fjords) ont leurs propres seuils. Le test de frontières cohérentes de
+la v4 reste.
+
+### 3.3 Des formes de relief
+
+De nouveaux nœuds de densité, sur le modèle des cônes de volcan : **terrasses** (mesas), **canyons**, **dunes**,
+**plateaux à falaises**, **cuvettes** (lacs et tourbières). Chaque famille ou variante choisit la sienne, qui
+s'efface en douceur vers ses bords. Elles apparaissent aussi dans le terrain lointain, calculé depuis la même
+densité.
+
+La densité est calculée sur une grille de 4 blocs en largeur et 8 en hauteur : tout ce qui est plus fin
+(aiguilles, arches, affleurements, blocs géants) devient une **formation** posée comme un arbre, décrite dans un
+fichier `formations.ron`, avec sa version simplifiée au loin.
+
+**Le risque technique principal** : le relief doit connaître la variante choisie, et la transition entre deux
+reliefs ne doit pas faire de mur. Je le prouve sur une seule forme (les mesas) avant d'écrire les autres. Si le
+mélange est laid, les reliefs restent liés au climat seul, comme les volcans, avec moins de liberté.
+
+### 3.4 Roches et sols
+
+Chaque biome peut nommer sa **roche** (les premiers blocs sous le sol) et sa **falaise** (les versants raides).
+La roche propre s'arrête vers 16 blocs de profondeur, pour ne pas toucher aux minerais.
+
+Nouvelles roches originales : craie, calcaire blond, grès rose, ardoise bleue, basalte. Chacune avec ses formes
+taillées et ses recettes, textures produites par `assetgen`.
+
+### 3.5 Ambiance (facultatif)
+
+Une teinte de brouillard et de ciel par biome, mélangée aux frontières. Cela n'existe pas chez nous (le ciel ne
+dépend que du temps et de l'heure). Petit à moyen chantier, fort effet sur l'identité d'un lieu.
+
+## 4. Le catalogue proposé
+
+Les noms et les dessins sont les nôtres. Les essences et les roches sont celles du monde réel.
+
+### Vague 1 : changer les formes (peu de nouvelles textures)
+
+| Paysage | Climat | Ce qu'on voit | Nouveau |
+|---|---|---|---|
+| Mesas rouges (les plateaux rouges refaits) | brûlant sec | paliers, falaises rayées | terrasses |
+| Gorges de grès | chaud sec | canyon profond, rivière au fond | canyon |
+| Mer de dunes | brûlant aride | longues dunes parallèles | dunes |
+| Hauts plateaux | frais | table herbeuse bordée de falaises | plateau |
+| Tourbières | frais humide | mares, mousse, troncs morts | cuvettes |
+| Forêt aux aiguilles | tempéré humide | colonnes de pierre moussue entre les arbres | formation |
+| Forêt des géants couchés | frais humide | troncs énormes à terre, rochers | formation |
+| Champs de glace | glacial | aiguilles et blocs de glace | formation |
+
+### Vague 2 : nouvelles essences et roches
+
+| Paysage | Climat | Signature |
+|---|---|---|
+| Falaises d'albâtre | côte tempérée | craie blanche, pelouse rase |
+| Calanques | côte chaude | calcaire blond, pins tordus, eau claire |
+| Pinède des sables | tempéré sec | pin parasol, sable, bruyère |
+| Mélézin doré | montagne froide | mélèzes jaunes, rochers gris |
+| Saulaie | berges tempérées | saules pleureurs, roseaux |
+| Bambouseraie | chaud humide | bambous serrés |
+| Palmeraie et oasis | désert | palmiers autour de l'eau |
+| Savane aux baobabs | chaud sec | baobabs, herbe haute dorée |
+
+### Vague 3 : les paysages spectaculaires
+
+| Paysage | Climat | Signature |
+|---|---|---|
+| Mangrove | côte tropicale | arbres sur racines, eau trouble |
+| Bois de jacarandas | chaud moyen | couronnes violettes, pétales au sol |
+| Pinacles calcaires | tropical | forêt de lames de pierre |
+| Orgues de basalte | côte froide | colonnes hexagonales |
+| Désert de sel | brûlant | croûte blanche plate, flaques |
+| Chaos de granit | tempéré | boules de roche géantes |
+| Forêt pétrifiée | désert | troncs de pierre |
+| Taïga à lichen | grand nord | sol pâle, conifères clairsemés |
+
+## 5. Les lots
+
+| Lot | Contenu | Ce que tu vois à la fin | Taille |
+|---|---|---|---|
+| **L0** | v5, familles et variantes, rééquilibrage, test de répartition | carte avant et après : savanes et plaines retrouvées | moyen |
+| **L1** | essai des mesas, puis canyon et dunes ; falaise par biome | captures au sol et au loin de 3 paysages | gros |
+| **L2** | système de formations, reste de la vague 1 | les 8 paysages de la vague 1 | moyen |
+| **L3** | vague 2, par sous-lots de 2 ou 3 paysages | une capture par paysage | gros |
+| **L4** | vague 3, même rythme | idem | gros |
+| **L5** | (facultatif) brouillard et ciel par biome | comparaison de captures | petit à moyen |
+
+Chaque lot se termine par des tests, une carte, des captures, un commit, et ton avis avant le suivant.
+
+### Coûts et contraintes
+
+- **Une essence d'arbre coûte cher** : pour le cerisier, il a fallu toucher les blocs, objets, recettes, butins,
+  la forme de l'arbre, sa version lointaine, le sol sous l'arbre, les feuilles qui tombent et les textures des
+  trois packs. Les essences vivent dans de nouveaux modules (`trees.rs` fait 1 424 lignes, la limite est 2 500).
+- `registry.rs` fait 2 384 lignes : le découper avant d'y ajouter du code.
+- Les numéros de biome tiennent sur 8 bits (256 au plus, mods compris) : large.
+- **Performance** : budget de +10 % au plus sur le temps de génération d'un chunk, mesuré par le banc
+  `generation` à chaque lot. Le terrain lointain est vérifié aussi.
+
+## 6. Ce que tu dois décider
+
+1. **Go pour la v5 et le lot L0 puis L1 ?** *Recommandation : oui.*
+2. **Priorité après L1 : les formes ou les arbres ?** *Recommandation : les formes (L2 avant L3), c'est ce qui
+   manque le plus dans les mesures.*
+3. **Taille des plaques** : environ 700 blocs (environ 2 minutes en courant, un peu moins de 3 en marchant), plus ou moins ?
+   Aujourd'hui elles vont d'environ 100 à 1 900 blocs selon le biome.
