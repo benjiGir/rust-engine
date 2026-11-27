@@ -1,0 +1,101 @@
+// Les pages de Mécanique dans le Guide du voyageur (voir assets/core/guide.ron et docs/modding.md).
+(
+    chapters: [
+        (
+            id: "mecanique:basics",
+            title: "La mécanique",
+            icon: "gear",
+            pages: [
+                (
+                    title: "La rotation",
+                    text: "Les machines tournent grâce à des arbres et des roues dentées. Un arbre porte le mouvement tout droit ; deux petites roues côte à côte tournent en sens contraires ; une grande roue en diagonale d'une petite change la vitesse du simple au double ; le renvoi d'angle tourne le coin.\n\nRegarde une pièce : sa fiche dit sa vitesse. La clé à molette l'oriente.",
+                    items: ["shaft", "gear", "large_gear", "gearbox", "wrench"],
+                ),
+                (
+                    title: "Les sources",
+                    text: "La manivelle : un clic, 24 tr/min pendant cinq secondes. La roue à aubes : 12 tr/min tant que de l'eau touche ses aubes. Le moulin : au moins huit toiles chevillées devant lui. La machine à piston : 48 tr/min et une grande force, sur un foyer garni, avec de l'eau amenée par des conduits.",
+                    items: ["crank", "water_wheel", "windmill", "sail", "steam_engine"],
+                ),
+                (
+                    title: "La force",
+                    text: "Chaque machine demande de la force, d'autant plus qu'elle tourne vite. Quand la demande dépasse ce que donnent les sources, tout le réseau s'arrête : ajoute une source ou retire une machine.\n\nAvec un circuit, l'embrayage coupe une branche et l'inverseur change son sens.",
+                    items: ["clutch", "reverser", "water_wheel"],
+                ),
+                (
+                    title: "Régler la vitesse",
+                    text: "Le régulateur d'allure : sa sortie, à l'avant, tourne à la vitesse choisie dans son menu (jusqu'à 192 tr/min), dans le sens de l'entrée. Sa demande retombe sur l'entrée.\n\nLe programmateur : un signal lance jusqu'à cinq étapes en avant, en arrière ou en pause, en secondes, quarts de tour ou cases de vérin. « Répéter » recommence tant que dure le signal.",
+                    items: ["speed_controller", "programmer"],
+                ),
+            ],
+        ),
+        (
+            id: "mecanique:factory",
+            title: "L'usine",
+            icon: "press",
+            pages: [
+                (
+                    title: "Presser, broyer, scier",
+                    text: "La presse fait des plaques. La meule broie un minerai brut en grenaille, parfois deux ; le broyeur à rouleaux en tire toujours deux, mais force bien davantage. La scie circulaire donne six planches par bûche.\n\nUn clic droit ouvre la case de chaque machine. Plus elle reçoit de tours, plus elle va vite.",
+                    items: ["press", "millstone", "crusher", "saw"],
+                ),
+                (
+                    title: "La cuve",
+                    text: "Un malaxeur posé juste au-dessus d'une cuve y mélange les ingrédients. Un foyer à soufflet dessous la chauffe : la grenaille devient lingot, le fer et l'étain du fer-blanc, le cuivre et le nickel du maillechort. Le foyer ne brûle que quand une recette à chaud l'attend.",
+                    items: ["basin", "mixer", "hearth", "tinplate", "nickel_silver"],
+                ),
+                (
+                    title: "La soufflerie",
+                    text: "Entraînée par l'arrière, elle souffle à travers le bloc devant elle sur les courroies et les établis au-delà. À travers l'eau elle lave, à travers la lave elle cuit, à travers un foyer garni elle fume les aliments. Enferme les liquides.",
+                    items: ["fan"],
+                ),
+                (
+                    title: "Porter les objets",
+                    text: "Les tubes font passer les objets d'un coup entre machines et coffres. Les courroies les portent à la vue ; un établi de pose en garde une pile. La trémie relie un coffre à une courroie, la goulotte fait descendre : toutes deux se filtrent d'un clic avec l'objet voulu.",
+                    items: ["tube", "belt", "depot", "funnel", "chute"],
+                ),
+                (
+                    title: "Travailler le monde",
+                    text: "La foreuse casse le bloc devant elle, la scie à arbres abat un tronc entier, la faucheuse moissonne et replante, la main mécanique pose blocs et graines. Elles rendent leur butin derrière elles. La pompe entraînée tire l'eau d'autant plus vite que son arbre tourne.",
+                    items: ["drill", "tree_saw", "harvester", "hand", "pump"],
+                ),
+                (
+                    title: "L'assemblage par étapes",
+                    text: "Un poseur au-dessus d'une courroie ajoute à la pile les pièces qu'il contient, une par objet. En ligne : poseur d'engrenages sur le fer-blanc, presse, poseur de plaques de maillechort, presse. Au bout sort le mécanisme de précision.",
+                    items: ["applicator", "press", "nickel_silver_plate", "precision_mechanism"],
+                ),
+                (
+                    title: "L'assembleur",
+                    text: "Il refait la recette d'artisanat posée dans ses neuf cases. Mets au moins deux objets par case : il en garde un pour retenir le motif. Les tubes ne regarnissent que les cases déjà posées. Entraîne-le par les côtés.",
+                    items: ["assembler", "tube"],
+                ),
+                (
+                    title: "Le bras articulé",
+                    text: "Entraîné par dessous, il porte huit objets par voyage, à quatre blocs au plus. Donne-lui un coup de clé, puis, accroupi, clique sur un bloc pour qu'il y prenne, encore pour qu'il y dépose, encore pour l'oublier. Un coup de clé sur le bras termine.\n\nIl ne vide que les sorties des machines et ne remplit que leurs entrées.",
+                    items: ["arm", "wrench"],
+                ),
+            ],
+        ),
+        (
+            id: "mecanique:structures",
+            title: "Les structures mobiles",
+            icon: "piston",
+            pages: [
+                (
+                    title: "Cheviller",
+                    text: "Les chevilles d'assemblage lient les blocs : clique un bloc puis un autre, toute la boîte entre eux partira ensemble. Les mêmes deux clics la délient. Les foreuses, scies et faucheuses travaillent aussi emportées.",
+                    items: ["peg"],
+                ),
+                (
+                    title: "Vérin et portique",
+                    text: "Le vérin pousse le bloc devant sa tête, aussi loin qu'il a de rallonges derrière lui ; la rotation inverse le fait rentrer. Le chariot de portique avance contre une file de poutres entraînée par un bout, avec ce qui lui est chevillé.",
+                    items: ["piston", "piston_rod", "gantry_carriage", "gantry_beam"],
+                ),
+                (
+                    title: "Pivot, charnière et wagonnet",
+                    text: "Le pivot fait tourner le bloc posé sur lui. La clé en fait une charnière : un quart de tour, et retour avec un inverseur. Le rail d'assemblage, alimenté, confie une structure chevillée au wagonnet arrêté dessus, ou la repose.",
+                    items: ["bearing", "cart_assembler", "wrench"],
+                ),
+            ],
+        ),
+    ],
+)

@@ -1392,8 +1392,9 @@ document. Il contient :
 - un **vérin**, ses rallonges, un **pivot**, une **charnière**, un **moulin à toile**, un
   **portique**, un **rail d'assemblage** et des **chevilles d'assemblage**
   (`motion:`, `rail:`, `peg_blocks`) : la foreuse, la scie et la faucheuse travaillent aussi emportées ;
-- des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
-  tests sans fenêtre (`cargo xtask test-mod mecanique`).
+- des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`), ses
+  chapitres du Guide (`guide.ron`) et du livre de quêtes (`quests.ron`), et ses tests sans fenêtre
+  (`cargo xtask test-mod mecanique`).
 
 Ses **tubes** (`conduit: Items`, `channel`, `connections`) montrent les réseaux d'objets. La diode
 et le clapet anti-retour du mod d'exemple (`mods/example`) montrent les sens uniques (`flow`) ; les

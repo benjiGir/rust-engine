@@ -1,6 +1,7 @@
 # Plan : un nouveau mod Mécanique, dans le genre de Create
 
-Rédigé le 26 novembre 2026. **Rien n'est codé** : ce plan attend les choix de la dernière partie.
+Rédigé le 26 novembre 2026. **Les phases 0 à 6 sont codées** (27 novembre 2026) ; le texte qui suit
+reste le plan tel qu'il a été validé.
 
 Le but est de remplacer le mod `mecanique` actuel (une manivelle, des arbres, une presse, des
 courroies instantanées) par un vrai jeu d'usine mécanique, **sous le même nom et le même
