@@ -22,6 +22,9 @@
         (pattern: [" s ", "pgp", " p "], key: {"s": "shaft", "g": "gear", "p": "iron_plate"}, result: ("mixer", 1)),
         (pattern: ["c c", "cpc", "ccc"], key: {"c": "core:cobblestone", "p": "#planks"}, result: ("hearth", 1)),
         (pattern: [" t ", "tgt", "ppp"], key: {"t": "tinplate", "g": "gear", "p": "#planks"}, result: ("saw", 1)),
+        (pattern: ["p", "t", "g"], key: {"p": "iron_plate", "t": "tinplate", "g": "gear"}, result: ("drill", 1)),
+        (pattern: ["p p", "tgt", "###"], key: {"p": "iron_plate", "t": "tinplate", "g": "gear", "#": "#planks"}, result: ("tree_saw", 1)),
+        (pattern: ["ppp", "tgt"], key: {"p": "iron_plate", "t": "tinplate", "g": "gear"}, result: ("harvester", 1)),
     ],
     shapeless: [
         (ingredients: ["shaft", "#planks", "core:leather"], result: ("clutch", 1)),

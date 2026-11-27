@@ -61,11 +61,19 @@ pub enum MachineAction {
         block: BlockId,
         count: u32,
     },
-    /// Une machine casse ce bloc du monde (`break_block`) : le jeu le retire et lâche son butin,
-    /// s'il est toujours là.
+    /// Une machine casse ce bloc du monde (`break_block`) : s'il est toujours là, le jeu le
+    /// retire et lâche son butin au milieu de la case `drops_at`.
     MineBlock {
         pos: IVec3,
         block: BlockId,
+        drops_at: IVec3,
+    },
+    /// Une machine récolte cette plante mûre (`harvest_block`) : replantée ou cueillie, son
+    /// butin lâché au milieu de la case `drops_at`.
+    Harvest {
+        pos: IVec3,
+        block: BlockId,
+        drops_at: IVec3,
     },
     /// Une machine ramasse des exemplaires d'un objet au sol (`take_ground_items`).
     TakeDrop {

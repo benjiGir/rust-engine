@@ -3,11 +3,12 @@
 
 use engine_ecs::Entity;
 use engine_mods::ground::GroundItem;
-use engine_voxel::{BlockId, GridPos};
+use engine_voxel::{BlockId, GridPos, ToolKind};
 use glam::{IVec3, Vec3};
 
 use crate::components::Transform;
 use crate::player::drops::DroppedItem;
+use crate::player::inventory::ItemStack;
 use crate::storage::ui::to_engine;
 
 /// Un objet tout juste lâché n'est pas pris par une courroie : le temps de le voir tomber.
@@ -30,14 +31,132 @@ fn ground_entity(id: u64) -> Entity {
 impl crate::server::VoxelServer {
     /// Une machine casse ce bloc, s'il est toujours là : le butin d'un joueur qui aurait le bon
     /// outil, sans expérience ni usure, et au nom de personne.
-    pub(crate) fn mine_by_machine(&mut self, pos: IVec3, block: BlockId) {
+    pub(crate) fn mine_by_machine(&mut self, pos: IVec3, block: BlockId, drops_at: IVec3) {
         if self.streamer().world().block(pos) != block {
             return;
         }
         let tool = self.registry.def(block).tool;
         if self.edit_by(pos, BlockId::AIR, None) {
-            self.drop_loot(pos, block, tool, true);
+            for stack in self.machine_loot(block, tool) {
+                self.drop_at_rest(drops_at, stack);
+            }
         }
+    }
+
+    /// Une machine récolte cette plante, si elle est toujours mûre. Une culture est replantée :
+    /// une des graines récoltées y passe.
+    pub(crate) fn harvest_by_machine(&mut self, pos: IVec3, block: BlockId, drops_at: IVec3) {
+        if self.streamer().world().block(pos) != block {
+            return;
+        }
+        let Some(left) = engine_voxel::regrown(&self.registry, block) else {
+            return;
+        };
+        let loot = self.machine_loot(block, None);
+        // Un buisson cueilli reste en place : rien à replanter.
+        let mut seeds = u32::from(engine_voxel::picked_bush(&self.registry, block).is_none());
+        if !self.edit_by(pos, left, None) {
+            return;
+        }
+        let sprout = self.registry.def(left).key.clone();
+        for mut stack in loot {
+            let plants = self.content.items.get(stack.item).plants.as_ref();
+            if seeds > 0 && plants == Some(&sprout) {
+                stack.count -= 1;
+                seeds = 0;
+            }
+            if stack.count > 0 {
+                self.drop_at_rest(drops_at, stack);
+            }
+        }
+    }
+
+    /// Le butin d'un bloc travaillé par une machine : rien de ce que porte un joueur n'y
+    /// compte (enchantements, chance, aspiration).
+    fn machine_loot(&mut self, block: BlockId, tool: Option<ToolKind>) -> Vec<ItemStack> {
+        let mut rng = engine_voxel::Rng64::new(self.next_random());
+        self.content
+            .loot
+            .roll(block, tool, true, &self.content.items, &mut rng)
+            .into_iter()
+            .map(|(item, count)| ItemStack::new(item, count))
+            .collect()
+    }
+
+    /// Rend des objets dans une case : droit sur la courroie qui s'y trouve (libre, ou chargée
+    /// du même objet), sinon posés sans élan, au-dessus du bloc qui l'occupe s'il y a la place.
+    fn drop_at_rest(&mut self, pos: IVec3, stack: ItemStack) {
+        if self.add_to_carried(pos, stack) || self.put_on_carrier(pos, stack) {
+            return;
+        }
+        let solid = |at| {
+            let block = self.streamer().world().block(at);
+            self.registry.def(block).solid
+        };
+        // Nés dans les boîtes d'une courroie occupée, ils passeraient au travers.
+        let height = if solid(pos) && !solid(pos + IVec3::Y) {
+            1.0
+        } else {
+            0.4
+        };
+        let bottom = pos.as_vec3() + Vec3::new(0.5, height, 0.5);
+        crate::player::drops::place(&mut self.ecs, stack, bottom);
+    }
+
+    /// Ajoute la pile à celle que porte la courroie de cette case, si elle tient dedans.
+    fn add_to_carried(&mut self, pos: IVec3, stack: ItemStack) -> bool {
+        let stack = to_engine(&self.content.items, stack);
+        let item = self.content.items.id(&stack.item);
+        let max = item.map_or(0, |id| self.content.items.get(id).max_stack);
+        let fits = |carried: &engine_voxel::ItemStack| {
+            carried.item == stack.item
+                && carried.damage == stack.damage
+                && carried.count + stack.count <= max
+        };
+        let block = self.streamer().world().block(pos);
+        let joins = self.registry.def(block).is_carrier()
+            && self
+                .streamer()
+                .block_entity(pos)
+                .and_then(engine_voxel::belt_load)
+                .is_some_and(fits);
+        if !joins {
+            return false;
+        }
+        if let Some(Some(carried)) = self
+            .streamer_mut()
+            .block_entity_mut(pos)
+            .and_then(|e| e.caps.as_mut()?.inventory.as_mut()?.slots.first_mut())
+        {
+            carried.count += stack.count;
+        }
+        self.mods.machines.wake(GridPos::world(pos));
+        true
+    }
+
+    /// Met la pile sur la courroie ou l'établi de cette case, s'il y en a un de libre.
+    fn put_on_carrier(&mut self, pos: IVec3, stack: ItemStack) -> bool {
+        let free = {
+            let streamer = self.streamer();
+            let block = streamer.world().block(pos);
+            // Lire d'abord : un accès en écriture ferait renvoyer le chunk à chaque pas.
+            self.registry.def(block).is_carrier()
+                && streamer
+                    .block_entity(pos)
+                    .is_none_or(|e| engine_voxel::belt_load(e).is_none())
+        };
+        if !free {
+            return false;
+        }
+        let stack = to_engine(&self.content.items, stack);
+        let put = self
+            .streamer_mut()
+            .block_entity_mut(pos)
+            .is_some_and(|e| engine_voxel::belt_put(e, stack).is_ok());
+        if put {
+            self.mods.machines.wake(GridPos::world(pos));
+        }
+        put
     }
 
     /// Les piles neuves au sol, pour les scripts.
@@ -82,26 +201,8 @@ impl crate::server::VoxelServer {
             });
         for (entity, position, stack) in resting {
             let pos = (position - Vec3::Y * UNDERFOOT).floor().as_ivec3();
-            let free = {
-                let streamer = self.streamer();
-                let block = streamer.world().block(pos);
-                // Lire d'abord : un accès en écriture ferait renvoyer le chunk à chaque pas.
-                self.registry.def(block).is_carrier()
-                    && streamer
-                        .block_entity(pos)
-                        .is_some_and(|e| engine_voxel::belt_load(e).is_none())
-            };
-            if !free {
-                continue;
-            }
-            let stack = to_engine(&self.content.items, stack);
-            let put = self
-                .streamer_mut()
-                .block_entity_mut(pos)
-                .is_some_and(|e| engine_voxel::belt_put(e, stack).is_ok());
-            if put {
+            if self.put_on_carrier(pos, stack) {
                 self.ecs.despawn(entity);
-                self.mods.machines.wake(GridPos::world(pos));
             }
         }
     }
@@ -164,6 +265,7 @@ mod tests {
         let mine = MachineAction::MineBlock {
             pos: at,
             block: stone,
+            drops_at: at,
         };
         server.apply_machine_actions(vec![mine.clone(), mine]);
         assert!(server.streamer().world().block(at).is_air());
@@ -171,10 +273,89 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_harvest_replants_with_one_of_the_seeds() {
+        let (mut server, at) = stage();
+        let id = |s: &VoxelServer, k: &str| s.registry.id(k).unwrap();
+        let (farmland, ripe, sprout) = (
+            id(&server, "core:farmland"),
+            id(&server, "core:wheat_3"),
+            id(&server, "core:wheat_0"),
+        );
+        server.edit(at - IVec3::Y, farmland);
+        server.edit(at, ripe);
+        // Le butin part deux cases plus loin, comme derrière une faucheuse.
+        let out = at + IVec3::X;
+        let wheat = on_the_ground(&server, "core:wheat");
+        let seeds = on_the_ground(&server, "core:seeds");
+        let harvest = MachineAction::Harvest {
+            pos: at,
+            block: ripe,
+            drops_at: out,
+        };
+        server.apply_machine_actions(vec![harvest.clone(), harvest]);
+        assert_eq!(server.streamer().world().block(at), sprout);
+        assert_eq!(on_the_ground(&server, "core:wheat"), wheat + 1);
+        // La table donne de 1 à 3 graines : une est replantée.
+        let kept = on_the_ground(&server, "core:seeds") - seeds;
+        assert!(kept <= 2, "{kept} graines au sol");
+        let found = server.ground_items();
+        let spot = out.as_vec3() + Vec3::new(0.5, 0.4, 0.5);
+        assert!(found.iter().all(|i| i.position.distance(spot) < 0.1));
+    }
+
+    #[test]
+    fn what_a_machine_drops_on_a_belt_rides_it() {
+        let (mut server, at) = stage();
+        let id = |s: &VoxelServer, k: &str| s.registry.id(k).unwrap();
+        let (belt, stone) = (id(&server, "mecanique:belt"), id(&server, "core:stone"));
+        server.edit(at, belt);
+        let mined = at + IVec3::X;
+        server.edit(mined, stone);
+        // Un bloc sur la courroie : la pile n'a pas la place de tomber dessus.
+        server.edit(at + IVec3::Y, stone);
+        steps(&mut server, 6);
+        server.apply_machine_actions(vec![MachineAction::MineBlock {
+            pos: mined,
+            block: stone,
+            drops_at: at,
+        }]);
+        steps(&mut server, 90);
+        let carried = server.streamer().block_entity(at).and_then(|e| {
+            let stack = engine_voxel::belt_load(e)?;
+            Some((stack.item.clone(), stack.count))
+        });
+        assert_eq!(carried, Some(("core:cobblestone".into(), 1)));
+    }
+
+    #[test]
+    fn a_belt_gathers_what_machines_drop_of_the_same_item() {
+        let (mut server, at) = stage();
+        let id = |s: &VoxelServer, k: &str| s.registry.id(k).unwrap();
+        let (belt, stone) = (id(&server, "mecanique:belt"), id(&server, "core:stone"));
+        server.edit(at, belt);
+        let mined: Vec<IVec3> = (0..3).map(|y| at + IVec3::new(1, y, 0)).collect();
+        for &pos in &mined {
+            server.edit(pos, stone);
+        }
+        steps(&mut server, 6);
+        let actions = mined.iter().map(|&pos| MachineAction::MineBlock {
+            pos,
+            block: stone,
+            drops_at: at,
+        });
+        server.apply_machine_actions(actions.collect());
+        let carried = server
+            .streamer()
+            .block_entity(at)
+            .and_then(|e| engine_voxel::belt_load(e).map(|s| s.count));
+        assert_eq!(carried, Some(3));
+    }
+
+    #[test]
     fn a_script_takes_part_of_a_stack_then_the_rest() {
         let (mut server, at) = stage();
         let coal = server.content.items.id("core:coal").unwrap();
-        server.drop_stack(at, crate::player::inventory::ItemStack::new(coal, 5));
+        server.drop_stack(at, ItemStack::new(coal, 5));
         let drop = server
             .ground_items()
             .into_iter()
@@ -197,7 +378,7 @@ mod tests {
         server.edit(at, carrier);
         steps(&mut server, 6);
         let coal = server.content.items.id("core:coal").unwrap();
-        let stack = crate::player::inventory::ItemStack::new(coal, 4);
+        let stack = ItemStack::new(coal, 4);
         server.drop_stack(at + IVec3::Y, stack);
         server.drop_stack(at + IVec3::Y, stack);
         steps(&mut server, 150);

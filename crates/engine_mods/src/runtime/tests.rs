@@ -1000,7 +1000,14 @@ fn a_script_breaks_blocks_and_handles_items_on_the_ground() {
     );
     let stone = registry.id("core:stone").unwrap();
     let bedrock = registry.id("core:bedrock").unwrap();
-    for (x, block) in [(0, stone), (1, bedrock), (2, BlockId::AIR), (3, stone)] {
+    let wheat = registry.id("core:wheat_3").unwrap();
+    for (x, block) in [
+        (0, stone),
+        (1, bedrock),
+        (2, BlockId::AIR),
+        (3, stone),
+        (4, wheat),
+    ] {
         assert!(s.borrow_mut().set_block(IVec3::new(x, 100, 0), block));
     }
     // Chaque résultat revient comme un nombre d'objets donnés (plus un : zéro ne donne rien).
@@ -1008,12 +1015,17 @@ fn a_script_breaks_blocks_and_handles_items_on_the_ground() {
         |call: String| format!("(call $give_item (i32.const 1) (i32.add (i32.const 1) {call}))");
     let broke = |grid: i32, x: i32, tier: i32| {
         report(format!(
-            "(call $break (i32.const {grid}) (i32.const {x}) (i32.const 100) (i32.const 0) (i32.const {tier}))"
+            "(call $break (i32.const {grid}) (i32.const {x}) (i32.const 100) (i32.const 0) (i32.const {tier}) (i32.const 0) (i32.const 99) (i32.const 0))"
         ))
     };
     let take = |count: i32| {
         report(format!(
             "(call $take (i32.const 0) (i32.const 100) (i32.const 0) (f32.const 2) (i32.const 0) (i32.const 9) (i32.const {count}))"
+        ))
+    };
+    let harvest = |x: i32| {
+        report(format!(
+            "(call $harvest (i32.const 0) (i32.const {x}) (i32.const 100) (i32.const 0) (i32.const 0) (i32.const 99) (i32.const 0))"
         ))
     };
     let calls = [
@@ -1033,12 +1045,16 @@ fn a_script_breaks_blocks_and_handles_items_on_the_ground() {
             stone.0
         )),
         report("(i32.trunc_f32_s (f32.neg (call $hardness (i32.const 60000))))".into()),
+        harvest(4), // le blé mûr
+        harvest(4), // déjà demandé
+        harvest(0), // la pierre n'a rien à récolter
     ];
     let wat = format!(
         r#"(module
         (import "voxel" "subscribe" (func $subscribe (param i32)))
         (import "voxel" "give_item" (func $give_item (param i32 i32)))
-        (import "voxel" "break_block" (func $break (param i32 i32 i32 i32 i32) (result i32)))
+        (import "voxel" "break_block" (func $break (param i32 i32 i32 i32 i32 i32 i32 i32) (result i32)))
+        (import "voxel" "harvest_block" (func $harvest (param i32 i32 i32 i32 i32 i32 i32) (result i32)))
         (import "voxel" "block_hardness" (func $hardness (param i32) (result f32)))
         (import "voxel" "drop_item" (func $drop (param i32 i32 i32 i32 i32 i32 i32) (result i32)))
         (import "voxel" "ground_items" (func $list (param i32 i32 i32 f32 i32 i32) (result i32)))
@@ -1078,7 +1094,7 @@ fn a_script_breaks_blocks_and_handles_items_on_the_ground() {
         })
         .collect();
     // 150 charbons lâchés, 7 puis 3 ramassés ; plus rien à portée à lister.
-    assert_eq!(reports, [0, 1, 0, 0, 0, 0, 150, 7, 3, 0, 15, 1]);
+    assert_eq!(reports, [0, 1, 0, 0, 0, 0, 150, 7, 3, 0, 15, 1, 1, 0, 0]);
     let mined: Vec<IVec3> = actions
         .iter()
         .filter_map(|a| match a {
@@ -1087,6 +1103,12 @@ fn a_script_breaks_blocks_and_handles_items_on_the_ground() {
         })
         .collect();
     assert_eq!(mined, [IVec3::new(0, 100, 0)]);
+    let harvested = MachineAction::Harvest {
+        pos: IVec3::new(4, 100, 0),
+        block: wheat,
+        drops_at: IVec3::new(0, 99, 0),
+    };
+    assert_eq!(actions.iter().filter(|a| **a == harvested).count(), 1);
     let dropped: Vec<u32> = actions
         .iter()
         .filter_map(|a| match a {

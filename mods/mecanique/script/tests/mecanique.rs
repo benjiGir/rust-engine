@@ -5,7 +5,7 @@ use engine_mods::player::PlayerSnapshot;
 use engine_mods::testing::{
     Harness, MACHINES_LOADED, MACHINES_NEIGHBOR, MACHINES_PLACED, MACHINES_TICK,
 };
-use engine_voxel::GridPos;
+use engine_voxel::{BlockAccess, GridPos, MachineAction};
 use glam::{IVec3, Vec3};
 
 const AT: IVec3 = IVec3::new(0, 100, 0);
@@ -356,4 +356,120 @@ fn the_transforming_machines_are_declared_in_data() {
         assert_eq!((off.heat, lit.heat), (0, 1));
         assert!(off.burner.is_some() && lit.burner.is_some());
     }
+}
+
+/// Fait tourner la pièce en `pos` à cette vitesse, comme le ferait son réseau.
+fn spin(h: &mut Harness, pos: IVec3, speed: f32) {
+    let mut streamer = h.streamer.borrow_mut();
+    let entity = streamer.ensure_block_entity(pos).unwrap();
+    entity.caps_mut().kinetic = Some(engine_voxel::Kinetic {
+        speed,
+        stress_capacity: 0.0,
+        stress_impact: 0.0,
+        sides: engine_voxel::Sides::ALL,
+    });
+}
+
+/// Les demandes de `count` coups de la machine `AT`.
+fn work(h: &mut Harness, count: u32) -> Vec<MachineAction> {
+    (0..count)
+        .flat_map(|_| h.machines(MACHINES_TICK, &[AT]).unwrap().actions)
+        .collect()
+}
+
+fn mined(actions: &[MachineAction]) -> Vec<(IVec3, IVec3)> {
+    actions
+        .iter()
+        .filter_map(|a| match a {
+            MachineAction::MineBlock { pos, drops_at, .. } => Some((*pos, *drops_at)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_drill_takes_one_second_per_stone_and_drops_behind() {
+    // Sans état, la foreuse regarde le nord (−Z).
+    let mut h = placed("mecanique:drill");
+    let (front, back) = (AT + IVec3::NEG_Z, AT + IVec3::Z);
+    h.place(front, "core:stone");
+    assert!(work(&mut h, 10).is_empty(), "à l'arrêt");
+    spin(&mut h, AT, -24.0);
+    // 1,5 de dureté × 320 = 480, à 24 tr/min × 4 ticks par coup : au cinquième coup.
+    assert!(work(&mut h, 4).is_empty());
+    assert_eq!(mined(&work(&mut h, 1)), [(front, back)]);
+    // Le socle ne cède pas.
+    h.place(front, "core:bedrock");
+    assert!(work(&mut h, 40).is_empty());
+    let requests = h.machines(MACHINES_TICK, &[AT]).unwrap();
+    assert_eq!(requests.schedules, vec![(GridPos::world(AT), 4)]);
+}
+
+#[test]
+fn a_drill_facing_down_digs_its_shaft_to_the_bottom() {
+    let mut h = placed("mecanique:drill[facing=down]");
+    spin(&mut h, AT, 96.0);
+    for y in 1..=30 {
+        h.place(AT - IVec3::Y * y, "core:air");
+    }
+    h.place(AT - IVec3::Y * 7, "core:stone");
+    let found = mined(&work(&mut h, 3));
+    // Le butin sort par l'arrière : au-dessus.
+    assert_eq!(found.first(), Some(&(AT - IVec3::Y * 7, AT + IVec3::Y)));
+    h.place(AT - IVec3::Y * 7, "core:air");
+    h.place(AT - IVec3::Y * 25, "core:stone");
+    assert!(work(&mut h, 10).is_empty(), "trop profond");
+}
+
+#[test]
+fn the_tree_saw_fells_the_whole_tree_and_nothing_below() {
+    let mut h = placed("mecanique:tree_saw");
+    let foot = AT + IVec3::NEG_Z;
+    let trunk = [foot, foot + IVec3::Y, foot + IVec3::new(1, 2, 0)];
+    for log in trunk {
+        h.place(log, "core:oak_log");
+    }
+    h.place(foot - IVec3::Y, "core:oak_log");
+    h.place(foot + IVec3::new(0, 3, 0), "core:oak_leaves");
+    spin(&mut h, AT, 24.0);
+    // Trois troncs de dureté 2 : 720 de travail, soit huit coups.
+    assert!(work(&mut h, 7).is_empty());
+    let mut cut: Vec<IVec3> = mined(&work(&mut h, 1)).iter().map(|m| m.0).collect();
+    cut.sort_by_key(|p| p.to_array());
+    let mut expected = trunk.to_vec();
+    expected.sort_by_key(|p| p.to_array());
+    assert_eq!(cut, expected);
+    h.place(foot, "core:stone");
+    assert!(work(&mut h, 40).is_empty(), "la pierre n'est pas un arbre");
+}
+
+#[test]
+fn the_harvester_cuts_the_first_ripe_crop_within_four_blocks() {
+    let mut h = placed("mecanique:harvester");
+    let at = |n: i32| AT + IVec3::NEG_Z * n;
+    h.place(at(1), "core:wheat_1");
+    h.place(at(3), "core:wheat_3");
+    h.place(at(5), "core:wheat_3");
+    spin(&mut h, AT, 24.0);
+    let harvested: Vec<(IVec3, IVec3)> = work(&mut h, 2)
+        .into_iter()
+        .filter_map(|a| match a {
+            MachineAction::Harvest { pos, drops_at, .. } => Some((pos, drops_at)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(harvested, [(at(3), AT + IVec3::Z)]);
+}
+
+#[test]
+fn the_wrench_aims_the_gathering_machines() {
+    let mut h = placed("mecanique:drill");
+    aim_with_wrench(&mut h, Vec3::NEG_Y);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:drill[facing=down]");
+    let mut h = placed("mecanique:harvester");
+    // Sur le dessus, un quart de tour : la faucheuse reste à plat.
+    aim_with_wrench(&mut h, Vec3::Y);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:harvester[facing=east]");
 }

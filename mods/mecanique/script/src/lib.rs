@@ -9,7 +9,14 @@
 //! - **l'embrayage** et **l'inverseur de marche** changent de bloc quand un circuit les alimente ;
 //! - **la clé à molette** oriente les pièces et change le sens d'une roue à aubes.
 //!
+//! - **la foreuse**, **la scie à arbres** et **la faucheuse** travaillent devant elles quand un
+//!   arbre les entraîne (`gather.rs`).
+//!
 //! La presse n'a pas de script non plus : c'est une machine à données (`core:processor`).
+
+mod gather;
+
+use std::collections::HashMap;
 
 use mod_sdk::{Block, DIRECTIONS, Event, EventKind, Face, Item, MachineCall, Mod, Pos, Sides};
 
@@ -39,6 +46,9 @@ struct Mecanique {
     reverser_on: Block,
     /// La courroie à plat, montante puis descendante : l'ordre où la clé les parcourt.
     belts: [Block; 3],
+    /// Les machines de récolte, et le travail en cours de chacune.
+    gatherers: [(Block, gather::Kind); 3],
+    work: HashMap<Pos, gather::Work>,
     /// Les pièces que la clé couche sur un autre axe.
     axial: Vec<Block>,
     water: Block,
@@ -102,6 +112,16 @@ fn opposite(facing: &str) -> &'static str {
     }
 }
 
+/// L'orientation un quart de tour plus loin, vue de dessus.
+fn clockwise(facing: &str) -> &'static str {
+    match facing {
+        "north" => "east",
+        "east" => "south",
+        "south" => "west",
+        _ => "north",
+    }
+}
+
 /// Fixe la vitesse d'une source, seulement si elle change (écrire un état fait sauvegarder
 /// le chunk).
 fn drive(pos: Pos, speed: f32, capacity: f32) {
@@ -111,8 +131,29 @@ fn drive(pos: Pos, speed: f32, capacity: f32) {
 }
 
 impl Mecanique {
+    fn gatherer(&self, block: Block) -> Option<gather::Kind> {
+        self.gatherers
+            .iter()
+            .find(|&&(b, _)| b == block && b != Block::default())
+            .map(|&(_, kind)| kind)
+    }
+
+    /// Un coup d'une machine de récolte, puis l'attente du suivant.
+    fn gather(&mut self, pos: Pos, kind: gather::Kind) {
+        let speed = mod_sdk::kinetic_speed(pos).abs();
+        if speed > 0.0 {
+            let step = gather::front(&state_value(mod_sdk::get_block(pos), "north"));
+            gather::run(kind, pos, step, speed, self.work.entry(pos).or_default());
+        } else {
+            self.work.remove(&pos);
+        }
+        mod_sdk::schedule_tick(pos, gather::PERIOD);
+    }
+
     fn setup(&self, pos: Pos, block: Block) {
-        if block == self.crank {
+        if self.gatherer(block).is_some() {
+            mod_sdk::schedule_tick(pos, gather::PERIOD);
+        } else if block == self.crank {
             // Une source : elle n'impose sa vitesse que pendant son tour.
             mod_sdk::add_kinetic(pos, Sides::ALL);
             mod_sdk::set_kinetic(pos, 0.0, CRANK_CAPACITY, 0.0);
@@ -171,7 +212,7 @@ impl Mecanique {
     /// Un coup de clé sur la face `face` du bloc en `pos`. Faux : ce bloc ne se règle pas.
     ///
     /// Remplacer un bloc efface son état : il est refait ensuite.
-    fn turn(&self, pos: Pos, face: Face) -> bool {
+    fn turn(&mut self, pos: Pos, face: Face) -> bool {
         let current = mod_sdk::get_block(pos);
         let base = mod_sdk::block_base(current);
         if base == self.crank {
@@ -187,6 +228,26 @@ impl Mecanique {
                 return false;
             };
             mod_sdk::set_block(pos, next);
+            self.setup(pos, base);
+        } else if let Some(kind) = self.gatherer(base) {
+            // La machine regarde vers la face visée, ou à l'opposé si elle y regarde déjà.
+            // La scie et la faucheuse restent à plat : sur le dessus, un quart de tour.
+            let facing = state_value(current, "north");
+            let flat = kind != gather::Kind::Drill;
+            let wanted = match face {
+                Face::PosY | Face::NegY if flat => clockwise(&facing),
+                _ => facing_of(face),
+            };
+            let next = if facing == wanted {
+                opposite(wanted)
+            } else {
+                wanted
+            };
+            let Some(next) = variant(base, "facing", next, "north") else {
+                return false;
+            };
+            mod_sdk::set_block(pos, next);
+            self.work.remove(&pos);
             self.setup(pos, base);
         } else if let Some(slope) = self.belts.iter().position(|&b| b == base) {
             // Remplacer un segment effacerait la pile qu'il porte.
@@ -260,6 +321,11 @@ impl Mod for Mecanique {
             self.reverser_on,
         ];
         self.belts = ["belt", "belt_up", "belt_down"].map(|k| block(&format!("mecanique:{k}")));
+        self.gatherers = [
+            (block("mecanique:drill"), gather::Kind::Drill),
+            (block("mecanique:tree_saw"), gather::Kind::Saw),
+            (block("mecanique:harvester"), gather::Kind::Harvester),
+        ];
         self.water = block("core:water");
         self.wrench = mod_sdk::item_id(WRENCH);
         mod_sdk::subscribe(EventKind::ItemUsed);
@@ -287,6 +353,8 @@ impl Mod for Mecanique {
                         drive(pos, 0.0, CRANK_CAPACITY);
                     } else if block == self.wheel {
                         mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
+                    } else if self.gatherer(block).is_some() {
+                        self.setup(pos, block);
                     } else {
                         self.switch(pos, block);
                     }
@@ -294,6 +362,8 @@ impl Mod for Mecanique {
                 MachineCall::NeighborChanged => {
                     if block == self.wheel {
                         self.run_wheel(pos);
+                    } else if self.gatherer(block).is_some() {
+                        self.setup(pos, block);
                     } else {
                         self.switch(pos, block);
                     }
@@ -305,6 +375,8 @@ impl Mod for Mecanique {
                     } else if block == self.wheel {
                         self.run_wheel(pos);
                         mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
+                    } else if let Some(kind) = self.gatherer(block) {
+                        self.gather(pos, kind);
                     }
                 }
             }

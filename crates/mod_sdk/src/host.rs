@@ -393,12 +393,32 @@ pub fn block_hardness(block: Block) -> Option<f32> {
     (hardness >= 0.0).then_some(hardness)
 }
 
-/// Casse un bloc du monde avec le bon outil du palier `tier` : son butin tombe au sol. `false`
-/// pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur. Le bloc
-/// disparaît à la fin de l'appel.
-pub fn break_block(pos: Pos, tier: u8) -> bool {
+/// Casse un bloc du monde avec le bon outil du palier `tier` : son butin tombe au milieu de la
+/// case `drops_at`. `false` pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier
+/// supérieur. Le bloc disparaît à la fin de l'appel.
+pub fn break_block(pos: Pos, tier: u8, drops_at: Pos) -> bool {
+    let Pos { x, y, z, .. } = drops_at;
     // SAFETY: des nombres seulement.
-    unsafe { ffi::break_block(pos.grid.0 as i32, pos.x, pos.y, pos.z, i32::from(tier)) != 0 }
+    unsafe {
+        ffi::break_block(
+            pos.grid.0 as i32,
+            pos.x,
+            pos.y,
+            pos.z,
+            i32::from(tier),
+            x,
+            y,
+            z,
+        ) != 0
+    }
+}
+
+/// Récolte une plante mûre : une culture est replantée, un buisson cueilli, le butin tombe au
+/// milieu de la case `drops_at`. `false` si rien n'est à récolter.
+pub fn harvest_block(pos: Pos, drops_at: Pos) -> bool {
+    let Pos { x, y, z, .. } = drops_at;
+    // SAFETY: des nombres seulement.
+    unsafe { ffi::harvest_block(pos.grid.0 as i32, pos.x, pos.y, pos.z, x, y, z) != 0 }
 }
 
 /// Lâche des objets au milieu d'un bloc du monde ; renvoie le nombre lâché.

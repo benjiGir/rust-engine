@@ -329,7 +329,16 @@ impl crate::server::VoxelServer {
                         );
                     }
                 }
-                MachineAction::MineBlock { pos, block } => self.mine_by_machine(pos, block),
+                MachineAction::MineBlock {
+                    pos,
+                    block,
+                    drops_at,
+                } => self.mine_by_machine(pos, block, drops_at),
+                MachineAction::Harvest {
+                    pos,
+                    block,
+                    drops_at,
+                } => self.harvest_by_machine(pos, block, drops_at),
                 MachineAction::TakeDrop { drop, count } => self.take_drop(drop, count),
                 MachineAction::BlockBroken { pos, block } => {
                     events::send(

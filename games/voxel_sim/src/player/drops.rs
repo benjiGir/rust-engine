@@ -53,6 +53,16 @@ pub fn spawn(world: &mut World, stack: ItemStack, center: Vec3, seed: u64) -> En
     ))
 }
 
+/// Pose une pile au sol, son dessous en `bottom`, sans élan : une machine la dépose, elle tombe
+/// droit.
+pub fn place(world: &mut World, stack: ItemStack, bottom: Vec3) -> Entity {
+    let entity = spawn(world, stack, bottom + Vec3::Y * (SIZE / 2.0), 0);
+    if let Some(mut velocity) = world.get_mut::<Velocity>(entity) {
+        velocity.0 = Vec3::ZERO;
+    }
+    entity
+}
+
 /// Vieillit les objets au sol ; renvoie ceux assez proches de `feet` pour être ramassés.
 /// Ceux trop vieux sont supprimés.
 pub fn update(world: &mut World, feet: Vec3, dt: f32) -> Vec<(Entity, ItemStack)> {

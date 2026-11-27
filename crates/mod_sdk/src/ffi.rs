@@ -72,8 +72,11 @@ unsafe extern "C" {
     pub fn schedule_tick(g: i32, x: i32, y: i32, z: i32, delay: i32);
     /// La dureté d'un bloc (plus c'est grand, plus il est long à casser) ; −1 s'il est incassable ou n'existe pas.
     pub fn block_hardness(id: i32) -> f32;
-    /// Casse le bloc du monde avec le bon outil du palier `tier` : son butin, et ce qu'il contenait, tombent au sol. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé.
-    pub fn break_block(g: i32, x: i32, y: i32, z: i32, tier: i32) -> i32;
+    /// Casse le bloc du monde avec le bon outil du palier `tier` : son butin tombe au milieu de la case `tx, ty, tz`, ce qu'il contenait à sa place. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé.
+    pub fn break_block(g: i32, x: i32, y: i32, z: i32, tier: i32, tx: i32, ty: i32, tz: i32)
+    -> i32;
+    /// Récolte une plante mûre du monde : une culture est replantée avec une des graines récoltées, un buisson est cueilli ; le butin tombe au milieu de la case `tx, ty, tz`. 1 si ce sera fait à la fin de l'appel ; 0 si rien n'est à récolter, ou déjà demandé.
+    pub fn harvest_block(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32;
     /// Lâche des objets au milieu de ce bloc du monde (au plus 16 piles). Renvoie le nombre lâché ; 0 pour un objet inconnu.
     pub fn drop_item(g: i32, x: i32, y: i32, z: i32, ptr: i32, len: i32, count: i32) -> i32;
     /// Les objets neufs au sol à moins de `radius` blocs (16 au plus) du milieu de ce bloc : `objet*nombre;objet*nombre`, écrit à `ptr` (au plus `cap` octets) ; renvoie la taille (0 : rien).
@@ -353,7 +356,20 @@ mod inert {
         -1.0
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
-    pub unsafe fn break_block(_: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
+    pub unsafe fn break_block(
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+    ) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn harvest_block(_: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
         0
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]

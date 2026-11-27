@@ -211,11 +211,18 @@ fn define_mining(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
     linker.func_wrap(
         "voxel",
         "break_block",
-        |mut caller: Caller<'_, HostState>, g: i32, x: i32, y: i32, z: i32, tier: i32| -> i32 {
-            let at = at(g, x, y, z);
+        |mut caller: Caller<'_, HostState>,
+         g: i32,
+         x: i32,
+         y: i32,
+         z: i32,
+         tier: i32,
+         tx: i32,
+         ty: i32,
+         tz: i32|
+         -> i32 {
             let state = caller.data_mut();
-            let Some(block) = grid(state, at.grid).map(|grid| grid.borrow().world().block(at.pos))
-            else {
+            let Some((pos, block)) = untouched(state, at(g, x, y, z)) else {
                 return 0;
             };
             let def = state.registry.def(block);
@@ -224,22 +231,55 @@ fn define_mining(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
                 && def.hardness >= 0.0
                 && i64::from(def.tier) <= i64::from(tier)
                 && def.key != SHAPED;
-            let asked = state
-                .requests
-                .actions
-                .iter()
-                .any(|a| matches!(a, MachineAction::MineBlock { pos, .. } if *pos == at.pos));
-            if !breakable || asked {
+            if !breakable {
                 return 0;
             }
-            state
-                .requests
-                .actions
-                .push(MachineAction::MineBlock { pos: at.pos, block });
+            state.requests.actions.push(MachineAction::MineBlock {
+                pos,
+                block,
+                drops_at: IVec3::new(tx, ty, tz),
+            });
+            1
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
+        "harvest_block",
+        |mut caller: Caller<'_, HostState>,
+         g: i32,
+         x: i32,
+         y: i32,
+         z: i32,
+         tx: i32,
+         ty: i32,
+         tz: i32|
+         -> i32 {
+            let state = caller.data_mut();
+            let Some((pos, block)) = untouched(state, at(g, x, y, z)) else {
+                return 0;
+            };
+            if engine_voxel::regrown(&state.registry, block).is_none() {
+                return 0;
+            }
+            state.requests.actions.push(MachineAction::Harvest {
+                pos,
+                block,
+                drops_at: IVec3::new(tx, ty, tz),
+            });
             1
         },
     )?;
     Ok(())
+}
+
+/// Le bloc du monde en `at`, si rien n'a encore été demandé pour le casser ou le récolter.
+fn untouched(state: &HostState, at: GridPos) -> Option<(IVec3, BlockId)> {
+    let block = grid(state, at.grid)?.borrow().world().block(at.pos);
+    let asked = state.requests.actions.iter().any(|a| {
+        matches!(a, MachineAction::MineBlock { pos, .. } | MachineAction::Harvest { pos, .. }
+            if *pos == at.pos)
+    });
+    (!asked).then_some((at.pos, block))
 }
 
 /// La portée maximale d'un regard sur les objets au sol, en blocs.

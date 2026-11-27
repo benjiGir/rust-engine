@@ -864,10 +864,16 @@ ci-dessous). 10 000 machines en un appel coûtent bien moins que 10 000 appels.
 Une machine à script travaille sur le monde sans joueur :
 
 - `block_hardness(bloc)` donne la dureté, pour régler le temps de travail (`None` : incassable) ;
-- `break_block(pos, palier)` casse un bloc comme le ferait le bon outil de ce palier : le butin et
-  le contenu tombent au sol. La casse n'est au nom d'aucun joueur : ni expérience, ni usure, et une
-  quête qui compte les blocs d'un joueur ne la compte pas. La casse a lieu à la fin de l'appel ;
-  un bloc ne se casse qu'une fois, même demandé deux fois ;
+- `break_block(pos, palier, sortie)` casse un bloc comme le ferait le bon outil de ce palier : le
+  butin sort dans la case `sortie`, le contenu d'un coffre tombe à sa place. La casse n'est au nom
+  d'aucun joueur : ni expérience, ni usure, ni enchantements, et une quête qui compte les blocs d'un
+  joueur ne la compte pas. La casse a lieu à la fin de l'appel ; un bloc ne se casse qu'une fois,
+  même demandé deux fois ;
+- `harvest_block(pos, sortie)` récolte une plante mûre : une culture est replantée avec une des
+  graines récoltées, un buisson à baies est cueilli. `false` si rien n'est à récolter ;
+- ce qui sort va droit sur la courroie ou l'établi de la case `sortie` (libre, ou chargé du même
+  objet), sinon au sol, au-dessus de la courroie en attendant qu'elle se libère : laissez la case
+  au-dessus libre ;
 - `drop_item(pos, objet, nombre)` lâche des objets ;
 - `ground_items(pos, rayon)` liste les objets neufs (non usés) posés au sol, et
   `take_ground_items(pos, rayon, objet, nombre)` en ramasse.
@@ -1008,7 +1014,8 @@ test vérifie que le jeu définit exactement ces fonctions.
 | `set_data(g: i32, x: i32, y: i32, z: i32, ptr: i32, len: i32) -> i32` | Remplace l'état libre du bloc, sauvegardé avec le monde. 1 si c'est fait. |
 | `schedule_tick(g: i32, x: i32, y: i32, z: i32, delay: i32)` | Réveille la machine dans `delay` ticks (20 par seconde). |
 | `block_hardness(id: i32) -> f32` | La dureté d'un bloc (plus c'est grand, plus il est long à casser) ; −1 s'il est incassable ou n'existe pas. |
-| `break_block(g: i32, x: i32, y: i32, z: i32, tier: i32) -> i32` | Casse le bloc du monde avec le bon outil du palier `tier` : son butin, et ce qu'il contenait, tombent au sol. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé. |
+| `break_block(g: i32, x: i32, y: i32, z: i32, tier: i32, tx: i32, ty: i32, tz: i32) -> i32` | Casse le bloc du monde avec le bon outil du palier `tier` : son butin tombe au milieu de la case `tx, ty, tz`, ce qu'il contenait à sa place. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé. |
+| `harvest_block(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32` | Récolte une plante mûre du monde : une culture est replantée avec une des graines récoltées, un buisson est cueilli ; le butin tombe au milieu de la case `tx, ty, tz`. 1 si ce sera fait à la fin de l'appel ; 0 si rien n'est à récolter, ou déjà demandé. |
 
 *Objets au sol*
 
@@ -1141,6 +1148,9 @@ document. Il contient :
   avec `held_item` et `player_target_block` pour savoir quelle face est visée, et `play_sound` ;
 - une **presse**, une machine à données (`core:processor`) sans script, qui transforme lingots et
   pavés en plaques et graviers selon `machine_recipes.ron` ;
+- une **foreuse**, une **scie à arbres** et une **faucheuse** (`script/src/gather.rs`) : des
+  machines à script entraînées par la rotation, avec `block_hardness`, `break_block` et
+  `harvest_block` ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).
 

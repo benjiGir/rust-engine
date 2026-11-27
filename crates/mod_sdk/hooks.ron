@@ -79,8 +79,11 @@
          params: [("id", I32)], ret: F32, fallback: "-1.0",
          doc: "La dureté d'un bloc (plus c'est grand, plus il est long à casser) ; −1 s'il est incassable ou n'existe pas."),
         (name: "break_block", group: "Blocs",
-         params: [("g", I32), ("x", I32), ("y", I32), ("z", I32), ("tier", I32)], ret: I32, fallback: "0",
-         doc: "Casse le bloc du monde avec le bon outil du palier `tier` : son butin, et ce qu'il contenait, tombent au sol. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé."),
+         params: [("g", I32), ("x", I32), ("y", I32), ("z", I32), ("tier", I32), ("tx", I32), ("ty", I32), ("tz", I32)], ret: I32, fallback: "0",
+         doc: "Casse le bloc du monde avec le bon outil du palier `tier` : son butin tombe au milieu de la case `tx, ty, tz`, ce qu'il contenait à sa place. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé."),
+        (name: "harvest_block", group: "Blocs",
+         params: [("g", I32), ("x", I32), ("y", I32), ("z", I32), ("tx", I32), ("ty", I32), ("tz", I32)], ret: I32, fallback: "0",
+         doc: "Récolte une plante mûre du monde : une culture est replantée avec une des graines récoltées, un buisson est cueilli ; le butin tombe au milieu de la case `tx, ty, tz`. 1 si ce sera fait à la fin de l'appel ; 0 si rien n'est à récolter, ou déjà demandé."),
 
         // Objets au sol.
         (name: "drop_item", group: "Objets au sol",

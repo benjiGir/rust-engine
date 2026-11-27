@@ -45,14 +45,14 @@ pub use host::{
     block_drops, block_hardness, block_id, block_key, break_block, call_mod, close_menu,
     consume_held, data, dimension, drop_item, energy_extract, energy_insert, energy_stored,
     find_recipe, fluid_amount, fluid_drain, fluid_fill, get_block, give_effect, give_item,
-    give_stack, ground_items, heal_player, held_item, hud_bar, hud_clear, hurt_area, hurt_player,
-    item_count, item_durability, item_extract, item_id, item_insert, item_max_stack, kinetic_speed,
-    log, mob_attack, mob_jump, mob_kind, mob_move, mob_move_to, mob_state, mod_loaded, play_sound,
-    player, player_target, player_target_block, power, quest_done, quest_signal, random,
-    received_power, register_command, say, schedule_tick, set_block, set_data, set_kinetic,
-    set_power, set_setting, set_slot, set_slot_damage, set_world_value, setting, setting_bool,
-    setting_f32, setting_i32, show_menu, show_options, slot, slot_damage, spawn_entity, subscribe,
-    take_ground_items, teleport_player, travel_to, world_value,
+    give_stack, ground_items, harvest_block, heal_player, held_item, hud_bar, hud_clear, hurt_area,
+    hurt_player, item_count, item_durability, item_extract, item_id, item_insert, item_max_stack,
+    kinetic_speed, log, mob_attack, mob_jump, mob_kind, mob_move, mob_move_to, mob_state,
+    mod_loaded, play_sound, player, player_target, player_target_block, power, quest_done,
+    quest_signal, random, received_power, register_command, say, schedule_tick, set_block,
+    set_data, set_kinetic, set_power, set_setting, set_slot, set_slot_damage, set_world_value,
+    setting, setting_bool, setting_f32, setting_i32, show_menu, show_options, slot, slot_damage,
+    spawn_entity, subscribe, take_ground_items, teleport_player, travel_to, world_value,
 };
 
 /// Une grille de blocs : le monde (`Grid::WORLD`), ou une structure mobile (plus tard).

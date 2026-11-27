@@ -206,6 +206,16 @@ pub fn picked_bush(registry: &BlockRegistry, block: BlockId) -> Option<BlockId> 
     registry.id(&format!("{stem}_{}", stage.checked_sub(1)?))
 }
 
+/// Ce qui reste d'une plante mûre qu'une machine récolte : la première pousse d'une culture
+/// (à replanter), le buisson cueilli. `None` si ce bloc n'a rien à récolter.
+pub fn regrown(registry: &BlockRegistry, block: BlockId) -> Option<BlockId> {
+    if !is_ripe(registry, block) {
+        return picked_bush(registry, block);
+    }
+    let (stem, _) = registry.def(block).key.rsplit_once('_')?;
+    registry.id(&format!("{stem}_0"))
+}
+
 /// Les buissons à baies : comme une culture, mais sur l'herbe ou la terre, et plus lentement ; mûrs,
 /// ils attendent qu'on les cueille.
 pub struct BerryBush;
@@ -283,6 +293,20 @@ mod tests {
             }
         }
         false
+    }
+
+    #[test]
+    fn a_harvest_replants_a_crop_and_leaves_a_bush_picked() {
+        let registry = BlockRegistry::builtin();
+        let id = |k: &str| registry.id(k).unwrap();
+        let after = |k: &str| regrown(&registry, id(k));
+        assert_eq!(after("core:wheat_3"), Some(id("core:wheat_0")));
+        assert_eq!(after("core:wheat_2"), None);
+        assert_eq!(
+            after("core:sweet_berry_bush_2"),
+            Some(id("core:sweet_berry_bush_1"))
+        );
+        assert_eq!(after("core:stone"), None);
     }
 
     #[test]

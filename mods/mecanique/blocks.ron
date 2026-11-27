@@ -534,4 +534,66 @@
         hardness: 0.8, tool: Pickaxe, placeable: false,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La récolte : trois machines à script, entraînées par les côtés. Elles travaillent devant
+    // elles et lâchent ce qu'elles obtiennent derrière elles, sur une courroie. La foreuse posée
+    // vers le bas creuse un puits de 24 blocs.
+    (
+        id: "mecanique:drill", name: "Foreuse", color: (0.1500, 0.1400, 0.1400), texture: "crusher",
+        boxes: [
+            (from: (1, 1, 6), to: (15, 15, 16)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
+            // La mèche, en deux étages.
+            (from: (3, 3, 3), to: (13, 13, 6)),
+            (from: (6, 6, 0), to: (10, 10, 3)),
+        ],
+        states: [Facing6],
+        behavior: "drill",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0, spin: [
+            (face: NegX, boxes: [1]), (face: PosX, boxes: [2]),
+            (face: NegZ, boxes: [3, 4], extra: [(from: (3, 3, 3.5), to: (13, 13, 5.5), turn: 45)]),
+        ]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:tree_saw", name: "Scie à arbres", color: (0.1900, 0.1850, 0.1800), texture: "saw",
+        boxes: [
+            (from: (2, 0, 13), to: (14, 14, 16)),
+            (from: (2, 0, 6), to: (14, 5, 13)),
+            (from: (0, 6, 6), to: (2, 10, 10)),
+            (from: (14, 6, 6), to: (16, 10, 10)),
+            // L'axe et la lame, à plat.
+            (from: (7, 5, 7), to: (9, 7, 9)),
+            (from: (2, 7, 2), to: (14, 9, 14)),
+        ],
+        states: [Facing4],
+        behavior: "tree_saw",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 3.0, spin: [
+            (face: NegX, boxes: [2]), (face: PosX, boxes: [3]),
+            (face: PosY, boxes: [4, 5], extra: [
+                (from: (2, 7.1, 2), to: (14, 8.9, 14), turn: 45),
+                (from: (14, 7.5, 7), to: (17, 8.5, 9), repeat: 8),
+            ]),
+        ]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:harvester", name: "Faucheuse", color: (0.1700, 0.1600, 0.1500), texture: "fan",
+        boxes: [
+            (from: (1, 0, 11), to: (15, 12, 16)),
+            (from: (0, 6, 6), to: (1, 10, 11)),
+            (from: (15, 6, 6), to: (16, 10, 11)),
+            // Le rabatteur.
+            (from: (1, 5, 5), to: (15, 11, 11)),
+        ],
+        states: [Facing4],
+        behavior: "harvester",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 2.0, spin: [
+            (face: PosX, boxes: [1, 2, 3], extra: [(from: (1, 5, 5), to: (15, 11, 11), turn: 45)]),
+        ]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]
