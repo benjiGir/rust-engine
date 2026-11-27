@@ -228,6 +228,11 @@ pub struct BlockBox {
 }
 
 impl BlockDef {
+    /// Une courroie ou un établi de pose : un bloc qui porte une pile sur son dessus.
+    pub fn is_carrier(&self) -> bool {
+        self.belt.is_some() || self.behavior.as_deref() == Some(crate::tech::belt::DEPOT)
+    }
+
     /// Une trémie ou une goulotte : un bloc à filtre.
     pub fn is_mover(&self) -> bool {
         matches!(
@@ -1245,6 +1250,7 @@ impl BlockRegistry {
                     // Les réseaux d'objets ne touchent pas à ce qu'une courroie porte.
                     .or_else(|| entry.belt.as_ref().map(|_| InventoryPorts::default()))
                     .or_else(|| crate::tech::funnel::ports(entry.behavior.as_deref()))
+                    .or_else(|| crate::tech::belt::depot_ports(entry.behavior.as_deref()))
                     .or_else(|| {
                         entry.ports.clone().map(|mut p| {
                             p.accepts = p.accepts.map(|a| qualify(&a, namespace));

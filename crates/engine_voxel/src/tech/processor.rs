@@ -25,6 +25,7 @@ use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
 use crate::items::{ItemId, ItemRegistry};
 use crate::registry::{BlockRegistry, InventoryPorts};
+use crate::tech::belt::Belt;
 use crate::tech::capabilities::{
     Capabilities, FluidTank, Inventory, Io, ItemStack, Kinetic, Sides,
 };
@@ -33,6 +34,7 @@ use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext, Machines};
 
 pub mod burner;
+pub(crate) mod carrier;
 
 /// Le nom du comportement dans `blocks.ron`.
 pub const PROCESSOR: &str = "core:processor";
@@ -60,6 +62,10 @@ pub struct ProcessorDef {
     /// La vitesse (tr/min) à laquelle un tick de jeu avance la recette d'un tick.
     #[serde(default = "reference_speed")]
     pub speed: f32,
+    /// Posée sur une courroie ou un établi de pose, la machine travaille leur pile (voir
+    /// `processor/carrier.rs`) au lieu de ses cases.
+    #[serde(default)]
+    pub on_carrier: bool,
 }
 
 /// Un **outil** de cuve (`head:`) : posé au-dessus d'elle, il y fait les recettes de son type.
@@ -106,6 +112,9 @@ impl ProcessorDef {
                 return Err("une cuve (`processor:` sans `recipes`) n'a pas de `kinetic:`");
             }
             _ => {}
+        }
+        if self.on_carrier && self.recipes.is_none() {
+            return Err("`on_carrier` demande des `recipes`");
         }
         if ports {
             return Err("les ports d'une machine à données viennent de `processor:`");
@@ -224,6 +233,7 @@ struct Processor {
     blocks: Arc<BlockRegistry>,
     items: Arc<ItemRegistry>,
     recipes: Arc<MachineRecipes>,
+    workers: Rc<carrier::Workers>,
 }
 
 impl Processor {
@@ -485,6 +495,12 @@ impl BlockBehavior for Processor {
 
     fn scheduled_tick(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
         for &at in positions {
+            if let Some(below) = self.support(ctx, at) {
+                if let Some(delay) = self.work_below(ctx, at, below) {
+                    ctx.schedule(at, delay);
+                }
+                continue;
+            }
             let seed = ctx.random();
             let drive = self.drive(ctx, at);
             if ctx.grids.write(at, |e| self.step(e, drive.as_ref(), seed)) == Some(true) {
@@ -544,7 +560,17 @@ pub fn register(
     machines.set_fuels(smelting.clone());
     let mut processors = HashMap::new();
     let head = Rc::new(Head);
+    let workers = Rc::new(carrier::Workers::new(
+        blocks,
+        items.clone(),
+        recipes.clone(),
+    ));
+    // Les courroies retiennent les piles qu'une machine posée sur elles sait travailler.
+    let belt = Rc::new(Belt::new(blocks).with_workers(workers.clone()));
     for (id, block) in blocks.iter() {
+        if block.belt.is_some() {
+            machines.register(id, belt.clone());
+        }
         if block.head.is_some() {
             machines.register(id, head.clone());
         }
@@ -555,6 +581,7 @@ pub fn register(
                 blocks: blocks.clone(),
                 items: items.clone(),
                 recipes: recipes.clone(),
+                workers: workers.clone(),
             };
             let processor = Rc::new(processor);
             processors.insert(id, processor.clone());

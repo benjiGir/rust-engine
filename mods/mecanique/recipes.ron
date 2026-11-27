@@ -14,6 +14,7 @@
         (pattern: ["p", "g", "p"], key: {"p": "iron_plate", "g": "core:glass"}, result: ("tube", 4)),
         (pattern: ["p p", " l "], key: {"p": "iron_plate", "l": "core:leather"}, result: ("funnel", 2)),
         (pattern: ["p p", "p p"], key: {"p": "iron_plate"}, result: ("chute", 4)),
+        (pattern: ["p", "#"], key: {"p": "iron_plate", "#": "#planks"}, result: ("depot", 1)),
         (pattern: [" c ", "cgc", "ppp"], key: {"c": "core:cobblestone", "g": "gear", "p": "#planks"}, result: ("millstone", 1)),
         (pattern: ["p p", "ppp"], key: {"p": "iron_plate"}, result: ("basin", 1)),
         (pattern: [" s ", "pgp", " p "], key: {"s": "shaft", "g": "gear", "p": "iron_plate"}, result: ("mixer", 1)),

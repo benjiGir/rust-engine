@@ -184,6 +184,7 @@ pub(super) fn generate(root: &Path) -> Vec<(PathBuf, Image)> {
         "tube",
         "funnel",
         "chute",
+        "depot",
     ] {
         out.push((
             root.join(format!("mods/mecanique/textures/{kind}.png")),
@@ -283,6 +284,19 @@ fn transmission(kind: &str) -> Image {
 /// Les machines à transformer (la meule, la scie, la cuve, le malaxeur, le foyer) et le tube.
 fn workshop(kind: &str) -> Image {
     match kind {
+        "depot" => {
+            // Un plateau de fer à rebord de cuivre.
+            let mut image = Image::filled(scale(IRON, 0.55)).noise(scale(IRON, 0.55), 0.1, 544);
+            for k in [0, 15] {
+                rect(&mut image, [0, k, 16, k + 1], scale(COPPER, 0.8));
+                rect(&mut image, [k, 0, k + 1, 16], scale(COPPER, 0.8));
+            }
+            for k in [3, 12] {
+                rect(&mut image, [3, k, 13, k + 1], scale(IRON, 0.8));
+                rect(&mut image, [k, 3, k + 1, 13], scale(IRON, 0.8));
+            }
+            image
+        }
         "funnel" => {
             // Cuivre martelé cerclé de fer.
             let mut image = Image::filled(scale(COPPER, 0.72)).noise(scale(COPPER, 0.72), 0.1, 542);

@@ -39,8 +39,8 @@ impl crate::server::VoxelServer {
         used
     }
 
-    /// Un clic droit sur une courroie : à main vide, on reprend la pile qu'elle porte ; sur son
-    /// dessus, la pile en main s'y pose si elle est libre. Sinon le clic continue (poser un bloc
+    /// Un clic droit sur une courroie ou un établi de pose : à main vide, on reprend la pile
+    /// portée ; sur son dessus, la pile en main s'y pose si la place est libre. Sinon le clic continue (poser un bloc
     /// contre elle, par exemple).
     pub fn use_belt(&mut self) -> bool {
         let Some(hit) = self.aim().hit else {
@@ -48,7 +48,7 @@ impl crate::server::VoxelServer {
         };
         let pos = hit.block_pos;
         let block = self.streamer().world().block(pos);
-        if self.registry.def(block).belt.is_none() {
+        if !self.registry.def(block).is_carrier() {
             return false;
         }
         let items = self.content.items.clone();
@@ -82,11 +82,11 @@ impl crate::server::VoxelServer {
                 }
             }
             (Some(held), None) => {
-                // La courroie en main prolonge la ligne au lieu de se poser dessus.
+                // Une courroie ou un établi en main se pose contre, au lieu d'être porté.
                 let extends = items
                     .get(held.item)
                     .block
-                    .is_some_and(|b| self.registry.def(b).belt.is_some());
+                    .is_some_and(|b| self.registry.def(b).is_carrier());
                 if hit.normal != IVec3::Y || extends {
                     return false;
                 }

@@ -8,6 +8,7 @@
 //! chargées ne coûtent donc rien entre deux passages.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use glam::IVec3;
 use serde::Deserialize;
@@ -15,18 +16,23 @@ use serde::Deserialize;
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
-use crate::registry::{BlockRegistry, StateKind};
+use crate::registry::{BlockRegistry, InventoryPorts, StateKind};
 use crate::tech::capabilities::{Inventory, ItemStack, Kinetic, Sides};
 use crate::tech::funnel::{FUNNEL, front_of};
 use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext};
+use crate::tech::processor::carrier::Workers;
 
-/// Le nom du comportement dans `blocks.ron`.
+/// Les noms des comportements dans `blocks.ron`.
 pub const BELT: &str = "core:belt";
+/// L'**établi de pose** : une pile immobile sur son dessus, à portée des machines et des clics.
+pub const DEPOT: &str = "core:depot";
 /// La marge qui absorbe les arrondis : une pile si près de son but y est.
 const NEAR: f32 = 1.0e-3;
 /// Où s'arrête une pile quand aucune courroie ne la prend devant : au milieu, sans dépasser.
 const END_OF_LINE: f32 = 0.5;
+/// Les ticks entre deux regards d'une courroie qui retient une pile sous une machine.
+const HELD_CHECK: u32 = 16;
 /// Où entre une pile : à l'arrière en ligne droite, au milieu par le côté.
 const FROM_BEHIND: f32 = 0.0;
 const FROM_SIDE: f32 = 0.5;
@@ -84,7 +90,23 @@ pub struct BeltMotion {
     pub since: u64,
 }
 
-/// La pile portée par une courroie.
+/// Ce que les réseaux d'objets voient d'un établi de pose : son unique case.
+pub(crate) fn depot_ports(behavior: Option<&str>) -> Option<InventoryPorts> {
+    (behavior == Some(DEPOT)).then(|| InventoryPorts {
+        inputs: vec![0],
+        outputs: vec![0],
+        ..InventoryPorts::default()
+    })
+}
+
+impl BeltMotion {
+    /// La pile est-elle arrêtée au milieu, sous la machine qui la travaille ?
+    pub(crate) fn centered(&self) -> bool {
+        self.rate == 0.0 && (self.progress - END_OF_LINE).abs() <= NEAR
+    }
+}
+
+/// La pile portée par une courroie ou un établi de pose.
 pub fn belt_load(entity: &BlockEntity) -> Option<&ItemStack> {
     entity
         .caps
@@ -178,6 +200,8 @@ pub(crate) struct Belt {
     segments: HashMap<BlockId, Segment>,
     /// Les trémies, avec le sens de leur bouche : elles prennent ce qu'une courroie leur apporte.
     mouths: HashMap<BlockId, IVec3>,
+    /// Les machines qui travaillent sur une courroie.
+    workers: Option<Rc<Workers>>,
 }
 
 impl Belt {
@@ -198,7 +222,16 @@ impl Belt {
             .filter(|(_, def)| def.behavior.as_deref() == Some(FUNNEL))
             .map(|(id, def)| (id, front_of(def.facing_turns())))
             .collect();
-        Self { segments, mouths }
+        Self {
+            segments,
+            mouths,
+            workers: None,
+        }
+    }
+
+    pub(crate) fn with_workers(mut self, workers: Rc<Workers>) -> Self {
+        self.workers = Some(workers);
+        self
     }
 
     /// La courroie en `at`, s'il y en a une.
@@ -250,7 +283,15 @@ impl Belt {
         let rate = Self::rate(ctx, at, segment);
         let start = stored.map_or(FROM_BEHIND, |m| m.progress);
         let reached = start + stored.map_or(0.0, |m| m.rate * now.saturating_sub(m.since) as f32);
-        if reached >= 1.0 - NEAR
+        // Retenue au milieu par la machine du dessus, tant qu'elle n'est pas passée.
+        let worker = self
+            .workers
+            .as_ref()
+            .filter(|_| reached <= END_OF_LINE + 2.0 * rate + NEAR)
+            .and_then(|w| w.wanting(ctx, at));
+        let held = worker.is_some();
+        if !held
+            && reached >= 1.0 - NEAR
             && rate > 0.0
             && self.hand_over(ctx, at, segment.forward, reached - 1.0)
         {
@@ -258,7 +299,11 @@ impl Belt {
             return;
         }
         // Une pile déjà plus loin (la courroie de devant vient d'être retirée) ne recule pas.
-        let goal = self.goal(ctx, at, segment.forward).max(start);
+        let goal = if held {
+            END_OF_LINE
+        } else {
+            self.goal(ctx, at, segment.forward).max(start)
+        };
         let arrived = reached >= goal - NEAR;
         let motion = BeltMotion {
             progress: if arrived { goal } else { reached },
@@ -272,9 +317,16 @@ impl Belt {
         });
         if changed {
             ctx.grids.write(at, |e| write_motion(e, motion));
+            if let Some(worker) = worker.filter(|_| arrived) {
+                ctx.reschedule(worker, 1);
+            }
         }
         if motion.rate > 0.0 {
             ctx.reschedule(at, arrival(motion.progress, goal, rate));
+        } else if held {
+            // La machine peut disparaître sans toucher la courroie : elle regarde de temps en
+            // temps si elle est toujours là.
+            ctx.reschedule(at, HELD_CHECK);
         }
     }
 
@@ -374,6 +426,25 @@ impl BlockBehavior for Belt {
     fn speed_changed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
         for &at in positions {
             self.sync(ctx, at);
+        }
+    }
+}
+
+/// L'établi de pose : il ne fait que garder sa pile.
+pub(crate) struct Depot;
+
+impl BlockBehavior for Depot {
+    fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            ctx.grids.write_or_create(at, |e| {
+                let inventory = e
+                    .caps_mut()
+                    .inventory
+                    .get_or_insert_with(|| Inventory::new(1));
+                if inventory.slots.is_empty() {
+                    inventory.slots.resize(1, None);
+                }
+            });
         }
     }
 }

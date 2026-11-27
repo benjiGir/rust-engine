@@ -277,6 +277,7 @@ Une machine qui transforme des objets en consommant de la rotation n'a besoin d'
 | `inputs`, `outputs` | le nombre de cases (1 par défaut, 9 au plus) : les entrées d'abord, puis les sorties |
 | `fluid_input`, `fluid_output` | la contenance (mB) du réservoir d'entrée et de celui de sortie (aucun par défaut) |
 | `speed` | la vitesse (tr/min) à laquelle un tick de jeu avance la recette d'un tick (16 par défaut) |
+| `on_carrier` | posée sur une courroie ou un établi de pose, la machine travaille leur pile (faux par défaut) |
 
 - Il faut `kinetic:` avec un `impact` : la demande de la machine, par tr/min. Deux faces d'arbre
   font passer le mouvement à travers elle.
@@ -288,6 +289,17 @@ Une machine qui transforme des objets en consommant de la rotation n'a besoin d'
 - Les tuyaux remplissent le réservoir d'entrée et vident celui de sortie.
 - Un clic droit ouvre son écran : les cases, les réservoirs, l'avancement et la vitesse. Elle dort
   tant qu'elle n'a rien à faire.
+
+### Au-dessus d'une courroie ou d'un établi
+
+Avec `on_carrier: true`, une machine posée au-dessus d'une courroie ou d'un établi de pose (juste
+au-dessus, ou à **deux cases** avec le vide entre eux, ce qui laisse voir la pile) travaille la pile
+qu'ils portent, sans la prendre (ses propres cases attendent) :
+
+- seules les recettes **d'un objet pour un objet**, sans fluide, chaleur ni hasard, se font ainsi ;
+- la pile se transforme **en entier**, après la durée d'une recette multipliée par son nombre ;
+- une courroie arrête au milieu une pile que la machine sait travailler, tant qu'elle tourne ; les
+  autres passent.
 
 ### Une cuve et son outil
 
@@ -365,6 +377,12 @@ la courroie de devant. Un bloc est un segment :
 - Les tubes (`conduit: Items`) ne remplissent ni ne vident une courroie.
 
 La fenêtre dessine la pile aux 13/16 de la hauteur de la case : placez-y le dessus du tapis.
+
+## L'établi de pose : `core:depot`
+
+Un bloc `behavior: "core:depot"` garde une pile sur son dessus, que la fenêtre dessine aux 13/16 de
+la case. Un clic sur le dessus y pose la pile en main, à main vide on la reprend. Tubes, goulottes
+et trémies (adossées à lui) la remplissent et la prennent comme un inventaire d'une case.
 
 ## Les trémies et les goulottes : `core:funnel`, `core:chute`
 

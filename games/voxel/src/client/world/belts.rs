@@ -1,4 +1,4 @@
-//! Les piles portées par les courroies, telles que la fenêtre les anime. Le serveur n'écrit le
+//! Les piles portées par les courroies et les établis de pose, telles que la fenêtre les anime. Le serveur n'écrit le
 //! mouvement d'une pile qu'à ses passages d'un segment à l'autre (voir
 //! [`engine_voxel::BeltMotion`]) et envoie alors le chunk ; la fenêtre en déduit sa place à chaque
 //! image, depuis l'heure à laquelle elle l'a reçu.
@@ -89,7 +89,9 @@ impl Belts {
                 let item = &belt_load(entity)?.item;
                 let (x, y, z) = (index % side, index / (side * side), index / side % side);
                 let def = registry.def(chunk.get(x, y, z));
-                def.belt.as_ref()?;
+                if !def.is_carrier() {
+                    return None;
+                }
                 let cell = World::chunk_origin(pos) + IVec3::new(x as i32, y as i32, z as i32);
                 let motion = belt_motion(entity);
                 let received = before
@@ -98,7 +100,8 @@ impl Belts {
                     .map_or(now, |c| c.received);
                 Some(Carried {
                     cell,
-                    forward: def.flow?.as_vec3(),
+                    // Un établi de pose n'a pas de sens : sa pile reste au milieu.
+                    forward: def.flow.map_or(Vec3::ZERO, |f| f.as_vec3()),
                     item: item.clone(),
                     motion,
                     received,

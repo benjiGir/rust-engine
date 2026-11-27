@@ -149,6 +149,15 @@
                 rewards: [Xp(15)],
             ),
             (
+                id: "mecanique:rotation/depot",
+                title: "Un établi de pose",
+                text: "Une plaque de fer sur des planches : un établi de pose. Il garde sur son dessus la pile que vous y posez. Une presse installée au-dessus d'un établi ou d'une courroie, de préférence avec une case vide entre eux, travaille la pile sur place : la courroie l'arrête sous la presse, puis la laisse repartir.",
+                x: 10.0, y: -1.25,
+                after: ["mecanique:rotation/plate"],
+                tasks: [Item(item: "depot", count: 1)],
+                rewards: [Xp(15)],
+            ),
+            (
                 id: "mecanique:rotation/funnel",
                 title: "Des trémies",
                 text: "Un cuir sous deux plaques de fer : deux trémies. Adossez-en une à un coffre, bouche contre une courroie : elle y pose ce que contient le coffre, ou range ce que la courroie apporte. Un clic avec un objet en main en fait son filtre ; à main vide, on le retire.",

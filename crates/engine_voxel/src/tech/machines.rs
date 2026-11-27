@@ -495,6 +495,7 @@ impl Machines {
         let tech = crate::tech::natives(registry);
         let belt: Rc<dyn BlockBehavior> = Rc::new(crate::tech::belt::Belt::new(registry));
         let movers: Rc<dyn BlockBehavior> = Rc::new(crate::tech::funnel::Movers::new(registry));
+        let depot: Rc<dyn BlockBehavior> = Rc::new(crate::tech::belt::Depot);
         let farmland: Option<Rc<dyn BlockBehavior>> =
             crate::blocks::farming::Farmland::new(registry).map(|f| Rc::new(f) as _);
         let crop: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::Crop);
@@ -527,6 +528,7 @@ impl Machines {
                     }
                 }
                 Some(crate::tech::belt::BELT) => machines.register(id, belt.clone()),
+                Some(crate::tech::belt::DEPOT) => machines.register(id, depot.clone()),
                 Some(crate::tech::funnel::FUNNEL | crate::tech::funnel::CHUTE) => {
                     machines.register(id, movers.clone())
                 }

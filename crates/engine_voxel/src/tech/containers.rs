@@ -374,6 +374,7 @@ pub fn container_slots(blocks: &BlockRegistry, block: BlockId) -> Option<usize> 
         Some(
             crate::tech::processor::burner::BURNER
             | crate::tech::belt::BELT
+            | crate::tech::belt::DEPOT
             | crate::tech::funnel::CHUTE,
         ) => Some(1),
         _ => blocks.def(block).processor.as_ref().map(|p| p.slots()),

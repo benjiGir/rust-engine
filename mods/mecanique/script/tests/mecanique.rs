@@ -261,6 +261,17 @@ fn funnels_and_chutes_are_native_movers() {
 }
 
 #[test]
+fn the_press_works_over_the_depot_and_the_belts() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    let def = |key: &str| h.registry.def(h.block_id(key));
+    assert!(def("mecanique:depot").is_carrier() && def("mecanique:belt").is_carrier());
+    let press = def("mecanique:press").processor.as_ref().unwrap();
+    assert!(press.on_carrier);
+    let ports = def("mecanique:depot").ports.clone().unwrap();
+    assert_eq!((ports.inputs, ports.outputs), (vec![0], vec![0]));
+}
+
+#[test]
 fn the_transforming_machines_are_declared_in_data() {
     let h = Harness::for_mod("mecanique").unwrap();
     let def = |key: &str| h.registry.def(h.block_id(key));

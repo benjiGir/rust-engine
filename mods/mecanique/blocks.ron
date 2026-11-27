@@ -230,8 +230,10 @@
         behavior: "core:processor",
         kinetic: (links: [ShaftOn([PosX, NegX])], impact: 6.0,
             spin: [(face: NegX, boxes: [7]), (face: PosX, boxes: [8])]),
-        // La case 0 reçoit (seulement ce que ses recettes consomment), la case 1 rend.
-        processor: (recipes: "press"),
+        // La case 0 reçoit (seulement ce que ses recettes consomment), la case 1 rend. Posée
+        // au-dessus d'une courroie ou d'un établi de pose (collée ou une case plus haut), elle
+        // presse leur pile sur place.
+        processor: (recipes: "press", on_carrier: true),
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
@@ -407,6 +409,19 @@
             (from: (11, 0, 5), to: (13, 16, 11)),
         ],
         behavior: "core:chute",
+        hardness: 1.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // L'établi de pose : une pile reste sur son plateau, à la hauteur d'un tapis de courroie.
+    (
+        id: "mecanique:depot", name: "Établi de pose", color: (0.1700, 0.1400, 0.1150), texture: "depot",
+        boxes: [
+            (from: (3, 0, 3), to: (13, 2, 13)),
+            (from: (6, 2, 6), to: (10, 10, 10)),
+            (from: (1, 10, 1), to: (15, 12, 15)),
+            (from: (2, 12, 2), to: (14, 13, 14)),
+        ],
+        behavior: "core:depot",
         hardness: 1.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),

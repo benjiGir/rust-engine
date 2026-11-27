@@ -31,9 +31,21 @@ const BLOCKS: &str = r#"[
         states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], burner: (unlit: "stove"), placeable: false),
     (id: "test:pipe", name: "Tuyau", color: (1,1,1), conduit: Fluid),
     (id: "test:cask", name: "Tonneau", color: (1,1,1)),
+    (id: "test:side", name: "Source", color: (1,1,1),
+        kinetic: (links: [ShaftOn([PosX])], capacity: 8.0)),
+    (id: "test:stamp", name: "Presse", color: (1,1,1), behavior: "core:processor",
+        kinetic: (links: [ShaftOn([NegX])], impact: 3.0),
+        processor: (recipes: "flat", on_carrier: true)),
+    (id: "test:band", name: "Courroie", color: (1,1,1), behavior: "core:belt",
+        states: [Facing4], boxes: [(from: (0, 8, 0), to: (16, 12, 16))], belt: (),
+        kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25)),
+    (id: "test:depot", name: "Établi", color: (1,1,1), behavior: "core:depot"),
 ]"#;
 
 const RECIPES: &str = r#"(machines: {
+    "flat": [
+        (inputs: [("core:iron_ingot", 1)], outputs: [("core:gold_ingot", 1)], time: 0.5),
+    ],
     "mill": [
         (inputs: [("core:iron_ingot", 2)], outputs: [("core:gold_ingot", 1)], time: 1.0),
         (inputs: [("core:stick", 1)], extras: [("core:coal", 1, 0.5)], time: 0.05),
@@ -414,4 +426,125 @@ fn a_tube_only_brings_fuel_to_a_hearth() {
     rig.tick(100);
     assert_eq!(rig.slot(AT, 0), stack("core:coal", 8));
     assert_eq!(rig.slot(feed, 0), stack("core:iron_ingot", 8));
+}
+
+/// Une source contre le côté ouest d'un bloc, mise à `speed`.
+fn power(rig: &mut Rig, machine: IVec3, speed: f32) {
+    let source = machine - IVec3::X;
+    if rig.s.borrow().world().block(source) != rig.id("test:side") {
+        rig.place(source, "test:side");
+        rig.tick(2);
+    }
+    rig.write(source, |e| {
+        e.caps_mut().kinetic.as_mut().expect("capacité").speed = speed;
+    });
+}
+
+#[test]
+fn a_machine_works_the_stack_of_the_depot_below_without_taking_it() {
+    let mut rig = Rig::new();
+    let press = AT + IVec3::Y;
+    rig.place(AT, "test:depot");
+    rig.place(press, "test:stamp");
+    rig.put(AT, 0, "core:iron_ingot", 3);
+    rig.tick(60);
+    assert_eq!(
+        rig.slot(AT, 0),
+        stack("core:iron_ingot", 3),
+        "sans rotation"
+    );
+    // 16 tr/min : une recette de 10 ticks par objet, la pile entière d'un coup.
+    power(&mut rig, press, 16.0);
+    rig.tick(25);
+    assert_eq!(rig.slot(AT, 0), stack("core:iron_ingot", 3));
+    assert!(rig.progress(press) > 0.5);
+    rig.tick(12);
+    assert_eq!(rig.slot(AT, 0), stack("core:gold_ingot", 3));
+    assert_eq!(rig.slot(press, 0), None, "la presse n'a rien pris");
+    // Ce qu'elle ne sait pas travailler reste tel quel.
+    rig.put(AT, 0, "core:coal", 2);
+    rig.tick(40);
+    assert_eq!(rig.slot(AT, 0), stack("core:coal", 2));
+}
+
+#[test]
+fn a_belt_holds_a_stack_under_a_running_machine_and_lets_the_others_pass() {
+    // La machine collée à la courroie, puis une case plus haut.
+    for height in [1, 2] {
+        let mut rig = Rig::new();
+        let press = AT + IVec3::new(1, height, 0);
+        belt_line(&mut rig, press);
+        let (under, arrived) = send(&mut rig, "core:iron_ingot");
+        assert_eq!(under, stack("core:iron_ingot", 2), "hauteur {height}");
+        assert_eq!(arrived, stack("core:gold_ingot", 2));
+        let (under, arrived) = send(&mut rig, "core:coal");
+        assert_eq!(under, None, "le charbon ne s'arrête pas");
+        assert_eq!(arrived, stack("core:coal", 2));
+        // La presse arrêtée, le fer passe aussi.
+        power(&mut rig, press, 0.0);
+        rig.tick(2);
+        let (under, arrived) = send(&mut rig, "core:iron_ingot");
+        assert_eq!(under, None);
+        assert_eq!(arrived, stack("core:iron_ingot", 2));
+    }
+}
+
+#[test]
+fn a_stack_goes_on_when_the_machine_above_it_is_removed() {
+    let mut rig = Rig::new();
+    let press = AT + IVec3::new(1, 2, 0);
+    belt_line(&mut rig, press);
+    put_on_belt(&mut rig, "core:iron_ingot");
+    rig.tick(30);
+    assert_eq!(rig.slot(AT + IVec3::X, 0), stack("core:iron_ingot", 2));
+    // La courroie n'est pas voisine de la presse : elle s'en aperçoit seule.
+    rig.place(press, "core:air");
+    rig.tick(80);
+    assert_eq!(rig.slot(AT + IVec3::X * 3, 0), stack("core:iron_ingot", 2));
+}
+
+/// Quatre courroies vers l'est et une presse en `press`, au-dessus de la deuxième, tout en
+/// marche.
+fn belt_line(rig: &mut Rig, press: IVec3) {
+    for x in 0..4 {
+        rig.place(AT + IVec3::X * x, "test:band[facing=east]");
+    }
+    rig.place(press, "test:stamp");
+    power(rig, press, 16.0);
+    power(rig, AT, 16.0);
+    rig.tick(2);
+}
+
+fn put_on_belt(rig: &mut Rig, item: &str) {
+    let stack = ItemStack {
+        item: item.to_string(),
+        count: 2,
+        damage: 0,
+    };
+    rig.write(AT, |e| {
+        crate::tech::belt::belt_put(e, stack).expect("place libre");
+    });
+    rig.machines.wake(GridPos::world(AT));
+}
+
+/// Le contenu d'une case.
+type Seen = Option<(String, u32)>;
+
+/// Pose deux objets au départ ; rend ce qui est sous la presse peu après, puis ce qui arrive au
+/// bout (et l'en retire).
+fn send(rig: &mut Rig, item: &str) -> (Seen, Seen) {
+    put_on_belt(rig, item);
+    // La pile entre sous la presse après une dizaine de ticks, en atteint le milieu dix ticks
+    // plus tard, et y reste le temps d'être pressée (vingt ticks).
+    rig.tick(36);
+    let under = rig.slot(AT + IVec3::X, 0);
+    rig.tick(100);
+    let end = AT + IVec3::X * 3;
+    let arrived = rig.slot(end, 0);
+    rig.write(end, |e| {
+        crate::tech::belt::belt_take(e);
+    });
+    rig.machines.wake(GridPos::world(end));
+    rig.tick(2);
+    (under, arrived)
 }
