@@ -561,6 +561,8 @@ struct ItemPort {
     controller: bool,
     /// Chaque objet n'occupe qu'une de ses cases d'entrée.
     distinct: bool,
+    /// Un objet ne va que dans les cases qui en tiennent déjà, la moins garnie d'abord.
+    pattern: bool,
 }
 
 impl ItemPort {
@@ -585,7 +587,7 @@ impl ItemPort {
     /// Les cases où cet objet peut entrer : une machine à plusieurs ingrédients n'en ouvre qu'une
     /// par objet, celle qui le contient déjà ou la première libre.
     fn open_slots(&self, slots: &[Option<ItemStack>], item: &str) -> Cow<'_, [usize]> {
-        if !self.distinct {
+        if !self.distinct && !self.pattern {
             return Cow::Borrowed(&self.take);
         }
         let holding = |&&i: &&usize| {
@@ -594,6 +596,11 @@ impl ItemPort {
                 .and_then(Option::as_ref)
                 .is_some_and(|s| s.item == item)
         };
+        if self.pattern {
+            let mut chosen: Vec<usize> = self.take.iter().filter(holding).copied().collect();
+            chosen.sort_by_key(|&i| slots[i].as_ref().map_or(0, |s| s.count));
+            return Cow::Owned(chosen);
+        }
         let free = |&&i: &&usize| matches!(slots.get(i), Some(None));
         let mut chosen: Vec<usize> = self.take.iter().filter(holding).copied().collect();
         if chosen.is_empty() {
@@ -642,6 +649,7 @@ fn item_port(
         layout,
         controller,
         distinct: declared.is_some_and(|p| p.distinct),
+        pattern: declared.is_some_and(|p| p.pattern),
         accepts: declared.and_then(|p| p.accepts.clone()),
         only: declared
             .and_then(|p| p.filter)
@@ -758,16 +766,24 @@ fn put_at(
             );
         }
         None => {
-            let open = target.open_slots(&inventory.slots, &stack.item);
-            crate::tech::storage::put_in(
-                &mut inventory.slots,
-                &open,
-                &stack.item,
-                stack.damage,
-                count,
-                MAX_STACK,
-                crate::tech::storage::Fill::Any,
-            );
+            // Dans un motif, un objet à la fois : chacun va à la case la moins garnie.
+            let (times, each) = if target.pattern {
+                (count, 1)
+            } else {
+                (1, count)
+            };
+            for _ in 0..times {
+                let open = target.open_slots(&inventory.slots, &stack.item);
+                crate::tech::storage::put_in(
+                    &mut inventory.slots,
+                    &open,
+                    &stack.item,
+                    stack.damage,
+                    each,
+                    MAX_STACK,
+                    crate::tech::storage::Fill::Any,
+                );
+            }
         }
     }
 }

@@ -224,6 +224,10 @@ pub struct InventoryPorts {
     /// Chaque objet n'occupe qu'une case d'entrée (les machines à plusieurs ingrédients).
     #[serde(skip)]
     pub distinct: bool,
+    /// Les cases d'entrée forment un motif posé à la main : un objet ne va que dans les cases
+    /// qui en tiennent déjà, à parts égales (un assembleur en grille).
+    #[serde(skip)]
+    pub pattern: bool,
 }
 
 /// Une boîte alignée sur les axes, en coordonnées de bloc (0 à 1 sur chaque axe).

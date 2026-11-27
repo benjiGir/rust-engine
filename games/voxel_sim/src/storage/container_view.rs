@@ -141,7 +141,7 @@ impl crate::server::VoxelServer {
             return ProcessorView::default();
         };
         // Une cuve tourne à la vitesse de l'outil posé au-dessus.
-        let motor = if def.recipes.is_some() {
+        let motor = if def.own_motor() {
             Some(entity)
         } else {
             let above = pos + IVec3::Y;

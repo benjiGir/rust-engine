@@ -3,8 +3,10 @@
 //! d'autant plus vite que sa rotation est rapide. Un mod n'a rien à scripter : il écrit
 //! `processor:` dans `blocks.ron`.
 //!
-//! Elle existe sous deux formes :
+//! Elle existe sous trois formes :
 //! - **autonome** (`processor: (recipes: "...")` et `kinetic:`) : une meule, une presse ;
+//! - **assembleur en grille** (`processor: (grid: true, inputs: 9)` et `kinetic:`) : il fait les
+//!   recettes d'artisanat du motif posé dans ses cases (`crafter.rs`) ;
 //! - **cuve** (`processor:` sans `recipes`) : elle garde le contenu, et l'**outil** posé au-dessus
 //!   (`head: (recipes: "...")` et `kinetic:`) donne le type de recette et la vitesse.
 //!
@@ -29,7 +31,7 @@ use crate::tech::belt::Belt;
 use crate::tech::capabilities::{
     Capabilities, FluidTank, Inventory, Io, ItemStack, Kinetic, Sides,
 };
-use crate::tech::crafting::{MachineRecipe, MachineRecipes, Smelting};
+use crate::tech::crafting::{MachineRecipe, MachineRecipes, Recipes, Smelting};
 use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext, Machines};
 
@@ -37,6 +39,7 @@ pub(crate) mod blower;
 pub mod boiler;
 pub mod burner;
 pub(crate) mod carrier;
+mod crafter;
 
 /// Le nom du comportement dans `blocks.ron`.
 pub const PROCESSOR: &str = "core:processor";
@@ -68,6 +71,10 @@ pub struct ProcessorDef {
     /// `processor/carrier.rs`) au lieu de ses cases.
     #[serde(default)]
     pub on_carrier: bool,
+    /// Un assembleur en grille : ses neuf cases d'entrée forment une grille d'artisanat (voir
+    /// `processor/crafter.rs`).
+    #[serde(default)]
+    pub grid: bool,
 }
 
 /// Un **outil** de cuve (`head:`) : posé au-dessus d'elle, il y fait les recettes de son type.
@@ -106,11 +113,22 @@ impl ProcessorDef {
         if behavior != Some(PROCESSOR) {
             return Err("`processor:` demande `behavior: \"core:processor\"`");
         }
-        match (&self.recipes, kinetic) {
-            (Some(_), k) if k.is_none_or(|k| k.impact <= 0.0) => {
+        if self.grid
+            && (self.recipes.is_some()
+                || self.inputs != 9
+                || self.outputs != 1
+                || self.fluid_input > 0
+                || self.fluid_output > 0)
+        {
+            return Err(
+                "`grid` : neuf cases d'entrée (`inputs: 9`), une de sortie, ni `recipes` ni fluide",
+            );
+        }
+        match (self.own_motor(), kinetic) {
+            (true, k) if k.is_none_or(|k| k.impact <= 0.0) => {
                 return Err("une machine à données demande un `kinetic:` avec un `impact`");
             }
-            (None, Some(_)) => {
+            (false, Some(_)) => {
                 return Err("une cuve (`processor:` sans `recipes`) n'a pas de `kinetic:`");
             }
             _ => {}
@@ -125,6 +143,11 @@ impl ProcessorDef {
             return Err("`processor:` : de 1 à 9 cases d'entrée et de sortie");
         }
         check_speed(self.speed)
+    }
+
+    /// La machine tourne-t-elle avec son propre arbre (une cuve prend celui de son outil) ?
+    pub fn own_motor(&self) -> bool {
+        self.recipes.is_some() || self.grid
     }
 
     /// Le nombre de cases de son inventaire.
@@ -157,7 +180,8 @@ impl ProcessorDef {
             outputs: (self.inputs..self.slots()).collect(),
             accepts: self.recipes.clone(),
             filter: None,
-            distinct: self.inputs > 1,
+            distinct: self.inputs > 1 && !self.grid,
+            pattern: self.grid,
         }
     }
 }
@@ -235,6 +259,8 @@ struct Processor {
     blocks: Arc<BlockRegistry>,
     items: Arc<ItemRegistry>,
     recipes: Arc<MachineRecipes>,
+    /// Les recettes d'artisanat, pour les assembleurs en grille.
+    crafting: Arc<Recipes>,
     workers: Rc<carrier::Workers>,
 }
 
@@ -507,6 +533,13 @@ impl BlockBehavior for Processor {
                 }
                 continue;
             }
+            if self.def.grid {
+                let rate = self.rate_at(ctx, at);
+                if ctx.grids.write(at, |e| self.assemble(e, rate)) == Some(true) {
+                    ctx.schedule(at, 1);
+                }
+                continue;
+            }
             let seed = ctx.random();
             let drive = self.drive(ctx, at);
             if ctx.grids.write(at, |e| self.step(e, drive.as_ref(), seed)) == Some(true) {
@@ -562,6 +595,7 @@ pub fn register(
     items: Arc<ItemRegistry>,
     recipes: Arc<MachineRecipes>,
     smelting: Arc<Smelting>,
+    crafting: Arc<Recipes>,
 ) {
     machines.set_fuels(smelting.clone());
     let mut processors = HashMap::new();
@@ -594,6 +628,7 @@ pub fn register(
                 blocks: blocks.clone(),
                 items: items.clone(),
                 recipes: recipes.clone(),
+                crafting: crafting.clone(),
                 workers: workers.clone(),
             };
             let processor = Rc::new(processor);

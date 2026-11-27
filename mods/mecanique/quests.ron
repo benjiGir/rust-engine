@@ -338,6 +338,16 @@
                 rewards: [Xp(60)],
             ),
             (
+                id: "mecanique:rotation/assembler",
+                title: "L'assembleur",
+                subtitle: "L'artisanat à la chaîne",
+                text: "Un engrenage, deux plaques de fer autour d'un mécanisme de précision, un établi dessous. Entraîné par les côtés, il refait la recette posée dans ses neuf cases. Mettez au moins deux objets par case : il en garde un pour retenir le motif, et les tubes ne remplissent que les cases garnies.",
+                x: 37.0, y: 10.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/mechanism"],
+                tasks: [Item(item: "assembler")],
+                rewards: [Xp(60)],
+            ),
+            (
                 id: "mecanique:rotation/speed_controller",
                 title: "Le régulateur d'allure",
                 subtitle: "La vitesse que vous voulez",

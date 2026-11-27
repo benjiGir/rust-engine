@@ -28,7 +28,7 @@ impl VoxelGame {
         crate::ui::layout::processor(ui, def.inputs, def.outputs, view.progress, |ui, index| {
             self.container_slot(ui, index);
         });
-        let basin = def.recipes.is_none();
+        let basin = !def.own_motor();
         let above = self.view_world().block(pos + IVec3::Y);
         let mut status = if view.speed > 0.0 {
             format!("Rotation : {:.0} tr/min", view.speed)
@@ -48,6 +48,11 @@ impl VoxelGame {
                     .as_deref()
                     .map_or_else(|| "vide".to_string(), |f| self.fluid_name(f));
                 ui.label(format!("{side} : {name}, {amount} / {capacity} mB"));
+            }
+            if def.grid {
+                ui.label(
+                    "Posez le motif avec deux objets par case : il en reste un pour le garder.",
+                );
             }
             if let Some(heat) = crate::ui::recipe_browser::heat_name(view.heat) {
                 status = format!("{status} · {heat}");

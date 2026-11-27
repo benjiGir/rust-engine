@@ -294,6 +294,7 @@ Une machine qui transforme des objets en consommant de la rotation n'a besoin d'
 | `fluid_input`, `fluid_output` | la contenance (mB) du réservoir d'entrée et de celui de sortie (aucun par défaut) |
 | `speed` | la vitesse (tr/min) à laquelle un tick de jeu avance la recette d'un tick (16 par défaut) |
 | `on_carrier` | posée sur une courroie ou un établi de pose, la machine travaille leur pile (faux par défaut) |
+| `grid` | un assembleur en grille, qui fait les recettes d'artisanat (faux par défaut, voir plus bas) |
 
 - Il faut `kinetic:` avec un `impact` : la demande de la machine, par tr/min. Deux faces d'arbre
   font passer le mouvement à travers elle.
@@ -343,9 +344,27 @@ Le **poseur** de Mécanique est une machine de ce genre (`processor: (recipes: "
 on_carrier: true)`). Avec la presse, il fait le mécanisme de précision : fer-blanc et engrenage, un
 coup de presse, une plaque de maillechort, un dernier coup de presse.
 
+### L'assembleur en grille
+
+Avec `grid: true`, la machine n'a pas de `recipes` : ses **neuf cases d'entrée** (`inputs: 9`) forment
+une grille d'artisanat, et elle fabrique la recette de `recipes.ron` que le motif dessine, en trois
+secondes à `speed`.
+
+```ron
+(id: "assembleur", name: "Assembleur", color: (0.19, 0.14, 0.09),
+ behavior: "core:processor", processor: (grid: true, inputs: 9),
+ kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0)),
+```
+
+- Chaque case occupée garde un objet, qui retient le motif : elle ne travaille que si **toutes en
+  ont au moins deux**, et la place est libre en sortie.
+- Les réseaux d'objets ne remplissent que les cases **déjà garnies** de l'objet, la moins fournie
+  d'abord. Le motif se pose donc à la main ; une case vidée à la main sort du motif.
+- Un outil usé ou un objet inconnu dans la grille l'arrête.
+
 ### Une cuve et son outil
 
-Un `processor:` **sans** `recipes` est une cuve : elle garde le contenu, sans rotation à elle. Un bloc
+Un `processor:` **sans** `recipes` ni `grid` est une cuve : elle garde le contenu, sans rotation à elle. Un bloc
 avec `head:` posé **au-dessus** lui donne un type de recette et sa vitesse ; changer d'outil change
 ce que fait la même cuve.
 
@@ -1350,6 +1369,8 @@ document. Il contient :
   pavés en plaques et graviers selon `machine_recipes.ron` ;
 - un **poseur**, lui aussi en données, qui assemble par étapes ce que porte une courroie : avec la
   presse, il fait le mécanisme de précision à partir de fer-blanc, d'engrenages et de maillechort ;
+- un **assembleur** (`grid: true`), qui refait à la chaîne la recette d'artisanat posée dans ses
+  neuf cases ;
 - un **régulateur d'allure** (`regulator:`) et un **programmateur de rotation**, réglés dans leur
   menu (`script/src/control.rs`) : sur un signal, le programmateur enchaîne jusqu'à cinq étapes en
   avant, en arrière ou en pause, mesurées en secondes, en quarts de tour ou en cases de vérin ;

@@ -244,6 +244,7 @@ impl VoxelServer {
             content.items.clone(),
             content.machine_recipes.clone(),
             content.smelting.clone(),
+            content.recipes.clone(),
         );
         enchanting::library::register(&mut mods.machines, &registry);
         // Les chevilles d'assemblage du monde.

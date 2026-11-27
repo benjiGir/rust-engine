@@ -40,6 +40,9 @@ const BLOCKS: &str = r#"[
         states: [Facing4], boxes: [(from: (0, 8, 0), to: (16, 12, 16))], belt: (),
         kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25)),
     (id: "test:depot", name: "Établi", color: (1,1,1), behavior: "core:depot"),
+    (id: "test:assembler", name: "Assembleur", color: (1,1,1), behavior: "core:processor",
+        kinetic: (links: [ShaftOn([NegY])], impact: 4.0),
+        processor: (grid: true, inputs: 9)),
     (id: "test:applier", name: "Poseur", color: (1,1,1), behavior: "core:processor",
         kinetic: (links: [ShaftOn([NegX])], impact: 2.0),
         processor: (recipes: "apply", on_carrier: true)),
@@ -107,7 +110,8 @@ impl Rig {
         let mut machines = Machines::with_natives(&registry);
         machines.set_item_rules(items.clone(), recipes.clone());
         let smelting = Arc::new(Smelting::builtin(&items).unwrap());
-        register(&mut machines, &registry, items, recipes, smelting);
+        let crafting = Arc::new(Recipes::builtin(&items).unwrap());
+        register(&mut machines, &registry, items, recipes, smelting, crafting);
         Self {
             s: RefCell::new(s),
             machines,
@@ -264,6 +268,75 @@ fn a_tube_never_fills_every_input_with_the_same_item() {
 }
 
 #[test]
+fn an_assembler_crafts_its_pattern_and_keeps_it() {
+    let mut rig = Rig::new();
+    rig.place(AT, "test:assembler");
+    // Deux planches l'une au-dessus de l'autre : des bâtons.
+    rig.put(AT, 1, "core:oak_planks", 3);
+    rig.put(AT, 4, "core:oak_planks", 1);
+    rig.drive(AT, 16.0);
+    rig.tick(100);
+    assert_eq!(rig.slot(AT, 9), None, "une case n'a qu'une planche");
+    assert_eq!(rig.machines.scheduler().pending(), 0, "il dort");
+    rig.put(AT, 4, "core:oak_planks", 3);
+    rig.tick(30);
+    assert!(rig.progress(AT) > 0.0 && rig.progress(AT) < 1.0);
+    rig.tick(200);
+    assert_eq!(rig.slot(AT, 9), stack("core:stick", 8));
+    assert_eq!(rig.slot(AT, 1), stack("core:oak_planks", 1));
+    assert_eq!(rig.slot(AT, 4), stack("core:oak_planks", 1));
+    assert_eq!(rig.machines.scheduler().pending(), 0);
+}
+
+#[test]
+fn an_assembler_waits_for_a_full_pattern_and_some_room() {
+    let mut rig = Rig::new();
+    rig.place(AT, "test:assembler");
+    rig.drive(AT, 32.0);
+    // Un motif qui ne fait rien.
+    rig.put(AT, 0, "core:iron_ingot", 4);
+    rig.tick(60);
+    assert_eq!(rig.slot(AT, 9), None);
+    // La sortie est prise par autre chose : rien n'est consommé.
+    rig.write(AT, |e| {
+        e.caps_mut().inventory.as_mut().unwrap().slots[0] = None;
+    });
+    rig.put(AT, 9, "core:coal", 1);
+    rig.put(AT, 0, "core:oak_planks", 2);
+    rig.put(AT, 3, "core:oak_planks", 2);
+    rig.tick(60);
+    assert_eq!(rig.slot(AT, 0), stack("core:oak_planks", 2));
+    assert_eq!(rig.slot(AT, 9), stack("core:coal", 1));
+}
+
+#[test]
+fn a_tube_only_tops_up_an_assembler_pattern_evenly() {
+    let mut rig = Rig::new();
+    rig.place(AT, "test:assembler");
+    let feed = AT + IVec3::X * 2;
+    rig.place(feed, "test:box");
+    Grids::new(&rig.s).write_or_create(GridPos::world(feed), |e| {
+        e.caps_mut().inventory = Some(Inventory::new(2));
+    });
+    rig.put(AT, 1, "core:oak_planks", 1);
+    rig.put(AT, 4, "core:oak_planks", 5);
+    rig.put(feed, 0, "core:oak_planks", 10);
+    rig.put(feed, 1, "core:coal", 3);
+    rig.place(AT + IVec3::X, "test:belt");
+    rig.tick(400);
+    assert_eq!(rig.slot(AT, 1), stack("core:oak_planks", 8));
+    assert_eq!(rig.slot(AT, 4), stack("core:oak_planks", 8));
+    for slot in [0, 2, 3, 5, 6, 7, 8] {
+        assert_eq!(rig.slot(AT, slot), None, "case {slot}");
+    }
+    assert_eq!(
+        rig.slot(feed, 1),
+        stack("core:coal", 3),
+        "pas dans le motif"
+    );
+}
+
+#[test]
 fn the_data_must_be_complete() {
     for (block, why) in [
         (
@@ -277,6 +350,10 @@ fn the_data_must_be_complete() {
         (
             r#"(id: "test:a", name: "A", color: (1,1,1), behavior: "core:processor", processor: (recipes: "x"))"#,
             "impact",
+        ),
+        (
+            r#"(id: "test:a", name: "A", color: (1,1,1), behavior: "core:processor", processor: (grid: true, inputs: 4), kinetic: (links: [ShaftOn([NegY])], impact: 1.0))"#,
+            "grid",
         ),
     ] {
         let mut registry = (*BlockRegistry::builtin()).clone();

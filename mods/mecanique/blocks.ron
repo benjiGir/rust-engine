@@ -900,4 +900,22 @@
         behavior: "programmer", hardness: 2.0, tool: Pickaxe, placeable: false,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // L'assembleur : neuf cases en grille, et la recette d'artisanat que leur motif dessine.
+    (
+        id: "mecanique:assembler", name: "Assembleur", color: (0.1900, 0.1400, 0.0900),
+        textures: (top: "core:workbench_top", side: "gearbox", bottom: "gearbox"),
+        boxes: [
+            (from: (1, 0, 1), to: (15, 12, 15)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
+            (from: (0, 12, 0), to: (16, 16, 16)),
+        ],
+        states: [Facing4],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0,
+            spin: [(face: NegX, boxes: [1]), (face: PosX, boxes: [2])]),
+        processor: (grid: true, inputs: 9),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

@@ -30,6 +30,7 @@
         (pattern: ["tgt", " c "], key: {"c": "copper_plate", "t": "tinplate", "g": "gear"}, result: ("applicator", 1)),
         (pattern: [" m ", "tgt", " t "], key: {"m": "precision_mechanism", "t": "tinplate", "g": "large_gear"}, result: ("speed_controller", 1)),
         (pattern: ["tmt", " r "], key: {"m": "precision_mechanism", "t": "tinplate", "r": "reverser"}, result: ("programmer", 1)),
+        (pattern: [" g ", "imi", " w "], key: {"g": "gear", "i": "iron_plate", "m": "precision_mechanism", "w": "core:workbench"}, result: ("assembler", 1)),
         (pattern: ["tgt", "isi", "ttt"], key: {"t": "tinplate", "g": "gear", "i": "iron_plate", "s": "shaft"}, result: ("piston", 1)),
         (pattern: ["i", "i", "i"], key: {"i": "iron_plate"}, result: ("piston_rod", 4)),
         (pattern: [" w ", "tgt", " s "], key: {"w": "#planks", "t": "tinplate", "g": "gear", "s": "shaft"}, result: ("bearing", 1)),

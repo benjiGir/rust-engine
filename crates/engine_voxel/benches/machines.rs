@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use engine_voxel::{
     BlockEntity, BlockRegistry, Capabilities, ChunkStreamer, ChunkToSave, EnergyStorage, FluidTank,
-    GridPos, Grids, ItemRegistry, ItemStack, MachineRecipes, Machines, SaveStore, Smelting,
-    StreamingConfig, TerrainGenerator, UnknownBlocks, World, register_processors,
+    GridPos, Grids, ItemRegistry, ItemStack, MachineRecipes, Machines, Recipes, SaveStore,
+    Smelting, StreamingConfig, TerrainGenerator, UnknownBlocks, World, register_processors,
 };
 use glam::{IVec3, Vec3};
 
@@ -321,7 +321,8 @@ fn mills(n: usize) -> (RefCell<ChunkStreamer>, Machines) {
     let streamer = RefCell::new(loaded(generator));
     let mut machines = Machines::with_natives(&registry);
     machines.set_item_rules(items.clone(), recipes.clone());
-    register_processors(&mut machines, &registry, items, recipes, smelting);
+    let crafting = Arc::new(Recipes::default());
+    register_processors(&mut machines, &registry, items, recipes, smelting, crafting);
     let (motor, mill) = (
         registry.id("bench:motor").unwrap(),
         registry.id("bench:mill").unwrap(),
