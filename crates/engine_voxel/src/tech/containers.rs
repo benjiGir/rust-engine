@@ -371,7 +371,11 @@ pub fn container_slots(blocks: &BlockRegistry, block: BlockId) -> Option<usize> 
         }
         Some("core:cart_loader" | "core:cart_unloader") => Some(LOADER_SLOTS),
         Some("core:furnace" | "core:brewing_stand") => Some(3),
-        Some(crate::tech::processor::burner::BURNER | crate::tech::belt::BELT) => Some(1),
+        Some(
+            crate::tech::processor::burner::BURNER
+            | crate::tech::belt::BELT
+            | crate::tech::funnel::CHUTE,
+        ) => Some(1),
         _ => blocks.def(block).processor.as_ref().map(|p| p.slots()),
     }
 }

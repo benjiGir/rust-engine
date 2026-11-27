@@ -194,6 +194,8 @@ pub struct Networks {
     visuals: TransferVisuals,
 }
 
+mod handling;
+
 impl Networks {
     pub fn new(registry: &BlockRegistry) -> Self {
         let mut kinds: Vec<Option<Class>> = Vec::new();
@@ -562,6 +564,24 @@ struct ItemPort {
 }
 
 impl ItemPort {
+    /// Cet objet a-t-il le droit d'entrer : la case-modèle, puis ce que la machine consomme (ses
+    /// recettes ; un foyer, des combustibles).
+    fn welcomes(&self, item: &str, rules: Option<&ItemRules>, fuels: Option<&Smelting>) -> bool {
+        if self.only.as_ref().is_some_and(|only| only != item) {
+            return false;
+        }
+        let (Some(kind), Some(ItemRules { items, recipes })) = (&self.accepts, rules) else {
+            return true;
+        };
+        items.id(item).is_some_and(|id| {
+            if kind == FUEL_PORT {
+                fuels.is_some_and(|f| f.burn_ticks(id).is_some())
+            } else {
+                recipes.accepts(kind, id)
+            }
+        })
+    }
+
     /// Les cases où cet objet peut entrer : une machine à plusieurs ingrédients n'en ouvre qu'une
     /// par objet, celle qui le contient déjà ou la première libre.
     fn open_slots(&self, slots: &[Option<ItemStack>], item: &str) -> Cow<'_, [usize]> {
@@ -581,6 +601,56 @@ impl ItemPort {
         }
         Cow::Owned(chosen)
     }
+}
+
+/// L'extrémité que le bloc en `pos` offre, s'il a un inventaire.
+fn item_port(
+    grid: &(impl BlockAccess + ?Sized),
+    pos: IVec3,
+    tables: ItemTables,
+) -> Option<ItemPort> {
+    let block = grid.block(pos);
+    let inventory = grid
+        .block_entity(pos)
+        .and_then(|b| b.caps.as_deref())
+        .and_then(|c| c.inventory.as_ref())?;
+    let io = inventory.sides.io();
+    let declared = tables.ports.get(block.0 as usize).and_then(Option::as_ref);
+    let layout = tables.layouts.get(block.0 as usize).copied().flatten();
+    let controller = tables
+        .controllers
+        .get(block.0 as usize)
+        .copied()
+        .unwrap_or(false);
+    // Un coffre à paliers n'offre que ses cases principales : les emplacements d'amélioration
+    // et les filtres ne regardent pas les tuyaux.
+    let all: Vec<usize> = match layout {
+        Some(l) => l.main_range().collect(),
+        None => (0..inventory.slots.len()).collect(),
+    };
+    let (give, take) = match declared {
+        Some(p) => (p.outputs.clone(), p.inputs.clone()),
+        None => (all.clone(), all),
+    };
+    let give = if io == Io::In { Vec::new() } else { give };
+    let take = if io == Io::Out { Vec::new() } else { take };
+    Some(ItemPort {
+        pos,
+        producer: !give.is_empty() && (declared.is_some() || io == Io::Out),
+        consumer: !take.is_empty() && (declared.is_some() || io == Io::In),
+        buffer: declared.is_none() && io == Io::Both,
+        layout,
+        controller,
+        distinct: declared.is_some_and(|p| p.distinct),
+        accepts: declared.and_then(|p| p.accepts.clone()),
+        only: declared
+            .and_then(|p| p.filter)
+            .and_then(|f| inventory.slots.get(f))
+            .and_then(|s| s.as_ref())
+            .map(|s| s.item.clone()),
+        give,
+        take,
+    })
 }
 
 /// Ce que les réseaux d'objets savent de chaque bloc, par numéro de bloc.
@@ -724,51 +794,7 @@ fn tick_items(
         if !seen.insert(e.pos) {
             continue;
         }
-        let block = grid.block(e.pos);
-        let Some(inventory) = grid
-            .block_entity(e.pos)
-            .and_then(|b| b.caps.as_deref())
-            .and_then(|c| c.inventory.as_ref())
-        else {
-            continue;
-        };
-        let io = inventory.sides.io();
-        let declared = tables.ports.get(block.0 as usize).and_then(Option::as_ref);
-        let layout = tables.layouts.get(block.0 as usize).copied().flatten();
-        let controller = tables
-            .controllers
-            .get(block.0 as usize)
-            .copied()
-            .unwrap_or(false);
-        // Un coffre à paliers n'offre que ses cases principales : les emplacements d'amélioration
-        // et les filtres ne regardent pas les tuyaux.
-        let all: Vec<usize> = match layout {
-            Some(l) => l.main_range().collect(),
-            None => (0..inventory.slots.len()).collect(),
-        };
-        let (give, take) = match declared {
-            Some(p) => (p.outputs.clone(), p.inputs.clone()),
-            None => (all.clone(), all),
-        };
-        let give = if io == Io::In { Vec::new() } else { give };
-        let take = if io == Io::Out { Vec::new() } else { take };
-        ends.push(ItemPort {
-            pos: e.pos,
-            producer: !give.is_empty() && (declared.is_some() || io == Io::Out),
-            consumer: !take.is_empty() && (declared.is_some() || io == Io::In),
-            buffer: declared.is_none() && io == Io::Both,
-            layout,
-            controller,
-            distinct: declared.is_some_and(|p| p.distinct),
-            accepts: declared.and_then(|p| p.accepts.clone()),
-            only: declared
-                .and_then(|p| p.filter)
-                .and_then(|f| inventory.slots.get(f))
-                .and_then(|s| s.as_ref())
-                .map(|s| s.item.clone()),
-            give,
-            take,
-        });
+        ends.extend(item_port(&*grid, e.pos, tables));
     }
     let mut budget = net.rate.unwrap_or(ITEM_RATE);
     let mut changed: Vec<IVec3> = Vec::new();
@@ -809,21 +835,7 @@ fn tick_items(
                     {
                         continue;
                     }
-                    if target.only.as_ref().is_some_and(|only| *only != stack.item) {
-                        continue;
-                    }
-                    // Une machine n'accepte que ce que ses recettes consomment (un foyer : que
-                    // des combustibles).
-                    if let (Some(kind), Some(ItemRules { items, recipes })) =
-                        (&target.accepts, rules)
-                        && !items.id(&stack.item).is_some_and(|id| {
-                            if kind == FUEL_PORT {
-                                fuels.is_some_and(|f| f.burn_ticks(id).is_some())
-                            } else {
-                                recipes.accepts(kind, id)
-                            }
-                        })
-                    {
+                    if !target.welcomes(&stack.item, rules, fuels) {
                         continue;
                     }
                     let room = room_at(&*grid, target, rules, &stack, budget.min(stack.count));

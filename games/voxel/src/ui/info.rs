@@ -2,8 +2,8 @@
 use crate::ui::skin;
 use engine_render::egui::{self, Color32};
 use engine_voxel::{
-    BlockDef, Capabilities, Category, FluidRegistry, ItemDef, KineticState, KineticStatus, ToolDef,
-    ToolKind,
+    BlockDef, BlockEntity, Capabilities, Category, FluidRegistry, ItemDef, ItemRegistry,
+    KineticState, KineticStatus, ToolDef, ToolKind,
 };
 
 #[derive(Debug, Clone)]
@@ -251,6 +251,17 @@ pub fn rotation(speed: f32, state: KineticState) -> Vec<(String, Color32)> {
             vec![(capitalized(state.status.name()), skin::RED)]
         }
     }
+}
+
+/// Le filtre d'une trémie ou d'une goulotte, noté sur le bloc.
+pub fn filter(entity: Option<&BlockEntity>, items: &ItemRegistry) -> (String, Color32) {
+    let Some(key) = entity.and_then(engine_voxel::mover_filter) else {
+        return ("Filtre : tout passe".into(), skin::MUTED);
+    };
+    let name = items
+        .id(key)
+        .map_or_else(|| key.to_string(), |id| items.get(id).name.clone());
+    (format!("Filtre : {name}"), skin::GOLD)
 }
 
 /// Une vitesse sans son sens, au dixième quand il compte (une grande roue peut tourner à 1,5).

@@ -246,6 +246,21 @@ fn belts_are_native_segments_that_pass_the_rotation_on_all_sides() {
 }
 
 #[test]
+fn funnels_and_chutes_are_native_movers() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    let def = |key: &str| h.registry.def(h.block_id(key));
+    let funnel = def("mecanique:funnel");
+    assert_eq!(funnel.behavior.as_deref(), Some(engine_voxel::FUNNEL));
+    assert_eq!(funnel.variants.len(), 4);
+    // Aucun tube n'entre dans une trémie ; une goulotte garde une pile en passage.
+    let ports = funnel.ports.clone().unwrap();
+    assert!(ports.inputs.is_empty() && ports.outputs.is_empty());
+    let chute = def("mecanique:chute");
+    assert_eq!(chute.behavior.as_deref(), Some(engine_voxel::CHUTE));
+    assert_eq!(chute.ports.clone().unwrap().inputs, vec![0]);
+}
+
+#[test]
 fn the_transforming_machines_are_declared_in_data() {
     let h = Harness::for_mod("mecanique").unwrap();
     let def = |key: &str| h.registry.def(h.block_id(key));

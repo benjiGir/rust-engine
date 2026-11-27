@@ -110,6 +110,40 @@ impl crate::server::VoxelServer {
         true
     }
 
+    /// Un clic droit sur une trémie ou une goulotte : l'objet en main devient son filtre (il
+    /// reste en main) ; à main vide, le filtre est retiré.
+    pub fn use_filter(&mut self) -> bool {
+        let Some(hit) = self.aim().hit else {
+            return false;
+        };
+        let pos = hit.block_pos;
+        let block = self.streamer().world().block(pos);
+        if !self.registry.def(block).is_mover() {
+            return false;
+        }
+        let held = self.players.me().inventory.selected_stack();
+        let items = self.content.items.clone();
+        let wanted = held.map(|s| items.get(s.item).key.as_str());
+        let entity = self.streamer().block_entity(pos).cloned();
+        if entity.as_ref().and_then(engine_voxel::mover_filter) == wanted {
+            // Rien à changer : à main vide sans filtre, ou l'objet déjà noté.
+            return wanted.is_some();
+        }
+        let mut entity = entity.unwrap_or_default();
+        engine_voxel::set_mover_filter(&mut entity, wanted);
+        if !self.streamer_mut().set_block_entity(pos, Some(entity)) {
+            return false;
+        }
+        match held {
+            Some(s) => self.toast(&format!("Filtre : {}", items.get(s.item).name)),
+            None => self.toast("Filtre retiré"),
+        }
+        self.mods.machines.wake(engine_voxel::GridPos::world(pos));
+        self.punch();
+        self.sound("core:place_hard");
+        true
+    }
+
     /// Une fiole vide, face à de l'eau : elle se remplit.
     pub fn fill_flask(&mut self, flask: engine_voxel::ItemId) {
         let items = self.content.items.clone();

@@ -116,6 +116,7 @@ pub use tech::crafting::{
     Recipes, Smelting, SmeltingRecipe,
 };
 pub use tech::explosives::{FUSE_TICKS, KEG_KEY, TRIGGER_CHEST_KEY};
+pub use tech::funnel::{CHUTE, FUNNEL, MoverDef, mover_filter, set_mover_filter};
 pub use tech::kinetics::def::{KineticDef, Link as KineticLink, Spin, SpinBox};
 pub use tech::kinetics::shape::{SpinShape, SpinVertex, Spinner, spin_shape, tooth_offset};
 pub use tech::kinetics::{KineticNetwork, KineticState, KineticStatus, Kinetics, MAX_SPEED};

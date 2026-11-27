@@ -291,6 +291,8 @@ pub struct MachineContext<'a> {
     scheduler: &'a mut Scheduler,
     /// Les blocs ayant un comportement : seuls eux ont besoin d'être prévenus.
     active_blocks: &'a HashSet<BlockId>,
+    /// Les règles de rangement des objets (ports, recettes), partagées avec les réseaux.
+    transport: &'a crate::tech::networks::Networks,
     pub actions: &'a mut Vec<MachineAction>,
 }
 
@@ -318,6 +320,29 @@ impl MachineContext<'_> {
             self.mark_network_dirty(at);
         }
         done
+    }
+
+    /// Range une pile dans le bloc `at`, comme le ferait un tube ; renvoie le nombre pris.
+    pub fn insert_item(
+        &mut self,
+        at: GridPos,
+        stack: &crate::tech::capabilities::ItemStack,
+    ) -> u32 {
+        self.grids.get(at.grid).map_or(0, |g| {
+            self.transport
+                .insert_item(&mut *g.borrow_mut(), at.pos, stack)
+        })
+    }
+
+    /// Prend dans le bloc `at` au plus `max` objets d'une pile que `wanted` accepte.
+    pub fn extract_item(
+        &mut self,
+        at: GridPos,
+        max: u32,
+        wanted: impl Fn(&str) -> bool,
+    ) -> Option<crate::tech::capabilities::ItemStack> {
+        let mut grid = self.grids.get(at.grid)?.borrow_mut();
+        self.transport.extract_item(&mut *grid, at.pos, max, wanted)
     }
 
     /// Une copie de l'état actif du bloc (la grille n'est empruntée que le temps de copier).
@@ -469,6 +494,7 @@ impl Machines {
         let conduit: Rc<dyn BlockBehavior> = Rc::new(crate::tech::networks::Conduit);
         let tech = crate::tech::natives(registry);
         let belt: Rc<dyn BlockBehavior> = Rc::new(crate::tech::belt::Belt::new(registry));
+        let movers: Rc<dyn BlockBehavior> = Rc::new(crate::tech::funnel::Movers::new(registry));
         let farmland: Option<Rc<dyn BlockBehavior>> =
             crate::blocks::farming::Farmland::new(registry).map(|f| Rc::new(f) as _);
         let crop: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::Crop);
@@ -501,6 +527,9 @@ impl Machines {
                     }
                 }
                 Some(crate::tech::belt::BELT) => machines.register(id, belt.clone()),
+                Some(crate::tech::funnel::FUNNEL | crate::tech::funnel::CHUTE) => {
+                    machines.register(id, movers.clone())
+                }
                 Some("core:crop") => machines.register_random(id, crop.clone()),
                 Some(crate::blocks::farming::BERRY_BUSH) => {
                     machines.register_random(id, berry_bush.clone())
@@ -810,6 +839,7 @@ impl Machines {
             grids,
             scheduler: &mut self.scheduler,
             active_blocks: &self.active_blocks,
+            transport: &self.networks,
             actions,
         }
     }

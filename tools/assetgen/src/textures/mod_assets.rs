@@ -182,6 +182,8 @@ pub(super) fn generate(root: &Path) -> Vec<(PathBuf, Image)> {
         "hearth",
         "hearth_lit",
         "tube",
+        "funnel",
+        "chute",
     ] {
         out.push((
             root.join(format!("mods/mecanique/textures/{kind}.png")),
@@ -281,6 +283,30 @@ fn transmission(kind: &str) -> Image {
 /// Les machines à transformer (la meule, la scie, la cuve, le malaxeur, le foyer) et le tube.
 fn workshop(kind: &str) -> Image {
     match kind {
+        "funnel" => {
+            // Cuivre martelé cerclé de fer.
+            let mut image = Image::filled(scale(COPPER, 0.72)).noise(scale(COPPER, 0.72), 0.1, 542);
+            for y in [0, 7, 15] {
+                rect(&mut image, [0, y, 16, y + 1], scale(IRON, 0.6));
+            }
+            for x in [3, 8, 12] {
+                for y in [3, 11] {
+                    image.set(x, y, scale(COPPER, 1.15));
+                }
+            }
+            image
+        }
+        "chute" => {
+            // Tôle de fer à chevrons qui montrent la descente.
+            let mut image = Image::filled(scale(IRON, 0.72)).noise(scale(IRON, 0.72), 0.08, 543);
+            for x in 0..16 {
+                let drop = (7 - (2 * x as i32 - 15).abs() / 2).max(0) as usize;
+                for top in [2, 9] {
+                    image.set(x, (top + drop / 2) % 16, scale(IRON, 0.45));
+                }
+            }
+            image
+        }
         "tube" => {
             let glass = [0.58, 0.72, 0.74];
             let mut image = Image::filled(scale(glass, 0.8)).noise(scale(glass, 0.8), 0.08, 541);

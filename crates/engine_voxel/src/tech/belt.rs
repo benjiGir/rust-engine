@@ -17,6 +17,7 @@ use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
 use crate::registry::{BlockRegistry, StateKind};
 use crate::tech::capabilities::{Inventory, ItemStack, Kinetic, Sides};
+use crate::tech::funnel::{FUNNEL, front_of};
 use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext};
 
@@ -115,6 +116,11 @@ fn write_motion(entity: &mut BlockEntity, motion: BeltMotion) {
     entity.data = data;
 }
 
+/// La pile est-elle arrivée tout au bout, devant ce qui la prend ?
+pub(crate) fn belt_arrived(entity: &BlockEntity) -> bool {
+    belt_motion(entity).is_some_and(|m| m.progress >= 1.0 - NEAR)
+}
+
 /// Pose une pile au milieu d'une courroie libre ; elle partira au prochain réveil du bloc
 /// ([`crate::Machines::wake`]). Rend la pile si la place est prise.
 pub fn belt_put(entity: &mut BlockEntity, stack: ItemStack) -> Result<(), ItemStack> {
@@ -170,6 +176,8 @@ struct Segment {
 /// Le comportement commun à toutes les courroies.
 pub(crate) struct Belt {
     segments: HashMap<BlockId, Segment>,
+    /// Les trémies, avec le sens de leur bouche : elles prennent ce qu'une courroie leur apporte.
+    mouths: HashMap<BlockId, IVec3>,
 }
 
 impl Belt {
@@ -185,7 +193,12 @@ impl Belt {
                 Some((id, segment))
             })
             .collect();
-        Self { segments }
+        let mouths = blocks
+            .iter()
+            .filter(|(_, def)| def.behavior.as_deref() == Some(FUNNEL))
+            .map(|(id, def)| (id, front_of(def.facing_turns())))
+            .collect();
+        Self { segments, mouths }
     }
 
     /// La courroie en `at`, s'il y en a une.
@@ -203,12 +216,14 @@ impl Belt {
         (rpm.abs() / segment.speed / crate::MACHINE_TICKS_PER_SECOND as f32).min(1.0)
     }
 
-    /// Jusqu'où va la pile : le bout si une courroie continue devant (même occupée), sinon le
-    /// milieu.
+    /// Jusqu'où va la pile : le bout si une courroie continue devant (même occupée) ou si une
+    /// trémie l'y attend, sinon le milieu.
     fn goal(&self, ctx: &MachineContext, at: GridPos, forward: IVec3) -> f32 {
+        let ahead = at.offset(forward);
         let leads_on = self
-            .segment(ctx, at.offset(forward))
-            .is_some_and(|next| next.forward != -forward);
+            .segment(ctx, ahead)
+            .is_some_and(|next| next.forward != -forward)
+            || self.mouths.get(&ctx.block(ahead)) == Some(&-forward);
         if leads_on { 1.0 } else { END_OF_LINE }
     }
 

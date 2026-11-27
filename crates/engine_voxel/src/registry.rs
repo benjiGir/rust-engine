@@ -128,6 +128,8 @@ pub struct BlockDef {
     pub burner: Option<Arc<crate::tech::processor::burner::BurnerDef>>,
     /// Le réglage d'une courroie (`belt:`, voir `tech/belt.rs`).
     pub belt: Option<Arc<crate::tech::belt::BeltDef>>,
+    /// Le réglage d'une trémie ou d'une goulotte (`mover:`, voir `tech/funnel.rs`).
+    pub mover: Option<crate::tech::funnel::MoverDef>,
     /// Le canal d'un conduit (`mon_mod:vapeur`) : deux conduits de même sorte ne se relient que
     /// s'ils ont le même canal. Sans canal, tous les conduits de la sorte se relient.
     pub channel: Option<String>,
@@ -226,6 +228,14 @@ pub struct BlockBox {
 }
 
 impl BlockDef {
+    /// Une trémie ou une goulotte : un bloc à filtre.
+    pub fn is_mover(&self) -> bool {
+        matches!(
+            self.behavior.as_deref(),
+            Some(crate::tech::funnel::FUNNEL | crate::tech::funnel::CHUTE)
+        )
+    }
+
     pub fn facing_turns(&self) -> u8 {
         self.states
             .iter()
@@ -622,6 +632,8 @@ struct BlockFileEntry {
     #[serde(default)]
     belt: Option<crate::tech::belt::BeltDef>,
     #[serde(default)]
+    mover: Option<crate::tech::funnel::MoverDef>,
+    #[serde(default)]
     channel: Option<String>,
     #[serde(default)]
     portal: Option<String>,
@@ -720,6 +732,7 @@ impl BlockRegistry {
             heat: 0,
             burner: None,
             belt: None,
+            mover: None,
             channel: None,
             portal: None,
             rail: None,
@@ -1043,6 +1056,14 @@ impl BlockRegistry {
                     entry.id
                 );
             }
+            if let Err(why) = crate::tech::funnel::check(
+                entry.behavior.as_deref(),
+                &entry.states,
+                entry.mover.is_some(),
+                entry.ports.is_some(),
+            ) {
+                bail!("{origin} : « {} » : {why}", entry.id);
+            }
             let burner = entry.burner.clone().map(|mut b| {
                 b.lit = b.lit.map(|k| qualify(&k, namespace));
                 b.unlit = b.unlit.map(|k| qualify(&k, namespace));
@@ -1213,6 +1234,7 @@ impl BlockRegistry {
                 heat: entry.heat,
                 burner: burner.clone(),
                 belt: entry.belt.clone().map(Arc::new),
+                mover: entry.mover,
                 channel: entry.channel.as_ref().map(|c| qualify(c, namespace)),
                 portal: entry.portal.as_ref().map(|p| qualify(p, namespace)),
                 rail: entry.rail,
@@ -1222,6 +1244,7 @@ impl BlockRegistry {
                     .or_else(|| burner.map(|_| crate::tech::processor::burner::BurnerDef::ports()))
                     // Les réseaux d'objets ne touchent pas à ce qu'une courroie porte.
                     .or_else(|| entry.belt.as_ref().map(|_| InventoryPorts::default()))
+                    .or_else(|| crate::tech::funnel::ports(entry.behavior.as_deref()))
                     .or_else(|| {
                         entry.ports.clone().map(|mut p| {
                             p.accepts = p.accepts.map(|a| qualify(&a, namespace));

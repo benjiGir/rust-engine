@@ -1,0 +1,298 @@
+//! Les passeurs d'objets sans rotation.
+//!
+//! - La **trémie** (`behavior: "core:funnel"`) a une bouche (son avant) contre une courroie, et
+//!   son dos contre un inventaire. Si la courroie vient vers elle, elle range ce qu'elle apporte ;
+//!   sinon elle prend dans l'inventaire et pose sur la courroie.
+//! - La **goulotte** (`behavior: "core:chute"`) fait descendre une pile : elle prend dans ce qui
+//!   est au-dessus et rend à ce qui est dessous (inventaire, courroie, autre goulotte).
+//!
+//! Les deux ont un **filtre** : un objet noté sur le bloc, le seul qu'elles laissent passer. Elles
+//! travaillent toutes les `period` ticks et dorment quand elles n'ont rien à côté d'elles.
+
+use std::collections::HashMap;
+
+use glam::IVec3;
+use serde::Deserialize;
+
+use crate::block::BlockId;
+use crate::chunk::BlockEntity;
+use crate::grid::GridPos;
+use crate::registry::{BlockRegistry, InventoryPorts, StateKind};
+use crate::tech::belt::{belt_arrived, belt_load, belt_put, belt_take};
+use crate::tech::capabilities::{Inventory, ItemStack};
+use crate::tech::machines::{BlockBehavior, MachineContext};
+
+/// Les noms des comportements dans `blocks.ron`.
+pub const FUNNEL: &str = "core:funnel";
+pub const CHUTE: &str = "core:chute";
+
+/// Le réglage facultatif d'une trémie ou d'une goulotte (`mover:`).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct MoverDef {
+    /// Le plus d'objets pris en une fois.
+    pub batch: u32,
+    /// Les ticks entre deux passages.
+    pub period: u32,
+}
+
+impl Default for MoverDef {
+    fn default() -> Self {
+        Self {
+            batch: 16,
+            period: 8,
+        }
+    }
+}
+
+/// Ce qui va avec une trémie ou une goulotte dans la définition d'un bloc.
+pub(crate) fn check(
+    behavior: Option<&str>,
+    states: &[StateKind],
+    mover: bool,
+    ports: bool,
+) -> Result<(), &'static str> {
+    match behavior {
+        Some(FUNNEL) if states != [StateKind::Facing4] => {
+            Err("une trémie demande `states: [Facing4]` (sa bouche)")
+        }
+        Some(FUNNEL | CHUTE) if ports => Err("une trémie ou une goulotte n'a pas de `ports`"),
+        Some(FUNNEL | CHUTE) => Ok(()),
+        _ if mover => Err("`mover:` demande `behavior: \"core:funnel\"` ou `\"core:chute\"`"),
+        _ => Ok(()),
+    }
+}
+
+/// Ce que les tubes voient d'elles : rien dans une trémie, l'unique case d'une goulotte.
+pub(crate) fn ports(behavior: Option<&str>) -> Option<InventoryPorts> {
+    match behavior {
+        Some(FUNNEL) => Some(InventoryPorts::default()),
+        Some(CHUTE) => Some(InventoryPorts {
+            inputs: vec![0],
+            outputs: vec![0],
+            ..InventoryPorts::default()
+        }),
+        _ => None,
+    }
+}
+
+/// L'objet que laisse passer une trémie ou une goulotte (`None` : tout).
+pub fn mover_filter(entity: &BlockEntity) -> Option<&str> {
+    std::str::from_utf8(&entity.data)
+        .ok()
+        .filter(|key| !key.is_empty())
+}
+
+/// Change le filtre d'une trémie ou d'une goulotte.
+pub fn set_mover_filter(entity: &mut BlockEntity, item: Option<&str>) {
+    entity.data = item.map_or_else(Vec::new, |key| key.as_bytes().to_vec());
+}
+
+/// Le sens de l'avant d'un bloc à état `Facing4`.
+pub(crate) fn front_of(turns: u8) -> IVec3 {
+    [IVec3::NEG_Z, IVec3::X, IVec3::Z, IVec3::NEG_X][usize::from(turns % 4)]
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Shape {
+    /// Une trémie, avec le sens de sa bouche.
+    Funnel(IVec3),
+    Chute,
+}
+
+/// Le comportement commun aux trémies et aux goulottes.
+pub(crate) struct Movers {
+    movers: HashMap<BlockId, (Shape, MoverDef)>,
+    /// Le sens de chaque variante de courroie.
+    belts: HashMap<BlockId, IVec3>,
+}
+
+impl Movers {
+    pub(crate) fn new(blocks: &BlockRegistry) -> Self {
+        let mut movers = HashMap::new();
+        let mut belts = HashMap::new();
+        for (id, def) in blocks.iter() {
+            let shape = match def.behavior.as_deref() {
+                Some(FUNNEL) => Shape::Funnel(front_of(def.facing_turns())),
+                Some(CHUTE) => Shape::Chute,
+                _ => {
+                    if let (Some(_), Some(forward)) = (&def.belt, def.flow) {
+                        belts.insert(id, forward);
+                    }
+                    continue;
+                }
+            };
+            movers.insert(id, (shape, def.mover.unwrap_or_default()));
+        }
+        Self { movers, belts }
+    }
+
+    fn filter(ctx: &MachineContext, at: GridPos) -> Option<String> {
+        ctx.grids
+            .read(at, |e| mover_filter(e).map(str::to_string))
+            .flatten()
+    }
+
+    fn has_inventory(ctx: &MachineContext, at: GridPos) -> bool {
+        ctx.grids.read(at, |e| {
+            e.caps.as_ref().is_some_and(|c| c.inventory.is_some())
+        }) == Some(true)
+    }
+
+    /// Pose une pile sur la courroie en `at` si elle est libre, et la met en route.
+    fn load_belt(ctx: &mut MachineContext, at: GridPos, stack: ItemStack) -> bool {
+        let put = ctx
+            .grids
+            .write_or_create(at, |e| belt_put(e, stack).is_ok())
+            == Some(true);
+        if put {
+            ctx.reschedule(at, 1);
+        }
+        put
+    }
+
+    fn belt_free(ctx: &MachineContext, at: GridPos) -> bool {
+        ctx.grids
+            .read(at, |e| belt_load(e).is_none())
+            .unwrap_or(true)
+    }
+
+    /// Un passage d'une trémie ; vrai s'il faut revenir.
+    fn funnel(&self, ctx: &mut MachineContext, at: GridPos, front: IVec3, batch: u32) -> bool {
+        let (mouth, back) = (at.offset(front), at.offset(-front));
+        let Some(&forward) = self.belts.get(&ctx.block(mouth)) else {
+            return false;
+        };
+        let filter = Self::filter(ctx, at);
+        let passes = |item: &str| filter.as_deref().is_none_or(|only| only == item);
+        if forward == -front {
+            // La courroie apporte : on range la pile arrivée à la bouche.
+            let arrived = ctx
+                .grids
+                .read(mouth, |e| belt_arrived(e).then(|| belt_load(e).cloned()))
+                .flatten()
+                .flatten();
+            if let Some(stack) = arrived.filter(|s| passes(&s.item)) {
+                let stored = ctx.insert_item(back, &stack);
+                if stored > 0 {
+                    ctx.grids.write(mouth, |e| {
+                        if stored >= stack.count {
+                            belt_take(e);
+                        } else if let Some(Some(rest)) = e
+                            .caps
+                            .as_mut()
+                            .and_then(|c| c.inventory.as_mut())
+                            .and_then(|i| i.slots.first_mut())
+                        {
+                            rest.count -= stored;
+                        }
+                    });
+                    ctx.reschedule(mouth, 1);
+                }
+            }
+        } else if Self::belt_free(ctx, mouth)
+            && let Some(stack) = ctx.extract_item(back, batch, passes)
+        {
+            Self::load_belt(ctx, mouth, stack);
+        }
+        Self::has_inventory(ctx, back)
+    }
+
+    /// Un passage d'une goulotte ; vrai s'il faut revenir.
+    fn chute(&self, ctx: &mut MachineContext, at: GridPos, batch: u32) -> bool {
+        let (above, below) = (at.offset(IVec3::Y), at.offset(IVec3::NEG_Y));
+        let held = ctx.grids.read(at, |e| belt_load(e).cloned()).flatten();
+        let Some(stack) = held else {
+            let filter = Self::filter(ctx, at);
+            let passes = |item: &str| filter.as_deref().is_none_or(|only| only == item);
+            if let Some(stack) = ctx.extract_item(above, batch, passes) {
+                ctx.grids.write(at, |e| {
+                    if let Some(slot) = e
+                        .caps
+                        .as_mut()
+                        .and_then(|c| c.inventory.as_mut())
+                        .and_then(|i| i.slots.first_mut())
+                    {
+                        *slot = Some(stack);
+                    }
+                });
+                return true;
+            }
+            return Self::has_inventory(ctx, above);
+        };
+        let gone = if self.belts.contains_key(&ctx.block(below)) {
+            let count = stack.count;
+            if Self::belt_free(ctx, below) && Self::load_belt(ctx, below, stack) {
+                count
+            } else {
+                0
+            }
+        } else {
+            let stored = ctx.insert_item(below, &stack);
+            if stored > 0 {
+                ctx.schedule(below, 1);
+            }
+            stored
+        };
+        if gone > 0 {
+            ctx.grids.write(at, |e| {
+                if let Some(slot) = e
+                    .caps
+                    .as_mut()
+                    .and_then(|c| c.inventory.as_mut())
+                    .and_then(|i| i.slots.first_mut())
+                    && let Some(rest) = slot
+                {
+                    rest.count = rest.count.saturating_sub(gone);
+                    if rest.count == 0 {
+                        *slot = None;
+                    }
+                }
+            });
+        }
+        true
+    }
+}
+
+impl BlockBehavior for Movers {
+    fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            if matches!(self.movers.get(&ctx.block(at)), Some((Shape::Chute, _))) {
+                ctx.grids.write_or_create(at, |e| {
+                    let inventory = e
+                        .caps_mut()
+                        .inventory
+                        .get_or_insert_with(|| Inventory::new(1));
+                    if inventory.slots.is_empty() {
+                        inventory.slots.resize(1, None);
+                    }
+                });
+            }
+            ctx.schedule(at, 1);
+        }
+    }
+
+    fn neighbor_changed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            ctx.schedule(at, 1);
+        }
+    }
+
+    fn scheduled_tick(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            let Some(&(shape, def)) = self.movers.get(&ctx.block(at)) else {
+                continue;
+            };
+            let again = match shape {
+                Shape::Funnel(front) => self.funnel(ctx, at, front, def.batch),
+                Shape::Chute => self.chute(ctx, at, def.batch),
+            };
+            if again {
+                ctx.schedule(at, def.period.max(1));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

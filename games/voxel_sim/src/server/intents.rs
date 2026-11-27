@@ -336,7 +336,7 @@ impl crate::server::VoxelServer {
 
     /// Un clic droit : les usages s'enchaînent (wagon, structure, porte, lit, conteneur, machine,
     /// habitant, tonte, animal, buisson à baies, houe, engrais, charme, guide, objet de mod,
-    /// courroie), puis on pose le bloc tenu.
+    /// courroie, filtre d'une trémie), puis on pose le bloc tenu.
     fn handle_use(&mut self, sneaking: bool) {
         let block_pos = self.aim().hit.map(|hit| hit.block_pos);
         let used = self.use_cart()
@@ -356,7 +356,7 @@ impl crate::server::VoxelServer {
             || self.use_charm()
             || self.use_guide()
             || self.use_mod_item()
-            || (!sneaking && self.use_belt());
+            || (!sneaking && (self.use_belt() || self.use_filter()));
         self.outcome = if used {
             Outcome::Used
         } else {

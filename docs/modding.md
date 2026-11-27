@@ -359,11 +359,36 @@ la courroie de devant. Un bloc est un segment :
   font passer la rotation d'un segment au suivant.
 - Posée, la courroie mène **dans le sens du regard**.
 - Une pile entre à l'arrière en ligne droite, au milieu par le côté. Elle attend au bout tant que
-  la place devant n'est pas libre ; deux courroies face à face ne se donnent rien.
+  la place devant n'est pas libre ; deux courroies face à face ne se donnent rien. Sans courroie
+  ni bouche de trémie devant elle, elle s'arrête au milieu du dernier segment.
 - Un clic sur le dessus pose la pile en main ; à main vide, on la reprend.
 - Les tubes (`conduit: Items`) ne remplissent ni ne vident une courroie.
 
 La fenêtre dessine la pile aux 13/16 de la hauteur de la case : placez-y le dessus du tapis.
+
+## Les trémies et les goulottes : `core:funnel`, `core:chute`
+
+Elles font passer les objets entre les inventaires et les courroies, sans rotation.
+
+```ron
+(id: "tremie", name: "Trémie", color: (0.2, 0.1, 0.1),
+ boxes: [(from: (2, 9, 0), to: (14, 16, 16))], states: [Facing4],
+ behavior: "core:funnel", mover: (batch: 16, period: 8)),
+(id: "goulotte", name: "Goulotte", color: (0.2, 0.2, 0.2),
+ boxes: [(from: (3, 0, 3), to: (13, 16, 13))], behavior: "core:chute"),
+```
+
+- La **trémie** demande `states: [Facing4]` : son avant est sa bouche, qui doit toucher une
+  courroie ; son dos touche un inventaire. Si la courroie vient vers elle, elle y range la pile
+  arrivée ; sinon elle prend dans l'inventaire et pose sur la courroie libre.
+- La **goulotte** prend dans l'inventaire au-dessus d'elle, garde la pile un passage, puis la rend
+  dessous : inventaire, courroie libre ou autre goulotte.
+- `mover:` est facultatif : `batch` objets au plus par passage (16), `period` ticks entre deux
+  passages (8).
+- Un clic avec un objet en main en fait le **filtre** (l'objet reste en main) ; à main vide, le
+  filtre est retiré. Seul cet objet passe alors.
+- Elles ne déclarent pas de `ports`. Les tubes ignorent les trémies et traitent une goulotte comme
+  un inventaire d'une case.
 
 ## Les blocs taillables
 

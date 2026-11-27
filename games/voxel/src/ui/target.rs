@@ -135,6 +135,10 @@ impl VoxelGame {
                     crate::ui::info::rotation(speed, state)
                 });
                 text.extend(lines(block, caps, rotation.is_some()));
+                if self.client.registry.def(block).is_mover() {
+                    let items = &self.client.content.items;
+                    text.push(crate::ui::info::filter(s.block_entity(pos), items));
+                }
                 (block, text, summary(block, caps))
             } else {
                 return 12.0;
