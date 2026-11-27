@@ -502,4 +502,22 @@
         plants: [("tall_grass", 0.08, 0.4), ("fern", 0.03), ("red_mushroom", 0.003)],
         ground_patches: [("coarse_dirt", 0.06), ("podzol", 0.04)],
     ),
+    // ----- La génération v5 (docs/plan-biomes-3.md) : des biomes à relief propre (voir
+    // worldgen/landforms_v5.ron), que les tables v3 et v4 ne nomment pas.
+    (
+        id: "core:sandstone_gorges", name: "Gorges de grès", kind: Land, temperature: 1.4, v3_only: true,
+        surface: "coarse_dirt", subsurface: "sandstone", subsurface_depth: 6, underwater: "sand",
+        grass_color: (0.54, 0.55, 0.22), foliage_color: (0.42, 0.48, 0.18), water_color: (0.2, 0.52, 0.62),
+        trees: [(Acacia, 0.35), (Bush, 0.65)], tree_density: 1.4, groves: 0.8,
+        plants: [("tall_grass", 0.12, 0.6), ("dead_bush", 0.012, 0.5), ("marigold", 0.004)],
+        bands: ["sandstone", "sandstone", "terracotta_pale", "sandstone", "terracotta", "terracotta_pale"],
+        ground_patches: [("grass", 0.4), ("red_sand", 0.1)],
+    ),
+    (
+        id: "core:dune_sea", name: "Mer de dunes", kind: Land, temperature: 2.4, v3_only: true,
+        surface: "sand", subsurface: "sandstone", subsurface_depth: 8, underwater: "sand",
+        grass_color: (0.55, 0.52, 0.2), foliage_color: (0.45, 0.44, 0.16), water_color: (0.32, 0.52, 0.7),
+        trees: [(Cactus, 1.0)], tree_density: 0.03, groves: 1.0,
+        plants: [("dead_bush", 0.0004, 0.8)],
+    ),
 ]

@@ -157,14 +157,7 @@ impl BiomeTable {
     /// Le biome de la case la plus proche des paramètres. Pour une famille, `roll(salt)` donne le
     /// tirage de la région du point (il n'est demandé que s'il y a plusieurs variantes).
     pub(super) fn pick(&self, p: Climate6, roll: impl FnOnce(u64) -> u64) -> BiomeId {
-        let values = [
-            p.temperature,
-            p.humidity,
-            p.continentalness,
-            p.erosion,
-            p.pv,
-            p.variety,
-        ];
+        let values = p.values();
         let distance = |ranges: &[(f64, f64); 6], offset: f64| {
             let mut d = offset * offset;
             for (v, (lo, hi)) in values.iter().zip(ranges) {
@@ -184,12 +177,132 @@ impl BiomeTable {
             .iter()
             .min_by(|a, b| distance(&a.ranges, a.offset).total_cmp(&distance(&b.ranges, b.offset)))
             .expect("table non vide");
-        if let [(only, _)] = cell.choices[..] {
+        cell.choose(roll)
+    }
+
+    /// À quel point les paramètres sont **dans** les cases qui donnent `biome` (v5, pour son relief) :
+    /// 1 au large, 0 hors de ces cases, avec un fondu entre les deux. `roll(salt)` donne le tirage
+    /// d'une famille dans la région considérée.
+    ///
+    /// Le fondu s'étend sur [`FADE`] vers les bords de la case et vers les cases qui passent avant
+    /// elle dans la table (la première de la liste l'emporte), sauf celles dont le biome est dans
+    /// `ignore` : le relief s'en occupe lui-même (les rivières). Deux cases qui se suivent sur un seul
+    /// paramètre n'ont pas de fondu entre elles. La table n'a alors aucun décalage.
+    pub(super) fn presence(
+        &self,
+        p: Climate6,
+        biome: BiomeId,
+        ignore: &[BiomeId],
+        roll: impl Fn(u64) -> u64,
+    ) -> f64 {
+        let values = p.values();
+        let holds: Vec<usize> = (0..self.entries.len())
+            .filter(|&i| {
+                let cell = &self.entries[i];
+                cell.choices.iter().any(|&(id, _)| id == biome) && cell.choose(&roll) == biome
+            })
+            .collect();
+        let mut boxes: Vec<([(f64, f64); 6], usize)> =
+            holds.iter().map(|&i| (self.entries[i].ranges, i)).collect();
+        merge_boxes(&mut boxes);
+        let mut best: f64 = 0.0;
+        for (ranges, first) in boxes {
+            // La marge à l'intérieur de la case, en largeurs de fondu.
+            let mut margin = f64::INFINITY;
+            for ((v, (lo, hi)), fade) in values.iter().zip(ranges).zip(FADE) {
+                margin = margin.min((v - lo).min(hi - v) / fade);
+            }
+            // La distance aux cases qui passent avant.
+            for (i, cell) in self.entries[..first].iter().enumerate() {
+                if margin <= best || holds.contains(&i) {
+                    continue;
+                }
+                if cell.choices.iter().all(|(id, _)| ignore.contains(id)) {
+                    continue;
+                }
+                let mut squared = 0.0;
+                for ((v, (lo, hi)), fade) in values.iter().zip(cell.ranges).zip(FADE) {
+                    let gap = (lo - v).max(v - hi).max(0.0) / fade;
+                    squared += gap * gap;
+                }
+                margin = margin.min(f64::sqrt(squared));
+            }
+            best = best.max(margin);
+        }
+        smooth(best)
+    }
+
+    /// Les paramètres sont-ils dans une case qui peut donner `biome` ? (Un test rapide avant
+    /// [`Self::presence`].)
+    pub(super) fn may_hold(&self, p: Climate6, biome: BiomeId) -> bool {
+        let values = p.values();
+        self.entries.iter().any(|cell| {
+            cell.choices.iter().any(|&(id, _)| id == biome)
+                && values
+                    .iter()
+                    .zip(cell.ranges)
+                    .all(|(v, (lo, hi))| *v > lo && *v < hi)
+        })
+    }
+}
+
+/// La largeur du fondu d'un relief aux bords de sa case, paramètre par paramètre (dans l'ordre de
+/// [`Climate6`]) : ceux qui varient lentement en blocs ont un fondu étroit.
+const FADE: [f64; 6] = [0.025, 0.05, 0.05, 0.07, 0.08, 0.05];
+
+/// La courbe douce de 0 (t ≤ 0) à 1 (t ≥ 1).
+pub(super) fn smooth(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Réunit les cases qui ne diffèrent que sur un paramètre, où leurs plages se touchent. Chaque case
+/// réunie garde le plus petit rang de celles qui la composent.
+fn merge_boxes(boxes: &mut Vec<([(f64, f64); 6], usize)>) {
+    let mut i = 0;
+    while i < boxes.len() {
+        let mut j = i + 1;
+        while j < boxes.len() {
+            let (a, b) = (boxes[i].0, boxes[j].0);
+            let differ: Vec<usize> = (0..6).filter(|&k| a[k] != b[k]).collect();
+            match differ[..] {
+                [k] if a[k].0 <= b[k].1 && b[k].0 <= a[k].1 => {
+                    boxes[i].0[k] = (a[k].0.min(b[k].0), a[k].1.max(b[k].1));
+                    boxes[i].1 = boxes[i].1.min(boxes[j].1);
+                    boxes.remove(j);
+                    // La case réunie peut en toucher d'autres.
+                    j = i + 1;
+                }
+                _ => j += 1,
+            }
+        }
+        i += 1;
+    }
+}
+
+impl Climate6 {
+    /// Les paramètres dans l'ordre de la table.
+    fn values(self) -> [f64; 6] {
+        [
+            self.temperature,
+            self.humidity,
+            self.continentalness,
+            self.erosion,
+            self.pv,
+            self.variety,
+        ]
+    }
+}
+
+impl Cell {
+    /// Le biome de la case ; pour une famille, celui que désigne le tirage.
+    fn choose(&self, roll: impl FnOnce(u64) -> u64) -> BiomeId {
+        if let [(only, _)] = self.choices[..] {
             return only;
         }
-        let total: u64 = cell.choices.iter().map(|&(_, w)| u64::from(w)).sum();
-        let mut target = roll(cell.salt) % total;
-        for &(id, weight) in &cell.choices {
+        let total: u64 = self.choices.iter().map(|&(_, w)| u64::from(w)).sum();
+        let mut target = roll(self.salt) % total;
+        for &(id, weight) in &self.choices {
             match target.checked_sub(u64::from(weight)) {
                 Some(rest) => target = rest,
                 None => return id,
@@ -230,6 +343,10 @@ struct RuleDef {
 
 #[derive(Debug, Clone, Deserialize)]
 struct SurfaceFile {
+    /// Jusqu'à quelle profondeur sous le sommet les règles voient un bloc d'un chunk plus bas que le
+    /// sommet (v5 : les falaises hautes gardent leur roche d'un chunk à l'autre).
+    #[serde(default = "default_depth_limit")]
+    depth_limit: i32,
     #[serde(default)]
     noises: BTreeMap<String, NoiseDef>,
     rules: Vec<RuleDef>,
@@ -274,9 +391,14 @@ pub(super) struct SurfaceSpot {
     pub steep: bool,
 }
 
+fn default_depth_limit() -> i32 {
+    8
+}
+
 /// Les règles de surface compilées.
 #[derive(Debug, Clone)]
 pub(super) struct SurfaceRules {
+    depth_limit: i32,
     rules: Vec<(Vec<Test>, Material)>,
     noises: Vec<NormalNoise>,
 }
@@ -345,7 +467,16 @@ impl SurfaceRules {
             };
             rules.push((tests, material));
         }
-        Ok(Self { rules, noises })
+        Ok(Self {
+            depth_limit: file.depth_limit,
+            rules,
+            noises,
+        })
+    }
+
+    /// Voir `depth_limit` du fichier.
+    pub(super) fn depth_limit(&self) -> i32 {
+        self.depth_limit
     }
 
     fn holds(&self, test: &Test, s: &SurfaceSpot) -> bool {
@@ -414,13 +545,15 @@ mod tests {
         }
         // La v5 ne garde pas les deux anciennes versions que de meilleures ont remplacées.
         const REPLACED_IN_V5: [&str; 2] = ["core:prairie", "core:maple_woods"];
+        // Les biomes apparus avec la v5 : les tables d'avant ne changent jamais.
+        const V5_ONLY: [&str; 2] = ["core:sandstone_gorges", "core:dune_sea"];
         for (_, def) in biomes
             .iter()
             .filter(|(_, d)| d.key != "core:volcano" && !d.underground)
         {
             assert!(
-                v4.contains(&def.key),
-                "{} n'a pas de case dans biomes_v4.ron",
+                v4.contains(&def.key) != V5_ONLY.contains(&def.key.as_str()),
+                "{} : mauvaise présence dans biomes_v4.ron",
                 def.key
             );
             assert!(
@@ -441,7 +574,10 @@ mod tests {
         // Chaque biome du jeu de base a au moins une case : aucun n'est oublié (sauf le volcan, qui suit
         // les cônes du relief et non le climat, et les biomes souterrains).
         for (_, def) in biomes.iter().filter(|(_, d)| {
-            d.key != "core:volcano" && !d.underground && !V4_ONLY.contains(&d.key.as_str())
+            d.key != "core:volcano"
+                && !d.underground
+                && !V4_ONLY.contains(&d.key.as_str())
+                && !V5_ONLY.contains(&d.key.as_str())
         }) {
             assert!(
                 v3.contains(&def.key),
@@ -452,6 +588,7 @@ mod tests {
         for surface in [
             include_str!("../../../../../assets/core/worldgen/surface_v3.ron"),
             include_str!("../../../../../assets/core/worldgen/surface_v4.ron"),
+            include_str!("../../../../../assets/core/worldgen/surface_v5.ron"),
         ] {
             SurfaceRules::parse(surface, 1, &blocks, &biomes).unwrap();
         }

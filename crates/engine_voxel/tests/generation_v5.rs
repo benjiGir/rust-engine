@@ -119,3 +119,61 @@ fn v5_far_and_near_terrain_agree_on_the_biomes() {
     assert!(same * 100 >= total * 95, "{same} sur {total}");
     assert!(seen.len() >= 20, "{} biomes", seen.len());
 }
+
+/// Les biomes qui ont un relief à eux (lot L1).
+const LANDFORMS: [&str; 3] = ["core:badlands", "core:sandstone_gorges", "core:dune_sea"];
+
+/// Les mesas et les gorges ont de hauts plateaux et des falaises, les dunes ondulent sans falaise, et
+/// aucun de ces reliefs ne dresse un mur à la frontière de son biome.
+#[test]
+fn v5_landforms_have_their_shape_and_no_wall_at_their_borders() {
+    for seed in [7, 42, 99] {
+        let g = generator(seed);
+        // Par relief : colonnes, colonnes hautes, falaises (8 blocs ou plus en 4 blocs), somme des
+        // écarts de hauteur sur 16 blocs.
+        let mut inside = [(0_u32, 0_u32, 0_u32, 0_u32); 3];
+        let (mut borders, mut walls) = (0, 0);
+        for gz in (-1536..1536).step_by(16) {
+            for gx in (-1536..1536).step_by(16) {
+                let here = g.column_at_grid_point(gx, gz);
+                let east = g.column_at_grid_point(gx + 1, gz);
+                let step = (here.height - east.height).abs();
+                let key = g.biome(here.biome).key.as_str();
+                let shaped = LANDFORMS.iter().position(|&k| k == key);
+                let east_key = g.biome(east.biome).key.as_str();
+                // Les parois d'une gorge qui tombent sur sa rivière sont voulues.
+                let river = key == "core:river" || east_key == "core:river";
+                let border = shaped.is_some() || LANDFORMS.contains(&east_key);
+                if key != east_key && border && !river {
+                    borders += 1;
+                    walls += u32::from(step >= 12);
+                }
+                if let Some(i) = shaped {
+                    let further = g.column_at_grid_point(gx + 4, gz);
+                    let (columns, high, cliffs, relief) = &mut inside[i];
+                    *columns += 1;
+                    *high += u32::from(here.height >= 95);
+                    *cliffs += u32::from(step >= 8);
+                    *relief += (further.height - here.height).unsigned_abs();
+                }
+            }
+        }
+        let [mesas, gorges, dunes] = inside;
+        for (name, (columns, high, cliffs, _)) in [("mesas", mesas), ("gorges", gorges)] {
+            assert!(
+                high * 100 >= columns * 15 && cliffs * 100 >= columns * 2,
+                "graine {seed}, {name} : {high} hautes et {cliffs} falaises sur {columns}"
+            );
+        }
+        let (columns, _, cliffs, relief) = dunes;
+        assert!(
+            cliffs * 33 <= columns && relief >= columns * 3,
+            "graine {seed}, dunes : {cliffs} falaises, relief {relief} sur {columns}"
+        );
+        // Une paroi isolée peut venir de la montagne voisine.
+        assert!(
+            walls * 20 <= borders,
+            "graine {seed} : {walls} murs sur {borders} frontières"
+        );
+    }
+}

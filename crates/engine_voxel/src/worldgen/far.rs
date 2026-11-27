@@ -307,6 +307,8 @@ impl FarMesh {
 struct Sample {
     height: f32,
     color: [f32; 3],
+    /// La couleur des versants raides.
+    cliff: [f32; 3],
     water: [f32; 3],
     /// y du dernier bloc d'eau de la colonne (la mer, un lac ou un cours), `None` sur la terre.
     water_top: Option<i32>,
@@ -375,9 +377,16 @@ fn sample(
             depth,
         );
     }
+    let cliff = generator
+        .cliff_block(column.biome, x, column.height - 3, z)
+        .map_or_else(
+            || palette(generator, "core:stone", [0.23, 0.26, 0.26]),
+            |block| generator.registry().def(block).color,
+        );
     Sample {
         height: top,
         color,
+        cliff,
         water_top,
         edited: edited.is_some(),
         water: {
@@ -465,7 +474,6 @@ pub fn build_tile_debug(
     edits: Option<&EditedSurfaces>,
     debug: FarDebug,
 ) -> FarMesh {
-    let stone = palette(generator, "core:stone", [0.23, 0.26, 0.26]);
     let step = tile.step();
     let (ox, oz) = tile.origin_blocks();
     // Les échantillons de -1 à CELLS + 1 : la bordure sert aux normales.
@@ -538,7 +546,7 @@ pub fn build_tile_debug(
             let normal = Vec3::new(-dx, 1.0, -dz).normalize();
             // Une pente forte devient de la roche.
             let steep = ((0.75 - normal.y) / 0.25).clamp(0.0, 1.0);
-            let color = lerp(at(i, j).color, stone, steep * 0.7);
+            let color = lerp(at(i, j).color, at(i, j).cliff, steep * 0.7);
             let color = debug.tint(tile.level, at(i, j).edited, color);
             vertices.push(MeshVertex::new(
                 Vec3::new(grid_xz(i), local_y(height(i, j)), grid_xz(j)),

@@ -140,13 +140,15 @@ pub struct PlantDef {
 }
 
 /// Les biomes secs, où l'herbe courte est jaunie (lot NM6 de `docs/plan-nature-mods.md`).
-const DRY_BIOMES: [&str; 6] = [
+const DRY_BIOMES: [&str; 8] = [
     "core:savanna",
     "core:shrubland",
     "core:steppe",
     "core:maquis",
     "core:badlands",
     "core:arid_desert",
+    "core:sandstone_gorges",
+    "core:dune_sea",
 ];
 
 /// Lot NM6, **en v3 seulement** (les plantes v1 ne changent jamais) : à côté de chaque herbe haute, des

@@ -39,12 +39,13 @@
         // Les rivières, au fond des vallées de l'intérieur.
         (biome: "core:river", continentalness: (-0.115, 2.0), pv: (-2.0, -0.9), erosion: (-0.45, 2.0)),
 
+        // Les plateaux rouges : les reliefs secs du grand sud, en mesas (voir landforms_v5.ron) ; avant
+        // les pics, qu'ils remplacent.
+        (biome: "core:badlands", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (-2.0, 0.0), erosion: (-2.0, -0.2)),
+
         // Les pics.
         (biome: "core:snowy_peaks", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.45), pv: (0.6, 2.0), temperature: (-2.0, 0.25)),
         (biome: "core:stony_peaks", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.45), pv: (0.6, 2.0), temperature: (0.25, 2.0)),
-
-        // Les plateaux rouges : les reliefs secs du grand sud.
-        (biome: "core:badlands", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (-2.0, 0.0), erosion: (-2.0, -0.2)),
 
         // Les montagnes.
         (family: "montagne_froide", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.3), pv: (0.15, 0.6), temperature: (-2.0, -0.15),
@@ -88,7 +89,7 @@
         (family: "doux_sec", continentalness: (-0.115, 2.0), temperature: (0.2, 0.32), humidity: (-2.0, 0.4),
          variants: [("core:great_prairie", 2), ("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1)]),
         (family: "chaud_sec", continentalness: (-0.115, 2.0), temperature: (0.32, 0.55), humidity: (-2.0, 0.4),
-         variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1)]),
+         variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1), ("core:sandstone_gorges", 3)]),
         (family: "doux_humide", continentalness: (-0.115, 2.0), temperature: (0.2, 0.32), humidity: (0.4, 2.0),
          variants: [("core:rainforest", 3), ("core:sparse_jungle", 2), ("core:hot_springs", 1)]),
         (family: "chaud_humide", continentalness: (-0.115, 2.0), temperature: (0.32, 0.55), humidity: (0.4, 2.0),
@@ -98,10 +99,10 @@
         (family: "brulant_humide", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (0.16, 2.0),
          variants: [("core:jungle", 3), ("core:rainforest", 2), ("core:sparse_jungle", 1)]),
         (family: "brulant_moyen", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (-0.17, 0.16),
-         variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 1), ("core:sparse_jungle", 1)]),
+         variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 1), ("core:sparse_jungle", 1), ("core:sandstone_gorges", 2)]),
         (family: "brulant_sec", continentalness: (-0.115, 2.0), temperature: (0.55, 0.8), humidity: (-2.0, -0.17),
-         variants: [("core:desert", 3), ("core:flowering_desert", 3), ("core:volcanic_plains", 2)]),
+         variants: [("core:desert", 4), ("core:flowering_desert", 4), ("core:volcanic_plains", 3), ("core:dune_sea", 3)]),
         (family: "ardent_sec", continentalness: (-0.115, 2.0), temperature: (0.8, 2.0), humidity: (-2.0, -0.17),
-         variants: [("core:arid_desert", 4), ("core:desert", 1), ("core:flowering_desert", 2), ("core:volcanic_plains", 1)]),
+         variants: [("core:arid_desert", 4), ("core:desert", 1), ("core:flowering_desert", 3), ("core:volcanic_plains", 2), ("core:dune_sea", 3)]),
     ],
 )

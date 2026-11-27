@@ -30,14 +30,21 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:mixed_forest"
         | "core:swamp"
         | "core:wooded_hills" => (2.0, "tempéré"),
-        "core:savanna" | "core:shrubland" | "core:sparse_jungle" | "core:maquis"
-        | "core:hot_springs" | "core:rainforest" | "core:bayou" => (3.0, "chaud"),
+        "core:savanna"
+        | "core:shrubland"
+        | "core:sparse_jungle"
+        | "core:maquis"
+        | "core:hot_springs"
+        | "core:rainforest"
+        | "core:bayou"
+        | "core:sandstone_gorges" => (3.0, "chaud"),
         "core:jungle" => (4.0, "tropical"),
         "core:desert"
         | "core:badlands"
         | "core:arid_desert"
         | "core:flowering_desert"
-        | "core:volcanic_plains" => (4.0, "aride"),
+        | "core:volcanic_plains"
+        | "core:dune_sea" => (4.0, "aride"),
         _ => return None,
     };
     Some(rank)

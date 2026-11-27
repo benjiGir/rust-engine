@@ -121,6 +121,12 @@ pub enum DensityDef {
         crater_radius: f64,
         crater_depth: f64,
     },
+    /// Une valeur que le générateur calcule en (x, z), à partir d'autres fonctions lues au même
+    /// point (voir `graph::Field`) : les reliefs propres à un biome.
+    Field {
+        name: String,
+        inputs: Vec<DensityDef>,
+    },
 }
 
 /// Une spline cubique : la valeur suit des points (abscisse, valeur, pente) le long d'une

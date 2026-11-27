@@ -46,7 +46,8 @@ impl Style {
     pub fn of(biome: &str) -> Self {
         let name = biome.rsplit(':').next().unwrap_or(biome);
         match name {
-            "desert" | "arid_desert" | "flowering_desert" | "badlands" => Self {
+            "desert" | "arid_desert" | "flowering_desert" | "badlands" | "sandstone_gorges"
+            | "dune_sea" => Self {
                 region: Region::Desert,
                 wall: "core:sandstone",
                 post: "core:sandstone",

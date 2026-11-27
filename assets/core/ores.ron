@@ -35,7 +35,7 @@
     (block: "nickel_ore", height: (-80, 30), size: 7, per_chunk: 7.0, v3_only: true),
     (block: "diamond_ore", height: (-125, -80), size: 5, per_chunk: 2.0, v3_only: true),
     (block: "ruby_ore", height: (-100, 60), size: 4, per_chunk: 6.0, v3_only: true,
-        biomes: ["desert", "flowering_desert", "badlands", "savanna", "shrubland", "volcanic_plains", "volcano"]),
+        biomes: ["desert", "flowering_desert", "badlands", "savanna", "shrubland", "volcanic_plains", "volcano", "sandstone_gorges", "dune_sea"]),
     (block: "emerald_ore", height: (40, 230), size: 2, per_chunk: 5.0, v3_only: true,
         biomes: ["mountains", "wooded_mountains", "alpine_meadow", "snowy_peaks", "stony_peaks", "crag"]),
     (block: "quartz_ore", height: (-128, 20), size: 8, per_chunk: 6.0, v3_only: true),

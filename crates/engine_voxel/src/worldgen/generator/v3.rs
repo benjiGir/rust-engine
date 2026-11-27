@@ -16,6 +16,7 @@ use anyhow::{Context as _, Result};
 use glam::IVec3;
 
 use super::column_cache::{ColumnCache, ColumnKey};
+use super::landforms::{LandformCalm, LandformHeight, Landforms};
 use super::regions::Regions;
 use super::v3_rules::{BiomeTable, Climate6, Material, SurfaceRules, SurfaceSpot};
 use super::{CHUNK_SIZE, Chunk, Column, FREEZING, SEA_LEVEL, TerrainGenerator, World, hash3};
@@ -23,7 +24,7 @@ use crate::BlockId;
 use crate::GenerationVersion;
 use crate::registry::BlockRegistry;
 use crate::worldgen::biome::{BiomeId, BiomeRegistry};
-use crate::worldgen::density_graph::{CELL_HEIGHT, CELL_WIDTH, DensityGraph, NodeId};
+use crate::worldgen::density_graph::{CELL_HEIGHT, CELL_WIDTH, DensityGraph, Field, NodeId};
 use crate::worldgen::generator::{MAX_CHUNK_Y, MIN_CHUNK_Y};
 
 /// Le relief v3, embarqué dans le binaire (comme les autres données de génération du jeu de base).
@@ -35,9 +36,10 @@ const BIOMES: &str = include_str!("../../../../../assets/core/worldgen/biomes_v3
 const SURFACE: &str = include_str!("../../../../../assets/core/worldgen/surface_v3.ron");
 const BIOMES_V4: &str = include_str!("../../../../../assets/core/worldgen/biomes_v4.ron");
 const SURFACE_V4: &str = include_str!("../../../../../assets/core/worldgen/surface_v4.ron");
-/// La v5 a son relief et sa table de familles. Ses règles de surface sont encore celles de la v4 :
-/// elle aura les siennes quand un lot les changera.
+/// La v5 : sa table de familles, ses falaises par biome et ses reliefs propres à un biome.
 const BIOMES_V5: &str = include_str!("../../../../../assets/core/worldgen/biomes_v5.ron");
+const SURFACE_V5: &str = include_str!("../../../../../assets/core/worldgen/surface_v5.ron");
+const LANDFORMS_V5: &str = include_str!("../../../../../assets/core/worldgen/landforms_v5.ron");
 
 const SIZE: i32 = CHUNK_SIZE as i32;
 /// Le bas et le haut du monde v3, en blocs.
@@ -82,7 +84,9 @@ pub(super) struct V3State {
     cave_amount: NodeId,
     cave_kind: NodeId,
     caves: Option<CaveBiomes>,
-    biome_table: BiomeTable,
+    biome_table: Arc<BiomeTable>,
+    /// La hauteur que les reliefs propres à un biome ajoutent (v5).
+    landform: Option<NodeId>,
     /// Le tirage des variantes d'une famille de biomes (v5).
     biome_regions: Regions,
     surface: SurfaceRules,
@@ -106,11 +110,28 @@ impl V3State {
     ) -> Result<Self> {
         // Chaque version a ses fichiers : les mondes d'une version gardent exactement les leurs.
         let (terrain, biome_text, surface_text) = match version {
-            GenerationVersion::V5 => (TERRAIN_V5, BIOMES_V5, SURFACE_V4),
+            GenerationVersion::V5 => (TERRAIN_V5, BIOMES_V5, SURFACE_V5),
             GenerationVersion::V4 => (TERRAIN_V4, BIOMES_V4, SURFACE_V4),
             GenerationVersion::V3 | GenerationVersion::V1 => (TERRAIN, BIOMES, SURFACE),
         };
-        let graph = DensityGraph::parse(terrain, u64::from(seed)).context("relief v3")?;
+        let biome_table = Arc::new(BiomeTable::parse(biome_text, biomes)?);
+        // Les reliefs propres à un biome : des champs que le relief v5 lit.
+        let mut fields: Vec<(&str, Arc<dyn Field>)> = Vec::new();
+        if version == GenerationVersion::V5 {
+            let landforms = Arc::new(Landforms::parse(
+                LANDFORMS_V5,
+                seed,
+                biomes,
+                biome_table.clone(),
+            )?);
+            fields.push((
+                "landform_height",
+                Arc::new(LandformHeight(landforms.clone())),
+            ));
+            fields.push(("landform_calm", Arc::new(LandformCalm(landforms))));
+        }
+        let graph =
+            DensityGraph::parse_with(terrain, u64::from(seed), &fields).context("relief v3")?;
         let id = |name: &str| {
             graph
                 .function(name)
@@ -139,8 +160,9 @@ impl V3State {
             cave_kind: id("cave_kind")?,
             caves: CaveBiomes::resolve(blocks, biomes),
             springs_biome: biomes.id("core:hot_springs"),
+            landform: graph.function("landform"),
             graph,
-            biome_table: BiomeTable::parse(biome_text, biomes)?,
+            biome_table,
             biome_regions: Regions::new(seed),
             surface: SurfaceRules::parse(surface_text, u64::from(seed), blocks, biomes)?,
             contexts: ColumnCache::with_limit(CONTEXT_LIMIT),
@@ -601,6 +623,34 @@ impl TerrainGenerator {
         }
     }
 
+    /// La roche d'un versant raide du biome en (x, y, z), pour le terrain lointain : celle que les
+    /// règles de surface posent. `None` : la pierre ordinaire (toujours avant la v5).
+    pub(crate) fn cliff_block(&self, biome: BiomeId, x: i32, y: i32, z: i32) -> Option<BlockId> {
+        if self.version != GenerationVersion::V5 {
+            return None;
+        }
+        let def = self.biomes.get(biome);
+        let material = self.v3.as_ref()?.surface.material(&SurfaceSpot {
+            x,
+            y,
+            z,
+            depth: 2,
+            subsurface_depth: def.subsurface_depth,
+            biome,
+            underwater: false,
+            cold: false,
+            steep: true,
+        })?;
+        Some(match material {
+            Material::Block(block) => block,
+            Material::BiomeSurface => def.surface,
+            Material::BiomeSubsurface => def.subsurface,
+            Material::BiomeUnderwater => def.underwater,
+            Material::Band if !def.bands.is_empty() => self.band(def, x, y, z),
+            Material::Band => def.subsurface,
+        })
+    }
+
     /// La colonne (x, z) de la génération v3.
     pub(super) fn column_v3(&self, x: i32, z: i32) -> Column {
         let ctx = self.v3_column(x.div_euclid(SIZE), z.div_euclid(SIZE));
@@ -681,7 +731,7 @@ impl TerrainGenerator {
                 let mut solid_above = {
                     let mut n = 0;
                     let mut y = origin.y + SIZE;
-                    while n < 8 && solid_at(y) && y < TOP {
+                    while n < state.surface.depth_limit() && solid_at(y) && y < TOP {
                         n += 1;
                         y += 1;
                     }
@@ -828,7 +878,10 @@ impl TerrainGenerator {
     /// La surface sans le bruit 3D : là où la pente verticale et le décalage s'annulent.
     fn v3_preliminary_surface(&self, x: i32, z: i32) -> i32 {
         let state = self.v3_state();
-        64 + (128.0 * state.graph.sample(state.offset, x, 0, z)).round() as i32
+        let landform = state
+            .landform
+            .map_or(0.0, |id| state.graph.sample(id, x, 0, z));
+        64 + (128.0 * state.graph.sample(state.offset, x, 0, z) + landform).round() as i32
     }
 
     /// Le niveau de nappe au point (x, z) déformé : celui de la région la plus proche (les barrages sont

@@ -1,6 +1,6 @@
-// Le relief de la génération v5 (docs/plan-biomes-3.md). Il part de celui de la v4 ; seule différence
-// au lot L0 : le bruit d'humidité est deux fois plus large (first_octave -12), pour des familles de
-// biomes en grandes plaques.
+// Le relief de la génération v5 (docs/plan-biomes-3.md). Il part de celui de la v4, avec un bruit
+// d'humidité deux fois plus large (first_octave -12, lot L0 : des familles de biomes en grandes
+// plaques) et les reliefs propres à un biome (lot L1).
 //
 // Le relief de la génération v3 (lot 2 de docs/plan-generation-v3.md) : une densité 3D, positive
 // dans la matière, négative dans le vide, sur le modèle de Minecraft moderne. Les valeurs sont les
@@ -185,13 +185,21 @@
         "volcano": FlatCache(Ref("volcano_cones")),
         // Les bassins des sources chaudes : là où ce bruit est fort (voir la génération).
         "springs": Noise(noise: "springs", xz_scale: 1.0, y_scale: 0.0),
+        // v5, lot L1 : les reliefs propres à un biome (mesas, gorges, dunes ; voir landforms_v5.ron). La
+        // hauteur ajoutée est en blocs ; le calme (de 0 à 1) efface les dentelures et le bruit 3D.
+        "landform": FlatCache(Field(name: "landform_height", inputs: [Ref("temperature"), Ref("humidity"), Ref("continents"), Ref("erosion"),
+            Ref("pv"), Ref("variety"), Ref("offset")])),
+        "calm": FlatCache(Field(name: "landform_calm", inputs: [Ref("temperature"), Ref("humidity"), Ref("continents"), Ref("erosion"),
+            Ref("pv"), Ref("variety"), Ref("offset")])),
         "depth": Add(Add(YClampedGradient(from_y: -128, to_y: 256, from_value: 1.5, to_value: -1.5), Ref("offset")),
-            Mul(Ref("volcano"), Constant(0.0078125))),
-        "jagged": Mul(Ref("jaggedness"), HalfNegative(Noise(noise: "jagged", xz_scale: 1.0, y_scale: 0.0))),
+            Add(Mul(Ref("volcano"), Constant(0.0078125)), Mul(Ref("landform"), Constant(0.0078125)))),
+        "jagged": Mul(Mul(Ref("jaggedness"), Add(Constant(1.0), Mul(Ref("calm"), Constant(-1.0)))),
+            HalfNegative(Noise(noise: "jagged", xz_scale: 1.0, y_scale: 0.0))),
         // Gardée par position : la croûte et les grottes la relisent.
         "sloped": CacheOnce(Add(
             Mul(Constant(4.0), QuarterNegative(Mul(Add(Ref("depth"), Ref("jagged")), Ref("factor")))),
-            Mul(Noise(noise: "base_3d", xz_scale: 1.0, y_scale: 0.5), Constant(0.35)),
+            Mul(Noise(noise: "base_3d", xz_scale: 1.0, y_scale: 0.5),
+                Add(Constant(0.35), Mul(Ref("calm"), Constant(-0.28)))),
         )),
         // Les grottes : négatives dans le vide.
         // Les grandes salles, rangées en étages (le bruit de couche les sépare verticalement).

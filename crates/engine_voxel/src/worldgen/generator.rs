@@ -1431,6 +1431,7 @@ fn spline(x: f64, points: &[(f64, f64)]) -> f64 {
 mod column_cache;
 mod features;
 mod ground;
+mod landforms;
 mod regions;
 mod structures;
 #[cfg(test)]

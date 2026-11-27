@@ -10,6 +10,7 @@
 //! chunks voisins partagent leurs coins de bord : l'interpolation est continue d'un chunk à l'autre.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use glam::IVec3;
 
@@ -38,6 +39,7 @@ pub enum DensityError {
     Cycle(String),
     BadSpline(String),
     BadCones(String),
+    UnknownField(String),
 }
 
 impl std::fmt::Display for DensityError {
@@ -49,6 +51,7 @@ impl std::fmt::Display for DensityError {
             Self::Cycle(n) => write!(f, "la fonction {n} dépend d'elle-même"),
             Self::BadSpline(why) => write!(f, "spline invalide : {why}"),
             Self::BadCones(why) => write!(f, "cônes invalides : {why}"),
+            Self::UnknownField(name) => write!(f, "champ inconnu : {name}"),
         }
     }
 }
@@ -119,7 +122,24 @@ enum Node {
     },
     /// L'indice dans la liste des champs de cônes.
     Cones(usize),
+    /// L'indice dans la liste des champs fournis par le générateur, et ses entrées.
+    Field(usize, Vec<NodeId>),
 }
+
+/// Une valeur calculée par le générateur, hors du fichier (voir `DensityDef::Field`) : une fonction de
+/// (x, z) et d'autres fonctions du graphe lues au même point.
+pub trait Field: std::fmt::Debug + Send + Sync {
+    /// La valeur au bloc (x, z) ; `inputs` suit l'ordre des entrées du fichier.
+    fn value(&self, x: i32, z: i32, inputs: &[f64]) -> f64;
+    /// Toute valeur est dans `[min, max]`.
+    fn bounds(&self) -> (f64, f64);
+}
+
+/// Les champs offerts à la compilation, par leur nom.
+pub type Fields<'a> = [(&'a str, Arc<dyn Field>)];
+
+/// Le nombre d'entrées qu'un champ peut lire.
+const FIELD_INPUTS: usize = 8;
 
 /// Un champ de cônes compilé (voir `DensityDef::Cones`).
 #[derive(Debug, Clone, Copy)]
@@ -200,6 +220,7 @@ pub struct DensityGraph {
     spline_bounds: Vec<(f64, f64)>,
     names: BTreeMap<String, NodeId>,
     cones: Vec<Cones>,
+    fields: Vec<Arc<dyn Field>>,
     /// Combien de nœuds de chaque sorte de cache, et d'interpolés.
     interpolated: usize,
     flat: usize,
@@ -213,18 +234,33 @@ struct Compiler<'a> {
     graph: DensityGraph,
     noise_index: HashMap<String, usize>,
     in_progress: Vec<String>,
+    fields: &'a Fields<'a>,
 }
 
 impl DensityGraph {
     /// Lit un fichier RON (voir `def.rs`) et le compile pour la graine `seed`.
     pub fn parse(ron_text: &str, seed: u64) -> Result<Self, DensityError> {
+        Self::parse_with(ron_text, seed, &[])
+    }
+
+    /// Comme [`Self::parse`], pour un fichier qui lit des champs du générateur.
+    pub fn parse_with(ron_text: &str, seed: u64, fields: &Fields) -> Result<Self, DensityError> {
         let file: DensityFile =
             ron::from_str(ron_text).map_err(|e| DensityError::Parse(e.to_string()))?;
-        Self::compile(&file, seed)
+        Self::compile_with(&file, seed, fields)
     }
 
     /// Compile toutes les fonctions du fichier pour la graine `seed`.
     pub fn compile(file: &DensityFile, seed: u64) -> Result<Self, DensityError> {
+        Self::compile_with(file, seed, &[])
+    }
+
+    /// Comme [`Self::compile`], avec les champs que le fichier peut lire.
+    pub fn compile_with(
+        file: &DensityFile,
+        seed: u64,
+        fields: &Fields,
+    ) -> Result<Self, DensityError> {
         let mut compiler = Compiler {
             file,
             seed,
@@ -236,6 +272,7 @@ impl DensityGraph {
                 spline_bounds: Vec::new(),
                 names: BTreeMap::new(),
                 cones: Vec::new(),
+                fields: Vec::new(),
                 interpolated: 0,
                 flat: 0,
                 cache2d: 0,
@@ -243,6 +280,7 @@ impl DensityGraph {
             },
             noise_index: HashMap::new(),
             in_progress: Vec::new(),
+            fields,
         };
         for name in file.functions.keys() {
             compiler.function(name)?;
@@ -645,6 +683,27 @@ impl Compiler<'_> {
                 let index = self.graph.cones.len() - 1;
                 self.push(Node::Cones(index), (0.0, height.max(0.0)))
             }
+            DensityDef::Field { name, inputs } => {
+                let field = self
+                    .fields
+                    .iter()
+                    .find(|(known, _)| known == name)
+                    .map(|(_, field)| field.clone())
+                    .ok_or_else(|| DensityError::UnknownField(name.clone()))?;
+                if inputs.len() > FIELD_INPUTS {
+                    return Err(DensityError::UnknownField(format!(
+                        "{name} : {FIELD_INPUTS} entrées au plus"
+                    )));
+                }
+                let inputs = inputs
+                    .iter()
+                    .map(|input| self.node(input))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let bounds = field.bounds();
+                self.graph.fields.push(field);
+                let index = self.graph.fields.len() - 1;
+                self.push(Node::Field(index, inputs), bounds)
+            }
         })
     }
 
@@ -914,6 +973,13 @@ impl<'a> Eval<'a> {
                     return 0.0;
                 }
                 cones.profile(d)
+            }
+            Node::Field(index, inputs) => {
+                let mut values = [0.0; FIELD_INPUTS];
+                for (value, &input) in values.iter_mut().zip(inputs) {
+                    *value = self.eval(input, x, y, z);
+                }
+                graph.fields[*index].value(x, z, &values[..inputs.len()])
             }
         }
     }

@@ -1,6 +1,6 @@
 # Plan : beaucoup plus de biomes et de paysages (génération v5)
 
-**Statut : go reçu le 27 novembre. Lot L0 fait (voir §7), en attente de ton avis avant L1.**
+**Statut : go reçu le 27 novembre. Lots L0 et L1 faits (voir §7), en attente de ton avis avant L2.**
 
 ## En bref
 
@@ -225,4 +225,30 @@ la v5 est en construction. Le relief est celui de la v4 : seuls le choix des bio
   entre terrain proche et lointain). Les empreintes de terrain des v1, v3 et v4 sont inchangées.
 - **Coût** : pas de surcoût mesuré à la génération (programme temporaire, 6 zones à froid : 2,5 ms par chunk en
   v5 contre 3,3 ms en v4, les biomes tirés n'étant pas les mêmes ; terrain lointain égal).
+
+### L1 : les formes de relief et les falaises par biome (fait)
+
+- **Trois formes** (`landforms_v5.ron`, `generator/landforms.rs`) :
+  - Plateaux rouges : un fond plat, deux paliers à falaises (20 et 18 blocs) et des buttes isolées.
+  - Gorges de grès (nouveau biome) : un plateau vers y = 104, entaillé par les rivières (deux parois et une
+    corniche) et par des gorges sèches.
+  - Mer de dunes (nouveau biome) : des dunes parallèles tous les 76 blocs, jusqu'à 24 blocs de haut.
+- **Fondu** : chaque forme s'efface vers les bords de ses cases climatiques et vers les régions voisines qui tirent
+  un autre biome. Aux frontières, aucun mur sur l'échantillon mesuré, hors les parois d'une gorge sur sa rivière et
+  de rares versants de montagne.
+- **Comment c'est branché** : le graphe de densité sait lire un « champ » calculé en Rust (`Field`). `terrain_v5.ron`
+  ajoute la hauteur de la forme et un « calme » qui efface les dentelures et le bruit 3D sur les plateaux.
+- **Falaises par biome** (`surface_v5.ron`) : bandes de couleur sur les plateaux rouges et les gorges, grès dans les
+  déserts et la savane, calcite dans la garrigue et le maquis, roche profonde dans les landes, les hautes terres et
+  les plaines volcaniques, pierre ailleurs. Le terrain lointain montre les mêmes couleurs.
+- **Place dans le monde** : les plateaux rouges passent avant les pics dans la table (ils les remplacent dans le grand
+  sud sec). Graine 42, hors océans : plateaux rouges 2,3 %, gorges 1,6 %, mer de dunes 0,65 %. Les trois anciens
+  déserts reculent encore (4,3 % en v4, 2,5 % après L0, 1,75 % maintenant) ; avec les dunes, le sable fait 2,4 %.
+- **Pas fait** : aucune nouvelle roche (la craie et les autres roches du §3.4) ; les trois formes emploient les blocs
+  existants. Plateaux et lacs du §3.3 restent à venir.
+- **Tests** : `tests/generation_v5.rs` vérifie en plus la forme des trois reliefs et l'absence de mur à leurs
+  frontières. La suite du moteur passe. Les empreintes de terrain des v1, v3 et v4 sont inchangées.
+- **Coût** (programme temporaire, à froid) : terrain proche pas plus lent (2,8 ms par chunk en v5 contre 3,3 en v4 sur
+  des zones ordinaires, 1,8 ms dans les deux cas sur les nouveaux reliefs). Terrain lointain : 24 à 26 µs par colonne contre
+  22, soit 12 à 19 % de plus.
 

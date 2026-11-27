@@ -34,6 +34,11 @@ impl Regions {
 
     /// La région du bloc (x, z).
     pub(super) fn at(&self, x: i32, z: i32) -> Region {
+        self.nearest(self.warped(x, z))
+    }
+
+    /// La position lue : (x, z) déformé par les bruits.
+    fn warped(&self, x: i32, z: i32) -> (f64, f64) {
         let mut warped = (f64::from(x), f64::from(z));
         for (i, (cell, amplitude)) in WARPS.into_iter().enumerate() {
             let salt = 600 + 2 * i as u64;
@@ -41,11 +46,21 @@ impl Regions {
             warped.0 += shift(salt) * amplitude;
             warped.1 += shift(salt + 1) * amplitude;
         }
+        warped
+    }
+
+    /// La maille de la grille d'une position déformée.
+    fn grid(&self, warped: (f64, f64)) -> (i32, i32) {
         let size = f64::from(REGION_SIZE);
-        let (gx, gz) = (
+        (
             (warped.0 / size).floor() as i32,
             (warped.1 / size).floor() as i32,
-        );
+        )
+    }
+
+    /// La région dont le centre est le plus proche de la position déformée.
+    fn nearest(&self, warped: (f64, f64)) -> Region {
+        let (gx, gz) = self.grid(warped);
         // Le centre le plus proche est dans la maille du point ou une de ses voisines.
         let mut best = (f64::INFINITY, Region(gx, gz));
         for dz in -1..=1 {
@@ -59,6 +74,30 @@ impl Regions {
             }
         }
         best.1
+    }
+
+    /// La région du bloc, puis ses voisines avec la distance (en blocs, approchée) qui sépare le bloc
+    /// de leur frontière : nulle sur la frontière, la même vue des deux côtés.
+    pub(super) fn around(&self, x: i32, z: i32) -> (Region, [(Region, f64); 8]) {
+        let warped = self.warped(x, z);
+        let home = self.nearest(warped);
+        let distance = |region: Region| {
+            let (cx, cz) = self.center(region);
+            (cx - warped.0).hypot(cz - warped.1)
+        };
+        let own = distance(home);
+        let mut others = [(home, 0.0); 8];
+        let around = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (dx, dz)));
+        for (slot, (dx, dz)) in others.iter_mut().zip(around.filter(|&d| d != (0, 0))) {
+            // Les huit voisines de la maille du bloc, la région elle-même remplacée par la maille.
+            let (gx, gz) = self.grid(warped);
+            let mut region = Region(gx + dx, gz + dz);
+            if region == home {
+                region = Region(gx, gz);
+            }
+            *slot = (region, (distance(region) - own).max(0.0) / 2.0);
+        }
+        (home, others)
     }
 
     /// Un tirage propre à la région et à `salt` (une famille de biomes) : le même dans toute la
