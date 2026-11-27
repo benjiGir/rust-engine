@@ -70,6 +70,24 @@ unsafe extern "C" {
     pub fn set_data(g: i32, x: i32, y: i32, z: i32, ptr: i32, len: i32) -> i32;
     /// Réveille la machine dans `delay` ticks (20 par seconde).
     pub fn schedule_tick(g: i32, x: i32, y: i32, z: i32, delay: i32);
+    /// La dureté d'un bloc (plus c'est grand, plus il est long à casser) ; −1 s'il est incassable ou n'existe pas.
+    pub fn block_hardness(id: i32) -> f32;
+    /// Casse le bloc du monde avec le bon outil du palier `tier` : son butin, et ce qu'il contenait, tombent au sol. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé.
+    pub fn break_block(g: i32, x: i32, y: i32, z: i32, tier: i32) -> i32;
+    /// Lâche des objets au milieu de ce bloc du monde (au plus 16 piles). Renvoie le nombre lâché ; 0 pour un objet inconnu.
+    pub fn drop_item(g: i32, x: i32, y: i32, z: i32, ptr: i32, len: i32, count: i32) -> i32;
+    /// Les objets neufs au sol à moins de `radius` blocs (16 au plus) du milieu de ce bloc : `objet*nombre;objet*nombre`, écrit à `ptr` (au plus `cap` octets) ; renvoie la taille (0 : rien).
+    pub fn ground_items(x: i32, y: i32, z: i32, radius: f32, ptr: i32, cap: i32) -> i32;
+    /// Ramasse au plus `count` exemplaires de cet objet parmi ceux que `ground_items` verrait ; renvoie le nombre pris (ils disparaissent du sol à la fin de l'appel).
+    pub fn take_ground_items(
+        x: i32,
+        y: i32,
+        z: i32,
+        radius: f32,
+        ptr: i32,
+        len: i32,
+        count: i32,
+    ) -> i32;
     /// Donne au bloc un stockage d'énergie, ouvert sur les faces `sides` (6 bits). 1 si c'est fait.
     pub fn add_energy(g: i32, x: i32, y: i32, z: i32, capacity: i64, rate: i64, sides: i32) -> i32;
     /// Ajoute un réservoir de `capacity` mB. 1 si c'est fait.
@@ -330,6 +348,26 @@ mod inert {
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
     pub unsafe fn schedule_tick(_: i32, _: i32, _: i32, _: i32, _: i32) {}
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn block_hardness(_: i32) -> f32 {
+        -1.0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn break_block(_: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn drop_item(_: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn ground_items(_: i32, _: i32, _: i32, _: f32, _: i32, _: i32) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn take_ground_items(_: i32, _: i32, _: i32, _: f32, _: i32, _: i32, _: i32) -> i32 {
+        0
+    }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
     pub unsafe fn add_energy(_: i32, _: i32, _: i32, _: i32, _: i64, _: i64, _: i32) -> i32 {
         0

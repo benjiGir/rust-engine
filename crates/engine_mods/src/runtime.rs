@@ -213,6 +213,8 @@ pub struct HostState {
     player: crate::player::SharedPlayer,
     /// Les quêtes terminées de ce monde (`quest_done`), que le jeu tient à jour.
     quests_done: crate::player::SharedQuests,
+    /// Les objets au sol, que le jeu tient à jour.
+    ground: crate::ground::SharedGround,
     /// Les commandes déclarées par le script (`register_command`) : (nom, aide).
     commands: Vec<(String, String)>,
     requests: Requests,
@@ -231,6 +233,7 @@ pub struct ScriptHost {
     peers: Peers,
     player: crate::player::SharedPlayer,
     quests_done: crate::player::SharedQuests,
+    ground: crate::ground::SharedGround,
 }
 
 impl ScriptHost {
@@ -250,6 +253,7 @@ impl ScriptHost {
             peers: Peers::default(),
             player: Default::default(),
             quests_done: Default::default(),
+            ground: Default::default(),
         })
     }
 
@@ -271,6 +275,11 @@ impl ScriptHost {
     /// Les quêtes terminées que le jeu rafraîchit et que les scripts lisent (`quest_done`).
     pub fn set_quests_done(&mut self, quests: crate::player::SharedQuests) {
         self.quests_done = quests;
+    }
+
+    /// Les objets au sol que le jeu rafraîchit et que les scripts voient (`ground_items`).
+    pub fn set_ground(&mut self, ground: crate::ground::SharedGround) {
+        self.ground = ground;
     }
 
     /// Les scripts que les mods peuvent s'appeler (`ModRuntime::peers`).
@@ -304,6 +313,7 @@ impl ScriptHost {
             peers: self.peers.clone(),
             player: self.player.clone(),
             quests_done: self.quests_done.clone(),
+            ground: self.ground.clone(),
             commands: Vec::new(),
             requests: Requests::default(),
             subscriptions: Vec::new(),

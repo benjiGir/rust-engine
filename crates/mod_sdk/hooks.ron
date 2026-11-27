@@ -75,6 +75,23 @@
         (name: "schedule_tick", group: "Blocs",
          params: [("g", I32), ("x", I32), ("y", I32), ("z", I32), ("delay", I32)],
          doc: "Réveille la machine dans `delay` ticks (20 par seconde)."),
+        (name: "block_hardness", group: "Blocs",
+         params: [("id", I32)], ret: F32, fallback: "-1.0",
+         doc: "La dureté d'un bloc (plus c'est grand, plus il est long à casser) ; −1 s'il est incassable ou n'existe pas."),
+        (name: "break_block", group: "Blocs",
+         params: [("g", I32), ("x", I32), ("y", I32), ("z", I32), ("tier", I32)], ret: I32, fallback: "0",
+         doc: "Casse le bloc du monde avec le bon outil du palier `tier` : son butin, et ce qu'il contenait, tombent au sol. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé."),
+
+        // Objets au sol.
+        (name: "drop_item", group: "Objets au sol",
+         params: [("g", I32), ("x", I32), ("y", I32), ("z", I32), ("ptr", I32), ("len", I32), ("count", I32)], ret: I32, fallback: "0",
+         doc: "Lâche des objets au milieu de ce bloc du monde (au plus 16 piles). Renvoie le nombre lâché ; 0 pour un objet inconnu."),
+        (name: "ground_items", group: "Objets au sol",
+         params: [("x", I32), ("y", I32), ("z", I32), ("radius", F32), ("ptr", I32), ("cap", I32)], ret: I32, fallback: "0",
+         doc: "Les objets neufs au sol à moins de `radius` blocs (16 au plus) du milieu de ce bloc : `objet*nombre;objet*nombre`, écrit à `ptr` (au plus `cap` octets) ; renvoie la taille (0 : rien)."),
+        (name: "take_ground_items", group: "Objets au sol",
+         params: [("x", I32), ("y", I32), ("z", I32), ("radius", F32), ("ptr", I32), ("len", I32), ("count", I32)], ret: I32, fallback: "0",
+         doc: "Ramasse au plus `count` exemplaires de cet objet parmi ceux que `ground_items` verrait ; renvoie le nombre pris (ils disparaissent du sol à la fin de l'appel)."),
 
         // Capacités.
         (name: "add_energy", group: "Capacités",

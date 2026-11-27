@@ -61,6 +61,17 @@ pub enum MachineAction {
         block: BlockId,
         count: u32,
     },
+    /// Une machine casse ce bloc du monde (`break_block`) : le jeu le retire et lâche son butin,
+    /// s'il est toujours là.
+    MineBlock {
+        pos: IVec3,
+        block: BlockId,
+    },
+    /// Une machine ramasse des exemplaires d'un objet au sol (`take_ground_items`).
+    TakeDrop {
+        drop: u64,
+        count: u32,
+    },
     /// Ouvrir (ou mettre à jour) le menu d'une machine de mod : `data` est le menu encodé par
     /// le SDK, lu et vérifié par le jeu.
     ShowMenu {

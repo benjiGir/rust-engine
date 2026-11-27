@@ -58,6 +58,7 @@ pub struct Harness {
     mob_keys: Arc<Vec<String>>,
     items: Arc<ItemRegistry>,
     player: crate::player::SharedPlayer,
+    ground: crate::ground::SharedGround,
     pub mod_id: String,
 }
 
@@ -148,6 +149,8 @@ impl Harness {
         });
         let player = crate::player::SharedPlayer::default();
         host.set_player(player.clone());
+        let ground = crate::ground::SharedGround::default();
+        host.set_ground(ground.clone());
         host.set_settings(settings.clone());
         let world_data = Rc::new(RefCell::new(ModSettings::default().for_world()));
         host.set_world_data(world_data.clone());
@@ -161,6 +164,7 @@ impl Harness {
             mob_keys,
             items,
             player,
+            ground,
             mod_id: mod_id.to_string(),
         })
     }
@@ -338,6 +342,11 @@ impl Harness {
     /// Ce que le script voit du joueur (`player()`) : à régler avant un clic ou un tick.
     pub fn set_player(&mut self, snapshot: crate::player::PlayerSnapshot) {
         self.player.set(snapshot);
+    }
+
+    /// Les objets au sol que le script verra (`ground_items`).
+    pub fn set_ground(&mut self, items: Vec<crate::ground::GroundItem>) {
+        *self.ground.borrow_mut() = items;
     }
 
     /// Un clic droit avec cet objet `usable` en main (`Event::ItemUsed`).

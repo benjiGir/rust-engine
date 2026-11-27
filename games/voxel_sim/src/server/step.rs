@@ -22,9 +22,12 @@ impl VoxelServer {
         let eye = player::eye(&self.ecs, self.players.entity(), 1.0);
         self.refresh_gear(dt);
         self.pick_up_drops(dt);
+        self.load_drops_onto_carriers();
         self.update_backpacks(dt);
         self.update_quests(dt);
         self.update_trigger_chests();
+        let ground = self.ground_items();
+        self.mods.set_ground(ground);
         let (actions, machine_tick) = self.mods.fixed_step(eye);
         self.apply_machine_actions(actions);
         let snapshot = self.player_snapshot();

@@ -386,6 +386,79 @@ pub fn item_extract(
     }
 }
 
+/// La dureté d'un bloc ; `None` s'il est incassable ou inconnu.
+pub fn block_hardness(block: Block) -> Option<f32> {
+    // SAFETY: un entier seulement.
+    let hardness = unsafe { ffi::block_hardness(block.0 as i32) };
+    (hardness >= 0.0).then_some(hardness)
+}
+
+/// Casse un bloc du monde avec le bon outil du palier `tier` : son butin tombe au sol. `false`
+/// pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur. Le bloc
+/// disparaît à la fin de l'appel.
+pub fn break_block(pos: Pos, tier: u8) -> bool {
+    // SAFETY: des nombres seulement.
+    unsafe { ffi::break_block(pos.grid.0 as i32, pos.x, pos.y, pos.z, i32::from(tier)) != 0 }
+}
+
+/// Lâche des objets au milieu d'un bloc du monde ; renvoie le nombre lâché.
+pub fn drop_item(pos: Pos, item: &str, count: u32) -> u32 {
+    let (ptr, len) = addr(item.as_bytes());
+    // SAFETY: l'hôte lit `len` octets à `ptr`, dans `item`.
+    unsafe {
+        ffi::drop_item(
+            pos.grid.0 as i32,
+            pos.x,
+            pos.y,
+            pos.z,
+            ptr,
+            len,
+            count.min(i32::MAX as u32) as i32,
+        ) as u32
+    }
+}
+
+/// Les objets neufs au sol à moins de `radius` blocs (16 au plus) du milieu d'un bloc du monde :
+/// des (objet, nombre), une entrée par pile.
+pub fn ground_items(pos: Pos, radius: f32) -> Vec<(String, u32)> {
+    let mut buffer = vec![0u8; 128];
+    loop {
+        let (ptr, cap) = (buffer.as_mut_ptr() as usize as i32, buffer.len() as i32);
+        // SAFETY: l'hôte écrit au plus `cap` octets à `ptr`, qui pointent dans `buffer`.
+        let len = unsafe { ffi::ground_items(pos.x, pos.y, pos.z, radius, ptr, cap) };
+        if len as usize > buffer.len() {
+            buffer = vec![0u8; len as usize];
+            continue;
+        }
+        let text = String::from_utf8_lossy(&buffer[..len.max(0) as usize]).into_owned();
+        return text
+            .split(';')
+            .filter_map(|part| {
+                let (item, count) = part.rsplit_once('*')?;
+                Some((item.to_string(), count.parse().ok()?))
+            })
+            .collect();
+    }
+}
+
+/// Ramasse au plus `count` exemplaires de cet objet parmi ceux que [`ground_items`] verrait ;
+/// renvoie le nombre pris.
+pub fn take_ground_items(pos: Pos, radius: f32, item: &str, count: u32) -> u32 {
+    let (ptr, len) = addr(item.as_bytes());
+    // SAFETY: l'hôte lit `len` octets à `ptr`, dans `item`.
+    unsafe {
+        ffi::take_ground_items(
+            pos.x,
+            pos.y,
+            pos.z,
+            radius,
+            ptr,
+            len,
+            count.min(i32::MAX as u32) as i32,
+        ) as u32
+    }
+}
+
 /// La vitesse de rotation (tours par minute, signée pour le sens).
 pub fn kinetic_speed(pos: Pos) -> f32 {
     // SAFETY: des nombres seulement.

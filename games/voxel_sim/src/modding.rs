@@ -97,6 +97,7 @@ pub struct ModSystem {
     player: engine_mods::player::SharedPlayer,
     /// Les quêtes terminées du monde, que les scripts lisent (`quest_done`).
     quests_done: engine_mods::player::SharedQuests,
+    ground: engine_mods::ground::SharedGround,
     /// Les réglages des mods (`mod_settings.ron`), partagés avec leurs scripts.
     settings: Rc<RefCell<ModSettings>>,
     settings_path: PathBuf,
@@ -133,6 +134,7 @@ impl ModSystem {
             .collect();
         let player = engine_mods::player::SharedPlayer::default();
         let quests_done = engine_mods::player::SharedQuests::default();
+        let ground = engine_mods::ground::SharedGround::default();
         let mut machines = Machines::with_natives(&registry);
         machines.set_item_rules(content.items.clone(), content.machine_recipes.clone());
         let mut runtime = ModRuntime::default();
@@ -146,6 +148,7 @@ impl ModSystem {
                 host.set_peers(runtime.peers());
                 host.set_player(player.clone());
                 host.set_quests_done(quests_done.clone());
+                host.set_ground(ground.clone());
                 host
             });
         let scripts: Vec<(String, PathBuf)> = order
@@ -179,6 +182,7 @@ impl ModSystem {
             brain_active: Vec::new(),
             player,
             quests_done,
+            ground,
             settings,
             settings_path,
             world_data,
@@ -280,6 +284,11 @@ impl ModSystem {
         let mut set = self.quests_done.borrow_mut();
         set.clear();
         set.extend(done);
+    }
+
+    /// Remplace la liste des objets au sol que les scripts voient.
+    pub fn set_ground(&mut self, items: Vec<engine_mods::ground::GroundItem>) {
+        *self.ground.borrow_mut() = items;
     }
 
     /// Rafraîchit l'instantané du joueur que les scripts lisent.

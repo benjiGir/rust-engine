@@ -110,6 +110,8 @@ fn read_optional(
 pub(super) fn define_host_functions(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
     define_basics(linker)?;
     define_blocks(linker)?;
+    define_mining(linker)?;
+    define_ground(linker)?;
     define_capabilities(linker)?;
     define_content(linker)?;
     define_ui(linker)?;
@@ -186,6 +188,177 @@ fn define_basics(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
                     position: Vec3::new(x, y, z),
                 });
             Ok(())
+        },
+    )?;
+    Ok(())
+}
+
+/// Le bloc des formes taillées : ses pièces ne se cassent qu'à la main, une par une.
+const SHAPED: &str = "core:shaped";
+
+fn define_mining(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
+    linker.func_wrap(
+        "voxel",
+        "block_hardness",
+        |caller: Caller<'_, HostState>, id: i32| -> f32 {
+            let registry = &caller.data().registry;
+            if id < 0 || id as usize >= registry.len() {
+                return -1.0;
+            }
+            registry.def(BlockId(id as u16)).hardness.max(-1.0)
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
+        "break_block",
+        |mut caller: Caller<'_, HostState>, g: i32, x: i32, y: i32, z: i32, tier: i32| -> i32 {
+            let at = at(g, x, y, z);
+            let state = caller.data_mut();
+            let Some(block) = grid(state, at.grid).map(|grid| grid.borrow().world().block(at.pos))
+            else {
+                return 0;
+            };
+            let def = state.registry.def(block);
+            let breakable = !block.is_air()
+                && !def.liquid
+                && def.hardness >= 0.0
+                && i64::from(def.tier) <= i64::from(tier)
+                && def.key != SHAPED;
+            let asked = state
+                .requests
+                .actions
+                .iter()
+                .any(|a| matches!(a, MachineAction::MineBlock { pos, .. } if *pos == at.pos));
+            if !breakable || asked {
+                return 0;
+            }
+            state
+                .requests
+                .actions
+                .push(MachineAction::MineBlock { pos: at.pos, block });
+            1
+        },
+    )?;
+    Ok(())
+}
+
+/// La portée maximale d'un regard sur les objets au sol, en blocs.
+const GROUND_REACH: f32 = 16.0;
+/// Au plus ce nombre de piles lâchées d'un coup.
+const DROPPED_STACKS: u32 = 16;
+
+/// Les piles au sol à moins de `radius` blocs du milieu du bloc donné.
+fn near(
+    items: &[crate::ground::GroundItem],
+    (x, y, z): (i32, i32, i32),
+    radius: f32,
+) -> impl Iterator<Item = usize> {
+    let centre = IVec3::new(x, y, z).as_vec3() + Vec3::splat(0.5);
+    let reach = radius.clamp(0.0, GROUND_REACH);
+    items
+        .iter()
+        .enumerate()
+        .filter(move |(_, i)| i.count > 0 && i.position.distance(centre) <= reach)
+        .map(|(index, _)| index)
+}
+
+fn define_ground(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
+    linker.func_wrap(
+        "voxel",
+        "drop_item",
+        |mut caller: Caller<'_, HostState>,
+         g: i32,
+         x: i32,
+         y: i32,
+         z: i32,
+         ptr: i32,
+         len: i32,
+         count: i32|
+         -> HostResult<i32> {
+            let key = read_string(&mut caller, ptr, len)?;
+            let at = at(g, x, y, z);
+            let state = caller.data_mut();
+            let items = &state.content.items;
+            let Some(max) = items.id(&key).map(|id| items.get(id).max_stack.max(1)) else {
+                return Ok(0);
+            };
+            if grid(state, at.grid).is_none() {
+                return Ok(0);
+            }
+            let total = u32::try_from(count)
+                .unwrap_or(0)
+                .min(max.saturating_mul(DROPPED_STACKS));
+            let mut left = total;
+            while left > 0 {
+                let stack = left.min(max);
+                left -= stack;
+                state.requests.actions.push(MachineAction::DropStack {
+                    pos: at.pos,
+                    item: key.clone(),
+                    count: stack,
+                    damage: 0,
+                });
+            }
+            Ok(total as i32)
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
+        "ground_items",
+        |mut caller: Caller<'_, HostState>,
+         x: i32,
+         y: i32,
+         z: i32,
+         radius: f32,
+         ptr: i32,
+         cap: i32|
+         -> HostResult<i32> {
+            let text = {
+                let ground = caller.data().ground.borrow();
+                near(&ground, (x, y, z), radius)
+                    .map(|i| format!("{}*{}", ground[i].item, ground[i].count))
+                    .collect::<Vec<_>>()
+                    .join(";")
+            };
+            let n = text.len().min(cap.max(0) as usize);
+            write_guest(&mut caller, ptr, &text.as_bytes()[..n])?;
+            Ok(text.len() as i32)
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
+        "take_ground_items",
+        |mut caller: Caller<'_, HostState>,
+         x: i32,
+         y: i32,
+         z: i32,
+         radius: f32,
+         ptr: i32,
+         len: i32,
+         count: i32|
+         -> HostResult<i32> {
+            let key = read_string(&mut caller, ptr, len)?;
+            let wanted = u32::try_from(count).unwrap_or(0);
+            let state = caller.data_mut();
+            let mut left = wanted;
+            let mut ground = state.ground.borrow_mut();
+            let found: Vec<usize> = near(&ground, (x, y, z), radius)
+                .filter(|&i| ground[i].item == key)
+                .collect();
+            for i in found {
+                let taken = ground[i].count.min(left);
+                if taken == 0 {
+                    break;
+                }
+                // La liste baisse tout de suite : un second appel ne reprend pas la même pile.
+                ground[i].count -= taken;
+                left -= taken;
+                state.requests.actions.push(MachineAction::TakeDrop {
+                    drop: ground[i].id,
+                    count: taken,
+                });
+            }
+            Ok((wanted - left) as i32)
         },
     )?;
     Ok(())

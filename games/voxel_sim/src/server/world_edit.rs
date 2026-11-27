@@ -4,6 +4,7 @@
 use crate::components::{Collider, Transform};
 use crate::events::{BlockBroken, BlockPlaced};
 use crate::mobs::MobRegistry;
+use crate::player::players::PlayerId;
 use crate::{components, events, mobs, net::protocol, player, player::drops, player::inventory};
 use engine_voxel::{BlockId, ChunkStreamer, MachineAction};
 use glam::{IVec3, Vec3};
@@ -74,6 +75,12 @@ impl crate::server::VoxelServer {
     }
 
     pub fn edit(&mut self, pos: IVec3, block: BlockId) -> bool {
+        let player = self.players.current_id();
+        self.edit_by(pos, block, Some(player))
+    }
+
+    /// [`Self::edit`] au nom d'un joueur, ou de personne (une machine).
+    pub(crate) fn edit_by(&mut self, pos: IVec3, block: BlockId, player: Option<PlayerId>) -> bool {
         let old = self.streamer().world().block(pos);
         let partner = engine_voxel::blocks::paired_block::partner(&self.registry, pos, old)
             .filter(|&(p, expected)| old != block && self.streamer().world().block(p) == expected);
@@ -98,18 +105,11 @@ impl crate::server::VoxelServer {
                     BlockBroken {
                         pos,
                         block: old,
-                        player: Some(self.players.current_id()),
+                        player,
                     },
                 );
             } else {
-                events::send(
-                    &self.ecs,
-                    BlockPlaced {
-                        pos,
-                        block,
-                        player: Some(self.players.current_id()),
-                    },
-                );
+                events::send(&self.ecs, BlockPlaced { pos, block, player });
             }
             let joined = (!block.is_air()).then(|| self.join_chest(pos)).flatten();
             self.after_edit(pos);
@@ -329,6 +329,8 @@ impl crate::server::VoxelServer {
                         );
                     }
                 }
+                MachineAction::MineBlock { pos, block } => self.mine_by_machine(pos, block),
+                MachineAction::TakeDrop { drop, count } => self.take_drop(drop, count),
                 MachineAction::BlockBroken { pos, block } => {
                     events::send(
                         &self.ecs,

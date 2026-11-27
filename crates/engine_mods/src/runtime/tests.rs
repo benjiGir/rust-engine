@@ -381,6 +381,7 @@ fn host_matches_the_catalog() {
         peers: Default::default(),
         player: Default::default(),
         quests_done: Default::default(),
+        ground: Default::default(),
         commands: Vec::new(),
         requests: Requests::default(),
         subscriptions: Vec::new(),
@@ -986,4 +987,120 @@ fn scripts_compiled_before_the_quest_calls_still_load() {
         loaded += 1;
     }
     assert_eq!(loaded, 5);
+}
+
+#[test]
+fn a_script_breaks_blocks_and_handles_items_on_the_ground() {
+    use crate::ground::{GroundItem, SharedGround};
+    let s = loaded_streamer();
+    let registry = s.borrow().world().registry().clone();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let items = Arc::new(
+        engine_voxel::ItemRegistry::load_mods(&registry, &root.join("assets"), &[]).unwrap(),
+    );
+    let stone = registry.id("core:stone").unwrap();
+    let bedrock = registry.id("core:bedrock").unwrap();
+    for (x, block) in [(0, stone), (1, bedrock), (2, BlockId::AIR), (3, stone)] {
+        assert!(s.borrow_mut().set_block(IVec3::new(x, 100, 0), block));
+    }
+    // Chaque résultat revient comme un nombre d'objets donnés (plus un : zéro ne donne rien).
+    let report =
+        |call: String| format!("(call $give_item (i32.const 1) (i32.add (i32.const 1) {call}))");
+    let broke = |grid: i32, x: i32, tier: i32| {
+        report(format!(
+            "(call $break (i32.const {grid}) (i32.const {x}) (i32.const 100) (i32.const 0) (i32.const {tier}))"
+        ))
+    };
+    let take = |count: i32| {
+        report(format!(
+            "(call $take (i32.const 0) (i32.const 100) (i32.const 0) (f32.const 2) (i32.const 0) (i32.const 9) (i32.const {count}))"
+        ))
+    };
+    let calls = [
+        broke(0, 3, 0),  // la pioche demandée est trop faible
+        broke(0, 0, 3),  // la pierre
+        broke(0, 0, 3),  // déjà demandée
+        broke(0, 1, 9),  // le socle
+        broke(0, 2, 9),  // de l'air
+        broke(7, 0, 9),  // une grille inconnue
+        report("(call $drop (i32.const 0) (i32.const 0) (i32.const 100) (i32.const 0) (i32.const 0) (i32.const 9) (i32.const 150))".into()),
+        take(7),
+        take(10),
+        report("(call $list (i32.const 0) (i32.const 100) (i32.const 0) (f32.const 2) (i32.const 64) (i32.const 64))".into()),
+        // La dureté de la pierre (1,5) en dixièmes, puis celle d'un bloc qui n'existe pas (−1).
+        report(format!(
+            "(i32.trunc_f32_s (f32.mul (call $hardness (i32.const {})) (f32.const 10)))",
+            stone.0
+        )),
+        report("(i32.trunc_f32_s (f32.neg (call $hardness (i32.const 60000))))".into()),
+    ];
+    let wat = format!(
+        r#"(module
+        (import "voxel" "subscribe" (func $subscribe (param i32)))
+        (import "voxel" "give_item" (func $give_item (param i32 i32)))
+        (import "voxel" "break_block" (func $break (param i32 i32 i32 i32 i32) (result i32)))
+        (import "voxel" "block_hardness" (func $hardness (param i32) (result f32)))
+        (import "voxel" "drop_item" (func $drop (param i32 i32 i32 i32 i32 i32 i32) (result i32)))
+        (import "voxel" "ground_items" (func $list (param i32 i32 i32 f32 i32 i32) (result i32)))
+        (import "voxel" "take_ground_items" (func $take (param i32 i32 i32 f32 i32 i32 i32) (result i32)))
+        (memory (export "memory") 1)
+        (data (i32.const 0) "core:coal")
+        (func (export "sdk_alloc") (param i32) (result i32) i32.const 1024)
+        (func (export "mod_init") (call $subscribe (i32.const 1)))
+        (func (export "on_event") (param i32 i32 i32) {})
+    )"#,
+        calls.join("\n")
+    );
+    let mut host = ScriptHost::new().unwrap();
+    host.set_content(ModContent {
+        items,
+        ..Default::default()
+    });
+    let ground = SharedGround::default();
+    let pile = |id, x: f32| GroundItem {
+        id,
+        position: Vec3::new(x, 100.5, 0.5),
+        item: "core:coal".into(),
+        count: 5,
+    };
+    *ground.borrow_mut() = vec![pile(1, 0.5), pile(2, 1.5), pile(3, 30.5)];
+    host.set_ground(ground.clone());
+    let mut script = host
+        .load("sol", wat.as_bytes(), s.clone(), registry)
+        .unwrap();
+    let actions = script.send_event(&broken()).unwrap().actions;
+
+    let reports: Vec<u32> = actions
+        .iter()
+        .filter_map(|a| match a {
+            MachineAction::GiveItem { count, .. } => Some(count - 1),
+            _ => None,
+        })
+        .collect();
+    // 150 charbons lâchés, 7 puis 3 ramassés ; plus rien à portée à lister.
+    assert_eq!(reports, [0, 1, 0, 0, 0, 0, 150, 7, 3, 0, 15, 1]);
+    let mined: Vec<IVec3> = actions
+        .iter()
+        .filter_map(|a| match a {
+            MachineAction::MineBlock { pos, .. } => Some(*pos),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(mined, [IVec3::new(0, 100, 0)]);
+    let dropped: Vec<u32> = actions
+        .iter()
+        .filter_map(|a| match a {
+            MachineAction::DropStack { count, .. } => Some(*count),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(dropped, [64, 64, 22]);
+    let taken: Vec<(u64, u32)> = actions
+        .iter()
+        .filter_map(|a| match a {
+            MachineAction::TakeDrop { drop, count } => Some((*drop, *count)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(taken, [(1, 5), (2, 2), (2, 3)]);
 }

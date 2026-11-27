@@ -3,6 +3,7 @@
 //!
 //! Voir `docs/modding.md` pour écrire un mod.
 
+pub mod ground;
 pub mod manifest;
 pub mod menu;
 pub mod mobs;

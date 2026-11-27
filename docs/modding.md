@@ -374,6 +374,8 @@ la courroie de devant. Un bloc est un segment :
   la place devant n'est pas libre ; deux courroies face à face ne se donnent rien. Sans courroie
   ni bouche de trémie devant elle, elle s'arrête au milieu du dernier segment.
 - Un clic sur le dessus pose la pile en main ; à main vide, on la reprend.
+- Des objets tombés au sol qui reposent sur une courroie libre (ou un établi) y montent, une pile
+  à la fois, un court instant après avoir été lâchés.
 - Les tubes (`conduit: Items`) ne remplissent ni ne vident une courroie.
 
 La fenêtre dessine la pile aux 13/16 de la hauteur de la case : placez-y le dessus du tapis.
@@ -857,6 +859,21 @@ ci-dessous). 10 000 machines en un appel coûtent bien moins que 10 000 appels.
 | `spawn_entity("core:pig", x, y, z)` | faire apparaître une créature |
 | `random()` | un nombre pseudo-aléatoire |
 
+### Casser, lâcher, ramasser
+
+Une machine à script travaille sur le monde sans joueur :
+
+- `block_hardness(bloc)` donne la dureté, pour régler le temps de travail (`None` : incassable) ;
+- `break_block(pos, palier)` casse un bloc comme le ferait le bon outil de ce palier : le butin et
+  le contenu tombent au sol. La casse n'est au nom d'aucun joueur : ni expérience, ni usure, et une
+  quête qui compte les blocs d'un joueur ne la compte pas. La casse a lieu à la fin de l'appel ;
+  un bloc ne se casse qu'une fois, même demandé deux fois ;
+- `drop_item(pos, objet, nombre)` lâche des objets ;
+- `ground_items(pos, rayon)` liste les objets neufs (non usés) posés au sol, et
+  `take_ground_items(pos, rayon, objet, nombre)` en ramasse.
+
+Ces fonctions ne voient que le monde, pas les grilles.
+
 ### Objets et recettes de machine
 
 Un script peut donner au joueur n'importe quel **objet**, pas seulement un bloc :
@@ -990,6 +1007,16 @@ test vérifie que le jeu définit exactement ces fonctions.
 | `get_data(g: i32, x: i32, y: i32, z: i32, ptr: i32, cap: i32) -> i32` | Copie l'état libre du bloc (au plus `cap` octets) ; renvoie sa taille, −1 sans état. |
 | `set_data(g: i32, x: i32, y: i32, z: i32, ptr: i32, len: i32) -> i32` | Remplace l'état libre du bloc, sauvegardé avec le monde. 1 si c'est fait. |
 | `schedule_tick(g: i32, x: i32, y: i32, z: i32, delay: i32)` | Réveille la machine dans `delay` ticks (20 par seconde). |
+| `block_hardness(id: i32) -> f32` | La dureté d'un bloc (plus c'est grand, plus il est long à casser) ; −1 s'il est incassable ou n'existe pas. |
+| `break_block(g: i32, x: i32, y: i32, z: i32, tier: i32) -> i32` | Casse le bloc du monde avec le bon outil du palier `tier` : son butin, et ce qu'il contenait, tombent au sol. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé. |
+
+*Objets au sol*
+
+| Fonction | Rôle |
+|---|---|
+| `drop_item(g: i32, x: i32, y: i32, z: i32, ptr: i32, len: i32, count: i32) -> i32` | Lâche des objets au milieu de ce bloc du monde (au plus 16 piles). Renvoie le nombre lâché ; 0 pour un objet inconnu. |
+| `ground_items(x: i32, y: i32, z: i32, radius: f32, ptr: i32, cap: i32) -> i32` | Les objets neufs au sol à moins de `radius` blocs (16 au plus) du milieu de ce bloc : `objet*nombre;objet*nombre`, écrit à `ptr` (au plus `cap` octets) ; renvoie la taille (0 : rien). |
+| `take_ground_items(x: i32, y: i32, z: i32, radius: f32, ptr: i32, len: i32, count: i32) -> i32` | Ramasse au plus `count` exemplaires de cet objet parmi ceux que `ground_items` verrait ; renvoie le nombre pris (ils disparaissent du sol à la fin de l'appel). |
 
 *Capacités*
 

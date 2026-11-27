@@ -7,6 +7,7 @@ pub mod boot;
 pub mod commands;
 pub mod console;
 pub mod death;
+pub mod ground;
 pub mod hot_reload;
 pub mod intents;
 pub mod interact;
