@@ -643,4 +643,23 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La machine à piston : un foyer dessous et de l'eau dans son réservoir (par des conduits),
+    // et elle donne beaucoup de rotation. Son arbre la traverse ; la clé la couche ou l'inverse.
+    (
+        id: "mecanique:steam_engine", name: "Machine à piston", color: (0.2400, 0.1300, 0.0800), texture: "hearth",
+        boxes: [
+            (from: (6, 0, 6), to: (10, 16, 10)),
+            (from: (2, 2, 2), to: (14, 11, 14)),
+            // Les deux cylindres et leurs pistons.
+            (from: (2, 11, 5), to: (5, 13, 11)),
+            (from: (11, 11, 5), to: (14, 13, 11)),
+            (from: (3, 13, 7), to: (4, 15, 9)),
+            (from: (12, 13, 7), to: (13, 15, 9)),
+        ],
+        states: [Axis],
+        behavior: "core:boiler", boiler: (speed: 48.0, water: 50),
+        kinetic: (links: [ShaftEnds], capacity: 128.0, spin: [(face: PosY, boxes: [0])]),
+        hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

@@ -16,6 +16,7 @@ use glam::IVec3;
 use serde::Deserialize;
 
 use super::Processor;
+use super::boiler;
 use super::carrier::Workers;
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
@@ -107,9 +108,19 @@ pub(super) struct Burner {
 }
 
 impl Burner {
-    /// Une recette qui demande de la chaleur attend-elle au-dessus, ou une soufflerie à côté ?
+    /// Une recette qui demande de la chaleur ou une chaudière attend-elle au-dessus, ou une
+    /// soufflerie à côté ?
     fn wanted(&self, ctx: &MachineContext, at: GridPos) -> bool {
-        self.wanted_above(ctx, at) || self.workers.wants_heat(ctx, at)
+        self.wanted_above(ctx, at) || self.boiler_above(ctx, at) || self.workers.wants_heat(ctx, at)
+    }
+
+    fn boiler_above(&self, ctx: &MachineContext, at: GridPos) -> bool {
+        let above = at.offset(IVec3::Y);
+        self.blocks
+            .def(ctx.block(above))
+            .boiler
+            .as_ref()
+            .is_some_and(|def| ctx.grids.read(above, |e| boiler::has_water(e, def)) == Some(true))
     }
 
     fn wanted_above(&self, ctx: &MachineContext, at: GridPos) -> bool {

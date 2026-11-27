@@ -6,6 +6,7 @@
 //!
 //! - **la manivelle** est une source : un clic droit la fait tourner quelques secondes ;
 //! - **la roue à aubes** est une source qui tourne tant que de l'eau touche ses aubes ;
+//! - **la machine à piston** tourne sans script (`core:boiler`) ; la clé l'inverse ou la couche ;
 //! - **l'embrayage** et **l'inverseur de marche** changent de bloc quand un circuit les alimente ;
 //! - **la clé à molette** oriente les pièces et change le sens d'une roue à aubes.
 //!
@@ -40,6 +41,8 @@ const AXES: [&str; 3] = ["y", "x", "z"];
 struct Mecanique {
     crank: Block,
     wheel: Block,
+    /// La machine à piston, que le script ne fait qu'orienter.
+    engine: Block,
     clutch: Block,
     clutch_off: Block,
     reverser: Block,
@@ -298,11 +301,15 @@ impl Mecanique {
                 return false;
             };
             mod_sdk::set_block(pos, next);
-        } else if base == self.wheel && state_value(current, "y") == axis_of(face) {
-            // Sur un bout de son arbre : la roue change de sens.
+        } else if (base == self.wheel || base == self.engine)
+            && state_value(current, "y") == axis_of(face)
+        {
+            // Sur un bout de son arbre : la source change de sens.
             set_reversed(pos, !reversed(pos));
-            self.run_wheel(pos);
-        } else if base == self.wheel || self.axial.contains(&base) {
+            if base == self.wheel {
+                self.run_wheel(pos);
+            }
+        } else if base == self.wheel || base == self.engine || self.axial.contains(&base) {
             // La pièce se couche sur l'axe visé ; si elle y est déjà, sur le suivant.
             let axis = state_value(current, "y");
             let wanted = axis_of(face);
@@ -315,12 +322,16 @@ impl Mecanique {
             let Some(next) = variant(base, "axis", next, "y") else {
                 return false;
             };
-            let backwards = base == self.wheel && reversed(pos);
+            let source = base == self.wheel || base == self.engine;
+            let backwards = source && reversed(pos);
             mod_sdk::set_block(pos, next);
             if base == self.wheel {
                 self.setup(pos, base);
                 set_reversed(pos, backwards);
                 self.run_wheel(pos);
+            } else if source {
+                // La machine à piston est celle du jeu : elle ne relit que son sens.
+                set_reversed(pos, backwards);
             }
         } else {
             return false;
@@ -343,6 +354,7 @@ impl Mod for Mecanique {
     fn init(&mut self) {
         self.crank = block("mecanique:crank");
         self.wheel = block("mecanique:water_wheel");
+        self.engine = block("mecanique:steam_engine");
         self.clutch = block("mecanique:clutch");
         self.clutch_off = block("mecanique:clutch_off");
         self.reverser = block("mecanique:reverser");

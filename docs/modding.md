@@ -395,6 +395,23 @@ mod Mécanique dessine quatre marches, du bas du tapis voisin au haut de l'autre
 Mécanique n'a qu'un objet `courroie` : la clé à molette change une courroie vide en montée
 (`mecanique:belt_up`), puis en descente (`mecanique:belt_down`).
 
+## La chaudière à piston : `core:boiler`
+
+Une source de rotation sans script. Elle tourne tant qu'un bloc chaud (`heat:`, un foyer allumé)
+est dessous et que son réservoir a de l'eau, qu'elle boit :
+
+```ron
+(id: "machine", name: "Machine à piston", color: (0.2, 0.1, 0.1), states: [Axis],
+ behavior: "core:boiler", boiler: (speed: 48.0, water: 50),
+ kinetic: (links: [ShaftEnds], capacity: 128.0)),
+```
+
+- `speed` : sa vitesse en tr/min ; `water` : les millibuckets bus toutes les demi-secondes.
+- `kinetic.capacity` : ce qu'elle fournit par tr/min.
+- Son réservoir de 4 seaux ne se remplit que par ses voisins (conduits de fluide, pompes).
+- Un foyer posé dessous ne s'allume que si elle a de l'eau.
+- Un octet 1 dans ses données (`set_data`) inverse son sens.
+
 ## La soufflerie : `core:blower`
 
 Elle souffle vers son avant à travers le bloc qui la touche, le **passage**, et travaille les piles
@@ -1158,6 +1175,7 @@ document. Il contient :
   `block_hardness`, `break_block`, `harvest_block` et `place_block` ;
 - une **pompe entraînée** : le comportement `core:pump` du jeu avec un `kinetic:`, qui règle son
   débit sur la vitesse de l'arbre ;
+- une **machine à piston** (`core:boiler`) : un foyer et de l'eau donnent la plus forte rotation ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).
 

@@ -126,6 +126,8 @@ pub struct BlockDef {
     pub heat: u8,
     /// Le réglage d'un foyer (`burner:`, voir `tech/processor/burner.rs`).
     pub burner: Option<Arc<crate::tech::processor::burner::BurnerDef>>,
+    /// Le réglage d'une chaudière à piston (`boiler:`, voir `tech/processor/boiler.rs`).
+    pub boiler: Option<Arc<crate::tech::processor::boiler::BoilerDef>>,
     /// Le réglage d'une soufflerie (`blower:`, voir `tech/processor/blower.rs`).
     pub blower: Option<Arc<crate::tech::processor::blower::BlowerDef>>,
     /// Le réglage d'une courroie (`belt:`, voir `tech/belt.rs`).
@@ -646,6 +648,8 @@ struct BlockFileEntry {
     #[serde(default)]
     burner: Option<crate::tech::processor::burner::BurnerDef>,
     #[serde(default)]
+    boiler: Option<crate::tech::processor::boiler::BoilerDef>,
+    #[serde(default)]
     blower: Option<crate::tech::processor::blower::BlowerDef>,
     #[serde(default)]
     belt: Option<crate::tech::belt::BeltDef>,
@@ -749,6 +753,7 @@ impl BlockRegistry {
             head: None,
             heat: 0,
             burner: None,
+            boiler: None,
             blower: None,
             belt: None,
             mover: None,
@@ -1059,6 +1064,19 @@ impl BlockRegistry {
                     entry.id
                 );
             }
+            if let Some(def) = &entry.boiler
+                && let Err(why) = def.check(entry.behavior.as_deref(), entry.kinetic.as_ref())
+            {
+                bail!("{origin} : « {} » : {why}", entry.id);
+            }
+            if entry.boiler.is_none()
+                && entry.behavior.as_deref() == Some(crate::tech::processor::boiler::BOILER)
+            {
+                bail!(
+                    "{origin} : « {} » : « core:boiler » demande un réglage `boiler:`",
+                    entry.id
+                );
+            }
             if let Some(def) = &entry.belt
                 && let Err(why) = def.check(
                     entry.behavior.as_deref(),
@@ -1276,6 +1294,7 @@ impl BlockRegistry {
                 head,
                 heat: entry.heat,
                 burner: burner.clone(),
+                boiler: entry.boiler.clone().map(Arc::new),
                 blower,
                 belt: entry.belt.clone().map(Arc::new),
                 mover: entry.mover,

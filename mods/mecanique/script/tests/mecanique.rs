@@ -535,3 +535,22 @@ fn the_driven_pump_is_the_core_pump_with_a_shaft() {
     assert_eq!(pump.behavior.as_deref(), Some("core:pump"));
     assert_eq!(pump.kinetic.as_ref().map(|k| k.impact), Some(3.0));
 }
+
+#[test]
+fn the_steam_engine_is_a_strong_boiler_that_the_wrench_reverses() {
+    let mut h = placed("mecanique:steam_engine");
+    let engine = h.registry.def(h.block_id("mecanique:steam_engine"));
+    let boiler = engine.boiler.as_ref().unwrap();
+    assert_eq!((boiler.speed, boiler.water), (48.0, 50));
+    // 48 tr/min × 128 : l'offre du plan.
+    assert_eq!(engine.kinetic.as_ref().unwrap().capacity, 128.0);
+    aim_with_wrench(&mut h, Vec3::Y);
+    h.use_block(AT).unwrap();
+    let data = |h: &Harness| h.streamer.borrow().block_entity(AT).map(|e| e.data.clone());
+    assert_eq!(data(&h), Some(vec![1]));
+    // Sur un côté, elle se couche et garde son sens.
+    aim_with_wrench(&mut h, Vec3::NEG_Z);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:steam_engine[axis=z]");
+    assert_eq!(data(&h), Some(vec![1]));
+}

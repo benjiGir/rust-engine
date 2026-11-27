@@ -238,6 +238,16 @@
                 tasks: [Item(item: "pump")],
                 rewards: [Xp(25)],
             ),
+            (
+                id: "mecanique:rotation/steam_engine",
+                title: "Une machine à piston",
+                subtitle: "La force de la vapeur",
+                text: "Un engrenage au-dessus de cuivre et de fer-blanc. Posez-la sur un foyer à soufflet garni de combustible et menez-lui de l'eau par des conduits, depuis une pompe : elle tourne à 48 tours avec la force de plus de vingt roues à aubes.",
+                x: 31.0, y: 5.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/pump"],
+                tasks: [Item(item: "steam_engine")],
+                rewards: [Xp(40)],
+            ),
         ],
     )],
 )

@@ -472,6 +472,52 @@ mod tests {
     }
 
     #[test]
+    fn a_steam_engine_turns_on_water_and_a_lit_hearth_only() {
+        let (mut server, at) = stage();
+        let id = |s: &VoxelServer, k: &str| s.registry.id(k).unwrap();
+        let (hearth, engine) = (
+            id(&server, "mecanique:hearth"),
+            id(&server, "mecanique:steam_engine"),
+        );
+        server.edit(at - IVec3::Y, hearth);
+        server.edit(at, engine);
+        steps(&mut server, 30);
+        let coal = server.content.items.id("core:coal").unwrap();
+        let fuel = to_engine(&server.content.items, ItemStack::new(coal, 1));
+        server
+            .streamer_mut()
+            .block_entity_mut(at - IVec3::Y)
+            .and_then(|e| e.caps.as_mut()?.inventory.as_mut())
+            .expect("la case du foyer")
+            .slots[0] = Some(fuel);
+        let speed = |s: &VoxelServer| {
+            let streamer = s.streamer();
+            let caps = streamer.block_entity(at).and_then(|e| e.caps.as_ref());
+            caps.and_then(|c| c.kinetic.as_ref())
+                .map_or(0.0, |k| k.speed)
+        };
+        steps(&mut server, 90);
+        assert_eq!(speed(&server), 0.0, "sans eau");
+        let lit = |s: &VoxelServer| {
+            let block = s.streamer().world().block(at - IVec3::Y);
+            s.registry.def(block).heat > 0
+        };
+        assert!(!lit(&server), "rien à chauffer");
+        let poured = server
+            .streamer_mut()
+            .block_entity_mut(at)
+            .and_then(|e| e.caps.as_mut())
+            .map(|c| c.fill(None, "core:water", 500, false));
+        assert_eq!(poured, Some(500));
+        steps(&mut server, 90);
+        assert!(lit(&server));
+        assert_eq!(speed(&server), 48.0);
+        // 500 millibuckets : dix gorgées, cinq secondes.
+        steps(&mut server, 400);
+        assert_eq!(speed(&server), 0.0, "à sec");
+    }
+
+    #[test]
     fn a_script_takes_part_of_a_stack_then_the_rest() {
         let (mut server, at) = stage();
         let coal = server.content.items.id("core:coal").unwrap();

@@ -34,6 +34,7 @@ use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext, Machines};
 
 pub(crate) mod blower;
+pub mod boiler;
 pub mod burner;
 pub(crate) mod carrier;
 
@@ -623,6 +624,14 @@ pub fn register(
             workers: workers.clone(),
         };
         machines.register(id, Rc::new(burner));
+    }
+    for (id, block) in blocks.iter() {
+        if block.boiler.is_some() {
+            let boiler = boiler::Boiler {
+                blocks: blocks.clone(),
+            };
+            machines.register(id, Rc::new(boiler));
+        }
     }
 }
 
