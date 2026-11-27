@@ -2,7 +2,8 @@
 //! à la vitesse de sa rotation, puis la repose. Le vérin la pousse case par case ; le pivot la
 //! fait tourner quart de tour par quart de tour ; la charnière s'arrête après un seul ; le moulin
 //! la fait tourner tout seul et en tire sa rotation (`contraptions/windmill.rs`) ; le chariot de
-//! portique part avec elle le long de ses poutres (`contraptions/gantry.rs`). Les forets, scies et
+//! portique part avec elle le long de ses poutres (`contraptions/gantry.rs`) ; un wagonnet la prend
+//! sur un rail d'assemblage (`contraptions/carrier.rs`). Les forets, scies et
 //! faucheuses emportés en ligne droite travaillent le monde au passage et rangent leur butin dans
 //! les coffres de la structure ; sur un pivot, seules les faucheuses travaillent.
 //!
@@ -336,6 +337,8 @@ impl VoxelServer {
             subs.ids()
                 .into_iter()
                 .filter_map(|id| Some((id, subs.get(id)?.borrow().drive.clone()?)))
+                // Celles que portent des wagons suivent leur voie (`contraptions/carrier.rs`).
+                .filter(|(_, drive)| drive.cart().is_none())
                 .collect()
         };
         self.contraptions
@@ -760,8 +763,11 @@ impl VoxelServer {
     }
 }
 
+mod carrier;
 mod gantry;
 mod windmill;
+
+pub use carrier::CartStops;
 
 use gantry::carriage_in;
 

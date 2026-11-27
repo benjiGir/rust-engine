@@ -484,6 +484,10 @@ fn feed_locomotive(world: &World, entity: Entity, cart: &mut Cart, dt: f32) {
 /// Fait asseoir `rider` dans le wagon `cart`. `false` si le wagon est plein ou n'est pas un
 /// wagonnet.
 pub fn board(world: &mut World, rider: Entity, cart: Entity) -> bool {
+    // La structure d'un wagonnet porteur prend toute la place.
+    if crate::vehicles::carrier::is_loaded(world, cart) {
+        return false;
+    }
     let Some(mut state) = world.get_mut::<Cart>(cart) else {
         return false;
     };

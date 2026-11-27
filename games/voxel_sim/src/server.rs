@@ -44,6 +44,8 @@ use crate::{
 pub struct VoxelServer {
     /// Les structures entraînées par un actionneur (voir `server/contraptions.rs`).
     pub contraptions: crate::server::contraptions::Contraptions,
+    /// Le rail d'assemblage où se trouve chaque wagonnet (voir `server/contraptions/carrier.rs`).
+    pub cart_stops: crate::server::contraptions::CartStops,
     /// Le temps depuis le dernier pas des charmes, et le nombre de pas (voir
     /// `adventure/charms.rs`).
     pub charm_clock: f32,

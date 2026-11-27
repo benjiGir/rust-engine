@@ -297,6 +297,16 @@
                 tasks: [Item(item: "gantry_carriage"), Item(item: "gantry_beam", count: 4)],
                 rewards: [Xp(40)],
             ),
+            (
+                id: "mecanique:rotation/cart",
+                title: "Un wagonnet porteur",
+                subtitle: "Emporter une structure sur les rails",
+                text: "Un rail, du fer-blanc et un engrenage font un rail d'assemblage. Posez-le dans une voie, construisez au-dessus, chevillez le tout, arrêtez-y un wagonnet et alimentez le rail : le wagonnet prend la structure. Elle le suit, tourne dans les virages et l'arrête si elle bute. Un autre rail d'assemblage alimenté la repose.",
+                x: 40.0, y: 0.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/peg"],
+                tasks: [Item(item: "cart_assembler", count: 2), Item(item: "core:minecart")],
+                rewards: [Xp(40)],
+            ),
         ],
     )],
 )

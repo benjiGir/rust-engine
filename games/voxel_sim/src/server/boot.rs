@@ -21,8 +21,8 @@ use crate::{
     mobs::fleece, mobs::navigation, mobs::projectiles, mobs::spawning, mobs::trading,
     mobs::villagers, modding, player, player::attributes, player::gear, player::inventory,
     player::item_data, player::players, player::potions, player::survival, server::intents,
-    server::stress, settings, shaping, shared, storage::backpacks, vehicles::carts,
-    vehicles::ships, world::dimensions, world::persistence, world::weather,
+    server::stress, settings, shaping, shared, storage::backpacks, vehicles::carrier,
+    vehicles::carts, vehicles::ships, world::dimensions, world::persistence, world::weather,
 };
 use anyhow::{Context as _, Result};
 use engine_ecs::Schedule;
@@ -340,6 +340,7 @@ impl VoxelServer {
             .add(Stage::FixedUpdate, "structures mobiles", ships::update)
             .add(Stage::FixedUpdate, "physique", mobs::physics)
             .add(Stage::FixedUpdate, "wagons", carts::update)
+            .add(Stage::FixedUpdate, "wagons porteurs", carrier::update)
             .add(Stage::FixedUpdate, "créatures : animation", mobs::animate)
             .add(
                 Stage::FixedUpdate,
@@ -410,6 +411,7 @@ impl VoxelServer {
         players.sync_ecs(&mut ecs);
         let server = VoxelServer {
             contraptions: Default::default(),
+            cart_stops: Default::default(),
             sends: Default::default(),
             charm_clock: 0.0,
             charm_beats: 0,

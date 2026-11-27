@@ -268,8 +268,13 @@ impl crate::server::VoxelServer {
         true
     }
 
-    /// Casse un wagon : son objet et son contenu tombent à sa place.
+    /// Casse un wagon : son objet et son contenu tombent à sa place. Un wagonnet chargé d'une
+    /// structure ne se casse pas : elle resterait en l'air.
     pub fn break_cart(&mut self, entity: Entity) {
+        if crate::vehicles::carrier::is_loaded(&self.ecs, entity) {
+            self.toast("Ce wagonnet est chargé : repose d'abord sa structure");
+            return;
+        }
         let Some((kind, position)) = self
             .ecs
             .get::<Cart>(entity)

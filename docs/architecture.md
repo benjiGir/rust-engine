@@ -227,9 +227,9 @@ une structure.
 
 ### Wagonnets et rails (fait : `motion/rails.rs`, `motion/rail_motion.rs`, `motion/rail_save.rs`, `games/voxel_sim/src/vehicles/carts.rs`)
 
-Les rails sont des **blocs actifs** (`rail: Normal | Booster | Detector | Activator | Stop` dans
-`blocks.ron`, un mod peut donc ajouter les siens) ; les wagons sont des **entités ECS** : ce qui est
-fixé dans la grille est un bloc, ce qui roule librement est une entité.
+Les rails sont des **blocs actifs** (`rail: Normal | Booster | Detector | Activator | Stop |
+Assembler` dans `blocks.ron`, un mod peut donc ajouter les siens) ; les wagons sont des **entités
+ECS** : ce qui est fixé dans la grille est un bloc, ce qui roule librement est une entité.
 
 - **Forme d'un rail** (`motion/rails.rs`) : dix formes (deux droites, quatre montées, quatre virages),
   calculées depuis les rails voisins à la pose et au changement d'un voisin, comme les raccords des

@@ -108,6 +108,10 @@ impl MotionDef {
 /// L'avancée d'un échantillon de la trajectoire d'une case qui tourne, en blocs.
 const SWEEP_STEP: f32 = 0.35;
 
+/// La « direction » d'une structure portée par un wagon : sa longueur (3) la distingue des courses
+/// en ligne droite et des rotations. Son `goal` est alors le numéro du wagon.
+const ON_CART: IVec3 = IVec3::new(0, 3, 0);
+
 /// Le mouvement imposé d'une structure.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StructureDrive {
@@ -136,6 +140,24 @@ impl StructureDrive {
     /// distingue d'une course en ligne droite, qui avance d'une case à la fois.
     pub fn turning(axis: TurnAxis) -> IVec3 {
         axis.unit() * 2
+    }
+
+    /// Une structure posée sur le wagon `cart`, détachée au-dessus de la case `anchor`. Le jeu la
+    /// déplace avec le wagon : sa course ne bouge pas.
+    pub fn on_cart(anchor: IVec3, cart: u32) -> Self {
+        Self {
+            anchor,
+            dir: ON_CART,
+            travel: 0.0,
+            goal: cart as i32,
+            pace: 0.0,
+            pegs: Vec::new(),
+        }
+    }
+
+    /// Le wagon qui porte la structure, s'il y en a un.
+    pub fn cart(&self) -> Option<u32> {
+        (self.dir == ON_CART).then_some(self.goal as u32)
     }
 
     /// La structure tourne-t-elle, au lieu d'avancer en ligne droite ?
@@ -205,7 +227,8 @@ impl StructureDrive {
 /// radians (ce que ses passagers tournent avec elle).
 pub fn step_drive(grid: &mut SubGrid, dt: f32) -> f32 {
     let pivot = grid.pivot;
-    let Some(drive) = grid.drive.as_mut() else {
+    // Une structure portée par un wagon est déplacée par le jeu.
+    let Some(drive) = grid.drive.as_mut().filter(|d| d.cart().is_none()) else {
         return 0.0;
     };
     let goal = drive.goal as f32;

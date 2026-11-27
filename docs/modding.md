@@ -474,7 +474,8 @@ Elles font passer les objets entre les inventaires et les courroies, sans rotati
 
 Un **actionneur** détache des blocs du monde, les déplace à la vitesse de sa rotation, puis les
 repose : le **vérin** les pousse ; le **pivot**, la **charnière** et le **moulin** les font tourner ;
-le **chariot de portique** part avec elles. Aucun script n'est nécessaire.
+le **chariot de portique** part avec elles, et un wagonnet les emporte depuis un **rail
+d'assemblage**. Aucun script n'est nécessaire.
 
 ### Le vérin
 
@@ -570,6 +571,24 @@ le **chariot de portique** part avec elles. Aucun script n'est nécessaire.
   en blocs quand la rotation cesse, au bout de la file, si la poutre sous lui est cassée ou devant
   un obstacle, et repart dès qu'il le peut. Les outils emportés travaillent comme sur un vérin.
 - Un chariot ne charge pas le réseau de rotation.
+
+### Le wagonnet porteur
+
+```ron
+(id: "rail_assemblage", name: "Rail d'assemblage", color: (0.2, 0.2, 0.1), texture: "rail_assemblage",
+ rail: Assembler, solid: false, support: Floor),
+```
+
+- `rail: Assembler` fait un rail d'assemblage, qui reste droit et à plat.
+- **Alimenté**, il fait prendre à un wagonnet arrêté ou de passage en son milieu le bloc posé
+  au-dessus du rail et tout ce qui lui est chevillé. Le même geste sur un autre rail d'assemblage
+  alimenté (ou le même) la repose, sur le quart de tour le plus proche. Il n'agit qu'une fois par
+  passage : couper puis rétablir le courant sous un wagon à l'arrêt le fait agir à nouveau.
+- La structure suit le wagonnet, tourne avec lui dans les virages et garde son orientation quand il
+  repart en arrière. Elle l'arrête quand elle bute contre un bloc plein.
+- Sans la place de la reposer, le wagonnet la garde.
+- Un wagonnet chargé ne se casse pas et ne prend pas de passager ; les wagons à coffre, à trémie et
+  les locomotives ne portent rien. Les foreuses, scies et faucheuses portées ne travaillent pas.
 
 ### Les outils emportés
 
@@ -1294,8 +1313,8 @@ document. Il contient :
   débit sur la vitesse de l'arbre ;
 - une **machine à piston** (`core:boiler`) : un foyer et de l'eau donnent la plus forte rotation ;
 - un **vérin**, ses rallonges, un **pivot**, une **charnière**, un **moulin à toile**, un
-  **portique** et des **chevilles d'assemblage**
-  (`motion:`, `peg_blocks`) : la foreuse, la scie et la faucheuse travaillent aussi emportées ;
+  **portique**, un **rail d'assemblage** et des **chevilles d'assemblage**
+  (`motion:`, `rail:`, `peg_blocks`) : la foreuse, la scie et la faucheuse travaillent aussi emportées ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).
 

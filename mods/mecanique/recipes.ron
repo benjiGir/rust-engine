@@ -38,6 +38,7 @@
         (ingredients: ["core:stick", "tinplate"], result: ("peg", 1)),
         (ingredients: ["core:stick", "core:wool"], result: ("sail", 2)),
         (ingredients: ["shaft", "iron_plate"], result: ("gantry_beam", 2)),
+        (ingredients: ["core:rail", "tinplate", "gear"], result: ("cart_assembler", 1)),
         (ingredients: ["shaft", "#planks", "core:leather"], result: ("clutch", 1)),
         (ingredients: ["shaft", "gear", "gear"], result: ("reverser", 1)),
     ],

@@ -1,7 +1,7 @@
 //! Les rails : leur géométrie, calculée depuis les rails voisins, et leur comportement.
 //!
 //! Un rail est un bloc dont la définition porte `rail: Normal | Booster | Detector | Activator |
-//! Stop` (`blocks.ron`) : un mod peut donc ajouter les siens. La **forme** du rail (dix
+//! Stop | Assembler` (`blocks.ron`) : un mod peut donc ajouter les siens. La **forme** du rail (dix
 //! possibilités : deux droites, quatre montées, quatre virages) n'est pas une variante de bloc :
 //! elle est calculée à la pose et à chaque changement d'un voisin (comme les raccords des
 //! conduits, voir `blocks/connections.rs`), puis rangée dans `BlockEntity::data` :
@@ -56,6 +56,8 @@ pub enum RailKind {
     Activator,
     /// Le butoir : arrête les wagons au milieu du bloc (sauf s'il est alimenté).
     Stop,
+    /// Alimenté : un wagonnet qui s'y trouve prend la structure posée au-dessus, ou la repose.
+    Assembler,
 }
 
 impl RailKind {
@@ -64,9 +66,9 @@ impl RailKind {
         self == Self::Normal
     }
 
-    /// Peut-il monter ? Le butoir reste à plat.
+    /// Peut-il monter ? Le butoir et le rail d'assemblage restent à plat.
     pub fn climbs(self) -> bool {
-        self != Self::Stop
+        !matches!(self, Self::Stop | Self::Assembler)
     }
 }
 
