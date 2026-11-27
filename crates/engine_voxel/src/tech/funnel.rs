@@ -133,6 +133,14 @@ impl Movers {
             .flatten()
     }
 
+    /// Après un dépôt ou un retrait : une machine endormie a de nouveau de quoi faire (ou de la
+    /// place). Les trémies et goulottes voisines gardent leur propre cadence.
+    fn rouse(&self, ctx: &mut MachineContext, at: GridPos) {
+        if !self.movers.contains_key(&ctx.block(at)) {
+            ctx.schedule(at, 1);
+        }
+    }
+
     fn has_inventory(ctx: &MachineContext, at: GridPos) -> bool {
         ctx.grids.read(at, |e| {
             e.caps.as_ref().is_some_and(|c| c.inventory.is_some())
@@ -175,6 +183,7 @@ impl Movers {
             if let Some(stack) = arrived.filter(|s| passes(&s.item)) {
                 let stored = ctx.insert_item(back, &stack);
                 if stored > 0 {
+                    self.rouse(ctx, back);
                     ctx.grids.write(mouth, |e| {
                         if stored >= stack.count {
                             belt_take(e);
@@ -193,6 +202,7 @@ impl Movers {
         } else if Self::belt_free(ctx, mouth)
             && let Some(stack) = ctx.extract_item(back, batch, passes)
         {
+            self.rouse(ctx, back);
             Self::load_belt(ctx, mouth, stack);
         }
         Self::has_inventory(ctx, back)
@@ -206,6 +216,7 @@ impl Movers {
             let filter = Self::filter(ctx, at);
             let passes = |item: &str| filter.as_deref().is_none_or(|only| only == item);
             if let Some(stack) = ctx.extract_item(above, batch, passes) {
+                self.rouse(ctx, above);
                 ctx.grids.write(at, |e| {
                     if let Some(slot) = e
                         .caps
@@ -230,6 +241,7 @@ impl Movers {
         } else {
             let stored = ctx.insert_item(below, &stack);
             if stored > 0 {
+                // Aussi une goulotte : elle fait suivre ce qu'elle vient de recevoir.
                 ctx.schedule(below, 1);
             }
             stored

@@ -1,0 +1,9 @@
+// La fonte des limailles : au four, ou dans le souffle d'une soufflerie à travers de la lave.
+(
+    recipes: [
+        (input: "iron_grit", output: "core:iron_ingot", time: 8.0),
+        (input: "copper_grit", output: "core:copper_ingot", time: 8.0),
+        (input: "tin_grit", output: "core:tin_ingot", time: 8.0),
+    ],
+    fuels: [],
+)

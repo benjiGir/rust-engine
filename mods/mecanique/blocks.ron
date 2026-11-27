@@ -425,4 +425,62 @@
         hardness: 1.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La soufflerie : un arbre l'entraîne par l'arrière, elle souffle vers l'avant. Ce que son
+    // souffle traverse, juste devant elle, travaille les piles des courroies et des établis
+    // au-delà : l'eau lave, la lave cuit comme un four, le foyer allumé fume.
+    (
+        id: "mecanique:fan", name: "Soufflerie", color: (0.1700, 0.1600, 0.1500), texture: "fan",
+        boxes: [
+            // Le carter, puis son fond.
+            (from: (0, 13, 2), to: (16, 16, 16)),
+            (from: (0, 0, 2), to: (16, 3, 16)),
+            (from: (0, 3, 2), to: (3, 13, 16)),
+            (from: (13, 3, 2), to: (16, 13, 16)),
+            (from: (3, 3, 13), to: (13, 13, 16)),
+            // Le moyeu et les pales.
+            (from: (6, 6, 3), to: (10, 10, 13)),
+            (from: (3, 7, 3), to: (13, 9, 5)),
+            (from: (7, 3, 3), to: (9, 13, 5)),
+        ],
+        states: [Facing4],
+        behavior: "core:blower",
+        kinetic: (links: [ShaftOn([PosZ])], impact: 2.0, spin: [(face: NegZ, boxes: [5, 6, 7], extra: [
+            (from: (3, 7, 3.5), to: (13, 9, 4.5), turn: 45),
+            (from: (7, 3, 3.5), to: (9, 13, 4.5), turn: 45),
+        ])]),
+        blower: (winds: [
+            (through: Fluid("core:water"), recipes: "wash"),
+            (through: Fluid("core:lava")),
+            (through: Heat, recipes: "smoke"),
+        ]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le broyeur à rouleaux : une machine à données gourmande, qui tire deux limailles de chaque
+    // minerai brut.
+    (
+        id: "mecanique:crusher", name: "Broyeur à rouleaux", color: (0.1500, 0.1400, 0.1400), texture: "crusher",
+        boxes: [
+            (from: (0, 0, 0), to: (16, 3, 16)),
+            (from: (0, 3, 0), to: (16, 16, 2)),
+            (from: (0, 3, 14), to: (16, 16, 16)),
+            (from: (0, 3, 2), to: (2, 6, 14)),
+            (from: (14, 3, 2), to: (16, 6, 14)),
+            // Les bouts d'arbre, puis le rouleau.
+            (from: (0, 6, 6), to: (2, 10, 10)),
+            (from: (14, 6, 6), to: (16, 10, 10)),
+            (from: (2, 5, 5), to: (14, 11, 11)),
+        ],
+        states: [Facing4],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 8.0, spin: [
+            (face: NegX, boxes: [5]),
+            (face: PosX, boxes: [6, 7], extra: [
+                (from: (3, 5, 5), to: (13, 11, 11), turn: 45),
+            ]),
+        ]),
+        processor: (recipes: "crush"),
+        hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

@@ -16,6 +16,7 @@ use glam::IVec3;
 use serde::Deserialize;
 
 use super::Processor;
+use super::carrier::Workers;
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
@@ -101,11 +102,17 @@ pub(super) struct Burner {
     pub(super) smelting: Arc<Smelting>,
     /// Les machines à données et les cuves, pour savoir si celle du dessus attend de la chaleur.
     pub(super) processors: Rc<HashMap<BlockId, Rc<Processor>>>,
+    /// Les souffleries, pour savoir si l'une d'elles veut souffler à travers lui.
+    pub(super) workers: Rc<Workers>,
 }
 
 impl Burner {
-    /// Une recette qui demande de la chaleur attend-elle au-dessus ?
+    /// Une recette qui demande de la chaleur attend-elle au-dessus, ou une soufflerie à côté ?
     fn wanted(&self, ctx: &MachineContext, at: GridPos) -> bool {
+        self.wanted_above(ctx, at) || self.workers.wants_heat(ctx, at)
+    }
+
+    fn wanted_above(&self, ctx: &MachineContext, at: GridPos) -> bool {
         let above = at.offset(IVec3::Y);
         let Some(processor) = self.processors.get(&ctx.block(above)) else {
             return false;

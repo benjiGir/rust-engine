@@ -378,6 +378,34 @@ la courroie de devant. Un bloc est un segment :
 
 La fenêtre dessine la pile aux 13/16 de la hauteur de la case : placez-y le dessus du tapis.
 
+## La soufflerie : `core:blower`
+
+Elle souffle vers son avant à travers le bloc qui la touche, le **passage**, et travaille les piles
+des courroies et des établis situés au-delà, à sa hauteur.
+
+```ron
+(id: "soufflerie", name: "Soufflerie", color: (0.2, 0.2, 0.2),
+ boxes: [(from: (0, 0, 2), to: (16, 16, 16))], states: [Facing4], behavior: "core:blower",
+ kinetic: (links: [ShaftOn([PosZ])], impact: 2.0),
+ blower: (range: 4, batch: 16, winds: [
+     (through: Fluid("core:water"), recipes: "wash"),
+     (through: Fluid("core:lava")),
+     (through: Heat, recipes: "smoke"),
+ ])),
+```
+
+- Il faut `states: [Facing4]` (posée, elle souffle **dans le sens du regard**) et un `kinetic:`
+  avec un `impact`.
+- `winds` : le premier souffle dont le passage et les recettes conviennent à la pile l'emporte.
+  `through` est un liquide (`Fluid("core:water")`) ou `Heat` (un bloc qui chauffe). Sans
+  `recipes`, ce sont les recettes du four (`smelting.ron`).
+- Comme au-dessus d'un support, seules les recettes **d'un objet pour un objet**, sans fluide,
+  chaleur ni hasard, se font. La pile entière demande la durée d'une recette par lot de `batch`
+  objets (16 par défaut), à `speed` tr/min (16).
+- `range` : de 1 à 8 supports au-delà du passage (4). Le souffle les travaille tous à la fois ; un
+  bloc plein qui n'est pas un support l'arrête.
+- Un foyer (`core:burner`) garni de combustible s'allume quand une pile l'attend.
+
 ## L'établi de pose : `core:depot`
 
 Un bloc `behavior: "core:depot"` garde une pile sur son dessus, que la fenêtre dessine aux 13/16 de

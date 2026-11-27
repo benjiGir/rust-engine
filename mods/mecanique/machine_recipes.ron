@@ -27,6 +27,30 @@
             (inputs: [("core:cherry_log", 1)], outputs: [("core:cherry_planks", 6)], time: 2.0),
             (inputs: [("#planks", 1)], outputs: [("core:stick", 3)], time: 1.0),
         ],
+        // Le broyeur à rouleaux : deux limailles par minerai brut.
+        "crush": [
+            (inputs: [("core:raw_iron", 1)], outputs: [("mecanique:iron_grit", 2)], time: 4.0),
+            (inputs: [("core:raw_copper", 1)], outputs: [("mecanique:copper_grit", 2)], time: 4.0),
+            (inputs: [("core:raw_tin", 1)], outputs: [("mecanique:tin_grit", 2)], time: 4.0),
+            (inputs: [("core:cobblestone", 1)], outputs: [("core:gravel", 1)], time: 1.5),
+            (inputs: [("core:gravel", 1)], outputs: [("core:sand", 1)], time: 1.5),
+        ],
+        // La soufflerie à travers l'eau, un lot de seize à la fois.
+        "wash": [
+            (inputs: [("core:gravel", 1)], outputs: [("core:flint", 1)], time: 5.0),
+            (inputs: [("core:sand", 1)], outputs: [("core:clay", 1)], time: 5.0),
+            (inputs: [("core:red_sand", 1)], outputs: [("core:sand", 1)], time: 5.0),
+            (inputs: [("core:mossy_cobblestone", 1)], outputs: [("core:cobblestone", 1)], time: 5.0),
+        ],
+        // La soufflerie à travers un foyer allumé : la cuisine, deux fois plus vite qu'au four.
+        "smoke": [
+            (inputs: [("core:raw_pork", 1)], outputs: [("core:cooked_pork", 1)], time: 5.0),
+            (inputs: [("core:raw_beef", 1)], outputs: [("core:cooked_beef", 1)], time: 5.0),
+            (inputs: [("core:raw_mutton", 1)], outputs: [("core:cooked_mutton", 1)], time: 5.0),
+            (inputs: [("core:raw_chicken", 1)], outputs: [("core:cooked_chicken", 1)], time: 5.0),
+            (inputs: [("core:raw_fish", 1)], outputs: [("core:cooked_fish", 1)], time: 4.0),
+            (inputs: [("core:potato", 1)], outputs: [("core:baked_potato", 1)], time: 5.0),
+        ],
         // Le malaxeur, dans la cuve.
         "mix": [
             (inputs: [("mecanique:iron_grit", 1)], heat: 1, outputs: [("core:iron_ingot", 1)], time: 3.0),

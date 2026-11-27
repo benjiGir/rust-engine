@@ -126,6 +126,8 @@ pub struct BlockDef {
     pub heat: u8,
     /// Le réglage d'un foyer (`burner:`, voir `tech/processor/burner.rs`).
     pub burner: Option<Arc<crate::tech::processor::burner::BurnerDef>>,
+    /// Le réglage d'une soufflerie (`blower:`, voir `tech/processor/blower.rs`).
+    pub blower: Option<Arc<crate::tech::processor::blower::BlowerDef>>,
     /// Le réglage d'une courroie (`belt:`, voir `tech/belt.rs`).
     pub belt: Option<Arc<crate::tech::belt::BeltDef>>,
     /// Le réglage d'une trémie ou d'une goulotte (`mover:`, voir `tech/funnel.rs`).
@@ -635,6 +637,8 @@ struct BlockFileEntry {
     #[serde(default)]
     burner: Option<crate::tech::processor::burner::BurnerDef>,
     #[serde(default)]
+    blower: Option<crate::tech::processor::blower::BlowerDef>,
+    #[serde(default)]
     belt: Option<crate::tech::belt::BeltDef>,
     #[serde(default)]
     mover: Option<crate::tech::funnel::MoverDef>,
@@ -736,6 +740,7 @@ impl BlockRegistry {
             head: None,
             heat: 0,
             burner: None,
+            blower: None,
             belt: None,
             mover: None,
             channel: None,
@@ -1061,6 +1066,24 @@ impl BlockRegistry {
                     entry.id
                 );
             }
+            if let Some(def) = &entry.blower
+                && let Err(why) = def.check(
+                    entry.behavior.as_deref(),
+                    entry.kinetic.as_ref(),
+                    &entry.states,
+                    entry.ports.is_some(),
+                )
+            {
+                bail!("{origin} : « {} » : {why}", entry.id);
+            }
+            if entry.blower.is_none()
+                && entry.behavior.as_deref() == Some(crate::tech::processor::blower::BLOWER)
+            {
+                bail!(
+                    "{origin} : « {} » : « core:blower » demande un réglage `blower:`",
+                    entry.id
+                );
+            }
             if let Err(why) = crate::tech::funnel::check(
                 entry.behavior.as_deref(),
                 &entry.states,
@@ -1077,6 +1100,12 @@ impl BlockRegistry {
             let processor = entry.processor.clone().map(|mut p| {
                 p.recipes = p.recipes.map(|r| qualify(&r, namespace));
                 Arc::new(p)
+            });
+            let blower = entry.blower.clone().map(|mut b| {
+                for wind in &mut b.winds {
+                    wind.recipes = wind.recipes.take().map(|r| qualify(&r, namespace));
+                }
+                Arc::new(b)
             });
             let head = entry.head.clone().map(|mut h| {
                 h.recipes = qualify(&h.recipes, namespace);
@@ -1238,6 +1267,7 @@ impl BlockRegistry {
                 head,
                 heat: entry.heat,
                 burner: burner.clone(),
+                blower,
                 belt: entry.belt.clone().map(Arc::new),
                 mover: entry.mover,
                 channel: entry.channel.as_ref().map(|c| qualify(c, namespace)),
@@ -1258,8 +1288,8 @@ impl BlockRegistry {
                         })
                     }),
                 enchanting: entry.enchanting.clone(),
-                // Une courroie posée mène dans le sens du regard.
-                directed: entry.flow || entry.belt.is_some(),
+                // Une courroie mène, et une soufflerie souffle, dans le sens du regard.
+                directed: entry.flow || entry.belt.is_some() || entry.blower.is_some(),
                 flow: None,
                 base: None,
                 variants: Vec::new(),

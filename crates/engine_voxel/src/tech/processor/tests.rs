@@ -40,6 +40,17 @@ const BLOCKS: &str = r#"[
         states: [Facing4], boxes: [(from: (0, 8, 0), to: (16, 12, 16))], belt: (),
         kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25)),
     (id: "test:depot", name: "Établi", color: (1,1,1), behavior: "core:depot"),
+    (id: "test:grinder", name: "Broyeur", color: (1,1,1), behavior: "core:processor",
+        kinetic: (links: [ShaftOn([NegX])], impact: 3.0), processor: (recipes: "flat")),
+    (id: "test:drop", name: "Goulotte", color: (1,1,1), behavior: "core:chute"),
+    (id: "test:fan", name: "Soufflerie", color: (1,1,1), behavior: "core:blower",
+        states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 16, 12))],
+        kinetic: (links: [ShaftOn([PosZ])], impact: 2.0),
+        blower: (range: 3, winds: [
+            (through: Fluid("core:water"), recipes: "flat"),
+            (through: Fluid("core:lava")),
+            (through: Heat, recipes: "flat"),
+        ])),
 ]"#;
 
 const RECIPES: &str = r#"(machines: {
@@ -547,4 +558,130 @@ fn send(rig: &mut Rig, item: &str) -> (Seen, Seen) {
     rig.machines.wake(GridPos::world(end));
     rig.tick(2);
     (under, arrived)
+}
+
+/// Une soufflerie en [`AT`] qui souffle vers l'est à travers `passage`, en marche, et des
+/// établis aux rangs demandés.
+fn blowing(passage: &str, depots: &[i32]) -> Rig {
+    let mut rig = Rig::new();
+    rig.place(AT, "test:fan[facing=east]");
+    rig.place(AT + IVec3::X, passage);
+    for &x in depots {
+        rig.place(AT + IVec3::X * x, "test:depot");
+    }
+    power(&mut rig, AT, 16.0);
+    rig
+}
+
+#[test]
+fn a_blower_works_every_depot_of_its_stream_by_the_batch() {
+    let mut rig = blowing("core:water", &[2, 3, 4]);
+    let at = |x: i32| AT + IVec3::X * x;
+    rig.put(at(2), 0, "core:iron_ingot", 3);
+    rig.put(at(3), 0, "core:iron_ingot", 20);
+    rig.put(at(4), 0, "core:coal", 2);
+    rig.tick(18);
+    assert_eq!(rig.slot(at(2), 0), stack("core:gold_ingot", 3));
+    // Vingt objets font deux lots de seize.
+    assert_eq!(rig.slot(at(3), 0), stack("core:iron_ingot", 20));
+    rig.tick(20);
+    assert_eq!(rig.slot(at(3), 0), stack("core:gold_ingot", 20));
+    assert_eq!(rig.slot(at(4), 0), stack("core:coal", 2));
+    // Un mur arrête le souffle.
+    rig.place(at(3), "core:stone");
+    rig.put(at(4), 0, "core:iron_ingot", 1);
+    rig.tick(60);
+    assert_eq!(rig.slot(at(4), 0), stack("core:iron_ingot", 1));
+}
+
+#[test]
+fn lava_cooks_like_a_furnace() {
+    let mut rig = blowing("core:lava", &[2]);
+    let depot = AT + IVec3::X * 2;
+    rig.put(depot, 0, "core:sand", 4);
+    rig.tick(150);
+    assert_eq!(rig.slot(depot, 0), stack("core:sand", 4));
+    rig.tick(70);
+    assert_eq!(rig.slot(depot, 0), stack("core:glass", 4));
+}
+
+#[test]
+fn a_hearth_lights_for_a_blower_only_when_a_stack_waits() {
+    let mut rig = blowing("test:stove", &[2]);
+    let (stove, depot) = (AT + IVec3::X, AT + IVec3::X * 2);
+    rig.put(stove, 0, "core:coal", 2);
+    rig.tick(40);
+    assert_eq!(rig.slot(stove, 0), stack("core:coal", 2), "rien à fumer");
+    rig.put(depot, 0, "core:iron_ingot", 1);
+    rig.tick(40);
+    assert_eq!(rig.slot(depot, 0), stack("core:gold_ingot", 1));
+    assert_eq!(rig.slot(stove, 0), stack("core:coal", 1));
+}
+
+#[test]
+fn a_belt_waits_in_the_stream_while_the_blower_works_its_stack() {
+    let mut rig = Rig::new();
+    rig.place(AT, "test:fan[facing=east]");
+    rig.place(AT + IVec3::X, "core:water");
+    // Une courroie vers le nord qui traverse le souffle à sa deuxième case.
+    let crossing = AT + IVec3::X * 2;
+    for z in -2..=2 {
+        rig.place(crossing + IVec3::Z * z, "test:band[facing=north]");
+    }
+    let start = crossing + IVec3::Z * 2;
+    power(&mut rig, start, 16.0);
+    power(&mut rig, AT, 16.0);
+    rig.tick(2);
+    let stack_of = ItemStack {
+        item: "core:iron_ingot".to_string(),
+        count: 2,
+        damage: 0,
+    };
+    rig.write(start, |e| {
+        crate::tech::belt::belt_put(e, stack_of).expect("place libre");
+    });
+    rig.machines.wake(GridPos::world(start));
+    // 10 ticks pour finir la première case, 20 pour la deuxième, 10 jusqu'au milieu.
+    rig.tick(44);
+    assert_eq!(rig.slot(crossing, 0), stack("core:iron_ingot", 2));
+    rig.tick(120);
+    assert_eq!(
+        rig.slot(crossing - IVec3::Z * 2, 0),
+        stack("core:gold_ingot", 2)
+    );
+}
+
+#[test]
+fn chutes_wake_the_machine_they_feed_and_the_one_they_empty() {
+    let mut rig = Rig::new();
+    let (grinder, top) = (AT + IVec3::Y, AT + IVec3::Y * 3);
+    let (feeder, drain) = (AT + IVec3::Y * 2, AT);
+    rig.place(drain - IVec3::Y, "core:stone");
+    rig.place(grinder, "test:grinder");
+    rig.place(top, "test:depot");
+    power(&mut rig, grinder, 16.0);
+    rig.tick(4);
+    // La sortie est pleine, et la goulotte du bas déjà occupée au-dessus d'une pierre.
+    rig.put(grinder, 1, "core:gold_ingot", 64);
+    rig.place(drain, "test:drop");
+    rig.write(drain, |e| {
+        let inventory = e.caps_mut().inventory.as_mut().expect("inventaire");
+        inventory.slots[0] = Some(ItemStack {
+            item: "core:coal".to_string(),
+            count: 1,
+            damage: 0,
+        });
+    });
+    rig.put(top, 0, "core:iron_ingot", 3);
+    rig.place(feeder, "test:drop");
+    rig.tick(60);
+    assert_eq!(rig.slot(top, 0), None);
+    assert_eq!(rig.slot(grinder, 0), stack("core:iron_ingot", 3));
+    // La goulotte du bas se libère : elle prend dans la sortie, la machine repart.
+    rig.write(drain, |e| {
+        e.caps_mut().inventory.as_mut().expect("inventaire").slots[0] = None;
+    });
+    rig.machines.wake(GridPos::world(drain));
+    rig.tick(60);
+    assert_eq!(rig.slot(grinder, 0), None);
 }

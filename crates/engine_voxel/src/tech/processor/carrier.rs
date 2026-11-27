@@ -1,5 +1,6 @@
-//! Les machines à données qui travaillent sur la pile d'un **support** posé sous elles : une
-//! courroie ou un établi de pose (`processor: (recipes: "press", on_carrier: true)`).
+//! Les machines qui travaillent sur la pile d'un **support** (une courroie ou un établi de
+//! pose) sans la prendre : les machines à données posées au-dessus
+//! (`processor: (recipes: "press", on_carrier: true)`) et les souffleries (`blower.rs`).
 //!
 //! La machine est posée juste au-dessus du support, ou à deux cases avec le vide entre eux.
 //! Elle ne prend rien : la pile reste sur le support et s'y transforme sur place, en un
@@ -12,6 +13,7 @@ use std::sync::Arc;
 
 use glam::IVec3;
 
+use super::blower::BlowerDef;
 use super::{Processor, read_progress, write_progress};
 use crate::block::BlockId;
 use crate::grid::GridPos;
@@ -19,11 +21,12 @@ use crate::items::ItemRegistry;
 use crate::registry::BlockRegistry;
 use crate::tech::belt::{belt_load, belt_motion};
 use crate::tech::capabilities::ItemStack;
-use crate::tech::crafting::{MachineRecipe, MachineRecipes};
+use crate::tech::crafting::{MachineRecipe, MachineRecipes, Smelting};
 use crate::tech::machines::MachineContext;
 
 /// Les ticks entre deux regards sur un support vide, ou chargé d'autre chose.
-const IDLE: u32 = 8;
+pub(super) const IDLE: u32 = 8;
+pub(super) const FLAT_SIDES: [IVec3; 4] = [IVec3::NEG_Z, IVec3::X, IVec3::Z, IVec3::NEG_X];
 /// La hauteur d'une machine au-dessus de son support : collée, ou avec une case d'air entre eux.
 const HEIGHTS: [i32; 2] = [1, 2];
 
@@ -43,15 +46,20 @@ fn fits(recipe: &MachineRecipe) -> bool {
 pub(crate) struct Workers {
     /// Chaque bloc `on_carrier`, avec son type de recette.
     kinds: HashMap<BlockId, String>,
-    items: Arc<ItemRegistry>,
+    /// Chaque variante de soufflerie : son orientation et ses réglages.
+    pub(super) blowers: HashMap<BlockId, (u8, Arc<BlowerDef>)>,
+    pub(super) blocks: Arc<BlockRegistry>,
+    pub(super) items: Arc<ItemRegistry>,
     recipes: Arc<MachineRecipes>,
+    pub(super) smelting: Arc<Smelting>,
 }
 
 impl Workers {
     pub(crate) fn new(
-        blocks: &BlockRegistry,
+        blocks: &Arc<BlockRegistry>,
         items: Arc<ItemRegistry>,
         recipes: Arc<MachineRecipes>,
+        smelting: Arc<Smelting>,
     ) -> Self {
         let kinds = blocks
             .iter()
@@ -60,15 +68,27 @@ impl Workers {
                 Some((id, processor.recipes.clone()?))
             })
             .collect();
+        let blowers = blocks
+            .iter()
+            .filter_map(|(id, def)| Some((id, (def.facing_turns(), def.blower.clone()?))))
+            .collect();
         Self {
             kinds,
+            blowers,
+            blocks: blocks.clone(),
             items,
             recipes,
+            smelting,
         }
     }
 
+    /// La demande de rotation d'un bloc.
+    pub(super) fn impact(&self, block: BlockId) -> Option<f32> {
+        self.blocks.def(block).kinetic.as_ref().map(|k| k.impact)
+    }
+
     /// La recette de ce type qui transforme cette pile sur un support.
-    fn recipe(&self, kind: &str, stack: &ItemStack) -> Option<&MachineRecipe> {
+    pub(super) fn recipe(&self, kind: &str, stack: &ItemStack) -> Option<&MachineRecipe> {
         // Un objet usé ne sert d'ingrédient à rien.
         let item = self.items.id(&stack.item).filter(|_| stack.damage == 0)?;
         self.recipes
@@ -77,8 +97,13 @@ impl Workers {
             .find(|r| fits(r) && r.inputs[0].0.matches(item))
     }
 
-    /// La machine au-dessus du support `at` qui tourne et sait travailler sa pile.
+    /// La machine (au-dessus, ou une soufflerie à côté) qui tourne et sait travailler la pile du
+    /// support `at`.
     pub(crate) fn wanting(&self, ctx: &MachineContext, at: GridPos) -> Option<GridPos> {
+        self.above(ctx, at).or_else(|| self.blowing_on(ctx, at))
+    }
+
+    fn above(&self, ctx: &MachineContext, at: GridPos) -> Option<GridPos> {
         HEIGHTS.into_iter().find_map(|height| {
             let above = at.offset(IVec3::Y * height);
             let kind = self.kinds.get(&ctx.block(above))?;
@@ -92,11 +117,47 @@ impl Workers {
     }
 }
 
-fn speed(ctx: &MachineContext, at: GridPos) -> f32 {
+pub(super) fn speed(ctx: &MachineContext, at: GridPos) -> f32 {
     ctx.grids
         .read(at, |e| e.caps.as_ref()?.kinetic.as_ref().map(|k| k.speed))
         .flatten()
         .unwrap_or(0.0)
+}
+
+fn is_belt(workers: &Workers, ctx: &MachineContext, at: GridPos) -> bool {
+    workers.blocks.def(ctx.block(at)).belt.is_some()
+}
+
+/// Une courroie chargée : elle doit regarder à nouveau si on la retient.
+pub(super) fn belt_loaded(workers: &Workers, ctx: &MachineContext, at: GridPos) -> bool {
+    is_belt(workers, ctx, at) && ctx.grids.read(at, |e| belt_load(e).is_some()) == Some(true)
+}
+
+/// La pile du support est-elle en place ? Sur une courroie, elle doit être arrêtée au milieu.
+pub(super) fn settled(workers: &Workers, ctx: &MachineContext, at: GridPos) -> bool {
+    !is_belt(workers, ctx, at)
+        || ctx
+            .grids
+            .read(at, belt_motion)
+            .flatten()
+            .is_some_and(|m| m.centered())
+}
+
+/// La pile du support devient un autre objet ; une courroie repart.
+pub(super) fn replace_load(workers: &Workers, ctx: &mut MachineContext, at: GridPos, made: String) {
+    ctx.grids.write(at, |e| {
+        if let Some(Some(slot)) = e
+            .caps
+            .as_mut()
+            .and_then(|c| c.inventory.as_mut())
+            .and_then(|i| i.slots.first_mut())
+        {
+            slot.item = made;
+        }
+    });
+    if is_belt(workers, ctx, at) {
+        ctx.reschedule(at, 1);
+    }
 }
 
 impl Processor {
@@ -120,28 +181,23 @@ impl Processor {
         at: GridPos,
         below: GridPos,
     ) -> Option<u32> {
-        let belt = self.blocks.def(ctx.block(below)).belt.is_some();
-        let (stack, motion) = ctx
-            .grids
-            .read(below, |e| (belt_load(e).cloned(), belt_motion(e)))
-            .unwrap_or_default();
+        let workers = &self.workers;
+        let stack = ctx.grids.read(below, |e| belt_load(e).cloned()).flatten();
         let drive = self.drive(ctx, at).filter(|d| d.rate > 0.0);
         let Some(drive) = drive else {
             ctx.grids.write(at, |e| write_progress(e, 0.0, 0.0));
             // La courroie n'a plus à retenir sa pile.
-            if belt && stack.is_some() {
+            if belt_loaded(workers, ctx, below) {
                 ctx.reschedule(below, 1);
             }
             return None;
         };
-        let job = stack.and_then(|s| Some((self.workers.recipe(drive.recipes, &s)?, s)));
+        let job = stack.and_then(|s| Some((workers.recipe(drive.recipes, &s)?, s)));
         let Some((recipe, stack)) = job else {
             ctx.grids.write(at, |e| write_progress(e, 0.0, 0.0));
             return Some(IDLE);
         };
-        // Sur une courroie, la pile ne se travaille qu'arrêtée au milieu.
-        let settled = !belt || motion.is_some_and(|m| m.centered());
-        if !settled {
+        if !settled(workers, ctx, below) {
             ctx.reschedule(below, 1);
             return Some(IDLE);
         }
@@ -153,20 +209,8 @@ impl Processor {
             return Some(1);
         }
         ctx.grids.write(at, |e| write_progress(e, 0.0, 0.0));
-        let made = self.workers.items.get(recipe.outputs[0].0).key.clone();
-        ctx.grids.write(below, |e| {
-            if let Some(Some(slot)) = e
-                .caps
-                .as_mut()
-                .and_then(|c| c.inventory.as_mut())
-                .and_then(|i| i.slots.first_mut())
-            {
-                slot.item = made;
-            }
-        });
-        if belt {
-            ctx.reschedule(below, 1);
-        }
+        let made = workers.items.get(recipe.outputs[0].0).key.clone();
+        replace_load(workers, ctx, below, made);
         Some(IDLE)
     }
 }

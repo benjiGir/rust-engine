@@ -185,6 +185,8 @@ pub(super) fn generate(root: &Path) -> Vec<(PathBuf, Image)> {
         "funnel",
         "chute",
         "depot",
+        "fan",
+        "crusher",
     ] {
         out.push((
             root.join(format!("mods/mecanique/textures/{kind}.png")),
@@ -284,6 +286,37 @@ fn transmission(kind: &str) -> Image {
 /// Les machines à transformer (la meule, la scie, la cuve, le malaxeur, le foyer) et le tube.
 fn workshop(kind: &str) -> Image {
     match kind {
+        "fan" => {
+            // Fer blanc riveté, une grille d'aération.
+            let tin = [0.66, 0.70, 0.70];
+            let mut image = Image::filled(scale(tin, 0.7)).noise(scale(tin, 0.7), 0.08, 545);
+            for k in [0, 15] {
+                rect(&mut image, [0, k, 16, k + 1], scale(IRON, 0.55));
+                rect(&mut image, [k, 0, k + 1, 16], scale(IRON, 0.55));
+            }
+            for y in [5, 8, 11] {
+                rect(&mut image, [3, y, 13, y + 1], scale(IRON, 0.4));
+            }
+            for (x, y) in [(2, 2), (13, 2), (2, 13), (13, 13)] {
+                image.set(x, y, scale(COPPER, 1.0));
+            }
+            image
+        }
+        "crusher" => {
+            // Des dents de fer sur un bâti sombre.
+            let mut image = Image::filled(scale(IRON, 0.45)).noise(scale(IRON, 0.45), 0.12, 546);
+            for y in 0..16 {
+                for x in 0..16 {
+                    if (x + y / 4 * 2) % 4 == 0 && y % 4 < 3 {
+                        image.set(x, y, scale(IRON, if y % 4 == 0 { 1.2 } else { 0.9 }));
+                    }
+                }
+            }
+            for y in [0, 15] {
+                rect(&mut image, [0, y, 16, y + 1], scale(COPPER, 0.8));
+            }
+            image
+        }
         "depot" => {
             // Un plateau de fer à rebord de cuivre.
             let mut image = Image::filled(scale(IRON, 0.55)).noise(scale(IRON, 0.55), 0.1, 544);

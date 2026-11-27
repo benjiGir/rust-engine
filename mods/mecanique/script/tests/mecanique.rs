@@ -272,6 +272,37 @@ fn the_press_works_over_the_depot_and_the_belts() {
 }
 
 #[test]
+fn the_fan_has_three_winds_and_the_crusher_doubles_the_ore() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    let def = |key: &str| h.registry.def(h.block_id(key));
+    let blower = def("mecanique:fan").blower.as_ref().unwrap();
+    let recipes: Vec<_> = blower.winds.iter().map(|w| w.recipes.as_deref()).collect();
+    // L'eau lave, la lave prend les recettes du four, la chaleur fume.
+    assert_eq!(
+        recipes,
+        [Some("mecanique:wash"), None, Some("mecanique:smoke")]
+    );
+    let crusher = def("mecanique:crusher").processor.as_ref().unwrap();
+    assert_eq!(crusher.recipes.as_deref(), Some("mecanique:crush"));
+    // Les limailles se fondent aussi au four.
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let assets = dir.join("../../assets");
+    let mods = [("mecanique".to_string(), dir)];
+    let items = engine_voxel::ItemRegistry::load_mods(&h.registry, &assets, &mods).unwrap();
+    let mut smelting = engine_voxel::Smelting::default();
+    smelting
+        .add_source(
+            "mecanique",
+            include_str!("../../smelting.ron"),
+            "smelting.ron",
+            &items,
+        )
+        .unwrap();
+    let grit = items.id("mecanique:iron_grit").unwrap();
+    assert!(smelting.recipe(grit).is_some());
+}
+
+#[test]
 fn the_transforming_machines_are_declared_in_data() {
     let h = Harness::for_mod("mecanique").unwrap();
     let def = |key: &str| h.registry.def(h.block_id(key));

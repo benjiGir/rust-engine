@@ -33,6 +33,7 @@ use crate::tech::crafting::{MachineRecipe, MachineRecipes, Smelting};
 use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext, Machines};
 
+pub(crate) mod blower;
 pub mod burner;
 pub(crate) mod carrier;
 
@@ -564,10 +565,17 @@ pub fn register(
         blocks,
         items.clone(),
         recipes.clone(),
+        smelting.clone(),
     ));
     // Les courroies retiennent les piles qu'une machine posée sur elles sait travailler.
     let belt = Rc::new(Belt::new(blocks).with_workers(workers.clone()));
+    let blowers = Rc::new(blower::Blowers {
+        workers: workers.clone(),
+    });
     for (id, block) in blocks.iter() {
+        if block.blower.is_some() {
+            machines.register(id, blowers.clone());
+        }
         if block.belt.is_some() {
             machines.register(id, belt.clone());
         }
@@ -612,6 +620,7 @@ pub fn register(
             items: items.clone(),
             smelting: smelting.clone(),
             processors: processors.clone(),
+            workers: workers.clone(),
         };
         machines.register(id, Rc::new(burner));
     }
