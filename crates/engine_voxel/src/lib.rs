@@ -127,8 +127,9 @@ pub use tech::crafting::{
 };
 pub use tech::explosives::{FUSE_TICKS, KEG_KEY, TRIGGER_CHEST_KEY};
 pub use tech::funnel::{CHUTE, FUNNEL, MoverDef, mover_filter, set_mover_filter};
-pub use tech::kinetics::def::{KineticDef, Link as KineticLink, Spin, SpinBox};
+pub use tech::kinetics::def::{KineticDef, Link as KineticLink, Spin, SpinBox, Stroke};
 pub use tech::kinetics::shape::{SpinShape, SpinVertex, Spinner, spin_shape, tooth_offset};
+pub use tech::kinetics::stroke::{direction as stroke_direction, posed_boxes as stroke_boxes};
 pub use tech::kinetics::{KineticNetwork, KineticState, KineticStatus, Kinetics, MAX_SPEED};
 pub use tech::machines::{
     BlockBehavior, Clock, Lamp, MACHINE_TICKS_PER_SECOND, MAX_POWER, MachineAction, MachineContext,
@@ -139,7 +140,8 @@ pub use tech::networks::{
 };
 pub use tech::processor::burner::{BURNER, BurnerDef, burner_progress};
 pub use tech::processor::{
-    HeadDef, PROCESSOR, ProcessorDef, processor_progress, register as register_processors,
+    HeadDef, PROCESSOR, ProcessorDef, processor_cycles, processor_progress,
+    register as register_processors,
 };
 pub use tech::recipe_index::{Choice, RecipeCategory, RecipeIndex, RecipeLayout, RecipeView};
 pub use tech::storage::{

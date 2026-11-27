@@ -9,8 +9,11 @@
 mod creature_skins;
 mod doors;
 mod fauna_items;
+mod lava_material;
 mod machine_faces;
 mod magic_items;
+mod mechanical_art;
+mod natural_surfaces;
 mod ore_veins;
 mod sounds;
 mod texture_pack32;

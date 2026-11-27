@@ -5,7 +5,7 @@
 
 use std::iter::once;
 
-use super::{Processor, read_progress, write_progress};
+use super::{Processor, complete_progress, read_progress, write_progress};
 use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
 use crate::items::ItemId;
@@ -73,7 +73,7 @@ impl Processor {
             write_progress(entity, done, CRAFT_TICKS);
             return true;
         }
-        write_progress(entity, 0.0, 0.0);
+        complete_progress(entity);
         if let Some(inventory) = entity.caps.as_mut().and_then(|c| c.inventory.as_mut()) {
             self.take_pattern(inventory, result);
         }

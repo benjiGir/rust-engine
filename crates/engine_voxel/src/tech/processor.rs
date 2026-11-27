@@ -222,8 +222,29 @@ fn read_progress(entity: &BlockEntity) -> (f32, f32) {
     (number(0), number(1))
 }
 
+/// Compteur de fabrications terminées : permet de voir aussi une recette finie en un tick.
+/// Les anciennes sauvegardes à huit octets commencent naturellement à zéro.
+pub fn processor_cycles(entity: &BlockEntity) -> u32 {
+    entity
+        .data
+        .get(8..12)
+        .and_then(|b| b.try_into().ok())
+        .map_or(0, u32::from_le_bytes)
+}
+
 fn write_progress(entity: &mut BlockEntity, done: f32, total: f32) {
-    entity.data = [done, total].iter().flat_map(|v| v.to_le_bytes()).collect();
+    let cycles = processor_cycles(entity);
+    entity.data = [done, total]
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .chain(cycles.to_le_bytes())
+        .collect();
+}
+
+fn complete_progress(entity: &mut BlockEntity) {
+    let cycles = processor_cycles(entity).wrapping_add(1);
+    write_progress(entity, 0., 0.);
+    entity.data[8..12].copy_from_slice(&cycles.to_le_bytes());
 }
 
 /// Un nombre de 0 à 1 (exclu) tiré de `seed`, différent pour chaque `index`.
@@ -422,7 +443,7 @@ impl Processor {
             write_progress(entity, done, total);
             return true;
         }
-        write_progress(entity, 0.0, 0.0);
+        complete_progress(entity);
         if let Some(caps) = entity.caps.as_deref_mut() {
             self.finish(caps, &job, seed);
         }

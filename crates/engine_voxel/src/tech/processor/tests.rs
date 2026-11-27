@@ -192,6 +192,10 @@ fn a_processor_works_as_fast_as_it_turns_and_sleeps_without_rotation() {
     rig.put(AT, 0, "core:iron_ingot", 5);
     rig.tick(40);
     assert_eq!(rig.slot(AT, 1), None, "sans rotation");
+    assert_eq!(
+        processor_cycles(rig.s.borrow().block_entity(AT).unwrap()),
+        0
+    );
     // 32 tr/min : deux ticks de recette par tick, la recette (20 ticks) en dure 10.
     rig.drive(AT, 32.0);
     rig.tick(6);
@@ -203,6 +207,10 @@ fn a_processor_works_as_fast_as_it_turns_and_sleeps_without_rotation() {
     rig.tick(60);
     assert_eq!(rig.slot(AT, 1), stack("core:gold_ingot", 2));
     assert_eq!(rig.slot(AT, 0), stack("core:iron_ingot", 1));
+    assert_eq!(
+        processor_cycles(rig.s.borrow().block_entity(AT).unwrap()),
+        2
+    );
     assert_eq!(rig.machines.scheduler().pending(), 0, "plus rien à faire");
 }
 
@@ -590,10 +598,18 @@ fn a_machine_works_the_stack_of_the_depot_below_without_taking_it() {
     rig.tick(12);
     assert_eq!(rig.slot(AT, 0), stack("core:gold_ingot", 3));
     assert_eq!(rig.slot(press, 0), None, "la presse n'a rien pris");
+    assert_eq!(
+        processor_cycles(rig.s.borrow().block_entity(press).unwrap()),
+        1
+    );
     // Ce qu'elle ne sait pas travailler reste tel quel.
     rig.put(AT, 0, "core:coal", 2);
     rig.tick(40);
     assert_eq!(rig.slot(AT, 0), stack("core:coal", 2));
+    assert_eq!(
+        processor_cycles(rig.s.borrow().block_entity(press).unwrap()),
+        1
+    );
 }
 
 #[test]

@@ -8,6 +8,29 @@ locale au joueur et se combine avec son pack de textures.
 **Crépuscule**, livré avec le jeu, combine les ombres portées du relief, les
 rayons dans les ouvertures du feuillage et l'éclairage directionnel de nuit.
 
+La lave utilise un shader intégré dans les deux modes : masse fondue rouge-orangé,
+plis cordés, fragments de croûte refroidie, convection lente et coulées verticales.
+Elle reste opaque et sa lumière propre reste visible la nuit. Des petites bulles
+gonflent à la surface avant de projeter quelques gouttes qui refroidissent en
+retombant. Ces effets sont locaux, bornés et sans effet sur la simulation.
+
+Les textures de mousse et de lave sont générées à leur résolution native
+(16, 32 et 64 pixels) par `assetgen`. Pour contrôler le rendu en partie :
+
+```sh
+VOXEL_SCREENSHOTS=/tmp/lave-mousse VOXEL_SHOTS=24-lave VOXEL_MUTE=1 cargo run -p voxel
+```
+
+Cette visite utilise un monde jetable et capture le même bassin de jour et de nuit.
+
+La direction de matière s'appuie sur les présentations de
+[Lava PBR](https://modrinth.com/resourcepack/minecraft_lavapbr),
+[Realistic Lava](https://www.planetminecraft.com/texture-pack/realistic-lava-alpha/)
+et les principes de relief et de réflectivité décrits pour
+[Stratum](https://continuum.graphics/stratum-resourcepack/).
+Les textures et les champs animés sont propres au projet ; aucune ressource de
+ces packs n'est incorporée. La planche CPU et les PNG partagent `lava_material.rs`.
+
 ## Créer un pack
 
 Placer un dossier dans `shader_packs/`, à la racine du jeu (à côté de

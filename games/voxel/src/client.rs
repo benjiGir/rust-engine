@@ -73,9 +73,11 @@ pub(crate) struct ClientSide {
     /// `Some` en mode `VOXEL_SCREENSHOTS` : la visite guidée en cours.
     pub(crate) tour: Option<screenshots::Tour>,
     pub(crate) water_fx: water_fx::WaterFx,
+    pub(crate) lava_fx: crate::render::lava_fx::LavaFx,
     /// Les feuilles qui tombent (voir `render/leaves_fx.rs`).
     pub(crate) leaves_fx: crate::render::leaves_fx::LeavesFx,
     pub(crate) conduit_fx: conduit_fx::ConduitFx,
+    pub(crate) machine_fx: crate::render::machine_fx::MachineFx,
     /// Le terrain lointain simplifié (voir `render/far_terrain.rs`), s'il est activé.
     pub(crate) far: Option<far_terrain::FarTerrain>,
     /// Le budget d'envoi au GPU et ses compteurs (voir `client/stream_upload.rs`).

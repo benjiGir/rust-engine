@@ -1,6 +1,6 @@
 //! Les petits décors du sol et de la litière (plan nature, lots NM3 à NM7) : feuilles mortes, aiguilles,
 //! mousse, cailloux, brindilles, herbes courtes, et les bûches couchées.
-use super::{Image, SIZE, scale, seamless_ground, texel_hash};
+use super::{Image, SIZE, scale, texel_hash};
 
 /// Des taches de feuilles mortes de deux à quatre pixels, dans les teintes données, sur fond transparent.
 pub(super) fn leaf_litter(shades: [[f32; 3]; 3], seed: u64) -> Image {
@@ -41,33 +41,22 @@ pub(super) fn needle_litter() -> Image {
 
 /// Le bloc de mousse : un vert profond et duveteux, périodique.
 pub(super) fn moss_block() -> Image {
-    let base = [0.25, 0.42, 0.15];
-    let mut image = seamless_ground(base, 6111, 0.16);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            match texel_hash(x, y, 6112) % 11 {
-                0 => image.set(x, y, scale(base, 1.3)),
-                1 => image.set(x, y, scale(base, 0.72)),
-                _ => {}
-            }
-        }
+    Image {
+        pixels: crate::natural_surfaces::draw("moss_block", SIZE)
+            .unwrap()
+            .try_into()
+            .unwrap(),
     }
-    image
 }
 
-/// Un tapis de mousse : presque toute la case, avec quelques trous où l'on voit le sol.
+/// Le même tapis vivant, avec quelques creux transparents.
 pub(super) fn moss_carpet() -> Image {
-    let base = [0.27, 0.45, 0.16];
-    let ground = seamless_ground(base, 6121, 0.18);
-    let mut image = Image::transparent();
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            if !texel_hash(x / 2, y / 2, 6122).is_multiple_of(9) {
-                image.pixels[x + y * SIZE] = ground.pixels[x + y * SIZE];
-            }
-        }
+    Image {
+        pixels: crate::natural_surfaces::draw("moss_carpet", SIZE)
+            .unwrap()
+            .try_into()
+            .unwrap(),
     }
-    image
 }
 
 /// De petits cailloux gris : des galets de deux ou trois pixels, avec une face claire et une ombre.

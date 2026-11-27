@@ -28,6 +28,8 @@ const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 // Modes partagés avec torch_flame.wgsl, après les surfaces opaques et découpées.
 const SURFACE_TORCH_FLAME: u32 = 2;
 const SURFACE_TORCH_WOOD: u32 = 3;
+const SURFACE_LAVA_BUBBLE: u32 = 4;
+const SURFACE_LAVA_DROP: u32 = 5;
 /// Côté par défaut des textures de blocs. Un pack peut utiliser 32 ou 64 pixels.
 pub const TEXTURE_SIZE: u32 = 16;
 
@@ -55,7 +57,11 @@ pub(crate) const HAND_SHADER_SOURCE: &str = concat!(
 );
 
 pub(crate) fn terrain_with_flame(source: &str) -> String {
-    format!("{source}\n{}", include_str!("torch_flame.wgsl"))
+    format!(
+        "{source}\n{}\n{}",
+        include_str!("torch_flame.wgsl"),
+        include_str!("lava.wgsl")
+    )
 }
 pub const CHUNK_SHADER_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/chunk_shader.wgsl");
 
@@ -125,6 +131,16 @@ impl CubeInstance {
     /// Fissures incandescentes du bois brûlé d'une torche.
     pub fn with_torch_wood(mut self) -> Self {
         self.cutout = SURFACE_TORCH_WOOD;
+        self
+    }
+
+    /// Petite sphère de lave dessinée en imposteur, auto-éclairée et découpée.
+    pub fn with_lava_particle(mut self, bubble: bool) -> Self {
+        self.cutout = if bubble {
+            SURFACE_LAVA_BUBBLE
+        } else {
+            SURFACE_LAVA_DROP
+        };
         self
     }
 

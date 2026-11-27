@@ -9,6 +9,9 @@ struct Camera {
     sun_color: vec4<f32>,
 };
 
+const SURFACE_LAVA_BUBBLE: u32 = 4u;
+const SURFACE_LAVA_DROP: u32 = 5u;
+
 @group(0) @binding(0)
 var<uniform> camera: Camera;
 @group(1) @binding(0) var block_textures: texture_2d_array<f32>;
@@ -74,7 +77,18 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
         local = pivot + rotate_z(local - pivot, instance.swing.x);
         normal = rotate_z(normal, instance.swing.x);
     }
-    let world = instance.center + rotate_y(local, instance.yaw);
+    var world = instance.center + rotate_y(local, instance.yaw);
+    let lava_particle = instance.cutout == SURFACE_LAVA_BUBBLE || instance.cutout == SURFACE_LAVA_DROP;
+    if lava_particle {
+        // Le cube devient un panneau face à la caméra. Ses chants sont dégénérés,
+        // une seule des deux faces XY survit au culling ; aucune double transparence.
+        let toward = normalize(camera.position_fog_start.xyz - instance.center);
+        let reference = select(vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0), abs(toward.y) > 0.98);
+        let right = normalize(cross(reference, toward));
+        let up = cross(toward, right);
+        world = instance.center + right * (vertex.position.x - 0.5) * instance.size.x
+            + up * (vertex.position.y - 0.5) * instance.size.y;
+    }
     out.clip_position = camera.view_proj * vec4<f32>(world, 1.0);
     out.color = instance.color;
     out.normal = rotate_y(normal, instance.yaw);
@@ -94,6 +108,10 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     }
     out.cutout = instance.cutout;
     out.opacity = instance.opacity;
+    if lava_particle {
+        out.uv = vertex.position.xy;
+        out.texture = 0u;
+    }
     return out;
 }
 
@@ -120,6 +138,21 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     }
     if in.cutout == SURFACE_TORCH_WOOD {
         lit += torch_embers(in.color * texel.rgb, camera.sun_color.w, 0.0);
+    }
+    if in.cutout == SURFACE_LAVA_BUBBLE || in.cutout == SURFACE_LAVA_DROP {
+        let p = in.uv * 2.0 - 1.0;
+        let r2 = dot(p, p);
+        if r2 >= 1.0 { discard; }
+        let z = sqrt(1.0 - r2);
+        let n = vec3(p, z);
+        let highlight = pow(max(dot(n, normalize(vec3(-0.4, 0.6, 1.0))), 0.0), 28.0);
+        if in.cutout == SURFACE_LAVA_BUBBLE {
+            let rim = (1.0 - smoothstep(0.0, 0.48, z)) * (0.45 + 0.55 * max(-p.y, 0.0));
+            lit = vec3(0.065, 0.016, 0.008) * (0.65 + 0.7 * z)
+                + in.color * rim * 0.85 + vec3(0.8, 0.24, 0.025) * highlight * 0.65;
+        } else {
+            lit = in.color * (0.45 + 0.55 * z) + vec3(0.18, 0.045, 0.002) * highlight;
+        }
     }
     let offset = in.world_position.xz - camera.position_fog_start.xz;
     let fog = smoothstep(camera.position_fog_start.w, camera.fog_color_end.w, length(offset));

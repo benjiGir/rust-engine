@@ -10,14 +10,14 @@
 // - `capacity` / `impact` : ce qu'une source fournit, ce qu'une machine demande, par tr/min.
 [
     (
-        id: "mecanique:shaft", name: "Arbre de transmission", color: (0.2106, 0.1693, 0.1296), texture: "shaft",
+        id: "mecanique:shaft", name: "Arbre de transmission", color: (0.1728, 0.1983, 0.1805), textures: (top: "shaft_top", side: "shaft", bottom: "shaft_top"),
         boxes: [(from: (6, 0, 6), to: (10, 16, 10))], states: [Axis],
         kinetic: (links: [ShaftEnds], spin: [(face: PosY)]),
         hardness: 1.0, tool: Axe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:gear", name: "Roue dentée", color: (0.2599, 0.1304, 0.0814), texture: "gear",
+        id: "mecanique:gear", name: "Roue dentée", color: (0.1433, 0.0888, 0.0525), textures: (top: "gear_top", side: "gear", bottom: "gear_top"),
         boxes: [
             (from: (6, 0, 6), to: (10, 16, 10)),
             (from: (3, 6, 3), to: (13, 10, 13)),
@@ -41,7 +41,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:large_gear", name: "Grande roue dentée", color: (0.2423, 0.1620, 0.0865), texture: "large_gear",
+        id: "mecanique:large_gear", name: "Grande roue dentée", color: (0.1412, 0.0883, 0.0529), textures: (top: "large_gear_top", side: "large_gear", bottom: "large_gear_top"),
         boxes: [
             (from: (6, 0, 6), to: (10, 16, 10)),
             (from: (2, 6, 2), to: (14, 10, 14)),
@@ -75,7 +75,7 @@
     ),
     // Renvoi d'angle : le mouvement change de direction (les quatre faces autour de son axe).
     (
-        id: "mecanique:gearbox", name: "Renvoi d'angle", color: (0.1850, 0.1720, 0.1560), texture: "gearbox",
+        id: "mecanique:gearbox", name: "Renvoi d'angle", color: (0.08, 0.0663, 0.0524), textures: (top: "gearbox_top", side: "gearbox", bottom: "gearbox_top"),
         boxes: [
             (from: (2, 2, 2), to: (14, 14, 14)),
             (from: (0, 6, 6), to: (2, 10, 10)),
@@ -96,7 +96,7 @@
     // Embrayage : un arbre que le courant d'un circuit coupe. Les deux variantes sont deux blocs ;
     // le script les échange.
     (
-        id: "mecanique:clutch", name: "Embrayage", color: (0.1900, 0.1600, 0.1400), texture: "clutch",
+        id: "mecanique:clutch", name: "Embrayage", color: (0.085, 0.0662, 0.0506), textures: (top: "clutch_top", side: "clutch", bottom: "clutch_top"),
         boxes: [
             (from: (6, 0, 6), to: (10, 3, 10)),
             (from: (3, 3, 3), to: (13, 13, 13)),
@@ -108,7 +108,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:clutch_off", name: "Embrayage débrayé", color: (0.1900, 0.1600, 0.1400), texture: "clutch_off",
+        id: "mecanique:clutch_off", name: "Embrayage débrayé", color: (0.0976, 0.0722, 0.0526), textures: (top: "clutch_off_top", side: "clutch_off", bottom: "clutch_off_top"),
         boxes: [
             (from: (6, 0, 6), to: (10, 3, 10)),
             (from: (3, 3, 3), to: (13, 13, 13)),
@@ -121,7 +121,7 @@
     ),
     // Inverseur de marche : sous tension, le bout « positif » tourne à l'envers de l'autre.
     (
-        id: "mecanique:reverser", name: "Inverseur de marche", color: (0.1750, 0.1500, 0.1450), texture: "reverser",
+        id: "mecanique:reverser", name: "Inverseur de marche", color: (0.0881, 0.0668, 0.0506), textures: (top: "reverser_top", side: "reverser", bottom: "reverser_top"),
         boxes: [
             (from: (6, 0, 6), to: (10, 2, 10)),
             (from: (3, 2, 3), to: (13, 6, 13)),
@@ -135,7 +135,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:reverser_on", name: "Inverseur de marche actif", color: (0.1750, 0.1500, 0.1450), texture: "reverser_on",
+        id: "mecanique:reverser_on", name: "Inverseur de marche actif", color: (0.0927, 0.0694, 0.0507), textures: (top: "reverser_on_top", side: "reverser_on", bottom: "reverser_on_top"),
         boxes: [
             (from: (6, 0, 6), to: (10, 2, 10)),
             (from: (3, 2, 3), to: (13, 6, 13)),
@@ -152,7 +152,7 @@
     // vitesse de sa rotation (une case par seconde à 16 tr/min) ; son arbre se raccorde sur ses
     // quatre côtés, donc d'un segment à l'autre.
     (
-        id: "mecanique:belt", name: "Courroie", color: (0.1415, 0.0722, 0.0567), texture: "belt",
+        id: "mecanique:belt", name: "Courroie", color: (0.0317, 0.0353, 0.0369), textures: (top: "belt_top", side: "belt", bottom: "belt_top"),
         boxes: [
             (from: (1, 11, 0), to: (15, 13, 16)),
             (from: (0, 10, 0), to: (1, 14, 16)),
@@ -177,7 +177,7 @@
     // Une source : un clic droit la fait tourner quelques secondes. Son arbre sort par l'arrière,
     // contre le bloc visé à la pose. La capacité (par tr/min) doit être celle du script.
     (
-        id: "mecanique:crank", name: "Manivelle", color: (0.1214, 0.1068, 0.1156), texture: "crank",
+        id: "mecanique:crank", name: "Manivelle", color: (0.0689, 0.0647, 0.0563), textures: (top: "crank_top", side: "crank", bottom: "crank_top"),
         boxes: [
             (from: (3, 3, 13), to: (13, 13, 16)),
             (from: (6, 6, 9), to: (10, 10, 13)),
@@ -192,7 +192,7 @@
     // Une autre source : elle tourne tant que de l'eau touche ses aubes (une des quatre cases
     // autour de son axe). La clé à molette, sur un bout de l'arbre, change son sens.
     (
-        id: "mecanique:water_wheel", name: "Roue à aubes", color: (0.2300, 0.1500, 0.0850), texture: "water_wheel",
+        id: "mecanique:water_wheel", name: "Roue à aubes", color: (0.0922, 0.0551, 0.0295), textures: (top: "water_wheel_top", side: "water_wheel", bottom: "water_wheel_top"),
         boxes: [
             (from: (6, 0, 6), to: (10, 16, 10)),
             (from: (4, 2, 4), to: (12, 14, 12)),
@@ -214,7 +214,7 @@
     // recettes `mecanique:press`, sans script. Son arbre la traverse de gauche à droite (vu par
     // qui la pose) : des presses côte à côte le partagent. Elle demande 6 par tr/min.
     (
-        id: "mecanique:press", name: "Presse", color: (0.1657, 0.1442, 0.1462), texture: "press",
+        id: "mecanique:press", name: "Presse", color: (0.0739, 0.076, 0.0687), textures: (top: "press_top", side: "press", bottom: "press_top"),
         boxes: [
             (from: (0, 0, 0), to: (16, 3, 16)),
             (from: (1, 3, 2), to: (4, 14, 14)),
@@ -228,7 +228,7 @@
         ],
         states: [Facing4],
         behavior: "core:processor",
-        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 6.0,
+        kinetic: (stroke: [(boxes: [4, 5], offset: (0, -4, 0), stretch: 4, carrier_hide: [0, 6])], links: [ShaftOn([PosX, NegX])], impact: 6.0,
             spin: [(face: NegX, boxes: [7]), (face: PosX, boxes: [8])]),
         // La case 0 reçoit (seulement ce que ses recettes consomment), la case 1 rend. Posée
         // au-dessus d'une courroie ou d'un établi de pose (collée ou une case plus haut), elle
@@ -240,7 +240,7 @@
     // La meule : une roue dentée surmontée d'une pierre. Un arbre vertical la prend par dessous, ou
     // une roue dentée posée à côté d'elle engrène sur sa couronne.
     (
-        id: "mecanique:millstone", name: "Meule", color: (0.1450, 0.1400, 0.1350), texture: "millstone",
+        id: "mecanique:millstone", name: "Meule", color: (0.1623, 0.1503, 0.1274), textures: (top: "millstone_top", side: "millstone", bottom: "millstone_top"),
         boxes: [
             (from: (0, 0, 0), to: (16, 5, 16)),
             (from: (6, 5, 6), to: (10, 6, 10)),
@@ -270,7 +270,7 @@
     // La scie circulaire : son arbre la traverse comme celui de la presse, la lame dépasse du
     // plateau.
     (
-        id: "mecanique:saw", name: "Scie circulaire", color: (0.1900, 0.1850, 0.1800), texture: "saw",
+        id: "mecanique:saw", name: "Scie circulaire", color: (0.1574, 0.1514, 0.1268), textures: (top: "saw_top", side: "saw", bottom: "saw_top"),
         boxes: [
             (from: (1, 0, 1), to: (15, 10, 15)),
             (from: (0, 6, 6), to: (1, 10, 10)),
@@ -295,7 +295,7 @@
     // La cuve : elle garde les ingrédients et l'eau ; l'outil posé dessus la fait travailler, un
     // foyer dessous la chauffe.
     (
-        id: "mecanique:basin", name: "Cuve", color: (0.1700, 0.1850, 0.1900), texture: "basin",
+        id: "mecanique:basin", name: "Cuve", color: (0.1513, 0.1609, 0.1463), textures: (top: "basin_top", side: "basin", bottom: "basin_top"),
         boxes: [
             (from: (2, 0, 2), to: (14, 3, 14)),
             (from: (0, 0, 0), to: (2, 14, 16)),
@@ -311,7 +311,7 @@
     // Le malaxeur : posé sur une cuve, il tourne par un arbre venu d'en haut ou par sa couronne,
     // et ses pales descendent dans la cuve.
     (
-        id: "mecanique:mixer", name: "Malaxeur", color: (0.2200, 0.1450, 0.1000), texture: "mixer",
+        id: "mecanique:mixer", name: "Malaxeur", color: (0.0932, 0.0814, 0.0667), textures: (top: "mixer_top", side: "mixer", bottom: "mixer_top"),
         boxes: [
             (from: (6, 10, 6), to: (10, 16, 10)),
             (from: (3, 6, 3), to: (13, 10, 13)),
@@ -340,7 +340,7 @@
     // Le foyer à soufflet : il brûle un combustible (ceux du four) quand une recette à chaud attend
     // dans la machine posée dessus. Allumé, c'est un autre bloc.
     (
-        id: "mecanique:hearth", name: "Foyer à soufflet", color: (0.1100, 0.1000, 0.0950), texture: "hearth",
+        id: "mecanique:hearth", name: "Foyer à soufflet", color: (0.0426, 0.0556, 0.0563), textures: (top: "hearth_top", side: "hearth", bottom: "hearth_top"),
         boxes: [
             (from: (0, 0, 0), to: (16, 4, 16)),
             (from: (0, 4, 0), to: (3, 13, 16)),
@@ -355,7 +355,7 @@
         sounds: (step: "core:step_hard", break: "core:break_hard", place: "core:place_hard"),
     ),
     (
-        id: "mecanique:hearth_lit", name: "Foyer à soufflet", color: (0.2600, 0.1200, 0.0600), texture: "hearth_lit",
+        id: "mecanique:hearth_lit", name: "Foyer à soufflet", color: (0.0651, 0.0613, 0.0561), textures: (top: "hearth_lit_top", side: "hearth_lit", bottom: "hearth_lit_top"),
         boxes: [
             (from: (0, 0, 0), to: (16, 4, 16)),
             (from: (0, 4, 0), to: (3, 13, 16)),
@@ -373,7 +373,7 @@
     // sorties, reçoivent dans leurs entrées, et les coffres servent de tampon. `channel` sépare les
     // réseaux : un tube ne se relie pas à un conduit d'un autre canal.
     (
-        id: "mecanique:tube", name: "Tube d'objets", color: (0.1900, 0.2050, 0.2100), texture: "tube",
+        id: "mecanique:tube", name: "Tube d'objets", color: (0.1872, 0.1056, 0.0686), textures: (top: "tube_top", side: "tube", bottom: "tube_top"),
         connections: (core: 8, arm: 6), conduit: Items, channel: "tube",
         hardness: 0.8, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
@@ -382,7 +382,7 @@
     // les objets sur une courroie qui s'éloigne, ou range ceux d'une courroie qui arrive. Posée
     // contre un coffre, son dos le touche.
     (
-        id: "mecanique:funnel", name: "Trémie", color: (0.1900, 0.1500, 0.1000), texture: "funnel",
+        id: "mecanique:funnel", name: "Trémie", color: (0.2098, 0.0927, 0.0447), textures: (top: "funnel_top", side: "funnel", bottom: "funnel_top"),
         boxes: [
             (from: (3, 8, 14), to: (13, 16, 16)),
             (from: (4, 10, 8), to: (12, 15, 14)),
@@ -401,7 +401,7 @@
     ),
     // La goulotte : elle prend dans ce qui est au-dessus et rend à ce qui est dessous.
     (
-        id: "mecanique:chute", name: "Goulotte", color: (0.1600, 0.1700, 0.1750), texture: "chute",
+        id: "mecanique:chute", name: "Goulotte", color: (0.1604, 0.1736, 0.1556), textures: (top: "chute_top", side: "chute", bottom: "chute_top"),
         boxes: [
             (from: (3, 0, 3), to: (13, 16, 5)),
             (from: (3, 0, 11), to: (13, 16, 13)),
@@ -414,7 +414,7 @@
     ),
     // L'établi de pose : une pile reste sur son plateau, à la hauteur d'un tapis de courroie.
     (
-        id: "mecanique:depot", name: "Établi de pose", color: (0.1700, 0.1400, 0.1150), texture: "depot",
+        id: "mecanique:depot", name: "Établi de pose", color: (0.1122, 0.0629, 0.0322), textures: (top: "depot_top", side: "depot", bottom: "depot_top"),
         boxes: [
             (from: (3, 0, 3), to: (13, 2, 13)),
             (from: (6, 2, 6), to: (10, 10, 10)),
@@ -429,7 +429,7 @@
     // souffle traverse, juste devant elle, travaille les piles des courroies et des établis
     // au-delà : l'eau lave, la lave cuit comme un four, le foyer allumé fume.
     (
-        id: "mecanique:fan", name: "Soufflerie", color: (0.1700, 0.1600, 0.1500), texture: "fan",
+        id: "mecanique:fan", name: "Soufflerie", color: (0.0809, 0.0732, 0.0612), textures: (top: "fan_top", side: "fan", bottom: "fan_top"),
         boxes: [
             // Le carter, puis son fond.
             (from: (0, 13, 2), to: (16, 16, 16)),
@@ -459,7 +459,7 @@
     // Le broyeur à rouleaux : une machine à données gourmande, qui tire deux limailles de chaque
     // minerai brut.
     (
-        id: "mecanique:crusher", name: "Broyeur à rouleaux", color: (0.1500, 0.1400, 0.1400), texture: "crusher",
+        id: "mecanique:crusher", name: "Broyeur à rouleaux", color: (0.1047, 0.1058, 0.094), textures: (top: "crusher_top", side: "crusher", bottom: "crusher_top"),
         boxes: [
             (from: (0, 0, 0), to: (16, 3, 16)),
             (from: (0, 3, 0), to: (16, 16, 2)),
@@ -487,7 +487,7 @@
     // en descendante. Un segment monte ou descend d'une case ; on le pose à la hauteur de son bout
     // le plus haut, et il se raccorde en diagonale au segment d'en bas.
     (
-        id: "mecanique:belt_up", name: "Courroie montante", color: (0.1415, 0.0722, 0.0567), texture: "belt",
+        id: "mecanique:belt_up", name: "Courroie montante", color: (0.0317, 0.0353, 0.0369), textures: (top: "belt_top", side: "belt", bottom: "belt_top"),
         // Quatre marches, de l'arrière (+Z) à l'avant, puis leurs deux bords.
         boxes: [
             (from: (1, 0, 12), to: (15, 1, 16)),
@@ -511,7 +511,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:belt_down", name: "Courroie descendante", color: (0.1415, 0.0722, 0.0567), texture: "belt",
+        id: "mecanique:belt_down", name: "Courroie descendante", color: (0.0317, 0.0353, 0.0369), textures: (top: "belt_top", side: "belt", bottom: "belt_top"),
         // Quatre marches, de l'arrière (+Z) à l'avant, puis leurs deux bords.
         boxes: [
             (from: (1, 8, 12), to: (15, 13, 16)),
@@ -538,7 +538,7 @@
     // elles et lâchent ce qu'elles obtiennent derrière elles, sur une courroie. La foreuse posée
     // vers le bas creuse un puits de 24 blocs.
     (
-        id: "mecanique:drill", name: "Foreuse", color: (0.1500, 0.1400, 0.1400), texture: "crusher",
+        id: "mecanique:drill", name: "Foreuse", color: (0.0823, 0.0834, 0.0761), textures: (top: "drill_top", side: "drill", bottom: "drill_top"),
         boxes: [
             (from: (1, 1, 6), to: (15, 15, 16)),
             (from: (0, 6, 6), to: (1, 10, 10)),
@@ -559,7 +559,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:tree_saw", name: "Scie à arbres", color: (0.1900, 0.1850, 0.1800), texture: "saw",
+        id: "mecanique:tree_saw", name: "Scie à arbres", color: (0.1191, 0.1065, 0.0877), textures: (top: "tree_saw_top", side: "tree_saw", bottom: "tree_saw_top"),
         boxes: [
             (from: (2, 0, 13), to: (14, 14, 16)),
             (from: (2, 0, 6), to: (14, 5, 13)),
@@ -583,7 +583,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:harvester", name: "Faucheuse", color: (0.1700, 0.1600, 0.1500), texture: "fan",
+        id: "mecanique:harvester", name: "Faucheuse", color: (0.1140, 0.0661, 0.0401), textures: (top: "harvester_top", side: "harvester", bottom: "harvester_top"),
         boxes: [
             (from: (1, 0, 11), to: (15, 12, 16)),
             (from: (0, 6, 6), to: (1, 10, 11)),
@@ -603,7 +603,7 @@
     // La main mécanique : un clic lui confie un objet (une trémie aussi), et elle le pose dans la
     // case devant elle dès qu'elle est libre : un bloc, ou la plante d'une graine.
     (
-        id: "mecanique:hand", name: "Main mécanique", color: (0.1700, 0.1550, 0.1350), texture: "press",
+        id: "mecanique:hand", name: "Main mécanique", color: (0.1007, 0.0900, 0.0773), textures: (top: "hand_top", side: "hand", bottom: "hand_top"),
         boxes: [
             (from: (1, 1, 10), to: (15, 15, 16)),
             (from: (0, 6, 6), to: (1, 10, 10)),
@@ -619,7 +619,7 @@
         ],
         states: [Facing6],
         behavior: "hand",
-        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 2.0, spin: [
+        kinetic: (stroke: [(boxes: [5, 6, 7, 8, 9], offset: (0, 0, -3), stretch: 5, cycle: true, loaded: true)], links: [ShaftOn([PosX, NegX])], impact: 2.0, spin: [
             (face: NegX, boxes: [1]), (face: PosX, boxes: [2]),
         ]),
         hardness: 2.0, tool: Pickaxe,
@@ -628,7 +628,7 @@
     // La pompe entraînée : la pompe du jeu (elle tire l'eau du bloc dessous et la rend aux
     // conduits), mais son débit suit la vitesse de son arbre.
     (
-        id: "mecanique:pump", name: "Pompe entraînée", color: (0.1400, 0.1650, 0.1800), texture: "basin",
+        id: "mecanique:pump", name: "Pompe entraînée", color: (0.1665, 0.0973, 0.0654), textures: (top: "pump_top", side: "pump", bottom: "pump_top"),
         boxes: [
             (from: (1, 0, 1), to: (15, 2, 15)),
             (from: (3, 2, 3), to: (13, 12, 13)),
@@ -650,7 +650,7 @@
     // La machine à piston : un foyer dessous et de l'eau dans son réservoir (par des conduits),
     // et elle donne beaucoup de rotation. Son arbre la traverse ; la clé la couche ou l'inverse.
     (
-        id: "mecanique:steam_engine", name: "Machine à piston", color: (0.2400, 0.1300, 0.0800), texture: "hearth",
+        id: "mecanique:steam_engine", name: "Machine à piston", color: (0.1956, 0.0932, 0.0507), textures: (top: "steam_engine_top", side: "steam_engine", bottom: "steam_engine_top"),
         boxes: [
             (from: (6, 0, 6), to: (10, 16, 10)),
             (from: (2, 2, 2), to: (14, 11, 14)),
@@ -662,7 +662,7 @@
         ],
         states: [Axis],
         behavior: "core:boiler", boiler: (speed: 48.0, water: 50),
-        kinetic: (links: [ShaftEnds], capacity: 128.0, spin: [(face: PosY, boxes: [0])]),
+        kinetic: (stroke: [(boxes: [4], offset: (0, 2, 0), stretch: 4, cycle: true), (boxes: [5], offset: (0, 2, 0), stretch: 5, cycle: true, phase: 180)], links: [ShaftEnds], capacity: 128.0, spin: [(face: PosY, boxes: [0])]),
         hardness: 2.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
@@ -670,7 +670,7 @@
     // le bloc devant sa tête et tout ce qui y est chevillé, d'autant de cases qu'il a de
     // rallonges en ligne derrière lui.
     (
-        id: "mecanique:piston", name: "Vérin", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        id: "mecanique:piston", name: "Vérin", color: (0.1396, 0.1121, 0.0876), textures: (top: "piston_top", side: "piston", bottom: "piston_top"),
         boxes: [
             (from: (1, 1, 1), to: (15, 15, 15)),
             (from: (0, 6, 6), to: (1, 10, 10)),
@@ -687,7 +687,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:piston_rod", name: "Rallonge de vérin", color: (0.2600, 0.2700, 0.2600), texture: "shaft",
+        id: "mecanique:piston_rod", name: "Rallonge de vérin", color: (0.1858, 0.2107, 0.1909), textures: (top: "piston_rod_top", side: "piston_rod", bottom: "piston_rod_top"),
         boxes: [
             (from: (6, 0, 6), to: (10, 16, 10)),
             (from: (5, 7, 5), to: (11, 9, 11)),
@@ -698,7 +698,7 @@
     ),
     // La tête que le vérin laisse au bout de son bras : le jeu la pose et la reprend.
     (
-        id: "mecanique:piston_head", name: "Tête de vérin", color: (0.2200, 0.1700, 0.1200), texture: "depot",
+        id: "mecanique:piston_head", name: "Tête de vérin", color: (0.1265, 0.0931, 0.0638), textures: (top: "piston_head_top", side: "piston_head", bottom: "piston_head_top"),
         boxes: [
             (from: (1, 1, 0), to: (15, 15, 3)),
             (from: (6, 6, 3), to: (10, 10, 16)),
@@ -712,7 +712,7 @@
     // y est chevillé. Posé sur un arbre en regardant vers le bas, c'est un plateau tournant ;
     // couché, un pont-levis.
     (
-        id: "mecanique:bearing", name: "Pivot", color: (0.1900, 0.1500, 0.1100), texture: "large_gear",
+        id: "mecanique:bearing", name: "Pivot", color: (0.1215, 0.0944, 0.0744), textures: (top: "bearing_top", side: "bearing", bottom: "bearing_top"),
         boxes: [
             (from: (0, 0, 5), to: (16, 16, 15)),
             // Le bout d'arbre, à l'arrière.
@@ -729,7 +729,7 @@
     // La charnière, d'un coup de clé sur un pivot : un quart de tour dans un sens, retour dans
     // l'autre. Ouverte, elle est un second bloc.
     (
-        id: "mecanique:hinge", name: "Charnière", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        id: "mecanique:hinge", name: "Charnière", color: (0.1412, 0.1366, 0.1193), textures: (top: "hinge_top", side: "hinge", bottom: "hinge_top"),
         boxes: [
             (from: (0, 0, 5), to: (16, 16, 15)),
             // Le bout d'arbre, à l'arrière.
@@ -745,7 +745,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:hinge_open", name: "Charnière ouverte", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        id: "mecanique:hinge_open", name: "Charnière ouverte", color: (0.1412, 0.1366, 0.1193), textures: (top: "hinge_open_top", side: "hinge_open", bottom: "hinge_open_top"),
         boxes: [
             (from: (0, 0, 5), to: (16, 16, 15)),
             // Le bout d'arbre, à l'arrière.
@@ -763,7 +763,7 @@
     // Le moulin : posé sur un arbre, avec des toiles chevillées devant lui, il tourne tout seul
     // et devient une source. Du courant l'arrête ; la clé à molette inverse son sens.
     (
-        id: "mecanique:windmill", name: "Moyeu de moulin", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        id: "mecanique:windmill", name: "Moyeu de moulin", color: (0.1344, 0.0740, 0.0467), textures: (top: "windmill_top", side: "windmill", bottom: "windmill_top"),
         boxes: [
             (from: (0, 0, 4), to: (16, 16, 16)),
             // Le nez, où se plante la voilure.
@@ -776,7 +776,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:sail", name: "Toile de moulin", color: (0.4977, 0.4563, 0.3180),
+        id: "mecanique:sail", name: "Toile de moulin", color: (0.3976, 0.3400, 0.1978), textures: (top: "sail_top", side: "sail", bottom: "sail_top"),
         boxes: [(from: (0, 0, 6), to: (16, 16, 10))],
         states: [Facing6],
         motion: Sail,
@@ -786,7 +786,7 @@
     // Le portique : des poutres qui transmettent la rotation par leurs bouts, et un chariot posé
     // contre elles qui part avec tout ce qui lui est chevillé quand elles tournent.
     (
-        id: "mecanique:gantry_beam", name: "Poutre de portique", color: (0.1850, 0.1720, 0.1560), texture: "shaft",
+        id: "mecanique:gantry_beam", name: "Poutre de portique", color: (0.1722, 0.1593, 0.1353), textures: (top: "gantry_beam_top", side: "gantry_beam", bottom: "gantry_beam_top"),
         boxes: [
             (from: (5, 0, 5), to: (11, 16, 11)),
             // Les crans que suit le chariot.
@@ -801,7 +801,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:gantry_carriage", name: "Chariot de portique", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        id: "mecanique:gantry_carriage", name: "Chariot de portique", color: (0.1189, 0.0802, 0.0567), textures: (top: "gantry_carriage_top", side: "gantry_carriage", bottom: "gantry_carriage_top"),
         boxes: [
             // Le plateau, à l'avant.
             (from: (0, 0, 0), to: (16, 16, 5)),
@@ -814,7 +814,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:cart_assembler", name: "Rail d'assemblage", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        id: "mecanique:cart_assembler", name: "Rail d'assemblage", color: (0.1555, 0.1191, 0.0898), textures: (top: "cart_assembler_top", side: "cart_assembler", bottom: "cart_assembler_top"),
         rail: Assembler, solid: false, support: Floor,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
         hardness: 0.7, tool: Pickaxe,
@@ -822,7 +822,7 @@
     // Le poseur : au-dessus d'une courroie ou d'un établi de pose, il ajoute à la pile les
     // pièces qu'on lui confie (recettes `apply`). La case 0 les reçoit.
     (
-        id: "mecanique:applicator", name: "Poseur", color: (0.1700, 0.1550, 0.1350), texture: "gearbox",
+        id: "mecanique:applicator", name: "Poseur", color: (0.1152, 0.0850, 0.0631), textures: (top: "applicator_top", side: "applicator", bottom: "applicator_top"),
         boxes: [
             (from: (0, 12, 2), to: (16, 16, 14)),
             (from: (1, 3, 5), to: (4, 12, 11)),
@@ -834,7 +834,7 @@
         ],
         states: [Facing4],
         behavior: "core:processor",
-        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 2.0,
+        kinetic: (stroke: [(boxes: [3, 4], offset: (0, -2, 0), stretch: 3)], links: [ShaftOn([PosX, NegX])], impact: 2.0,
             spin: [(face: NegX, boxes: [5]), (face: PosX, boxes: [6])]),
         processor: (recipes: "apply", on_carrier: true),
         hardness: 2.0, tool: Pickaxe,
@@ -843,7 +843,7 @@
     // Le régulateur d'allure : sa sortie (l'avant) tourne à la vitesse choisie dans son menu,
     // quelle que soit celle de l'entrée (l'arrière).
     (
-        id: "mecanique:speed_controller", name: "Régulateur d'allure", color: (0.1800, 0.1500, 0.1100), texture: "gearbox",
+        id: "mecanique:speed_controller", name: "Régulateur d'allure", color: (0.1661, 0.1001, 0.0550), textures: (top: "speed_controller_top", side: "speed_controller", bottom: "speed_controller_top"),
         boxes: [
             (from: (6, 6, 12), to: (10, 10, 16)),
             (from: (2, 2, 3), to: (14, 14, 12)),
@@ -859,7 +859,7 @@
     // Le programmateur de rotation : un signal lance ses étapes. Le script le remplace par la
     // variante qui correspond à l'étape : la sortie (l'avant) coupée, droite ou inversée.
     (
-        id: "mecanique:programmer", name: "Programmateur de rotation", color: (0.1500, 0.1350, 0.1500), texture: "reverser",
+        id: "mecanique:programmer", name: "Programmateur de rotation", color: (0.1383, 0.0752, 0.0392), textures: (top: "programmer_top", side: "programmer", bottom: "programmer_top"),
         boxes: [
             (from: (6, 6, 13), to: (10, 10, 16)),
             (from: (2, 2, 3), to: (14, 14, 13)),
@@ -873,7 +873,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:programmer_forward", name: "Programmateur en marche avant", color: (0.1500, 0.1350, 0.1500), texture: "reverser",
+        id: "mecanique:programmer_forward", name: "Programmateur en marche avant", color: (0.1409, 0.0772, 0.0395), textures: (top: "programmer_forward_top", side: "programmer_forward", bottom: "programmer_forward_top"),
         boxes: [
             (from: (6, 6, 13), to: (10, 10, 16)),
             (from: (2, 2, 3), to: (14, 14, 13)),
@@ -887,7 +887,7 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
-        id: "mecanique:programmer_backward", name: "Programmateur en marche arrière", color: (0.1500, 0.1350, 0.1500), texture: "reverser",
+        id: "mecanique:programmer_backward", name: "Programmateur en marche arrière", color: (0.1409, 0.0773, 0.0395), textures: (top: "programmer_backward_top", side: "programmer_backward", bottom: "programmer_backward_top"),
         boxes: [
             (from: (6, 6, 13), to: (10, 10, 16)),
             (from: (2, 2, 3), to: (14, 14, 13)),
@@ -902,8 +902,8 @@
     ),
     // L'assembleur : neuf cases en grille, et la recette d'artisanat que leur motif dessine.
     (
-        id: "mecanique:assembler", name: "Assembleur", color: (0.1900, 0.1400, 0.0900),
-        textures: (top: "core:workbench_top", side: "gearbox", bottom: "gearbox"),
+        id: "mecanique:assembler", name: "Assembleur", color: (0.1277, 0.0923, 0.0640),
+        textures: (top: "assembler_top", side: "assembler", bottom: "assembler_top"),
         boxes: [
             (from: (1, 0, 1), to: (15, 12, 15)),
             (from: (0, 6, 6), to: (1, 10, 10)),
@@ -912,7 +912,7 @@
         ],
         states: [Facing4],
         behavior: "core:processor",
-        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0,
+        kinetic: (stroke: [(boxes: [3], offset: (0, -1.5, 0))], links: [ShaftOn([PosX, NegX])], impact: 4.0,
             spin: [(face: NegX, boxes: [1]), (face: PosX, boxes: [2])]),
         processor: (grid: true, inputs: 9),
         hardness: 2.0, tool: Pickaxe,
@@ -921,7 +921,7 @@
     // Le bras articulé : l'arbre l'entraîne par dessous, la clé lui désigne où prendre et où
     // déposer.
     (
-        id: "mecanique:arm", name: "Bras articulé", color: (0.1800, 0.1400, 0.1000), texture: "gearbox",
+        id: "mecanique:arm", name: "Bras articulé", color: (0.1007, 0.0900, 0.0773), textures: (top: "arm_top", side: "arm", bottom: "arm_top"),
         boxes: [
             (from: (2, 0, 2), to: (14, 4, 14)),
             (from: (6, 4, 6), to: (10, 10, 10)),

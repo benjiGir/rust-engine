@@ -79,6 +79,7 @@ enum FluidShot {
     UTube,
     WaterLava,
     Lake,
+    Lava,
 }
 
 impl FluidShot {
@@ -89,6 +90,7 @@ impl FluidShot {
             Self::UTube => (-40, 30),
             Self::WaterLava => (-40, 60),
             Self::Lake => (-40, 90),
+            Self::Lava => (-40, 120),
         }
     }
 }
@@ -147,7 +149,7 @@ const fn fluid(name: &'static str, which: FluidShot) -> Shot {
     }
 }
 
-const SHOTS: [Shot; 67] = [
+const SHOTS: [Shot; 69] = [
     Shot {
         name: "1-midi",
         time: 0.5,
@@ -267,6 +269,12 @@ const SHOTS: [Shot; 67] = [
     fluid("21-fluide-tube-en-u", FluidShot::UTube),
     fluid("22-fluide-eau-lave", FluidShot::WaterLava),
     fluid("23-fluide-lac-qui-se-vide", FluidShot::Lake),
+    fluid("24-lave-et-mousse-jour", FluidShot::Lava),
+    Shot {
+        name: "24-lave-et-mousse-nuit",
+        time: 0.0,
+        scene: Scene::Fluid(FluidShot::Lava),
+    },
     biome("biome-plaine", "core:plains"),
     biome("biome-foret", "core:forest"),
     biome("biome-foret-bouleaux", "core:birch_forest"),
@@ -610,6 +618,13 @@ impl VoxelGame {
             Scene::Fluid(which) => {
                 let (x, z) = which.spot();
                 let base = self.fluid_base(x, z) as f32;
+                if which == FluidShot::Lava {
+                    return (
+                        Vec3::new(x as f32 + 3.5, base + 4.0, z as f32 - 5.5),
+                        90.0,
+                        -24.0,
+                    );
+                }
                 // De côté, un peu au-dessus, pour voir dans les bassins.
                 (
                     Vec3::new(x as f32 + 5.0, base + 9.0, z as f32 - 14.0),
@@ -940,6 +955,36 @@ impl VoxelGame {
             game.server.streamer_mut().set_block(o + p, b);
         };
         let steps = match which {
+            FluidShot::Lava => {
+                let moss = id("core:moss_block");
+                // Un bassin fermé, assez proche pour lire les petites bulles et les brins.
+                for dx in -4..=10 {
+                    for dz in -2..=8 {
+                        put(self, IVec3::new(dx, -1, dz), stone);
+                        for dy in 0..5 {
+                            put(self, IVec3::new(dx, dy, dz), BlockId::AIR);
+                        }
+                        if dx == 0 || dx == 10 || dz == -1 || dz == 8 {
+                            put(self, IVec3::new(dx, 0, dz), stone);
+                        } else if (1..10).contains(&dx) && (0..8).contains(&dz) {
+                            self.server.streamer_mut().set_fluid(
+                                o + IVec3::new(dx, 0, dz),
+                                lava,
+                                Some(full),
+                            );
+                        }
+                    }
+                }
+                for dx in -3..0 {
+                    for dz in 0..6 {
+                        put(self, IVec3::new(dx, 0, dz), moss);
+                        if dx == -3 || dz >= 4 {
+                            put(self, IVec3::new(dx, 1, dz), moss);
+                        }
+                    }
+                }
+                0
+            }
             FluidShot::Waterfall => {
                 // Un bassin perché à 8 blocs de haut, plein d'eau (finie), dont un côté
                 // s'ouvre : l'eau tombe en cascade sur une dalle de pierre et s'y étale.

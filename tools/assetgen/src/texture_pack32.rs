@@ -117,6 +117,11 @@ fn harmonize(
     }
 }
 fn refine(source: &[Pixel], name: &str, item: bool) -> Vec<Pixel> {
+    if !item && let Some(pixels) = crate::natural_surfaces::draw(name, SIDE) {
+        let mut canvas = draw::Canvas(pixels);
+        harmonize(&mut canvas, source, None);
+        return canvas.finish();
+    }
     if !item && name == "torch" {
         return crate::textures::torch_wood(SIDE)
             .into_iter()
@@ -219,7 +224,13 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             for source in sources {
                 let name = source.file_stem().unwrap().to_string_lossy();
                 let (size, pixels) = read(&source)?;
-                let native = if namespace == "core" && kind == "textures" {
+                let native = if namespace == "mecanique" {
+                    crate::mechanical_art::draw(&name, SIDE, kind == "items").map(|pixels_native| {
+                        let mut canvas = draw::Canvas(pixels_native);
+                        harmonize(&mut canvas, &pixels, None);
+                        canvas.finish()
+                    })
+                } else if namespace == "core" && kind == "textures" {
                     if let Some(crop) = crate::texture_pack64::draw_cultivated(&name, SIDE) {
                         let mut image = draw::Canvas(crop);
                         harmonize(&mut image, &pixels, None);

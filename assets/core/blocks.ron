@@ -175,7 +175,7 @@
     ),
     // La lave des profondeurs : elle éclaire les grottes. Elle ne coule pas encore.
     (
-        id: "core:lava", name: "Lave", color: (0.6587, 0.2179, 0.0364),
+        id: "core:lava", name: "Lave", color: (0.5511, 0.1487, 0.0235),
         solid: false, selectable: false, placeable: false, liquid: true,
         light_emission: 15, texture: "lava", fluid: "lava",
         hardness: -1.0,
@@ -2074,13 +2074,13 @@
         hardness: 0.0, support: Floor,
     ),
     (
-        id: "core:moss_carpet", name: "Tapis de mousse", color: (0.27, 0.45, 0.16), texture: "moss_carpet", shape: Flat,
+        id: "core:moss_carpet", name: "Tapis de mousse", color: (0.0902, 0.1518, 0.029), texture: "moss_carpet", shape: Flat,
         cutout: true, solid: false, transparent: true, light_opacity: 0,
         sounds: (break: "break_soft", place: "place_soft"),
         hardness: 0.0, support: Floor,
     ),
     (
-        id: "core:moss_block", name: "Bloc de mousse", color: (0.25, 0.42, 0.15), texture: "moss_block",
+        id: "core:moss_block", name: "Bloc de mousse", color: (0.0892, 0.1504, 0.0289), texture: "moss_block",
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
         hardness: 0.3, tool: Hoe,
     ),

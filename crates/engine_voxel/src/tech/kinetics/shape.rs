@@ -83,13 +83,22 @@ fn oriented(def: &BlockDef, model: Vec3) -> Vec3 {
 /// Les boîtes du bloc que le maillage du chunk doit laisser de côté : un bit par boîte (au-delà de
 /// 64 boîtes, elles restent fixes).
 pub(crate) fn spinning_boxes(def: &BlockDef) -> u64 {
-    groups(def).iter().fold(0, |mask, group| {
+    let rotating = groups(def).iter().fold(0, |mask, group| {
         group
             .spin
             .turning(def.boxes.len())
             .chain(group.spin.hide.iter().copied())
             .filter(|&i| i < 64)
             .fold(mask, |mask, i| mask | 1 << i)
+    });
+    def.kinetic.as_ref().map_or(rotating, |kinetic| {
+        kinetic.stroke.iter().fold(rotating, |mask, stroke| {
+            stroke
+                .boxes
+                .iter()
+                .chain(&stroke.carrier_hide)
+                .fold(mask, |mask, &i| mask | (1u64 << i))
+        })
     })
 }
 

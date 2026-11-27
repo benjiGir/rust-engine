@@ -24,6 +24,9 @@ pub struct KineticDef {
     /// Ce qui tourne à l'écran (voir [`super::shape`]). Vide : le bloc reste fixe.
     #[serde(default)]
     pub spin: Vec<Spin>,
+    /// Pièces en translation : tête de presse, outil de pose ou piston entraîné.
+    #[serde(default)]
+    pub stroke: Vec<Stroke>,
     /// Un régulateur d'allure : par sa face de sortie, il entraîne un réseau à part à la
     /// vitesse choisie.
     #[serde(default)]
@@ -61,6 +64,28 @@ pub struct Spin {
     /// d'une roue ne sont régulières qu'en mouvement).
     #[serde(default)]
     pub hide: Vec<usize>,
+}
+
+/// Une course en seizièmes de bloc, dans le repère du modèle.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stroke {
+    pub boxes: Vec<usize>,
+    pub offset: (f32, f32, f32),
+    /// Ce vérin s'allonge, son extrémité opposée restant ancrée au bâti.
+    #[serde(default)]
+    pub stretch: Option<usize>,
+    /// Le socle et l'enclume disparaissent au-dessus d'un support de travail.
+    #[serde(default)]
+    pub carrier_hide: Vec<usize>,
+    /// Faux : avancement réel de recette. Vrai : mouvement alternatif de l'arbre.
+    #[serde(default)]
+    pub cycle: bool,
+    #[serde(default)]
+    pub phase: f32,
+    /// Une main ne tend ses doigts que lorsqu'elle tient un objet.
+    #[serde(default)]
+    pub loaded: bool,
 }
 
 impl Spin {
@@ -131,6 +156,26 @@ impl KineticDef {
                 }
                 if !(1..=MAX_REPEAT).contains(&extra.repeat) {
                     return Err(format!("`spin` : `repeat` va de 1 à {MAX_REPEAT}"));
+                }
+            }
+        }
+        for stroke in &self.stroke {
+            let offset = [stroke.offset.0, stroke.offset.1, stroke.offset.2];
+            if stroke.boxes.is_empty()
+                || !offset.iter().all(|v| v.is_finite() && v.abs() <= 32.0)
+                || offset.iter().filter(|v| **v != 0.0).count() != 1
+                || !stroke.phase.is_finite()
+            {
+                return Err(
+                    "`stroke` : boîtes et déplacement fini sur un seul axe, de -32 à 32".into(),
+                );
+            }
+            if stroke.stretch.is_some_and(|i| !stroke.boxes.contains(&i)) {
+                return Err("`stroke.stretch` doit désigner une pièce de la course".into());
+            }
+            for &i in stroke.boxes.iter().chain(&stroke.carrier_hide) {
+                if i >= boxes.min(64) || !seen.insert(i) {
+                    return Err(format!("`stroke` : boîte {i} absente ou déjà animée"));
                 }
             }
         }

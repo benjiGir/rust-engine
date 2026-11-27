@@ -71,6 +71,7 @@ const FLAG_ROTATE: u32 = 524288u;
 const FLAG_FURNACE_FIRE: u32 = 1048576u;
 const FLAG_GROUND: u32 = 2097152u;
 const FLAG_WATER: u32 = 4194304u;   // 1 << 22 : eau libre, animée
+const FLAG_LAVA: u32 = FLAG_WATER | FLAG_FURNACE_FIRE;
 const TURN_SHIFT: u32 = 23u;        // 2 bits : quarts de tour de la texture (les rails)
 const FLAG_MODEL_UV: u32 = 1u << 25u;
 const FLAG_DOOR_OPEN: u32 = 1u << 26u;
@@ -637,7 +638,8 @@ fn mining_fissure(local: vec3<f32>, progress: f32, footprint: f32) -> vec2<f32> 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let time = camera.sun_color.w;
-    let is_water = (in.flags & FLAG_WATER) != 0u;
+    let is_lava = (in.flags & FLAG_LAVA) == FLAG_LAVA;
+    let is_water = (in.flags & FLAG_LAVA) == FLAG_WATER;
     let uv = block_uv(in) * select(1.0, 0.18, is_water);
     let dx = dpdx(uv);
     let dy = dpdy(uv);
@@ -732,6 +734,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         lit = surface.rgb;
         alpha = surface.a;
     }
+    if is_lava {
+        lit = lava_surface(in, light, max(world_dx, world_dy));
+        alpha = 1.0;
+    }
     if (in.flags & FLAG_TORCH_FLAME) != 0u {
         let flame = torch_flame(in.color.xy, time, in.color.z * 16.0);
         if flame.a < 0.5 { discard; }
@@ -741,7 +747,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         let phase = dot(floor(in.tex_position), vec3(0.71, 0.51, 1.17));
         lit += torch_embers(albedo.rgb, time, phase);
     }
-    if (in.flags & FLAG_FURNACE_FIRE) != 0u {
+    if (in.flags & FLAG_FURNACE_FIRE) != 0u && !is_lava {
         // Même bouche 8 × 6 que furnace_front.png. Animation pixel art à 10 images/s,
         // calculée sur place : aucune texture transférée ni chunk remaillé par image.
         let pixel = floor(fract(face_uv(in.tex_position, in.tex_normal)) * 16.0);
@@ -753,7 +759,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         }
     }
     let progress = camera.mining_block.w;
-    if progress > 0.0 && !is_water {
+    if progress > 0.0 && !is_water && !is_lava {
         let local = in.world_position - camera.mining_block.xyz;
         // Sur une face commune, le léger retrait de la normale désigne le bon bloc.
         let inside = local - normal * 0.002;

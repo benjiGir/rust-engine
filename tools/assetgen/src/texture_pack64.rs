@@ -214,8 +214,16 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
                 {
                     continue;
                 }
-                let native = if ns == "core" && kind == "textures" {
-                    crate::creature_skins::draw_animal(&name, SIDE)
+                let native = if ns == "mecanique" {
+                    crate::mechanical_art::draw(&name, SIDE, kind == "items").map(|pixels| {
+                        pixels
+                            .into_iter()
+                            .map(crate::textures::finish_pixel)
+                            .collect()
+                    })
+                } else if ns == "core" && kind == "textures" {
+                    crate::natural_surfaces::draw(&name, SIDE)
+                        .or_else(|| crate::creature_skins::draw_animal(&name, SIDE))
                         .or_else(|| draw_cultivated(&name, SIDE))
                         .or_else(|| meadow::draw(&name))
                 } else {

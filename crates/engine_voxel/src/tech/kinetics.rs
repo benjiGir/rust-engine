@@ -14,6 +14,7 @@
 pub mod def;
 mod regulate;
 pub mod shape;
+pub mod stroke;
 
 use std::collections::{BTreeMap, VecDeque};
 

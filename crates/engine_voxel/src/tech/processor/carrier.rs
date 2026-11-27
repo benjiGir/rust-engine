@@ -18,7 +18,7 @@ use std::sync::Arc;
 use glam::IVec3;
 
 use super::blower::BlowerDef;
-use super::{Processor, read_progress, write_progress};
+use super::{Processor, complete_progress, read_progress, write_progress};
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
@@ -281,7 +281,7 @@ impl Processor {
             return Some(1);
         }
         ctx.grids.write(at, |e| {
-            write_progress(e, 0.0, 0.0);
+            complete_progress(e);
             use_parts(e, &takes);
         });
         let made = workers.items.get(recipe.outputs[0].0).key.clone();

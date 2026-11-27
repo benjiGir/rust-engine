@@ -125,9 +125,13 @@ impl Spinning {
     }
 
     /// L'angle actuel de la pièce en `cell`, si son réseau est connu.
-    fn angle_of(&self, cell: IVec3, now: f64) -> Option<f64> {
+    pub fn angle_of(&self, cell: IVec3, now: f64) -> Option<f64> {
         let &(root, ratio) = self.parts.get(&cell)?;
         Some(f64::from(ratio) * self.networks.get(&root)?.angle_at(now))
+    }
+
+    pub fn animated_cells(&self) -> impl Iterator<Item = &Spinner> {
+        self.chunks.values().flatten()
     }
 
     fn remove(&mut self, root: IVec3) {

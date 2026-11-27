@@ -96,8 +96,20 @@ pub fn scene_image(
     light_factor: f32,
     zoom: f32,
 ) -> Vec<u8> {
+    scene_image_at(parts, textures, direction, light_factor, zoom, 64)
+}
+
+/// Même contrôle CPU à résolution choisie (les planches HD gardent leurs détails).
+pub fn scene_image_at(
+    parts: &[engine_render::CubeInstance],
+    textures: &[Vec<u8>],
+    direction: glam::Vec3,
+    light_factor: f32,
+    zoom: f32,
+    side: usize,
+) -> Vec<u8> {
     use glam::Vec3;
-    let mut rgba = vec![0; 64 * 64 * 4];
+    let mut rgba = vec![0; side * side * 4];
     let direction = direction.normalize();
     let right = Vec3::Y.cross(-direction).normalize();
     let up = right.cross(direction).normalize();
@@ -117,11 +129,11 @@ pub fn scene_image(
         };
         (c.clamp(0.0, 1.0) * 255.0).round() as u8
     };
-    for y in 0..64 {
-        for x in 0..64 {
+    for y in 0..side {
+        for x in 0..side {
             let origin = -direction * 3.0
-                + right * ((x as f32 + 0.5 - 32.0) / zoom)
-                + up * ((32.0 - y as f32 - 0.5) / zoom);
+                + right * ((x as f32 + 0.5 - side as f32 * 0.5) / zoom)
+                + up * ((side as f32 * 0.5 - y as f32 - 0.5) / zoom);
             let mut nearest = f32::INFINITY;
             for part in parts {
                 let center = Vec3::from_array(part.center);
@@ -151,7 +163,13 @@ pub fn scene_image(
                     0 => ([uv.z, 1.0 - uv.y], 1, 0.82),
                     _ => ([uv.x, 1.0 - uv.y], 1, 0.64),
                 };
-                let texel = part.textures[face]
+                let layer = if axis == 2 {
+                    let end = part.ends[usize::from(direction.z < 0.0)];
+                    if end != 0 { end } else { part.textures[face] }
+                } else {
+                    part.textures[face]
+                };
+                let texel = layer
                     .checked_sub(1)
                     .and_then(|i| textures.get(i as usize))
                     .map_or([255; 4], |pixels| {
@@ -164,7 +182,7 @@ pub fn scene_image(
                 if texel[3] < 128 {
                     continue;
                 }
-                let at = (x + y * 64) * 4;
+                let at = (x + y * side) * 4;
                 for c in 0..3 {
                     rgba[at + c] = srgb(linear(texel[c]) * part.color[c] * light * light_factor);
                 }

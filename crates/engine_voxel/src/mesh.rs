@@ -153,6 +153,9 @@ pub const FLAG_FURNACE_FIRE: u32 = 1 << 20;
 pub const FLAG_GROUND: u32 = 1 << 21;
 /// Une eau libre (translucide, sans lumière propre) : le shader l'anime (vagues, reflets).
 pub const FLAG_WATER: u32 = 1 << 22;
+/// Matériau lave : combinaison réservée, les 16 bits de drapeaux étant occupés.
+/// Un four n'est jamais liquide ; cette combinaison ne peut donc pas se produire ailleurs.
+pub const FLAG_LAVA: u32 = FLAG_WATER | FLAG_FURNACE_FIRE;
 /// Le décalage des deux bits qui font tourner la texture de quarts de tour (les rails : un seul
 /// dessin pour les quatre orientations).
 pub const FLAG_TURN_SHIFT: u32 = 23;
@@ -769,7 +772,7 @@ impl Neighbourhood {
             [0; 4]
         };
         let flags = block_flags(def);
-        let water_depth = if flags & FLAG_WATER == 0 {
+        let water_depth = if flags & FLAG_LAVA != FLAG_WATER {
             [0; 4]
         } else if face.axis == 1 && face.positive {
             let offsets = [IVec3::ZERO, u, u + v, v];
@@ -834,6 +837,9 @@ fn block_flags(def: &BlockDef) -> u32 {
     }
     if def.liquid && def.alpha < 1.0 && def.light_emission == 0 {
         flags |= FLAG_WATER;
+    }
+    if def.liquid && def.fluid.as_deref() == Some("core:lava") {
+        flags |= FLAG_LAVA;
     }
     flags
 }
@@ -1549,6 +1555,35 @@ mod tests {
     use super::*;
     use crate::registry::test_blocks::{grass, stone};
     use crate::worldgen::generator::TerrainGenerator;
+
+    #[test]
+    fn lava_is_opaque_and_uses_its_own_material_in_both_meshers() {
+        let mut world = World::new();
+        let lava = world.registry().id("core:lava").unwrap();
+        let water = world.registry().id("core:water").unwrap();
+        world.set_block(IVec3::ZERO, lava);
+        for mesher in [Mesher::Culling, Mesher::Greedy] {
+            let hood = Neighbourhood::from_world(&world, IVec3::ZERO).unwrap();
+            let mesh = mesher.mesh(&hood);
+            assert!(!mesh.vertices.is_empty());
+            assert!(!mesh.indices.is_empty());
+            assert!(mesh.translucent_indices.is_empty());
+            assert!(
+                mesh.vertices
+                    .iter()
+                    .all(|v| v.texture & FLAG_LAVA == FLAG_LAVA)
+            );
+        }
+        world.set_block(IVec3::ZERO, water);
+        let hood = Neighbourhood::from_world(&world, IVec3::ZERO).unwrap();
+        let mesh = Mesher::Greedy.mesh(&hood);
+        assert!(!mesh.translucent_indices.is_empty());
+        assert!(
+            mesh.vertices
+                .iter()
+                .all(|v| v.texture & FLAG_LAVA == FLAG_WATER)
+        );
+    }
 
     #[test]
     fn rotating_parts_keep_their_pivot_at_chunk_edges_and_expand_render_bounds() {

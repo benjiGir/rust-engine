@@ -838,21 +838,12 @@ fn ice() -> Image {
 }
 
 fn lava() -> Image {
-    let mut image = Image::filled([0.70, 0.23, 0.10]);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let bend = [0, 1, 2, 2, 1, 0, -1, -1][y % 8];
-            let channel = (x as i32 + bend).rem_euclid(8);
-            let color = match channel {
-                0 | 1 => [0.98, 0.77, 0.31],
-                2 | 3 => [0.94, 0.49, 0.16],
-                4 | 5 => [0.82, 0.30, 0.10],
-                _ => [0.60, 0.19, 0.12],
-            };
-            image.set(x, y, color);
-        }
+    Image {
+        pixels: crate::natural_surfaces::draw("lava", SIZE)
+            .unwrap()
+            .try_into()
+            .unwrap(),
     }
-    image
 }
 
 // ----- La végétation (phase O2) -----
@@ -2046,6 +2037,26 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         textures.push((
             root.join(format!("mods/mecanique/items/{name}.png")),
             metal_plate(color),
+        ));
+    }
+    // La direction visuelle de Mécanique est commune aux trois résolutions.
+    textures.retain(|(path, _)| !path.starts_with(root.join("mods/mecanique")));
+    for name in crate::mechanical_art::texture_names() {
+        let pixels = crate::mechanical_art::draw(&name, SIZE, false).unwrap();
+        textures.push((
+            root.join(format!("mods/mecanique/textures/{name}.png")),
+            Image {
+                pixels: pixels.try_into().unwrap(),
+            },
+        ));
+    }
+    for name in crate::mechanical_art::ITEMS {
+        let pixels = crate::mechanical_art::draw(name, SIZE, true).unwrap();
+        textures.push((
+            root.join(format!("mods/mecanique/items/{name}.png")),
+            Image {
+                pixels: pixels.try_into().unwrap(),
+            },
         ));
     }
     for (path, image) in &textures {
