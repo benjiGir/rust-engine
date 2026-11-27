@@ -71,12 +71,12 @@ pub use mesh::{
     Neighbourhood, TEXTURE_MASK, mesh_binary, mesh_culled, mesh_greedy,
 };
 pub use motion::drive::{
-    DrivenCell, MotionDef, StructureDrive, detach, obstacles, passable, rest_cells, settle_drive,
-    step_drive,
+    DrivenCell, MotionDef, StructureDrive, TURNTABLE, detach, obstacles, passable, rest_cells,
+    settle_drive, step_drive,
 };
 pub use motion::pathfind::{Path, PathRules, find_path};
 pub use motion::pegs::{MAX_PEG_BOX, Peg, PegChange, Pegs, between as peg_between};
-pub use motion::piston::{MAX_STROKE, Piston, block_facing};
+pub use motion::piston::{MAX_STROKE, Piston, block_facing, turntable_cells};
 pub use motion::rail_motion::{
     DEFAULT_MAX_SPEED, Derail, Drive, MAX_STEP, RailMotion, SPEED_LIMIT, bump, couple,
 };

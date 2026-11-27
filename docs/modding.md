@@ -472,8 +472,11 @@ Elles font passer les objets entre les inventaires et les courroies, sans rotati
 
 ## Les structures entraînées : `motion:`
 
-Un **vérin** détache des blocs du monde, les déplace à la vitesse de sa rotation, puis les repose.
-Aucun script n'est nécessaire.
+Un **actionneur** détache des blocs du monde, les déplace à la vitesse de sa rotation, puis les
+repose : le **vérin** les pousse, le **pivot** et la **charnière** les font tourner autour de la
+verticale. Aucun script n'est nécessaire.
+
+### Le vérin
 
 ```ron
 (id: "verin", name: "Vérin", color: (0.2, 0.2, 0.1), states: [Facing6],
@@ -501,6 +504,33 @@ Aucun script n'est nécessaire.
   conservé. Un monde sauvegardé en mouvement reprend au même point.
 - Casser un vérin ne perd rien : la rallonge qu'il cachait tombe.
 
+### Le pivot et la charnière
+
+```ron
+(id: "pivot", name: "Pivot", color: (0.2, 0.2, 0.1), motion: Bearing,
+ kinetic: (links: [ShaftOn([NegY])], impact: 4.0)),
+(id: "charniere", name: "Charnière", color: (0.2, 0.2, 0.1),
+ motion: Hinge(open: false, other: "mon_mod:charniere_ouverte"),
+ kinetic: (links: [ShaftOn([NegY])], impact: 4.0)),
+(id: "charniere_ouverte", name: "Charnière ouverte", color: (0.2, 0.2, 0.1), placeable: false,
+ motion: Hinge(open: true, other: "mon_mod:charniere"),
+ kinetic: (links: [ShaftOn([NegY])], impact: 4.0)),
+```
+
+- La structure est le **bloc posé sur l'actionneur** et tout ce qui lui est chevillé. Elle tourne
+  autour de la colonne de l'actionneur ; le signe de la rotation donne le sens.
+- Le **pivot** (`Bearing`) tourne tant que son arbre tourne, un quart de tour par seconde à 15
+  tours, et se repose sur le dernier quart de tour quand il s'arrête.
+- La **charnière** (`Hinge`) fait un seul quart de tour : un sens l'ouvre, l'autre la referme.
+  `other` est le même bloc dans l'autre position, et `open` dit laquelle est celui-ci ; le jeu les
+  échange à la fin du mouvement. Un inverseur de marche et un levier en font une porte.
+- Avant chaque quart de tour, tout le trajet est vérifié, pas seulement l'arrivée : un obstacle
+  l'empêche de partir.
+- Les blocs orientés (états `Facing4`, `Facing6`, `Axis`, grumes couchées, cases taillées) tournent
+  avec la structure, et les joueurs et les créatures posés dessus sont emportés.
+
+### Les outils emportés
+
 Trois autres rôles travaillent quand on les emporte, tournés dans le sens du mouvement :
 
 | `motion:` | Effet pendant le trajet |
@@ -509,6 +539,7 @@ Trois autres rôles travaillent quand on les emporte, tournés dans le sens du m
 | `Saw` | abat l'arbre dont le tronc barre la route |
 | `Harvester` | récolte et replante les cultures mûres qu'elle traverse (tout sens) |
 
+Sur un pivot, seules les faucheuses travaillent : elles récoltent le cercle qu'elles balaient.
 `Drill` et `Saw` demandent un état `Facing4` ou `Facing6`. Le butin va dans les coffres
 (`behavior: "core:chest"`) de la structure ; sans place, il tombe sur place.
 
@@ -1219,8 +1250,8 @@ document. Il contient :
 - une **pompe entraînée** : le comportement `core:pump` du jeu avec un `kinetic:`, qui règle son
   débit sur la vitesse de l'arbre ;
 - une **machine à piston** (`core:boiler`) : un foyer et de l'eau donnent la plus forte rotation ;
-- un **vérin**, ses rallonges et des **chevilles d'assemblage** (`motion:`, `peg_blocks`) : la
-  foreuse, la scie et la faucheuse travaillent aussi emportées par lui ;
+- un **vérin**, ses rallonges, un **pivot**, une **charnière** et des **chevilles d'assemblage**
+  (`motion:`, `peg_blocks`) : la foreuse, la scie et la faucheuse travaillent aussi emportées ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).
 

@@ -251,3 +251,186 @@ fn a_world_saved_while_a_structure_moves_picks_the_movement_up_again() {
     assert_eq!(rods(&server, at), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Un banc tournant : le pivot `kind` sur une roue debout, à qui il manque son eau, dans un
+/// espace dégagé. Renvoie la case du pivot.
+fn turntable(server: &mut VoxelServer, kind: &str) -> IVec3 {
+    load(server);
+    let feet = crate::player::body(&server.ecs, server.players.entity()).position;
+    let wheel = feet.floor().as_ivec3() + IVec3::new(10, 4, 0);
+    for x in -5..=5 {
+        for y in -1..=3 {
+            for z in -5..=5 {
+                let key = if y < 0 { "core:stone" } else { "core:air" };
+                put(server, wheel + IVec3::new(x, y, z), key);
+            }
+        }
+    }
+    for d in [IVec3::X * 2, IVec3::new(1, 0, 1), IVec3::new(1, 0, -1)] {
+        put(server, wheel + d, "core:glass");
+    }
+    put(server, wheel, "mecanique:water_wheel");
+    put(server, wheel + IVec3::Y, &format!("mecanique:{kind}"));
+    steps(server, 30);
+    wheel + IVec3::Y
+}
+
+fn spin(server: &mut VoxelServer, bearing: IVec3) {
+    put(server, bearing + IVec3::new(1, -1, 0), "core:water");
+}
+
+fn still(server: &mut VoxelServer, bearing: IVec3) {
+    put(server, bearing + IVec3::new(1, -1, 0), "core:air");
+}
+
+/// Inverse la roue (ce que fait la clé à molette) : elle relit son sens toute seule.
+fn reverse(server: &mut VoxelServer, bearing: IVec3, reversed: bool) {
+    let wheel = bearing - IVec3::Y;
+    server
+        .streamer_mut()
+        .ensure_block_entity(wheel)
+        .expect("la roue")
+        .data = vec![u8::from(reversed)];
+}
+
+/// Une barre de deux planches sur le pivot, chevillées, vers l'est.
+fn bar(server: &mut VoxelServer, bearing: IVec3) {
+    let root = bearing + IVec3::Y;
+    put(server, root, "core:oak_planks");
+    put(server, root + IVec3::X, "core:oak_planks");
+    server.peg_box(root, root + IVec3::X);
+}
+
+/// La case du bout de la barre.
+fn tip(server: &VoxelServer, bearing: IVec3) -> Option<IVec3> {
+    let root = bearing + IVec3::Y;
+    [IVec3::X, IVec3::Z, IVec3::NEG_X, IVec3::NEG_Z]
+        .into_iter()
+        .map(|d| root + d)
+        .find(|&at| key_at(server, at) == "core:oak_planks")
+}
+
+#[test]
+fn a_pivot_turns_its_load_and_rests_on_a_quarter_when_the_rotation_stops() {
+    let mut server = headless();
+    let bearing = turntable(&mut server, "bearing");
+    bar(&mut server, bearing);
+    spin(&mut server, bearing);
+    until(&mut server, 900, |s| {
+        driven(s).is_some_and(|(_, d)| d.travel > 1.5)
+    });
+    still(&mut server, bearing);
+    until(&mut server, 900, |s| driven(s).is_none());
+    steps(&mut server, 30);
+    // Deux quarts de tour : la barre regarde l'ouest, toujours chevillée.
+    assert_eq!(tip(&server, bearing), Some(bearing + IVec3::new(-1, 1, 0)));
+    assert_eq!(server.mods.pegs.len(), 1);
+    assert!(
+        server
+            .mods
+            .pegs
+            .linked(bearing + IVec3::Y, bearing + IVec3::new(-1, 1, 0))
+    );
+}
+
+#[test]
+fn a_pivot_whose_way_is_blocked_does_not_move() {
+    let mut server = headless();
+    let bearing = turntable(&mut server, "bearing");
+    bar(&mut server, bearing);
+    // Un poteau de chaque côté : aucun sens n'est libre.
+    for z in [-1, 1] {
+        put(&mut server, bearing + IVec3::new(1, 1, z), "core:stone");
+    }
+    spin(&mut server, bearing);
+    steps(&mut server, 200);
+    assert!(server.rotation_at(bearing).is_some_and(|s| s != 0.0));
+    assert!(driven(&server).is_none());
+    assert_eq!(tip(&server, bearing), Some(bearing + IVec3::new(1, 1, 0)));
+}
+
+#[test]
+fn a_pivot_with_a_harvester_reaps_the_circle_it_sweeps() {
+    let mut server = headless();
+    let bearing = turntable(&mut server, "bearing");
+    let root = bearing + IVec3::Y;
+    put(&mut server, root, "core:chest");
+    put(
+        &mut server,
+        root + IVec3::X,
+        "mecanique:harvester[facing=south]",
+    );
+    server.peg_box(root, root + IVec3::X);
+    let crop = bearing + IVec3::new(0, 1, 1);
+    put(&mut server, crop - IVec3::Y, "core:farmland");
+    put(&mut server, crop, "core:wheat_3");
+    spin(&mut server, bearing);
+    until(&mut server, 900, |s| key_at(s, crop) != "core:wheat_3");
+    still(&mut server, bearing);
+    until(&mut server, 900, |s| driven(s).is_none());
+    let streamer = server.streamer();
+    let wheat = server
+        .registry
+        .def(server.registry.base(streamer.world().block(root)))
+        .key
+        .clone();
+    assert_eq!(wheat, "core:chest");
+    let stored = streamer
+        .block_entity(root)
+        .and_then(|e| e.caps.as_ref()?.inventory.as_ref())
+        .is_some_and(|i| i.slots.iter().flatten().any(|s| s.item == "core:wheat"));
+    assert!(stored, "{:?}", streamer.block_entity(root));
+}
+
+#[test]
+fn a_hinge_opens_a_quarter_waits_and_closes_the_other_way() {
+    let mut server = headless();
+    let hinge = turntable(&mut server, "hinge");
+    bar(&mut server, hinge);
+    spin(&mut server, hinge);
+    until(&mut server, 600, |s| {
+        driven(s).is_none() && key_at(s, hinge) == "mecanique:hinge_open"
+    });
+    let open = hinge + IVec3::new(0, 1, 1);
+    assert_eq!(tip(&server, hinge), Some(open));
+    // Elle tourne toujours, mais la porte reste ouverte.
+    steps(&mut server, 240);
+    assert!(driven(&server).is_none());
+    assert_eq!(tip(&server, hinge), Some(open));
+    reverse(&mut server, hinge, true);
+    until(&mut server, 600, |s| {
+        driven(s).is_none() && key_at(s, hinge) == "mecanique:hinge"
+    });
+    assert_eq!(tip(&server, hinge), Some(hinge + IVec3::new(1, 1, 0)));
+    steps(&mut server, 240);
+    assert!(driven(&server).is_none());
+    assert_eq!(server.mods.pegs.len(), 1);
+}
+
+#[test]
+fn a_world_saved_mid_turn_finishes_its_quarter() {
+    let dir = std::env::temp_dir().join(format!("voxel-pivot-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut server = headless_in(Some(dir.clone()));
+    let hinge = turntable(&mut server, "hinge");
+    bar(&mut server, hinge);
+    spin(&mut server, hinge);
+    until(&mut server, 600, |s| {
+        driven(s).is_some_and(|(_, d)| d.travel > 0.3)
+    });
+    let (_, before) = driven(&server).unwrap();
+    server.save_now();
+    drop(server);
+
+    let mut server = headless_in(Some(dir.clone()));
+    let (id, after) = driven(&server).expect("la structure en mouvement est rechargée");
+    assert_eq!(after, before);
+    let yaw = server.mods.subgrids.borrow().get(id).unwrap().borrow().yaw;
+    assert!((yaw - after.travel * std::f32::consts::FRAC_PI_2).abs() < 1e-4);
+    load(&mut server);
+    until(&mut server, 900, |s| {
+        driven(s).is_none() && key_at(s, hinge) == "mecanique:hinge_open"
+    });
+    assert_eq!(tip(&server, hinge), Some(hinge + IVec3::new(0, 1, 1)));
+    let _ = std::fs::remove_dir_all(dir);
+}

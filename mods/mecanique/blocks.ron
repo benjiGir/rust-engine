@@ -708,4 +708,52 @@
         hardness: 1.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le pivot : un arbre par-dessous fait tourner le bloc posé sur lui, et tout ce qui y est
+    // chevillé, autour de la verticale.
+    (
+        id: "mecanique:bearing", name: "Pivot", color: (0.1900, 0.1500, 0.1100), texture: "large_gear",
+        boxes: [
+            (from: (0, 1, 0), to: (16, 11, 16)),
+            // Le bout d'arbre, en dessous.
+            (from: (6, 0, 6), to: (10, 1, 10)),
+            // Le plateau.
+            (from: (2, 11, 2), to: (14, 16, 14)),
+        ],
+        motion: Bearing,
+        kinetic: (links: [ShaftOn([NegY])], impact: 4.0, spin: [(face: NegY, boxes: [1])]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La charnière, d'un coup de clé sur un pivot : un quart de tour dans un sens, retour dans
+    // l'autre. Ouverte, elle est un second bloc.
+    (
+        id: "mecanique:hinge", name: "Charnière", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        boxes: [
+            (from: (0, 1, 0), to: (16, 11, 16)),
+            // Le bout d'arbre, en dessous.
+            (from: (6, 0, 6), to: (10, 1, 10)),
+            // Le plateau.
+            (from: (2, 11, 2), to: (14, 16, 14)),
+        ],
+        motion: Hinge(open: false, other: "mecanique:hinge_open"),
+        placeable: false,
+        kinetic: (links: [ShaftOn([NegY])], impact: 4.0, spin: [(face: NegY, boxes: [1])]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:hinge_open", name: "Charnière ouverte", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        boxes: [
+            (from: (0, 1, 0), to: (16, 11, 16)),
+            // Le bout d'arbre, en dessous.
+            (from: (6, 0, 6), to: (10, 1, 10)),
+            // Le plateau.
+            (from: (2, 11, 2), to: (14, 16, 14)),
+        ],
+        motion: Hinge(open: true, other: "mecanique:hinge"),
+        placeable: false,
+        kinetic: (links: [ShaftOn([NegY])], impact: 4.0, spin: [(face: NegY, boxes: [1])]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

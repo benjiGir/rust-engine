@@ -479,6 +479,24 @@ fn is_oriented(registry: &BlockRegistry, block: BlockId) -> bool {
     )
 }
 
+/// Les données d'un bloc après `k` quarts de tour : l'orientation des comportements orientés, et
+/// les faces, pentes et microblocs d'une case de formes.
+pub(crate) fn turned_entity(
+    registry: &BlockRegistry,
+    block: BlockId,
+    mut entity: BlockEntity,
+    k: u8,
+) -> BlockEntity {
+    if is_oriented(registry, block)
+        && let Some(f) = entity.data.first_mut()
+    {
+        *f = rotate_facing(*f, k);
+    } else if k != 0 && crate::shaped::is_shaped_block(registry.def(block)) {
+        entity.data = crate::shaped::Shaped::turned_data(&entity.data, k);
+    }
+    entity
+}
+
 /// Une case où l'on peut poser un bloc de la structure : de l'air, un liquide, une plante.
 fn free_for_landing(registry: &BlockRegistry, block: BlockId) -> bool {
     let def = registry.def(block);
@@ -533,16 +551,8 @@ pub fn land(streamer: &mut ChunkStreamer, grid: &SubGrid) -> Result<Vec<IVec3>, 
         if !streamer.set_block_quiet(target, block) {
             return Err(AssemblyError::NotLoaded);
         }
-        if let Some(mut entity) = grid.block_entity(local).cloned() {
-            if is_oriented(&registry, block)
-                && let Some(f) = entity.data.first_mut()
-            {
-                *f = rotate_facing(*f, k);
-            } else if crate::shaped::is_shaped_block(registry.def(block)) {
-                // Une case de formes tourne avec la structure : faces, pentes, microblocs.
-                entity.data = crate::shaped::Shaped::turned_data(&entity.data, k);
-            }
-            streamer.set_block_entity(target, Some(entity));
+        if let Some(entity) = grid.block_entity(local).cloned() {
+            streamer.set_block_entity(target, Some(turned_entity(&registry, block, entity, k)));
         }
         placed.push(target);
     }
@@ -805,9 +815,18 @@ mod tests {
         let chest_at = placed
             .iter()
             .copied()
-            .find(|p| s.borrow().world().block(*p) == chest)
+            .find(|p| {
+                let streamer = s.borrow();
+                let world = streamer.world();
+                world.registry().base(world.block(*p)) == chest
+            })
             .unwrap();
         assert_eq!(s.borrow().block_entity(chest_at).unwrap().data, vec![42]);
+        // Le coffre regarde maintenant un quart de tour plus loin.
+        assert_eq!(
+            s.borrow().world().block(chest_at),
+            id(&s, "core:chest[facing=east,part=single]")
+        );
         // Tournée d'un quart de tour : 4 de long en x devient 4 de long en z.
         let (lo, hi) = placed
             .iter()

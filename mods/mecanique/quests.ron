@@ -267,6 +267,16 @@
                 tasks: [Item(item: "peg")],
                 rewards: [Xp(25)],
             ),
+            (
+                id: "mecanique:rotation/bearing",
+                title: "Un pivot",
+                subtitle: "Tout tourne",
+                text: "Des planches au-dessus de fer-blanc, engrenage et fer-blanc, sur un arbre. Un arbre par-dessous : le bloc posé dessus tourne, avec tout ce qui y est chevillé. Une faucheuse au bout d'un bras moissonne en rond. La clé à molette en fait une charnière : un quart de tour, retour avec un inverseur, et voici une porte.",
+                x: 37.0, y: 5.0,
+                after: ["mecanique:rotation/peg"],
+                tasks: [Item(item: "bearing")],
+                rewards: [Xp(40)],
+            ),
         ],
     )],
 )

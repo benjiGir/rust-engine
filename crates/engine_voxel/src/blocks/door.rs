@@ -93,18 +93,10 @@ pub(crate) fn display_parts(
     ])
 }
 
-pub(crate) fn turned(registry: &BlockRegistry, block: BlockId, k: u8) -> BlockId {
-    let def = registry.def(block);
-    if is_door(def) {
-        registry.variant(block, &[def.state_values[0], (def.state_values[1] + k) % 4])
-    } else {
-        block
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blocks::paired_block::turned;
 
     #[test]
     fn every_door_preserves_its_facing_when_toggled_and_its_hinge_when_turned() {

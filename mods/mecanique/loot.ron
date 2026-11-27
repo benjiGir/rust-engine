@@ -6,4 +6,6 @@
     "belt_up": [(item: "belt", count: (1, 1))],
     "belt_down": [(item: "belt", count: (1, 1))],
     "piston_head": [(item: "piston_rod", count: (1, 1))],
+    "hinge": [(item: "bearing", count: (1, 1))],
+    "hinge_open": [(item: "bearing", count: (1, 1))],
 }

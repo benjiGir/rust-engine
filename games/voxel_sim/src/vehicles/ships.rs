@@ -135,7 +135,8 @@ pub fn update(world: &mut Ecs) {
             },
         };
         if grid.drive.is_some() {
-            step_drive(&mut grid, dt);
+            let angle = step_drive(&mut grid, dt);
+            turned.insert(id, angle);
             continue;
         }
         let report = step_ship(&mut grid, streamer.world(), input, dt);

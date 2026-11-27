@@ -79,19 +79,10 @@ pub fn head_at(world: &World, pos: IVec3) -> Option<IVec3> {
     (world.block(other) == expected).then_some(if part(registry, block)? { pos } else { other })
 }
 
-/// Les grilles mobiles tournent de `k` quarts de tour autour de Y avant d'atterrir.
-pub(crate) fn turned(registry: &BlockRegistry, block: BlockId, k: u8) -> BlockId {
-    if is_part(registry, block) {
-        let facing = registry.def(block).state_values[0];
-        registry.variant(block, &[(facing + k) % 4])
-    } else {
-        block
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blocks::paired_block::turned;
 
     #[test]
     fn pairs_agree_in_all_directions_and_follow_ship_rotation() {

@@ -1,6 +1,8 @@
-//! Les structures entraînées dans le jeu : un vérin qui tourne détache sa charge, la pousse case
-//! par case à la vitesse de sa rotation, puis la repose. Les forets, scies et faucheuses emportés
-//! travaillent le monde au passage et rangent leur butin dans les coffres de la structure.
+//! Les structures entraînées dans le jeu : un actionneur qui tourne détache sa charge, la déplace
+//! à la vitesse de sa rotation, puis la repose. Le vérin la pousse case par case ; le pivot la
+//! fait tourner quart de tour par quart de tour ; la charnière s'arrête après un seul. Les forets,
+//! scies et faucheuses emportés par un vérin travaillent le monde au passage et rangent leur butin
+//! dans les coffres de la structure ; sur un pivot, seules les faucheuses travaillent.
 //!
 //! La géométrie et les vérifications sont dans `engine_voxel` (`motion/drive.rs`,
 //! `motion/piston.rs`) ; le mouvement lui-même est avancé avec les autres structures
@@ -9,8 +11,8 @@
 use std::collections::HashMap;
 
 use engine_voxel::{
-    BlockAccess, BlockId, GridId, MotionDef, PegChange, Piston, StructureDrive, ToolKind,
-    block_facing, obstacles, rest_cells, settle_drive,
+    BlockAccess, BlockId, DrivenCell, GridId, MotionDef, PegChange, Piston, StructureDrive,
+    TURNTABLE, ToolKind, block_facing, obstacles, rest_cells, settle_drive, turntable_cells,
 };
 use glam::{IVec3, Vec3};
 
@@ -20,6 +22,8 @@ use crate::storage::ui::to_engine;
 
 /// Les tours par minute qui font avancer d'une case par seconde.
 const RPM_PER_CELL: f32 = 32.0;
+/// Les tours par minute qui font un quart de tour par seconde (un pivot tourne comme son arbre).
+const RPM_PER_QUARTER: f32 = 15.0;
 /// La vitesse la plus basse pour finir une case commencée quand la rotation s'arrête.
 const FINISH_PACE: f32 = 1.0;
 /// Sans rotation pendant ce temps, la structure se repose.
@@ -55,7 +59,46 @@ fn pace(speed: f32) -> f32 {
     (speed.abs() / RPM_PER_CELL).max(0.05)
 }
 
+fn turn_pace(speed: f32) -> f32 {
+    (speed.abs() / RPM_PER_QUARTER).max(0.05)
+}
+
+/// Ce que fait l'actionneur d'une structure.
+#[derive(Debug, Clone, PartialEq)]
+enum Mover {
+    Piston(Piston),
+    Bearing,
+    /// Une charnière, ouverte ou non, et le bloc de son autre position.
+    Hinge {
+        open: bool,
+        other: String,
+    },
+}
+
 impl VoxelServer {
+    /// L'actionneur posé en `at`, s'il y en a un.
+    fn mover(&self, at: IVec3) -> Option<Mover> {
+        let streamer = self.streamer();
+        let block = streamer.world().block(at);
+        match self.registry.def(block).motion.as_deref()? {
+            MotionDef::Piston { .. } => Piston::at(&streamer, at).map(Mover::Piston),
+            MotionDef::Bearing => Some(Mover::Bearing),
+            MotionDef::Hinge { open, other } => Some(Mover::Hinge {
+                open: *open,
+                other: other.clone(),
+            }),
+            _ => None,
+        }
+    }
+
+    /// L'actionneur en `drive.anchor`, s'il peut encore mener ce mouvement.
+    fn mover_of(&self, drive: &StructureDrive) -> Option<Mover> {
+        self.mover(drive.anchor).filter(|mover| match mover {
+            Mover::Piston(piston) => piston.dir == drive.dir,
+            Mover::Bearing | Mover::Hinge { .. } => drive.rotary(),
+        })
+    }
+
     /// La vitesse de rotation du bloc en `pos` ; `None` si son chunk n'est pas chargé.
     fn rotation_at(&self, pos: IVec3) -> Option<f32> {
         let streamer = self.streamer();
@@ -79,7 +122,7 @@ impl VoxelServer {
         })
     }
 
-    /// Un actionneur tourne : s'il peut avancer d'une case, sa structure se détache et part.
+    /// Un actionneur tourne : s'il peut avancer d'un cran, sa structure se détache et part.
     pub(crate) fn actuate(&mut self, anchor: IVec3) {
         let Some(speed) = self.rotation_at(anchor) else {
             return;
@@ -87,51 +130,15 @@ impl VoxelServer {
         if speed == 0.0 || self.drives_from(anchor) {
             return;
         }
-        let Some((cells, drive)) = ({
-            let streamer = self.streamer();
-            Piston::at(&streamer, anchor).and_then(|piston| {
-                let (out, length) = piston.stroke(&streamer);
-                let way = speed.signum() as i32;
-                if length == 0 || !(0..=length).contains(&(out + way)) {
-                    return None;
-                }
-                let cells = piston.moving_cells(&streamer, &self.mods.pegs).ok()?;
-                let drive = StructureDrive {
-                    anchor,
-                    dir: piston.dir,
-                    travel: out as f32,
-                    goal: out + way,
-                    pace: pace(speed),
-                    pegs: Vec::new(),
-                };
-                let local = |at: IVec3| at - anchor - piston.dir * out;
-                let vacated = cells.iter().filter(|c| !c.hidden).map(|c| c.at).collect();
-                let blocked = obstacles(
-                    &streamer,
-                    &drive,
-                    cells.iter().map(|c| local(c.at)),
-                    drive.goal,
-                    piston.hidden_cell(drive.goal),
-                    &vacated,
-                )
-                .ok()?;
-                // Barré : on ne part que si ses outils peuvent dégager la route.
-                let clearable = blocked.iter().all(|&(cell, at)| {
-                    cells
-                        .iter()
-                        .find(|c| local(c.at) == cell)
-                        .is_some_and(|c| self.tool_clears(&streamer, c.block, piston.dir * way, at))
-                });
-                if !clearable {
-                    return None;
-                }
-                let drive = StructureDrive {
-                    goal: if blocked.is_empty() { drive.goal } else { out },
-                    ..drive
-                };
-                Some((cells, drive))
-            })
-        }) else {
+        let way = speed.signum() as i32;
+        let start = match self.mover(anchor) {
+            Some(Mover::Piston(piston)) => self.piston_start(piston, speed),
+            Some(Mover::Bearing) => self.turn_start(anchor, speed),
+            // Une charnière ne repart que dans l'autre sens.
+            Some(Mover::Hinge { open, .. }) if open == (way < 0) => self.turn_start(anchor, speed),
+            _ => None,
+        };
+        let Some((cells, drive)) = start else {
             return;
         };
         let (shared, world) = (self.mods.subgrids.clone(), self.world.clone());
@@ -150,8 +157,84 @@ impl VoxelServer {
                 }
                 self.sound_at("core:place_metal", anchor.as_vec3() + Vec3::splat(0.5));
             }
-            Err(err) => log::warn!("vérin en {anchor} : {err}"),
+            Err(err) => log::warn!("actionneur en {anchor} : {err}"),
         }
+    }
+
+    /// Ce qui partirait avec le vérin s'il avançait d'une case ; `None` s'il ne le peut pas.
+    fn piston_start(
+        &self,
+        piston: Piston,
+        speed: f32,
+    ) -> Option<(Vec<DrivenCell>, StructureDrive)> {
+        let streamer = self.streamer();
+        let anchor = piston.at;
+        let (out, length) = piston.stroke(&streamer);
+        let way = speed.signum() as i32;
+        if length == 0 || !(0..=length).contains(&(out + way)) {
+            return None;
+        }
+        let cells = piston.moving_cells(&streamer, &self.mods.pegs).ok()?;
+        let drive = StructureDrive {
+            anchor,
+            dir: piston.dir,
+            travel: out as f32,
+            goal: out + way,
+            pace: pace(speed),
+            pegs: Vec::new(),
+        };
+        let local = |at: IVec3| at - anchor - piston.dir * out;
+        let vacated = cells.iter().filter(|c| !c.hidden).map(|c| c.at).collect();
+        let blocked = obstacles(
+            &streamer,
+            &drive,
+            cells.iter().map(|c| local(c.at)),
+            drive.goal,
+            drive.hidden(drive.goal),
+            &vacated,
+        )
+        .ok()?;
+        // Barré : on ne part que si ses outils peuvent dégager la route.
+        let clearable = blocked.iter().all(|&(cell, at)| {
+            cells
+                .iter()
+                .find(|c| local(c.at) == cell)
+                .is_some_and(|c| self.tool_clears(&streamer, c.block, piston.dir * way, at))
+        });
+        if !clearable {
+            return None;
+        }
+        let goal = if blocked.is_empty() { drive.goal } else { out };
+        Some((cells, StructureDrive { goal, ..drive }))
+    }
+
+    /// Ce qui tournerait d'un quart de tour sur le pivot en `anchor` ; `None` si rien n'est posé
+    /// dessus ou si le trajet est barré.
+    fn turn_start(&self, anchor: IVec3, speed: f32) -> Option<(Vec<DrivenCell>, StructureDrive)> {
+        let streamer = self.streamer();
+        let cells = turntable_cells(&streamer, &self.mods.pegs, anchor).ok()?;
+        if cells.is_empty() {
+            return None;
+        }
+        let drive = StructureDrive {
+            anchor,
+            dir: TURNTABLE,
+            travel: 0.0,
+            goal: speed.signum() as i32,
+            pace: turn_pace(speed),
+            pegs: Vec::new(),
+        };
+        let vacated = cells.iter().map(|c| c.at).collect();
+        let blocked = obstacles(
+            &streamer,
+            &drive,
+            cells.iter().map(|c| c.at - anchor),
+            drive.goal,
+            IVec3::ZERO,
+            &vacated,
+        )
+        .ok()?;
+        blocked.is_empty().then_some((cells, drive))
     }
 
     /// Un outil emporté qui avance vers `way` peut-il dégager le bloc en `at` ?
@@ -196,20 +279,24 @@ impl VoxelServer {
             self.set_pace(id, 0.0);
             return;
         };
-        let piston = Piston::at(&self.streamer(), drive.anchor).filter(|p| p.dir == drive.dir);
+        let mover = self.mover_of(&drive);
         if !drive.arrived() {
-            let wanted = if speed == 0.0 || piston.is_none() {
-                FINISH_PACE
-            } else {
-                pace(speed)
+            let wanted = match speed {
+                _ if speed == 0.0 || mover.is_none() => FINISH_PACE,
+                _ if drive.rotary() => turn_pace(speed),
+                _ => pace(speed),
             };
             self.set_pace(id, wanted);
             return;
         }
         let travel = drive.goal;
-        if piston.is_none() {
-            self.rest(id, travel);
-            return;
+        match mover {
+            // Une charnière ne fait qu'un quart de tour.
+            None | Some(Mover::Hinge { .. }) => {
+                self.rest(id, travel);
+                return;
+            }
+            _ => {}
         }
         let mut working = self.contraptions.get(&id).copied().unwrap_or_default();
         if speed == 0.0 {
@@ -224,6 +311,11 @@ impl VoxelServer {
         working.idle = 0.0;
         let way = speed.signum() as i32;
         let next = travel + way;
+        if drive.rotary() {
+            self.contraptions.insert(id, working);
+            self.turn_on(id, &drive, speed, next);
+            return;
+        }
         // Les cases de la structure, ce qui lui barre la route, et les outils face à ces blocs.
         let (blocked, tools, length) = {
             let subs = self.mods.subgrids.borrow();
@@ -236,7 +328,7 @@ impl VoxelServer {
                 &drive,
                 grid.cells(),
                 next,
-                -drive.dir * next,
+                drive.hidden(next),
                 &Default::default(),
             );
             let tools: Vec<(BlockId, IVec3)> = grid
@@ -297,6 +389,44 @@ impl VoxelServer {
         self.contraptions.insert(id, working);
     }
 
+    /// Un pivot arrivé sur un quart de tour : il continue si la voie est libre (ses faucheuses
+    /// récoltent ce qu'elles balaient), et repose sa structure sinon.
+    fn turn_on(&mut self, id: GridId, drive: &StructureDrive, speed: f32, next: i32) {
+        let (blocked, swept) = {
+            let subs = self.mods.subgrids.borrow();
+            let Some(grid) = subs.get(id).map(|g| g.borrow()) else {
+                return;
+            };
+            let blocked = obstacles(
+                &self.streamer(),
+                drive,
+                grid.cells(),
+                next,
+                IVec3::ZERO,
+                &Default::default(),
+            );
+            let swept: Vec<IVec3> = grid
+                .cells()
+                .filter(|&c| {
+                    let def = self.registry.def(grid.block(c));
+                    def.motion.as_deref() == Some(&MotionDef::Harvester)
+                })
+                .flat_map(|c| drive.sweep(c, next))
+                .collect();
+            (blocked, swept)
+        };
+        match blocked {
+            Err(_) => self.set_pace(id, 0.0),
+            Ok(blocked) if !blocked.is_empty() => self.rest(id, drive.goal),
+            Ok(_) => {
+                for at in swept {
+                    self.contraption_harvest(id, at);
+                }
+                self.head_for(id, next, turn_pace(speed));
+            }
+        }
+    }
+
     fn set_pace(&mut self, id: GridId, pace: f32) {
         if let Some(grid) = self.mods.subgrids.borrow().get(id)
             && let Some(drive) = grid.borrow_mut().drive.as_mut()
@@ -323,10 +453,15 @@ impl VoxelServer {
         let Some(drive) = grid.drive.as_ref() else {
             return false;
         };
-        let hidden = -drive.dir * travel;
+        let hidden = drive.hidden(travel);
+        // La seule case d'arrivée : le trajet pour y aller est vérifié avant de partir.
+        let there = StructureDrive {
+            travel: travel as f32,
+            ..drive.clone()
+        };
         obstacles(
             &self.streamer(),
-            drive,
+            &there,
             grid.cells().filter(|&c| c != hidden),
             travel,
             hidden,
@@ -355,7 +490,7 @@ impl VoxelServer {
             shared.borrow_mut().insert(grid);
             return;
         };
-        let hidden = -drive.dir * travel;
+        let hidden = drive.hidden(travel);
         // Les plantes sous la structure sont cassées, avec leur butin.
         let plants: Vec<IVec3> = {
             let streamer = self.streamer();
@@ -396,13 +531,21 @@ impl VoxelServer {
         self.apply_machine_actions(actions);
         // L'actionneur cassé : le tronçon qu'il cachait tombe à sa place.
         // (La case 1 du bras est toujours une rallonge.)
-        if Piston::at(&self.streamer(), drive.anchor).is_none()
+        if !drive.rotary()
+            && Piston::at(&self.streamer(), drive.anchor).is_none()
             && let Some(rod) = self
                 .content
                 .items
                 .of_block(self.registry.base(grid.block(-drive.dir)))
         {
             self.drop_stack(drive.anchor, ItemStack::new(rod, 1));
+        }
+        // Un quart de tour impair fait passer une charnière dans son autre position.
+        if let Some(Mover::Hinge { open, other }) = self.mover_of(&drive)
+            && travel == if open { -1 } else { 1 }
+            && let Some(block) = self.registry.id(&other)
+        {
+            self.edit(drive.anchor, block);
         }
         self.sound_at(
             "core:place_metal",

@@ -60,6 +60,9 @@ struct Mecanique {
     /// Le vérin, sa rallonge et sa tête : le jeu les anime, la clé les oriente.
     piston: Block,
     piston_arm: [Block; 2],
+    /// Le pivot, la charnière et la charnière ouverte.
+    bearing: Block,
+    hinges: [Block; 2],
     peg: Option<Item>,
     /// Le premier coin choisi avec une cheville, en attendant le second.
     corner: Option<Pos>,
@@ -314,6 +317,18 @@ impl Mecanique {
             mod_sdk::set_block(pos, next);
             self.work.remove(&pos);
             self.setup(pos, base);
+        } else if base == self.bearing || self.hinges.contains(&base) {
+            // Pivot et charnière : le même bloc, réglé autrement.
+            let (next, text) = if base == self.bearing {
+                (
+                    self.hinges[0],
+                    "Charnière : un quart de tour, et retour en sens inverse.",
+                )
+            } else {
+                (self.bearing, "Pivot : il tourne tant que son arbre tourne.")
+            };
+            mod_sdk::set_block(pos, next);
+            mod_sdk::say(text);
         } else if base == self.piston {
             // Le bras sorti resterait en plan.
             let facing = state_value(current, "north");
@@ -427,6 +442,8 @@ impl Mod for Mecanique {
             block("mecanique:piston_head"),
         ];
         self.axial.push(self.piston_arm[0]);
+        self.bearing = block("mecanique:bearing");
+        self.hinges = ["hinge", "hinge_open"].map(|k| block(&format!("mecanique:{k}")));
         self.peg = mod_sdk::item_id(PEG);
         mod_sdk::subscribe(EventKind::ItemUsed);
     }

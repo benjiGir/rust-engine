@@ -5,15 +5,18 @@
 //! Le mouvement se fait toujours d'un nombre entier de cases à un autre : une structure ne
 //! s'arrête jamais à cheval sur deux cases, et se repose alors en blocs ordinaires.
 
+use std::f32::consts::FRAC_PI_2;
+
 use glam::{IVec3, Vec3};
 use rustc_hash::FxHashSet as HashSet;
 use serde::{Deserialize, Serialize};
 
 use crate::block::BlockId;
+use crate::blocks::paired_block::turned;
 use crate::chunk::BlockEntity;
 use crate::grid::{BlockAccess, GridId, GridPos};
-use crate::motion::pegs::{Peg, Pegs, other_end};
-use crate::motion::subgrid::{AssemblyError, SubGrid, SubGrids};
+use crate::motion::pegs::{Peg, Pegs, between, other_end};
+use crate::motion::subgrid::{AssemblyError, SubGrid, SubGrids, rotate_y, turned_entity};
 use crate::registry::{BlockDef, Shape, StateKind};
 use crate::streaming::ChunkStreamer;
 use crate::tech::kinetics::def::KineticDef;
@@ -33,12 +36,21 @@ pub enum MotionDef {
     Saw,
     /// Une faucheuse emportée : elle récolte les cultures mûres qu'elle traverse.
     Harvester,
+    /// Un pivot : tant qu'il tourne, la structure posée sur lui tourne autour de la verticale.
+    Bearing,
+    /// Une charnière : la structure posée sur elle fait un quart de tour dans le sens de la
+    /// rotation, puis attend le sens inverse. `other` est le même bloc dans l'autre position
+    /// (`open` dit laquelle est celui-ci).
+    Hinge { open: bool, other: String },
 }
 
 impl MotionDef {
     /// Ce bloc entraîne-t-il des structures ?
     pub fn is_actuator(&self) -> bool {
-        matches!(self, Self::Piston { .. })
+        matches!(
+            self,
+            Self::Piston { .. } | Self::Bearing | Self::Hinge { .. }
+        )
     }
 
     pub(crate) fn check(
@@ -46,8 +58,8 @@ impl MotionDef {
         states: &[StateKind],
         kinetic: Option<&KineticDef>,
     ) -> Result<(), &'static str> {
-        if self.is_actuator() && !states.contains(&StateKind::Facing6) {
-            return Err("un actionneur demande l'état `Facing6` : il pousse dans un sens");
+        if matches!(self, Self::Piston { .. }) && !states.contains(&StateKind::Facing6) {
+            return Err("un vérin demande l'état `Facing6` : il pousse dans un sens");
         }
         if matches!(self, Self::Drill { .. } | Self::Saw)
             && !states.contains(&StateKind::Facing4)
@@ -62,19 +74,26 @@ impl MotionDef {
     }
 }
 
+/// La « direction » d'un mouvement tournant autour de la verticale. Sa longueur (2) la distingue
+/// d'une course en ligne droite, qui avance d'une case à la fois.
+pub const TURNTABLE: IVec3 = IVec3::new(0, 2, 0);
+
+/// L'avancée d'un échantillon de la trajectoire d'une case qui tourne, en blocs.
+const SWEEP_STEP: f32 = 0.35;
+
 /// Le mouvement imposé d'une structure.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StructureDrive {
     /// Le bloc du monde qui l'entraîne.
     pub anchor: IVec3,
-    /// La direction de sa course.
+    /// La direction de sa course, ou [`TURNTABLE`].
     pub dir: IVec3,
-    /// La course parcourue, en cases : la case locale `c` est dans le monde en
-    /// `anchor + c + dir × travel`.
+    /// La course parcourue : des cases en ligne droite (la case locale `c` est alors dans le monde
+    /// en `anchor + c + dir × travel`), ou des quarts de tour autour de la colonne de `anchor`.
     pub travel: f32,
     /// La course (entière) vers laquelle elle va.
     pub goal: i32,
-    /// Sa vitesse, en cases par seconde.
+    /// Sa vitesse, en cases (ou quarts de tour) par seconde.
     pub pace: f32,
     /// Les chevilles entre ses cases, en coordonnées locales.
     pub pegs: Vec<Peg>,
@@ -86,17 +105,79 @@ impl StructureDrive {
         self.travel == self.goal as f32
     }
 
+    /// La structure tourne-t-elle, au lieu d'avancer en ligne droite ?
+    pub fn rotary(&self) -> bool {
+        self.dir.length_squared() > 1
+    }
+
     /// La case du monde de la case locale `cell` quand la course vaut `travel`.
     pub fn world_cell(&self, cell: IVec3, travel: i32) -> IVec3 {
-        self.anchor + cell + self.dir * travel
+        if self.rotary() {
+            self.anchor + quarter_cell(cell, travel)
+        } else {
+            self.anchor + cell + self.dir * travel
+        }
+    }
+
+    /// La case locale de la case du monde `at` quand la course vaut `travel`.
+    fn local_cell(&self, at: IVec3, travel: i32) -> IVec3 {
+        if self.rotary() {
+            quarter_cell(at - self.anchor, -travel)
+        } else {
+            at - self.anchor - self.dir * travel
+        }
+    }
+
+    /// La case locale qui reste dans l'actionneur à la course `travel` : le tronçon du bras d'un
+    /// vérin, ou la case du pivot lui-même (qu'aucune structure n'occupe).
+    pub fn hidden(&self, travel: i32) -> IVec3 {
+        if self.rotary() {
+            IVec3::ZERO
+        } else {
+            -self.dir * travel
+        }
+    }
+
+    /// Les cases du monde que la case locale `cell` traverse entre la course actuelle et `goal`,
+    /// celle d'arrivée comprise.
+    pub fn sweep(&self, cell: IVec3, goal: i32) -> Vec<IVec3> {
+        let mut cells = vec![self.world_cell(cell, goal)];
+        if !self.rotary() {
+            return cells;
+        }
+        let arm = Vec3::new(cell.x as f32, 0.0, cell.z as f32);
+        let from = self.travel * FRAC_PI_2;
+        let span = goal as f32 * FRAC_PI_2 - from;
+        let samples = (span.abs() * arm.length() / SWEEP_STEP).ceil() as u32;
+        for i in 1..samples {
+            let angle = from + span * i as f32 / samples as f32;
+            let centre = rotate_y(arm, angle) + Vec3::new(0.5, cell.y as f32 + 0.5, 0.5);
+            let at = self.anchor + centre.floor().as_ivec3();
+            if !cells.contains(&at) {
+                cells.push(at);
+            }
+        }
+        cells
     }
 }
 
-/// Avance une structure entraînée vers sa course visée.
-pub fn step_drive(grid: &mut SubGrid, dt: f32) {
+/// La case `cell`, tournée de `quarters` quarts de tour autour de la colonne `x = z = 0`.
+fn quarter_cell(cell: IVec3, quarters: i32) -> IVec3 {
+    let IVec3 { x, y, z } = cell;
+    match quarters.rem_euclid(4) {
+        0 => cell,
+        1 => IVec3::new(-z, y, x),
+        2 => IVec3::new(-x, y, -z),
+        _ => IVec3::new(z, y, -x),
+    }
+}
+
+/// Avance une structure entraînée vers sa course visée. Renvoie l'angle dont elle a tourné, en
+/// radians (ce que ses passagers tournent avec elle).
+pub fn step_drive(grid: &mut SubGrid, dt: f32) -> f32 {
     let pivot = grid.pivot;
     let Some(drive) = grid.drive.as_mut() else {
-        return;
+        return 0.0;
     };
     let goal = drive.goal as f32;
     let left = goal - drive.travel;
@@ -106,10 +187,24 @@ pub fn step_drive(grid: &mut SubGrid, dt: f32) {
     } else {
         drive.travel + step.copysign(left)
     };
-    let position = drive.anchor.as_vec3() + drive.dir.as_vec3() * drive.travel + pivot;
+    let (position, yaw) = place_of(drive, pivot);
     let moved = position - grid.position;
+    let turned = yaw - grid.yaw;
     grid.position = position;
+    grid.yaw = yaw;
     grid.velocity = if dt > 0.0 { moved / dt } else { Vec3::ZERO };
+    grid.yaw_rate = if dt > 0.0 { turned / dt } else { 0.0 };
+    turned
+}
+
+/// La position du pivot et le lacet d'une structure à sa course actuelle.
+fn place_of(drive: &StructureDrive, pivot: Vec3) -> (Vec3, f32) {
+    if drive.rotary() {
+        (drive.anchor.as_vec3() + pivot, drive.travel * FRAC_PI_2)
+    } else {
+        let along = drive.dir.as_vec3() * drive.travel;
+        (drive.anchor.as_vec3() + along + pivot, 0.0)
+    }
 }
 
 /// Un bloc qu'une structure peut traverser ou recouvrir : de l'air, un liquide, une plante.
@@ -117,8 +212,8 @@ pub fn passable(def: &BlockDef, block: BlockId) -> bool {
     block.is_air() || def.liquid || (!def.solid && def.shape != Shape::Cube)
 }
 
-/// Les cases qui empêchent la structure d'être à la course `goal` : des paires (case locale,
-/// case du monde). `cells` sont ses cases locales ; `vacated` les cases du monde qu'elle occupe
+/// Les cases qui empêchent la structure d'aller à la course `goal` (en tournant, tout son
+/// trajet compte) : des paires (case locale, case du monde). `cells` sont ses cases locales ; `vacated` les cases du monde qu'elle occupe
 /// encore et qu'elle libérera (vide si elle en est déjà détachée). La case de l'actionneur
 /// n'accepte que la case locale `through` (le bras qui le traverse).
 pub fn obstacles(
@@ -132,23 +227,24 @@ pub fn obstacles(
     let world = streamer.world();
     let mut blocked = Vec::new();
     for cell in cells {
-        let at = drive.world_cell(cell, goal);
-        if at == drive.anchor {
-            if cell != through {
+        for at in drive.sweep(cell, goal) {
+            if at == drive.anchor {
+                if cell != through {
+                    blocked.push((cell, at));
+                }
+                continue;
+            }
+            let chunk = World::split(at).0;
+            if !streamer.is_generated(chunk) || !world.vertical().contains(&chunk.y) {
+                return Err(AssemblyError::NotLoaded);
+            }
+            let block = world.block(at);
+            if !vacated.contains(&at) && !passable(world.registry().def(block), block) {
                 blocked.push((cell, at));
             }
-            continue;
-        }
-        let chunk = World::split(at).0;
-        if !streamer.is_generated(chunk) || !world.vertical().contains(&chunk.y) {
-            return Err(AssemblyError::NotLoaded);
-        }
-        let block = world.block(at);
-        if !vacated.contains(&at) && !passable(world.registry().def(block), block) {
-            blocked.push((cell, at));
         }
     }
-    blocked.sort_by_key(|(c, _)| c.to_array());
+    blocked.sort_by_key(|(c, at)| (c.to_array(), at.to_array()));
     Ok(blocked)
 }
 
@@ -173,7 +269,8 @@ pub fn detach(
     mut drive: StructureDrive,
 ) -> Result<(GridId, Vec<IVec3>), AssemblyError> {
     let start = drive.travel.round() as i32;
-    let local = |at: IVec3| at - drive.anchor - drive.dir * start;
+    let origin = drive.clone();
+    let local = |at: IVec3| origin.local_cell(at, start);
     let taken: HashSet<IVec3> = cells.iter().filter(|c| !c.hidden).map(|c| c.at).collect();
     if taken
         .iter()
@@ -200,8 +297,12 @@ pub fn detach(
     for &at in &emptied {
         streamer.set_block_quiet(at, BlockId::AIR);
     }
-    grid.recenter();
-    grid.position = drive.anchor.as_vec3() + drive.dir.as_vec3() * drive.travel + grid.pivot;
+    if drive.rotary() {
+        grid.pivot = Vec3::splat(0.5);
+    } else {
+        grid.recenter();
+    }
+    (grid.position, grid.yaw) = place_of(&drive, grid.pivot);
     grid.drive = Some(drive);
     grids.insert(grid);
     Ok((id, emptied))
@@ -239,19 +340,35 @@ pub fn settle_drive(
     if let Some(&(_, at)) = blocked.first() {
         return Err(AssemblyError::Blocked(at));
     }
+    let registry = streamer.world().registry().clone();
+    // Les blocs d'une structure qui a tourné tournent avec elle.
+    let quarters = if drive.rotary() {
+        travel.rem_euclid(4) as u8
+    } else {
+        0
+    };
     let cells = rest_cells(grid, travel, hidden);
     for &(local, at) in &cells {
-        streamer.set_block_quiet(at, grid.block(local));
+        streamer.set_block_quiet(at, turned(&registry, grid.block(local), quarters));
     }
     // Les états après tous les blocs : poser une moitié de porte ne doit rien effacer.
     for &(local, at) in &cells {
         if let Some(entity) = grid.block_entity(local) {
-            streamer.set_block_entity(at, Some(entity.clone()));
+            let block = streamer.world().block(at);
+            let entity = turned_entity(&registry, block, entity.clone(), quarters);
+            streamer.set_block_entity(at, Some(entity));
         }
     }
     for &(local, axis) in &drive.pegs {
-        if local != hidden && other_end((local, axis)) != hidden {
-            pegs.insert((drive.world_cell(local, travel), axis));
+        let other = other_end((local, axis));
+        if local != hidden
+            && other != hidden
+            && let Some(peg) = between(
+                drive.world_cell(local, travel),
+                drive.world_cell(other, travel),
+            )
+        {
+            pegs.insert(peg);
         }
     }
     Ok(cells.into_iter().map(|(_, at)| at).collect())

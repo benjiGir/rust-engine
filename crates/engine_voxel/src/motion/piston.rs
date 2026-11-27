@@ -141,14 +141,30 @@ impl Piston {
         let arm: HashSet<IVec3> = cells.iter().map(|c| c.at).collect();
         let root = self.at + self.dir * (out + 1);
         let load = cluster(streamer, pegs, root, &arm)?;
-        cells.extend(load.into_iter().map(|at| DrivenCell {
-            at,
-            block: streamer.world().block(at),
-            entity: streamer.block_entity(at).cloned(),
-            hidden: false,
-        }));
+        cells.extend(carried(streamer, load));
         Ok(cells)
     }
+}
+
+fn carried(streamer: &ChunkStreamer, cells: Vec<IVec3>) -> impl Iterator<Item = DrivenCell> + '_ {
+    cells.into_iter().map(|at| DrivenCell {
+        at,
+        block: streamer.world().block(at),
+        entity: streamer.block_entity(at).cloned(),
+        hidden: false,
+    })
+}
+
+/// Les cases qui tournent avec le pivot en `at` : le bloc posé sur lui et tout ce qui lui est
+/// chevillé.
+pub fn turntable_cells(
+    streamer: &ChunkStreamer,
+    pegs: &Pegs,
+    at: IVec3,
+) -> Result<Vec<DrivenCell>, AssemblyError> {
+    let pivot = HashSet::from_iter([at]);
+    let load = cluster(streamer, pegs, at + IVec3::Y, &pivot)?;
+    Ok(carried(streamer, load).collect())
 }
 
 /// Le bloc en `root` et tout ce qui lui est chevillé, de proche en proche, sans passer par les

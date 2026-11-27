@@ -603,3 +603,16 @@ fn the_wrench_aims_a_piston_only_while_it_is_retracted() {
     h.use_block(AT).unwrap();
     assert_eq!(h.block(AT), "mecanique:piston[facing=east]");
 }
+
+#[test]
+fn the_wrench_switches_a_pivot_into_a_hinge_and_back() {
+    let mut h = placed("mecanique:bearing");
+    aim_with_wrench(&mut h, Vec3::NEG_Z);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:hinge");
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:bearing");
+    h.place(AT, "mecanique:hinge_open");
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:bearing");
+}

@@ -6,7 +6,9 @@ use rustc_hash::FxHashSet as HashSet;
 
 use super::*;
 use crate::chunk::BlockEntity;
-use crate::motion::drive::{StructureDrive, detach, obstacles, settle_drive, step_drive};
+use crate::motion::drive::{
+    StructureDrive, TURNTABLE, detach, obstacles, settle_drive, step_drive,
+};
 use crate::motion::subgrid::{SubGrids, load_grids, save_grids};
 use crate::streaming::{StreamingConfig, tests::pump_until_idle};
 use crate::worldgen::generator::TerrainGenerator;
@@ -247,4 +249,101 @@ fn a_structure_saved_in_motion_comes_back_with_its_movement_and_pegs() {
     assert_eq!(after.drive.as_ref().unwrap().pegs.len(), 1);
     assert_eq!(after.position, before.position);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Fait tourner d'un quart de tour (dans le sens `goal`) ce qui est posé sur la case `AT`.
+fn turn(rig: &mut Rig, goal: i32) -> Result<(), Vec<IVec3>> {
+    let cells = turntable_cells(&rig.s.borrow(), &rig.pegs, AT).expect("structure");
+    let drive = StructureDrive {
+        anchor: AT,
+        dir: TURNTABLE,
+        travel: 0.0,
+        goal,
+        pace: 2.0,
+        pegs: Vec::new(),
+    };
+    let vacated: HashSet<IVec3> = cells.iter().map(|c| c.at).collect();
+    let locals = cells.iter().map(|c| c.at - AT);
+    let blocked = obstacles(&rig.s.borrow(), &drive, locals, goal, IVec3::ZERO, &vacated)
+        .expect("monde chargé");
+    if !blocked.is_empty() {
+        return Err(blocked.into_iter().map(|(_, at)| at).collect());
+    }
+    let (id, _) = detach(
+        &mut rig.s.borrow_mut(),
+        &mut rig.grids,
+        &mut rig.pegs,
+        cells,
+        drive,
+    )
+    .expect("détachée");
+    let mut angle = 0.0;
+    for _ in 0..120 {
+        angle += step_drive(&mut rig.grids.get(id).unwrap().borrow_mut(), 1.0 / 60.0);
+    }
+    assert!((angle - goal as f32 * std::f32::consts::FRAC_PI_2).abs() < 1e-3);
+    let grid = rig.grids.remove(id).unwrap();
+    settle_drive(
+        &mut rig.s.borrow_mut(),
+        &mut rig.pegs,
+        &grid,
+        goal,
+        IVec3::ZERO,
+    )
+    .expect("reposée");
+    Ok(())
+}
+
+#[test]
+fn a_quarter_turn_moves_the_blocks_and_turns_their_facing_axis_and_pegs() {
+    let mut rig = Rig::new(0);
+    let up = AT + IVec3::Y;
+    let line = [up, up + IVec3::X, up + IVec3::X * 2];
+    rig.put(line[0], "core:oak_planks");
+    rig.put(line[1], "core:oak_x_log");
+    rig.put(line[2], "core:chest[facing=east,part=single]");
+    for pair in line.windows(2) {
+        rig.pegs
+            .insert(crate::motion::pegs::between(pair[0], pair[1]).unwrap());
+    }
+    turn(&mut rig, 1).unwrap();
+    assert_eq!(rig.block(up + IVec3::Z), rig.id("core:oak_z_log"));
+    assert_eq!(
+        rig.block(up + IVec3::Z * 2),
+        rig.id("core:chest[facing=south,part=single]")
+    );
+    assert!(rig.block(line[1]).is_air() && rig.block(line[2]).is_air());
+    assert!(rig.pegs.linked(up, up + IVec3::Z));
+    assert!(rig.pegs.linked(up + IVec3::Z, up + IVec3::Z * 2));
+    assert_eq!(rig.pegs.len(), 2);
+    // Dans l'autre sens, tout revient.
+    turn(&mut rig, -1).unwrap();
+    assert_eq!(rig.block(line[1]), rig.id("core:oak_x_log"));
+    assert_eq!(
+        rig.block(line[2]),
+        rig.id("core:chest[facing=east,part=single]")
+    );
+}
+
+#[test]
+fn a_turn_is_stopped_by_what_stands_on_the_way_not_only_at_the_end() {
+    let mut rig = Rig::new(0);
+    let up = AT + IVec3::Y;
+    rig.put(up, "core:oak_planks");
+    rig.put(up + IVec3::X, "core:oak_planks");
+    rig.put(up + IVec3::X * 2, "core:oak_planks");
+    for i in 0..2 {
+        rig.pegs.insert(
+            crate::motion::pegs::between(up + IVec3::X * i, up + IVec3::X * (i + 1)).unwrap(),
+        );
+    }
+    // Au milieu du quart de cercle, ni au départ ni à l'arrivée.
+    let corner = up + IVec3::new(1, 0, 1);
+    rig.put(corner, "core:stone");
+    let blocked = turn(&mut rig, 1).unwrap_err();
+    assert!(blocked.contains(&corner), "{blocked:?}");
+    assert!(!rig.block(up + IVec3::X * 2).is_air(), "rien n'a bougé");
+    // Dans l'autre sens, la voie est libre.
+    turn(&mut rig, -1).unwrap();
+    assert!(!rig.block(up - IVec3::Z * 2).is_air());
 }
