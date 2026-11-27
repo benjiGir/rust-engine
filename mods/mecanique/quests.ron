@@ -348,6 +348,16 @@
                 rewards: [Xp(60)],
             ),
             (
+                id: "mecanique:rotation/arm",
+                title: "Le bras articulé",
+                subtitle: "Prendre ici, déposer là",
+                text: "Trois plaques de fer-blanc en équerre sur un mécanisme de précision entre deux plaques de fer. Entraîne-le par dessous, puis donne-lui un coup de clé. Accroupi, clique sur un bloc pour qu'il y prenne, encore pour qu'il y dépose, encore pour l'oublier ; un coup de clé sur le bras termine. Il porte huit objets par voyage, à quatre blocs au plus.",
+                x: 40.0, y: 10.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/assembler"],
+                tasks: [Item(item: "arm")],
+                rewards: [Xp(60)],
+            ),
+            (
                 id: "mecanique:rotation/speed_controller",
                 title: "Le régulateur d'allure",
                 subtitle: "La vitesse que vous voulez",

@@ -12,7 +12,7 @@ pub const EVENT_ENTITY_DIED: i32 = 3;
 pub const EVENT_TICK: i32 = 4;
 /// PlayerDamaged : le joueur a perdu de la vie.
 pub const EVENT_PLAYER_DAMAGED: i32 = 5;
-/// ItemUsed : le joueur a fait un clic droit avec un objet `usable` en main (hors d'une action du jeu : poser un bloc, ouvrir un coffre...).
+/// ItemUsed : le joueur a fait un clic droit avec un objet `usable` en main (hors d'une action du jeu : poser un bloc, ouvrir un coffre... ; **accroupi**, l'objet passe avant les coffres et les machines).
 pub const EVENT_ITEM_USED: i32 = 7;
 /// QuestCompleted : une quête vient de se terminer (une seule fois par quête et par monde, ses récompenses restent à récupérer).
 pub const EVENT_QUEST_COMPLETED: i32 = 8;

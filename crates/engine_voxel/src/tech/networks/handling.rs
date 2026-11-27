@@ -37,6 +37,43 @@ impl Networks {
         room
     }
 
+    /// Combien d'objets de cette pile le bloc en `pos` prendrait, sans rien ranger.
+    pub(crate) fn room_for(
+        &self,
+        grid: &(impl BlockAccess + ?Sized),
+        pos: IVec3,
+        stack: &ItemStack,
+    ) -> u32 {
+        let rules = self.rules.as_ref();
+        item_port(grid, pos, self.tables())
+            .filter(|port| {
+                !port.take.is_empty() && port.welcomes(&stack.item, rules, self.fuels.as_deref())
+            })
+            .map_or(0, |port| room_at(grid, &port, rules, stack, stack.count))
+    }
+
+    /// Les piles que le bloc en `pos` donne, avec leur case.
+    pub(crate) fn offered(
+        &self,
+        grid: &(impl BlockAccess + ?Sized),
+        pos: IVec3,
+    ) -> Vec<(usize, ItemStack)> {
+        let Some(port) = item_port(grid, pos, self.tables()) else {
+            return Vec::new();
+        };
+        let Some(inventory) = grid
+            .block_entity(pos)
+            .and_then(|b| b.caps.as_deref())
+            .and_then(|c| c.inventory.as_ref())
+        else {
+            return Vec::new();
+        };
+        port.give
+            .iter()
+            .filter_map(|&i| Some((i, inventory.slots.get(i)?.clone()?)))
+            .collect()
+    }
+
     /// Prend au plus `max` objets d'une des piles que le bloc en `pos` donne, la première que
     /// `wanted` accepte.
     pub(crate) fn extract_item(
@@ -63,23 +100,33 @@ impl Networks {
                     .is_some_and(|s| wanted(&s.item))
             })?
         };
-        let inventory = grid
-            .block_entity_mut(pos)?
-            .caps
-            .as_mut()?
-            .inventory
-            .as_mut()?;
-        let held = inventory.slots.get_mut(slot)?;
-        let stack = held.as_mut()?;
-        let count = stack.count.min(max);
-        let taken = ItemStack {
-            count,
-            ..stack.clone()
-        };
-        stack.count -= count;
-        if stack.count == 0 {
-            *held = None;
-        }
-        (count > 0).then_some(taken)
+        take_slot(grid, pos, slot, max)
     }
+}
+
+/// Prend au plus `max` objets de la case `slot` du bloc en `pos`.
+pub(crate) fn take_slot(
+    grid: &mut (impl BlockAccess + ?Sized),
+    pos: IVec3,
+    slot: usize,
+    max: u32,
+) -> Option<ItemStack> {
+    let inventory = grid
+        .block_entity_mut(pos)?
+        .caps
+        .as_mut()?
+        .inventory
+        .as_mut()?;
+    let held = inventory.slots.get_mut(slot)?;
+    let stack = held.as_mut()?;
+    let count = stack.count.min(max);
+    let taken = ItemStack {
+        count,
+        ..stack.clone()
+    };
+    stack.count -= count;
+    if stack.count == 0 {
+        *held = None;
+    }
+    (count > 0).then_some(taken)
 }

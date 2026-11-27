@@ -918,4 +918,21 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le bras articulé : l'arbre l'entraîne par dessous, la clé lui désigne où prendre et où
+    // déposer.
+    (
+        id: "mecanique:arm", name: "Bras articulé", color: (0.1800, 0.1400, 0.1000), texture: "gearbox",
+        boxes: [
+            (from: (2, 0, 2), to: (14, 4, 14)),
+            (from: (6, 4, 6), to: (10, 10, 10)),
+            (from: (7, 10, 2), to: (9, 12, 10)),
+            (from: (7, 8, 0), to: (9, 12, 2)),
+            (from: (6, 6, 0), to: (7, 8, 2)),
+            (from: (9, 6, 0), to: (10, 8, 2)),
+        ],
+        kinetic: (links: [ShaftOn([NegY])], impact: 2.0,
+            spin: [(face: NegY, boxes: [1, 2, 3, 4, 5])]),
+        behavior: "arm", hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

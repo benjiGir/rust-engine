@@ -1037,7 +1037,7 @@ fait aussitôt. `cargo xtask ctl console /commande` la lance sans clavier (pour 
 | `EntityDied` (3) | une créature est morte | `x, y, z` (f32), puis le type de créature en UTF-8 |
 | `Tick` (4) | un tick de machines (20 par seconde) | le numéro du tick (u64) |
 | `PlayerDamaged` (5) | le joueur a perdu de la vie | `dégâts, vie restante` (f32) |
-| `ItemUsed` (7) | le joueur a fait un clic droit avec un objet `usable` en main (hors d'une action du jeu : poser un bloc, ouvrir un coffre...) | `objet` (i32 : son numéro, voir `item_id`) |
+| `ItemUsed` (7) | le joueur a fait un clic droit avec un objet `usable` en main (hors d'une action du jeu : poser un bloc, ouvrir un coffre... ; **accroupi**, l'objet passe avant les coffres et les machines) | `objet` (i32 : son numéro, voir `item_id`) |
 | `QuestCompleted` (8) | une quête vient de se terminer (une seule fois par quête et par monde, ses récompenses restent à récupérer) | l'identifiant de la quête (`mod:chapitre/quête`) en UTF-8 |
 | `ChunkGenerated` (6) | un chunk non vide vient d'être généré pour la première fois (pas relu d'une sauvegarde) : le mod peut le décorer | `grille, cx, cy, cz` (i32 ; coordonnées de chunk, 32 blocs de côté) |
 <!-- /hooks:events -->
@@ -1142,6 +1142,12 @@ d'un autre (le principe des « capabilities » de Forge).
 
 Les **réseaux** (câbles, tuyaux, courroies : `conduit:` ; arbres et roues : `kinetic:`) font
 circuler ces quantités d'eux-mêmes ; un script peut aussi déplacer ce qu'il veut entre voisins.
+
+**Déplacer des objets comme un tube** : `move_items(&[depuis], &[vers], max)` prend une pile d'au
+plus `max` objets chez le premier bloc de `depuis` qui en donne une qu'un bloc de `vers` accepte, et
+l'y range. Il suit les règles des réseaux, que `item_insert` ignore : seules les sorties d'une
+machine donnent, seules ses entrées prennent (les ingrédients de ses recettes, des combustibles pour
+un foyer), et une courroie doit être libre. Le déplacement a lieu à la fin de l'appel.
 
 ### Les grilles
 
@@ -1261,6 +1267,7 @@ test vérifie que le jeu définit exactement ces fonctions.
 | `item_count(g: i32, x: i32, y: i32, z: i32, ptr: i32, len: i32) -> i32` | Le nombre de cet objet dans l'inventaire du bloc. |
 | `item_insert(g: i32, x: i32, y: i32, z: i32, face: i32, ptr: i32, len: i32, count: i32, simulate: i32) -> i32` | Range des objets par cette face ; renvoie le nombre accepté. |
 | `item_extract(g: i32, x: i32, y: i32, z: i32, face: i32, ptr: i32, len: i32, count: i32, simulate: i32) -> i32` | Sort des objets par cette face ; renvoie le nombre retiré. |
+| `move_items(from_ptr: i32, from_len: i32, to_ptr: i32, to_len: i32, max: i32) -> i32` | Déplace au plus `max` objets d'une pile : la première qu'un bloc de la liste `from` donne et qu'un bloc de la liste `to` accepte, selon les règles des tubes (ports, recettes, combustibles ; une courroie doit être libre). Chaque liste fait 16 octets par bloc (grille, x, y, z, des `i32` petit-boutistes), 16 blocs au plus. Le déplacement a lieu à la fin de l'appel. 1 si la demande est prise ; 0 si une liste est vide ou mal formée. |
 | `slot_get(g: i32, x: i32, y: i32, z: i32, slot: i32, ptr: i32, cap: i32) -> i32` | Lit une case de l'inventaire du bloc : écrit `objet*nombre` (au plus `cap` octets) et renvoie la taille ; −1 si la case est vide ou n'existe pas. |
 | `slot_set(g: i32, x: i32, y: i32, z: i32, slot: i32, ptr: i32, len: i32) -> i32` | Remplace une case de l'inventaire par `objet*nombre` (texte vide : la vider). 1 si c'est fait. |
 | `slot_damage(g: i32, x: i32, y: i32, z: i32, slot: i32) -> i32` | L'usure de l'objet dans cette case (0 : neuf, l'objet casse quand elle atteint sa durabilité) ; −1 si la case est vide ou n'existe pas. |
@@ -1371,6 +1378,8 @@ document. Il contient :
   presse, il fait le mécanisme de précision à partir de fer-blanc, d'engrenages et de maillechort ;
 - un **assembleur** (`grid: true`), qui refait à la chaîne la recette d'artisanat posée dans ses
   neuf cases ;
+- un **bras articulé** (`script/src/arm.rs`) : la clé lui désigne des blocs, il range ses points
+  dans les données de son bloc et déplace les objets avec `move_items` ;
 - un **régulateur d'allure** (`regulator:`) et un **programmateur de rotation**, réglés dans leur
   menu (`script/src/control.rs`) : sur un signal, le programmateur enchaîne jusqu'à cinq étapes en
   avant, en arrière ou en pause, mesurées en secondes, en quarts de tour ou en cases de vérin ;
@@ -1881,7 +1890,8 @@ Un mod agit sur le joueur et sur l'écran sans toucher au moteur :
 **Les objets utilisables** : `usable: true` dans `items.ron` (une baguette, un grimoire, un outil de mod). Un
 clic droit avec cet objet en main, quand le jeu n'a rien d'autre à faire du clic (poser un bloc, ouvrir
 un coffre, manger...), prévient les scripts abonnés : `Event::ItemUsed { item }`. Le script décide de ce
-qui se passe, et de consommer l'objet ou non.
+qui se passe, et de consommer l'objet ou non. **Accroupi**, le clic va à l'objet avant les coffres et
+les machines : `player_target_block` dit ce qui est visé.
 
 **Un objet qui pose un bloc à part** : `places: "mon_bloc"` dans `items.ron`. L'objet garde son icône et
 sa pile, et pose ce bloc (déclaré avec `placeable: false`, pour qu'il n'ait pas d'objet à lui). Le jeu s'en

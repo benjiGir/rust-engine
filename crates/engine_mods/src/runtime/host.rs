@@ -20,7 +20,7 @@ use engine_voxel::{
 use glam::{IVec3, Vec3};
 use wasmtime::{Caller, Linker, format_err};
 
-use super::HostState;
+use super::{HostState, ItemMove};
 
 /// `wasmtime` a son propre type d'erreur pour les fonctions hôtes.
 type HostResult<T> = wasmtime::Result<T>;
@@ -79,6 +79,34 @@ fn read_guest(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> HostRes
     data.get(start..start.saturating_add(len))
         .map(<[u8]>::to_vec)
         .ok_or_else(|| format_err!("lecture hors de la mémoire du mod"))
+}
+
+/// Le nombre de blocs d'une liste de `move_items`, et de demandes par appel du jeu.
+const MAX_MOVE_BLOCKS: usize = 16;
+const MAX_MOVES: usize = 256;
+
+/// Une liste de blocs écrite par le mod : 16 octets par bloc. `None` : vide, trop longue ou mal
+/// formée.
+fn read_positions(
+    caller: &mut Caller<'_, HostState>,
+    ptr: i32,
+    len: i32,
+) -> HostResult<Option<Vec<GridPos>>> {
+    let len = len.max(0) as usize;
+    if len == 0 || !len.is_multiple_of(16) || len > 16 * MAX_MOVE_BLOCKS {
+        return Ok(None);
+    }
+    let bytes = read_guest(caller, ptr, len as i32)?;
+    let words: Vec<i32> = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&word| i32::from_le_bytes(word))
+        .collect();
+    let positions = words.as_chunks::<4>().0.iter();
+    Ok(Some(
+        positions.map(|&[g, x, y, z]| at(g, x, y, z)).collect(),
+    ))
 }
 
 fn write_guest(caller: &mut Caller<'_, HostState>, ptr: i32, bytes: &[u8]) -> HostResult<()> {
@@ -1068,6 +1096,34 @@ fn define_capabilities(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
             })
             .flatten()
             .unwrap_or(0))
+        },
+    )?;
+
+    linker.func_wrap(
+        "voxel",
+        "move_items",
+        |mut caller: Caller<'_, HostState>,
+         from_ptr: i32,
+         from_len: i32,
+         to_ptr: i32,
+         to_len: i32,
+         max: i32|
+         -> HostResult<i32> {
+            let from = read_positions(&mut caller, from_ptr, from_len)?;
+            let to = read_positions(&mut caller, to_ptr, to_len)?;
+            let (Some(from), Some(to)) = (from, to) else {
+                return Ok(0);
+            };
+            let moves = &mut caller.data_mut().requests.moves;
+            if max <= 0 || moves.len() >= MAX_MOVES {
+                return Ok(0);
+            }
+            moves.push(ItemMove {
+                from,
+                to,
+                max: max as u32,
+            });
+            Ok(1)
         },
     )?;
 

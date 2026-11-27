@@ -14,7 +14,7 @@ pub const EVENT_ENTITY_DIED: i32 = 3;
 pub const EVENT_TICK: i32 = 4;
 /// PlayerDamaged : le joueur a perdu de la vie.
 pub const EVENT_PLAYER_DAMAGED: i32 = 5;
-/// ItemUsed : le joueur a fait un clic droit avec un objet `usable` en main (hors d'une action du jeu : poser un bloc, ouvrir un coffre...).
+/// ItemUsed : le joueur a fait un clic droit avec un objet `usable` en main (hors d'une action du jeu : poser un bloc, ouvrir un coffre... ; **accroupi**, l'objet passe avant les coffres et les machines).
 pub const EVENT_ITEM_USED: i32 = 7;
 /// QuestCompleted : une quête vient de se terminer (une seule fois par quête et par monde, ses récompenses restent à récupérer).
 pub const EVENT_QUEST_COMPLETED: i32 = 8;
@@ -178,6 +178,8 @@ unsafe extern "C" {
         count: i32,
         simulate: i32,
     ) -> i32;
+    /// Déplace au plus `max` objets d'une pile : la première qu'un bloc de la liste `from` donne et qu'un bloc de la liste `to` accepte, selon les règles des tubes (ports, recettes, combustibles ; une courroie doit être libre). Chaque liste fait 16 octets par bloc (grille, x, y, z, des `i32` petit-boutistes), 16 blocs au plus. Le déplacement a lieu à la fin de l'appel. 1 si la demande est prise ; 0 si une liste est vide ou mal formée.
+    pub fn move_items(from_ptr: i32, from_len: i32, to_ptr: i32, to_len: i32, max: i32) -> i32;
     /// Lit une case de l'inventaire du bloc : écrit `objet*nombre` (au plus `cap` octets) et renvoie la taille ; −1 si la case est vide ou n'existe pas.
     pub fn slot_get(g: i32, x: i32, y: i32, z: i32, slot: i32, ptr: i32, cap: i32) -> i32;
     /// Remplace une case de l'inventaire par `objet*nombre` (texte vide : la vider). 1 si c'est fait.
@@ -496,6 +498,10 @@ mod inert {
         _: i32,
         _: i32,
     ) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn move_items(_: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
         0
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]

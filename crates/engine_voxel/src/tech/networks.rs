@@ -195,6 +195,7 @@ pub struct Networks {
 }
 
 mod handling;
+pub(crate) use handling::take_slot;
 
 impl Networks {
     pub fn new(registry: &BlockRegistry) -> Self {

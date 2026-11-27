@@ -18,7 +18,7 @@ pub use manifest::{
 };
 pub use menu::{ModMenu, Widget};
 pub use runtime::{
-    FUEL_PER_CALL, MAX_OVERRUN_TICKS, MEMORY_LIMIT, ModContent, ModEvent, ModRuntime, ModStats,
-    Requests, ScriptBehavior, ScriptHost, ScriptMod, TICK_BUDGET, abi,
+    FUEL_PER_CALL, ItemMove, MAX_OVERRUN_TICKS, MEMORY_LIMIT, ModContent, ModEvent, ModRuntime,
+    ModStats, Requests, ScriptBehavior, ScriptHost, ScriptMod, TICK_BUDGET, abi,
 };
 pub use settings::ModSettings;

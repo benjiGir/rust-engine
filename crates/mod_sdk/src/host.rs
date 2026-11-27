@@ -386,6 +386,32 @@ pub fn item_extract(
     }
 }
 
+/// Déplace au plus `max` objets d'une pile : la première qu'un des blocs `from` donne et qu'un des
+/// blocs `to` accepte, selon les mêmes règles que les tubes (ports, recettes, combustibles ; une
+/// courroie doit être libre). Les listes sont parcourues dans l'ordre (16 blocs au plus chacune).
+/// Le déplacement a lieu à la fin de l'appel ; `false` : demande refusée (liste vide ou trop
+/// longue).
+pub fn move_items(from: &[Pos], to: &[Pos], max: u32) -> bool {
+    let encode = |list: &[Pos]| -> Vec<u8> {
+        list.iter()
+            .flat_map(|p| [p.grid.0 as i32, p.x, p.y, p.z])
+            .flat_map(i32::to_le_bytes)
+            .collect()
+    };
+    let (from, to) = (encode(from), encode(to));
+    let ((from_ptr, from_len), (to_ptr, to_len)) = (addr(&from), addr(&to));
+    // SAFETY: l'hôte lit les deux listes, vivantes pendant tout l'appel.
+    unsafe {
+        ffi::move_items(
+            from_ptr,
+            from_len,
+            to_ptr,
+            to_len,
+            max.min(i32::MAX as u32) as i32,
+        ) != 0
+    }
+}
+
 /// La dureté d'un bloc ; `None` s'il est incassable ou inconnu.
 pub fn block_hardness(block: Block) -> Option<f32> {
     // SAFETY: un entier seulement.

@@ -37,6 +37,9 @@ use crate::chunk::CHUNK_SIZE;
 use crate::grid::{BlockAccess, GridId, GridPos, Grids};
 use crate::registry::BlockRegistry;
 use crate::streaming::ChunkStreamer;
+use crate::tech::belt::{belt_load, belt_put};
+use crate::tech::capabilities::ItemStack;
+use crate::tech::networks::take_slot;
 use crate::world::World;
 use crate::worldgen::plants;
 
@@ -379,6 +382,67 @@ impl MachineContext<'_> {
     ) -> Option<crate::tech::capabilities::ItemStack> {
         let mut grid = self.grids.get(at.grid)?.borrow_mut();
         self.transport.extract_item(&mut *grid, at.pos, max, wanted)
+    }
+
+    /// Déplace au plus `max` objets d'une pile : la première qu'un bloc de `from` donne et qu'un
+    /// bloc de `to` accepte, selon les règles des tubes. Une courroie ne reçoit que si elle est
+    /// libre. Renvoie le nombre d'objets déplacés.
+    pub fn move_items(&mut self, from: &[GridPos], to: &[GridPos], max: u32) -> u32 {
+        let Some(registry) = self.registry() else {
+            return 0;
+        };
+        let belt = |ctx: &Self, at: GridPos| {
+            registry.def(ctx.block(at)).behavior.as_deref() == Some(crate::tech::belt::BELT)
+        };
+        for &source in from {
+            let Some(grid) = self.grids.get(source.grid) else {
+                continue;
+            };
+            let offered = self.transport.offered(&*grid.borrow(), source.pos);
+            for (slot, stack) in offered {
+                for &target in to.iter().filter(|&&t| t != source) {
+                    let Some(grid) = self.grids.get(target.grid) else {
+                        continue;
+                    };
+                    let wanted = ItemStack {
+                        count: stack.count.min(max),
+                        ..stack.clone()
+                    };
+                    let on_belt = belt(self, target);
+                    let room = if !on_belt {
+                        self.transport
+                            .room_for(&*grid.borrow(), target.pos, &wanted)
+                    } else if self.grids.read(target, |e| belt_load(e).is_none()) != Some(false) {
+                        wanted.count
+                    } else {
+                        0
+                    };
+                    if room == 0 {
+                        continue;
+                    }
+                    let Some(source_grid) = self.grids.get(source.grid) else {
+                        continue;
+                    };
+                    let Some(taken) =
+                        take_slot(&mut *source_grid.borrow_mut(), source.pos, slot, room)
+                    else {
+                        continue;
+                    };
+                    let moved = taken.count;
+                    if on_belt {
+                        self.grids
+                            .write_or_create(target, |e| belt_put(e, taken).is_ok());
+                    } else {
+                        self.insert_item(target, &taken);
+                    }
+                    // Les machines endormies ont de nouveau de quoi faire, ou de la place.
+                    self.schedule(source, 1);
+                    self.reschedule(target, 1);
+                    return moved;
+                }
+            }
+        }
+        0
     }
 
     /// Une copie de l'état actif du bloc (la grille n'est empruntée que le temps de copier).
@@ -898,7 +962,7 @@ impl Machines {
         }
     }
 
-    fn context<'a>(
+    pub(crate) fn context<'a>(
         &'a mut self,
         grids: Grids<'a>,
         actions: &'a mut Vec<MachineAction>,

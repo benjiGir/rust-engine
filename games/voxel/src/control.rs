@@ -206,8 +206,8 @@ pub enum Command {
     Attack,
     /// Un coup de bras dans le vide (pour voir l'animation).
     Swing,
-    /// Un clic droit sur le bloc visé : un lit, un conteneur, sinon poser.
-    Use,
+    /// Un clic droit sur le bloc visé : un lit, un conteneur, sinon poser. Vrai : accroupi.
+    Use(bool),
     /// Réapparaître, depuis l'écran de mort.
     Respawn,
     /// Les wagons : les lister, en poser un sur le rail en x y z, monter dans un wagonnet (le plus
@@ -532,7 +532,11 @@ pub fn parse(line: &str) -> Result<Command> {
         "mobs" => Command::Mobs,
         "attack" => Command::Attack,
         "swing" => Command::Swing,
-        "use" => Command::Use,
+        "use" => match args.first() {
+            None => Command::Use(false),
+            Some(&"sneak") => Command::Use(true),
+            Some(other) => bail!("use : « sneak » ou rien (pas « {other} »)"),
+        },
         "respawn" => Command::Respawn,
         "mods" => Command::Mods,
         "travel" => {
@@ -836,14 +840,11 @@ impl VoxelGame {
                     _ => Ok("{\"ok\":true,\"used\":true}".to_string()),
                 }
             }
-            Command::Use => {
+            Command::Use(sneaking) => {
                 self.require_playing("use")?;
                 self.server.outcome = Outcome::Nothing;
                 let aim = self.body_aim();
-                self.send_now(ClientMsg::Use {
-                    aim,
-                    sneaking: false,
-                });
+                self.send_now(ClientMsg::Use { aim, sneaking });
                 match self.server.outcome {
                     Outcome::Placed(pos) => {
                         Ok(format!("{{\"ok\":true,\"placed\":{}}}", ivec3(pos)))
@@ -1610,7 +1611,7 @@ impl VoxelGame {
                 ))
             }
             // Ces commandes simulent le joueur : `execute` les envoie en messages.
-            Command::Use
+            Command::Use(_)
             | Command::Attack
             | Command::Select(_)
             | Command::Eat

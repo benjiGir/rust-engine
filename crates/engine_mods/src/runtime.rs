@@ -160,6 +160,16 @@ pub struct Requests {
     /// Blocs remplacés : voisins à prévenir et réseaux à reconstruire.
     pub replaced: Vec<GridPos>,
     pub actions: Vec<MachineAction>,
+    /// Objets à déplacer (`move_items`) : d'où, vers où, au plus combien.
+    pub moves: Vec<ItemMove>,
+}
+
+/// Une demande de déplacement d'objets entre blocs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemMove {
+    pub from: Vec<GridPos>,
+    pub to: Vec<GridPos>,
+    pub max: u32,
 }
 
 impl Requests {
@@ -168,6 +178,7 @@ impl Requests {
         self.notify.extend(other.notify);
         self.replaced.extend(other.replaced);
         self.actions.extend(other.actions);
+        self.moves.extend(other.moves);
     }
 
     /// Applique les demandes dans un tick de machines.
@@ -184,6 +195,9 @@ impl Requests {
         }
         for action in self.actions {
             ctx.act(action);
+        }
+        for wanted in self.moves {
+            ctx.move_items(&wanted.from, &wanted.to, wanted.max);
         }
     }
 }

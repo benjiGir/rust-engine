@@ -15,9 +15,11 @@
 //!
 //! - **le régulateur d'allure** et **le programmateur de rotation** se règlent dans leur menu
 //!   (`control.rs`).
+//! - **le bras articulé** porte des objets entre les blocs que la clé lui désigne (`arm.rs`).
 //!
 //! La presse n'a pas de script non plus : c'est une machine à données (`core:processor`).
 
+mod arm;
 mod control;
 mod work;
 
@@ -75,6 +77,8 @@ struct Mecanique {
     corner: Option<Pos>,
     /// Le régulateur d'allure et les programmateurs de rotation.
     controls: control::Controls,
+    /// Les bras articulés.
+    arms: arm::Arms,
 }
 
 fn block(key: &str) -> Block {
@@ -236,6 +240,8 @@ impl Mecanique {
             mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
         } else if self.controls.is_programmer(block) {
             self.controls.wake(pos);
+        } else if block == self.arms.block {
+            mod_sdk::schedule_tick(pos, arm::IDLE);
         } else {
             self.switch(pos, block);
         }
@@ -287,6 +293,11 @@ impl Mecanique {
     ///
     /// Remplacer un bloc efface son état : il est refait ensuite.
     fn turn(&mut self, pos: Pos, face: Face) -> bool {
+        // Un bras en cours de réglage prend les coups de clé pour lui.
+        if self.arms.wrench(pos) {
+            mod_sdk::play_sound(pos, TURN_SOUND);
+            return true;
+        }
         let current = mod_sdk::get_block(pos);
         let base = mod_sdk::block_base(current);
         if base == self.crank {
@@ -487,6 +498,7 @@ impl Mod for Mecanique {
         self.controls.regulator = block("mecanique:speed_controller");
         self.controls.programmers = ["programmer", "programmer_forward", "programmer_backward"]
             .map(|k| block(&format!("mecanique:{k}")));
+        self.arms.block = block("mecanique:arm");
         mod_sdk::subscribe(EventKind::ItemUsed);
     }
 
@@ -519,6 +531,8 @@ impl Mod for Mecanique {
                         mod_sdk::schedule_tick(pos, work::PERIOD);
                     } else if self.controls.is_programmer(block) {
                         self.controls.wake(pos);
+                    } else if block == self.arms.block {
+                        mod_sdk::schedule_tick(pos, arm::IDLE);
                     } else {
                         self.switch(pos, block);
                     }
@@ -530,7 +544,7 @@ impl Mod for Mecanique {
                         mod_sdk::schedule_tick(pos, work::PERIOD);
                     } else if self.controls.is_programmer(block) {
                         self.controls.signal(pos);
-                    } else {
+                    } else if block != self.arms.block {
                         self.switch(pos, block);
                     }
                 }
@@ -545,6 +559,8 @@ impl Mod for Mecanique {
                         self.act(pos, kind);
                     } else if self.controls.is_programmer(block) {
                         self.controls.tick(pos);
+                    } else if block == self.arms.block {
+                        self.arms.run(pos);
                     }
                 }
             }

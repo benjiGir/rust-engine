@@ -1,6 +1,7 @@
 //! Les tests de Mécanique, sans fenêtre : le vrai script dans un petit monde.
 //! Lancer : `cargo xtask test-mod mecanique`.
 
+use engine_mods::ItemMove;
 use engine_mods::menu::{UI_BUTTON, UI_SLIDER};
 use engine_mods::player::PlayerSnapshot;
 use engine_mods::testing::{
@@ -20,8 +21,13 @@ fn placed(key: &str) -> Harness {
 
 /// Le joueur tient la clé à molette et regarde le milieu du bloc `AT` depuis la direction `from`.
 fn aim_with_wrench(h: &mut Harness, from: Vec3) {
+    aim_at(h, AT, from);
+}
+
+/// Le même regard, sur le bloc en `pos`.
+fn aim_at(h: &mut Harness, pos: IVec3, from: Vec3) {
     // Un peu à côté du centre exact, où passent les arêtes de certaines boîtes.
-    let centre = AT.as_vec3() + Vec3::splat(0.52);
+    let centre = pos.as_vec3() + Vec3::splat(0.52);
     let held = Some(h.item_id("mecanique:wrench"));
     h.set_player(PlayerSnapshot {
         eye: centre + from * 3.0,
@@ -683,4 +689,42 @@ fn the_wrench_reverses_a_windmill() {
     h.use_block(AT).unwrap();
     assert_eq!(data(&h), Some(vec![0]));
     assert_eq!(h.block(AT), "mecanique:windmill[facing=east]");
+}
+
+#[test]
+fn the_wrench_teaches_the_arm_where_to_take_and_where_to_put() {
+    let mut h = placed("mecanique:arm");
+    let (source, target) = (AT + IVec3::X * 3, AT + IVec3::Z * 2);
+    h.place(source, "core:chest");
+    h.place(target, "core:chest");
+    spin(&mut h, AT, 16.0);
+    let trip = |h: &mut Harness| {
+        h.set_speed(AT, 16.0);
+        h.machines(MACHINES_TICK, &[AT]).unwrap()
+    };
+    assert!(trip(&mut h).moves.is_empty(), "pas encore réglé");
+    // Un coup sur le bras, un sur la source, deux sur la destination, un sur le bras.
+    aim_with_wrench(&mut h, Vec3::Y);
+    assert!(h.use_block(AT).unwrap().0);
+    for (pos, clicks) in [(source, 1), (target, 2)] {
+        aim_at(&mut h, pos, Vec3::Y);
+        for _ in 0..clicks {
+            h.use_item("mecanique:wrench").unwrap();
+        }
+    }
+    aim_with_wrench(&mut h, Vec3::Y);
+    h.use_block(AT).unwrap();
+    let requests = trip(&mut h);
+    assert_eq!(
+        requests.moves,
+        [ItemMove {
+            from: vec![GridPos::world(source)],
+            to: vec![GridPos::world(target)],
+            max: 8,
+        }]
+    );
+    assert_eq!(requests.schedules, [(GridPos::world(AT), 20)]);
+    // Sans rotation, il attend.
+    h.set_speed(AT, 0.0);
+    assert!(h.machines(MACHINES_TICK, &[AT]).unwrap().moves.is_empty());
 }

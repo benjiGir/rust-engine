@@ -337,6 +337,39 @@ fn a_tube_only_tops_up_an_assembler_pattern_evenly() {
 }
 
 #[test]
+fn moving_items_by_hand_follows_the_rules_of_the_tubes() {
+    fn carry(rig: &mut Rig, from: IVec3, to: IVec3, max: u32) -> u32 {
+        let (from, to) = (GridPos::world(from), GridPos::world(to));
+        let mut actions = Vec::new();
+        rig.machines
+            .context(Grids::new(&rig.s), &mut actions)
+            .move_items(&[from], &[to], max)
+    }
+    let mut rig = Rig::new();
+    let (store, mill, band) = (AT, AT + IVec3::X * 3, AT + IVec3::Z * 3);
+    // Une réserve qui ne fait que donner.
+    rig.place(store, "test:box");
+    rig.place(mill, "test:mill");
+    rig.place(band, "test:band");
+    Grids::new(&rig.s).write_or_create(GridPos::world(store), |e| {
+        e.caps_mut().inventory = Some(Inventory::new(2));
+    });
+    rig.put(store, 0, "core:coal", 5);
+    rig.put(store, 1, "core:iron_ingot", 20);
+    // La meule refuse le charbon : le fer passe devant.
+    assert_eq!(carry(&mut rig, store, mill, 8), 8);
+    assert_eq!(rig.slot(mill, 0), stack("core:iron_ingot", 8));
+    assert_eq!(rig.slot(store, 0), stack("core:coal", 5));
+    // On ne reprend pas ses entrées, et la réserve ne reçoit rien.
+    assert_eq!(carry(&mut rig, mill, band, 8), 0);
+    assert_eq!(carry(&mut rig, store, store, 8), 0);
+    // Une courroie ne prend qu'une pile à la fois.
+    assert_eq!(carry(&mut rig, store, band, 4), 4);
+    assert_eq!(carry(&mut rig, store, band, 4), 0);
+    assert_eq!(rig.slot(band, 0), stack("core:coal", 4));
+}
+
+#[test]
 fn the_data_must_be_complete() {
     for (block, why) in [
         (

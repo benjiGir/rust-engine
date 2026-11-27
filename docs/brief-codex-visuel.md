@@ -116,7 +116,7 @@ cargo xtask ctl "place 2 71 16 core:chest"        # poser un bloc
 cargo xtask ctl "goto 2.5 74 12"                  # se placer
 cargo xtask ctl "lookat 2.5 71.5 16.5"            # viser
 cargo xtask ctl "screenshot shots/chest.png"      # capture (1280 × 720 par défaut)
-cargo xtask ctl "use"                             # clic droit (ouvre un coffre, bascule un levier)
+cargo xtask ctl "use"                             # clic droit (ouvre un coffre, bascule un levier ; "use sneak" : accroupi)
 cargo xtask ctl "break 2 71 16"                   # casser
 cargo xtask ctl quit
 ```
