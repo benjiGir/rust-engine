@@ -246,6 +246,13 @@ impl VoxelServer {
             content.smelting.clone(),
         );
         enchanting::library::register(&mut mods.machines, &registry);
+        // Les chevilles d'assemblage du monde.
+        if let Some(store) = &store {
+            match engine_voxel::Pegs::load(store.dir()) {
+                Ok(pegs) => mods.pegs = pegs,
+                Err(err) => log::error!("chevilles non chargées : {err:#}"),
+            }
+        }
         // Les structures mobiles du monde : relues, et leurs machines redémarrent.
         if let Some(store) = &store {
             match engine_voxel::load_grids(store.dir(), &registry) {
@@ -259,6 +266,11 @@ impl VoxelServer {
                         // L'emprunt de la grille doit finir avant de démarrer ses machines.
                         let active: Vec<engine_voxel::GridPos> = {
                             let grid = subs.get(id).expect("identifiant connu").borrow();
+                            // Les machines d'une structure entraînée attendent qu'elle soit
+                            // reposée.
+                            if grid.drive.is_some() {
+                                continue;
+                            }
                             grid.cells()
                                 .filter(|c| mods.machines.has_behavior(grid.world().block(*c)))
                                 .map(|c| engine_voxel::GridPos::new(id, c))
@@ -397,6 +409,7 @@ impl VoxelServer {
         let players = players::Players::new(local);
         players.sync_ecs(&mut ecs);
         let server = VoxelServer {
+            contraptions: Default::default(),
             sends: Default::default(),
             charm_clock: 0.0,
             charm_beats: 0,

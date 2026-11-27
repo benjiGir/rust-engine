@@ -91,9 +91,19 @@ impl crate::server::VoxelServer {
         } else {
             Vec::new()
         };
+        // Un vérin sorti qu'on casse rend le tronçon qu'il cachait ; un bloc qui devient un
+        // autre bloc perd ses chevilles (une porte qu'on ouvre les garde).
+        let replaced = self.registry.base(old) != self.registry.base(block);
+        let rod = replaced.then(|| self.hidden_rod(pos)).flatten();
         let start = Instant::now();
         let done = self.streamer_mut().set_block(pos, block);
         if done {
+            if replaced {
+                self.mods.pegs.remove_cell(pos);
+            }
+            if let Some(rod) = rod {
+                self.drop_stack(pos, inventory::ItemStack::new(rod, 1));
+            }
             for stack in contents {
                 self.drop_stack(pos, stack);
             }
@@ -344,6 +354,8 @@ impl crate::server::VoxelServer {
                     drops_at,
                 } => self.harvest_by_machine(pos, block, drops_at),
                 MachineAction::TakeDrop { drop, count } => self.take_drop(drop, count),
+                MachineAction::Actuate { pos } => self.actuate(pos),
+                MachineAction::PegBox { a, b } => self.peg_box(a, b),
                 MachineAction::PlaceFrom {
                     machine,
                     slot,

@@ -470,6 +470,48 @@ Elles font passer les objets entre les inventaires et les courroies, sans rotati
 - Elles ne déclarent pas de `ports`. Les tubes ignorent les trémies et traitent une goulotte comme
   un inventaire d'une case.
 
+## Les structures entraînées : `motion:`
+
+Un **vérin** détache des blocs du monde, les déplace à la vitesse de sa rotation, puis les repose.
+Aucun script n'est nécessaire.
+
+```ron
+(id: "verin", name: "Vérin", color: (0.2, 0.2, 0.1), states: [Facing6],
+ boxes: [(from: (0, 0, 0), to: (16, 16, 16))],
+ motion: Piston(rod: "mon_mod:rallonge", head: "mon_mod:tete"),
+ kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0)),
+(id: "rallonge", name: "Rallonge", color: (0.3, 0.3, 0.3), states: [Axis],
+ boxes: [(from: (6, 0, 6), to: (10, 16, 10))]),
+(id: "tete", name: "Tête", color: (0.3, 0.3, 0.3), states: [Facing6], placeable: false,
+ boxes: [(from: (0, 0, 0), to: (16, 16, 4))]),
+```
+
+- Le vérin demande `states: [Facing6]` (il pousse vers son avant) et un `kinetic:`. La rallonge a
+  un état `Axis`, la tête un état `Facing6`.
+- Les **rallonges** se posent derrière le vérin, dans son axe : leur nombre est la course (32 au
+  plus). La tête apparaît quand il sort. Le sens de rotation le fait sortir ou rentrer ; il avance
+  d'une case par seconde à 32 tours.
+- Il emporte le bloc que touche sa tête et tout ce qui lui est **chevillé** (`peg_blocks`), de
+  proche en proche, 4 096 blocs au plus. Les deux moitiés d'une porte, d'un lit ou d'un grand
+  coffre suivent toujours. L'air, les liquides, les blocs incassables et la roche-mère ne partent
+  pas.
+- Sa course s'arrête devant le premier obstacle ; les plantes et les liquides ne gênent pas. La
+  structure se repose en blocs ordinaires quand la rotation cesse ou au bout de la course, toujours
+  sur des cases entières. Les machines emportées sont à l'arrêt pendant le trajet ; leur contenu est
+  conservé. Un monde sauvegardé en mouvement reprend au même point.
+- Casser un vérin ne perd rien : la rallonge qu'il cachait tombe.
+
+Trois autres rôles travaillent quand on les emporte, tournés dans le sens du mouvement :
+
+| `motion:` | Effet pendant le trajet |
+| --- | --- |
+| `Drill(tier: 2)` | creuse ce qui barre la route, jusqu'à ce palier |
+| `Saw` | abat l'arbre dont le tronc barre la route |
+| `Harvester` | récolte et replante les cultures mûres qu'elle traverse (tout sens) |
+
+`Drill` et `Saw` demandent un état `Facing4` ou `Facing6`. Le butin va dans les coffres
+(`behavior: "core:chest"`) de la structure ; sans place, il tombe sur place.
+
 ## Les blocs taillables
 
 Le jeu sait **tailler** les cubes en pièces (couches, dalles, pentes, microblocs) à l'établi de taille : aucun bloc
@@ -1038,6 +1080,7 @@ test vérifie que le jeu définit exactement ces fonctions.
 | `break_block(g: i32, x: i32, y: i32, z: i32, tier: i32, tx: i32, ty: i32, tz: i32) -> i32` | Casse le bloc du monde avec le bon outil du palier `tier` : son butin tombe au milieu de la case `tx, ty, tz`, ce qu'il contenait à sa place. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé. |
 | `harvest_block(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32` | Récolte une plante mûre du monde : une culture est replantée avec une des graines récoltées, un buisson est cueilli ; le butin tombe au milieu de la case `tx, ty, tz`. 1 si ce sera fait à la fin de l'appel ; 0 si rien n'est à récolter, ou déjà demandé. |
 | `place_block(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32) -> i32` | Pose en `tx, ty, tz` le bloc, ou plante la graine, de la case `slot` de la machine, comme le ferait un joueur qui regarde dans ce sens ; un exemplaire est retiré de la case. 1 si ce sera fait à la fin de l'appel ; 0 si l'objet ne se pose pas là. |
+| `peg_blocks(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32` | Cheville tous les blocs voisins de la boîte du monde dont les coins sont `x, y, z` et `tx, ty, tz`, pour qu'un vérin les emporte ensemble ; s'ils l'étaient tous, retire les chevilles. Le jeu dit au joueur ce qui a été fait. 1 si ce sera fait à la fin de l'appel ; 0 si la boîte dépasse 4 096 cases. |
 
 *Objets au sol*
 
@@ -1176,6 +1219,8 @@ document. Il contient :
 - une **pompe entraînée** : le comportement `core:pump` du jeu avec un `kinetic:`, qui règle son
   débit sur la vitesse de l'arbre ;
 - une **machine à piston** (`core:boiler`) : un foyer et de l'eau donnent la plus forte rotation ;
+- un **vérin**, ses rallonges et des **chevilles d'assemblage** (`motion:`, `peg_blocks`) : la
+  foreuse, la scie et la faucheuse travaillent aussi emportées par lui ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).
 

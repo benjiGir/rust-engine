@@ -80,6 +80,8 @@ unsafe extern "C" {
     /// Pose en `tx, ty, tz` le bloc, ou plante la graine, de la case `slot` de la machine, comme le ferait un joueur qui regarde dans ce sens ; un exemplaire est retiré de la case. 1 si ce sera fait à la fin de l'appel ; 0 si l'objet ne se pose pas là.
     pub fn place_block(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32)
     -> i32;
+    /// Cheville tous les blocs voisins de la boîte du monde dont les coins sont `x, y, z` et `tx, ty, tz`, pour qu'un vérin les emporte ensemble ; s'ils l'étaient tous, retire les chevilles. Le jeu dit au joueur ce qui a été fait. 1 si ce sera fait à la fin de l'appel ; 0 si la boîte dépasse 4 096 cases.
+    pub fn peg_blocks(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32;
     /// Lâche des objets au milieu de ce bloc du monde (au plus 16 piles). Renvoie le nombre lâché ; 0 pour un objet inconnu.
     pub fn drop_item(g: i32, x: i32, y: i32, z: i32, ptr: i32, len: i32, count: i32) -> i32;
     /// Les objets neufs au sol à moins de `radius` blocs (16 au plus) du milieu de ce bloc : `objet*nombre;objet*nombre`, écrit à `ptr` (au plus `cap` octets) ; renvoie la taille (0 : rien).
@@ -386,6 +388,10 @@ mod inert {
         _: i32,
         _: i32,
     ) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn peg_blocks(_: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
         0
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]

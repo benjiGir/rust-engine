@@ -11,6 +11,7 @@ impl VoxelGame {
     /// Une flèche sur le bloc visé s'il est orienté (piston, inverseur, répéteur) : une barre
     /// claire dans sa direction, avec un bout plus vif devant.
     pub(crate) fn direction_hint(&self, out: &mut Vec<engine_render::CubeInstance>) {
+        self.peg_hint(out);
         let Some(hit) = self.client.target else {
             return;
         };
@@ -43,6 +44,36 @@ impl VoxelGame {
             Vec3::splat(0.2),
             Vec3::new(1.0, 0.3, 0.1),
         ));
+    }
+
+    /// Les chevilles de l'assemblage du bloc visé : un liseré cuivré autour de chaque joint entre
+    /// deux blocs chevillés, pour voir ce qui partira ensemble.
+    fn peg_hint(&self, out: &mut Vec<engine_render::CubeInstance>) {
+        const MOST: usize = 256;
+        let Some(hit) = self.client.target else {
+            return;
+        };
+        let pegs = &self.server.mods.pegs;
+        let mut cells = vec![hit.block_pos];
+        let mut next = 0;
+        let mut drawn = 0;
+        while let Some(&cell) = cells.get(next) {
+            next += 1;
+            for near in pegs.neighbours(cell) {
+                if let Some(seen) = cells.iter().position(|&c| c == near) {
+                    // Un joint déjà dessiné depuis l'autre bloc.
+                    if seen < next {
+                        continue;
+                    }
+                } else if cells.len() < MOST {
+                    cells.push(near);
+                }
+                if drawn < MOST {
+                    drawn += 1;
+                    seam(cell, near - cell, out);
+                }
+            }
+        }
     }
 
     /// La musique et les sons d'ambiance, selon l'endroit où se trouve le joueur.
@@ -104,5 +135,23 @@ impl VoxelGame {
         self.send_now(voxel_sim::net::protocol::ClientMsg::CloseMenu);
         self.client.ui.inventory_open = false;
         self.client.ui.screen = ui::Screen::Inventory;
+    }
+}
+
+/// Le liseré du joint entre la case `cell` et sa voisine dans la direction `way` : quatre barres
+/// qui dépassent à peine des deux blocs.
+fn seam(cell: IVec3, way: IVec3, out: &mut Vec<engine_render::CubeInstance>) {
+    let along = way.as_vec3();
+    let center = cell.as_vec3() + Vec3::splat(0.5) + along * 0.5;
+    let side = if way.x != 0 { Vec3::Y } else { Vec3::X };
+    let other = along.cross(side).abs();
+    for (edge, run) in [(side, other), (other, side)] {
+        for end in [-0.5, 0.5] {
+            out.push(engine_render::CubeInstance::new(
+                center + edge * end,
+                Vec3::splat(0.05) + run,
+                Vec3::new(0.95, 0.55, 0.25),
+            ));
+        }
     }
 }

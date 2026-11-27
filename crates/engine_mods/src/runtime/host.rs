@@ -300,6 +300,31 @@ fn define_mining(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
             1
         },
     )?;
+    linker.func_wrap(
+        "voxel",
+        "peg_blocks",
+        |mut caller: Caller<'_, HostState>,
+         g: i32,
+         x: i32,
+         y: i32,
+         z: i32,
+         tx: i32,
+         ty: i32,
+         tz: i32|
+         -> i32 {
+            let state = caller.data_mut();
+            let (a, b) = (at(g, x, y, z), IVec3::new(tx, ty, tz));
+            let size = (a.pos - b).abs().as_i64vec3() + 1;
+            if a.grid != GridId::WORLD || size.x * size.y * size.z > engine_voxel::MAX_PEG_BOX {
+                return 0;
+            }
+            state
+                .requests
+                .actions
+                .push(MachineAction::PegBox { a: a.pos, b });
+            1
+        },
+    )?;
     Ok(())
 }
 

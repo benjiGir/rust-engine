@@ -128,6 +128,8 @@ pub struct BlockDef {
     pub burner: Option<Arc<crate::tech::processor::burner::BurnerDef>>,
     /// Le réglage d'une chaudière à piston (`boiler:`, voir `tech/processor/boiler.rs`).
     pub boiler: Option<Arc<crate::tech::processor::boiler::BoilerDef>>,
+    /// Le rôle dans les structures entraînées (`motion:`, voir `motion/drive.rs`).
+    pub motion: Option<Arc<crate::motion::drive::MotionDef>>,
     /// Le réglage d'une soufflerie (`blower:`, voir `tech/processor/blower.rs`).
     pub blower: Option<Arc<crate::tech::processor::blower::BlowerDef>>,
     /// Le réglage d'une courroie (`belt:`, voir `tech/belt.rs`).
@@ -650,6 +652,8 @@ struct BlockFileEntry {
     #[serde(default)]
     boiler: Option<crate::tech::processor::boiler::BoilerDef>,
     #[serde(default)]
+    motion: Option<crate::motion::drive::MotionDef>,
+    #[serde(default)]
     blower: Option<crate::tech::processor::blower::BlowerDef>,
     #[serde(default)]
     belt: Option<crate::tech::belt::BeltDef>,
@@ -754,6 +758,7 @@ impl BlockRegistry {
             heat: 0,
             burner: None,
             boiler: None,
+            motion: None,
             blower: None,
             belt: None,
             mover: None,
@@ -1077,6 +1082,11 @@ impl BlockRegistry {
                     entry.id
                 );
             }
+            if let Some(def) = &entry.motion
+                && let Err(why) = def.check(&entry.states, entry.kinetic.as_ref())
+            {
+                bail!("{origin} : « {} » : {why}", entry.id);
+            }
             if let Some(def) = &entry.belt
                 && let Err(why) = def.check(
                     entry.behavior.as_deref(),
@@ -1295,6 +1305,7 @@ impl BlockRegistry {
                 heat: entry.heat,
                 burner: burner.clone(),
                 boiler: entry.boiler.clone().map(Arc::new),
+                motion: entry.motion.clone().map(Arc::new),
                 blower,
                 belt: entry.belt.clone().map(Arc::new),
                 mover: entry.mover,

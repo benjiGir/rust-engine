@@ -43,22 +43,28 @@ impl crate::server::VoxelServer {
         }
     }
 
-    /// Une machine récolte cette plante, si elle est toujours mûre. Une culture est replantée :
-    /// une des graines récoltées y passe.
+    /// Une machine récolte cette plante, si elle est toujours mûre.
     pub(crate) fn harvest_by_machine(&mut self, pos: IVec3, block: BlockId, drops_at: IVec3) {
         if self.streamer().world().block(pos) != block {
             return;
         }
-        let Some(left) = engine_voxel::regrown(&self.registry, block) else {
-            return;
-        };
+        for stack in self.harvest_loot(pos, block).unwrap_or_default() {
+            self.drop_at_rest(drops_at, stack);
+        }
+    }
+
+    /// Récolte la plante mûre en `pos` et rend ce qu'elle donne ; `None` si elle n'est pas mûre.
+    /// Une culture est replantée : une des graines récoltées y passe.
+    pub(crate) fn harvest_loot(&mut self, pos: IVec3, block: BlockId) -> Option<Vec<ItemStack>> {
+        let left = engine_voxel::regrown(&self.registry, block)?;
         let loot = self.machine_loot(block, None);
         // Un buisson cueilli reste en place : rien à replanter.
         let mut seeds = u32::from(engine_voxel::picked_bush(&self.registry, block).is_none());
         if !self.edit_by(pos, left, None) {
-            return;
+            return None;
         }
         let sprout = self.registry.def(left).key.clone();
+        let mut kept = Vec::new();
         for mut stack in loot {
             let plants = self.content.items.get(stack.item).plants.as_ref();
             if seeds > 0 && plants == Some(&sprout) {
@@ -66,9 +72,10 @@ impl crate::server::VoxelServer {
                 seeds = 0;
             }
             if stack.count > 0 {
-                self.drop_at_rest(drops_at, stack);
+                kept.push(stack);
             }
         }
+        Some(kept)
     }
 
     /// Une machine pose le bloc d'une case de son inventaire, si rien n'a changé entre-temps et
@@ -127,7 +134,11 @@ impl crate::server::VoxelServer {
 
     /// Le butin d'un bloc travaillé par une machine : rien de ce que porte un joueur n'y
     /// compte (enchantements, chance, aspiration).
-    fn machine_loot(&mut self, block: BlockId, tool: Option<ToolKind>) -> Vec<ItemStack> {
+    pub(crate) fn machine_loot(
+        &mut self,
+        block: BlockId,
+        tool: Option<ToolKind>,
+    ) -> Vec<ItemStack> {
         let mut rng = engine_voxel::Rng64::new(self.next_random());
         self.content
             .loot
@@ -139,7 +150,7 @@ impl crate::server::VoxelServer {
 
     /// Rend des objets dans une case : droit sur la courroie qui s'y trouve (libre, ou chargée
     /// du même objet), sinon posés sans élan, au-dessus du bloc qui l'occupe s'il y a la place.
-    fn drop_at_rest(&mut self, pos: IVec3, stack: ItemStack) {
+    pub(crate) fn drop_at_rest(&mut self, pos: IVec3, stack: ItemStack) {
         if self.add_to_carried(pos, stack) || self.put_on_carrier(pos, stack) {
             return;
         }

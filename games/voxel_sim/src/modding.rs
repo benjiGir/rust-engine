@@ -85,6 +85,8 @@ pub struct ModSystem {
     world: Rc<RefCell<ChunkStreamer>>,
     /// Les structures mobiles : leurs machines tournent au même rythme que celles du monde.
     pub subgrids: Rc<RefCell<engine_voxel::SubGrids>>,
+    /// Les chevilles d'assemblage de la dimension (voir `engine_voxel::Pegs`).
+    pub pegs: engine_voxel::Pegs,
     registry: Arc<BlockRegistry>,
     steps: u32,
     pub last_tick: TickReport,
@@ -174,6 +176,7 @@ impl ModSystem {
             scripts,
             world,
             subgrids: Rc::new(RefCell::new(engine_voxel::SubGrids::new(registry.clone()))),
+            pegs: Default::default(),
             registry,
             steps: 0,
             last_tick: TickReport::default(),
@@ -263,6 +266,20 @@ impl ModSystem {
         let grids = Grids::with_subgrids(&self.world, &subs);
         self.machines
             .set_power(grids, engine_voxel::GridPos::world(pos), power)
+    }
+
+    /// Une structure entraînée vient d'être reposée : ses voisins sont prévenus, ses réseaux
+    /// reconstruits, et ses machines reprennent comme après un chargement (leur état est gardé).
+    pub fn structure_placed(&mut self, placed: &[IVec3]) -> Vec<MachineAction> {
+        let mut actions = Vec::new();
+        let grids = Grids::new(&self.world);
+        for &pos in placed {
+            self.machines
+                .block_replaced(grids, engine_voxel::GridPos::world(pos));
+        }
+        self.machines
+            .blocks_loaded(&self.world, placed, &mut actions);
+        actions
     }
 
     /// Le joueur a changé un bloc.

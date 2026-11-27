@@ -5,4 +5,5 @@
     "hearth_lit": [(item: "hearth", count: (1, 1))],
     "belt_up": [(item: "belt", count: (1, 1))],
     "belt_down": [(item: "belt", count: (1, 1))],
+    "piston_head": [(item: "piston_rod", count: (1, 1))],
 }

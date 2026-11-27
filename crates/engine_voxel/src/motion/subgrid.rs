@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
 use crate::grid::{BlockAccess, GridId};
+use crate::motion::drive::StructureDrive;
 use crate::registry::{BlockRegistry, Shape};
 use crate::streaming::ChunkStreamer;
 use crate::tech::circuits::FACINGS;
@@ -63,6 +64,9 @@ pub struct SubGrid {
     pub yaw: f32,
     pub velocity: Vec3,
     pub yaw_rate: f32,
+    /// Le mouvement imposé d'une structure entraînée par un actionneur (voir `motion/drive.rs`) ;
+    /// `None` pour un vaisseau, qui obéit à la physique. Connu du serveur seulement.
+    pub drive: Option<StructureDrive>,
     /// Augmenté à chaque changement de blocs : le rendu remaille quand il change.
     revision: u64,
 }
@@ -92,6 +96,7 @@ impl SubGrid {
             yaw: 0.0,
             velocity: Vec3::ZERO,
             yaw_rate: 0.0,
+            drive: None,
             revision: 0,
         }
     }
@@ -560,6 +565,9 @@ struct SavedGrid {
 }
 
 const GRIDS_FILE: &str = "grids.bin";
+/// La marque d'un fichier qui range aussi les mouvements imposés. Un ancien fichier commence par
+/// un nombre de structures, que ces octets ne peuvent pas former.
+const DRIVEN_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'2'];
 
 /// Écrit les structures mobiles dans `dir/grids.bin` (le fichier disparaît s'il n'y en a plus).
 /// Les blocs sont rangés par nom : la sauvegarde reste valable quand la liste des mods change.
@@ -590,19 +598,24 @@ pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
                 entities.push((c.to_array(), e.clone()));
             }
         }
-        saved.push(SavedGrid {
-            id: grid.id.0,
-            pivot: grid.pivot.to_array(),
-            position: grid.position.to_array(),
-            yaw: grid.yaw,
-            velocity: grid.velocity.to_array(),
-            yaw_rate: grid.yaw_rate,
-            palette,
-            blocks,
-            entities,
-        });
+        let drive = grid.drive.clone();
+        saved.push((
+            SavedGrid {
+                id: grid.id.0,
+                pivot: grid.pivot.to_array(),
+                position: grid.position.to_array(),
+                yaw: grid.yaw,
+                velocity: grid.velocity.to_array(),
+                yaw_rate: grid.yaw_rate,
+                palette,
+                blocks,
+                entities,
+            },
+            drive,
+        ));
     }
-    let bytes = postcard::to_allocvec(&saved).context("encodage des structures")?;
+    let mut bytes = DRIVEN_MARK.to_vec();
+    bytes.extend(postcard::to_allocvec(&saved).context("encodage des structures")?);
     // Écrire à côté puis renommer : un arrêt en plein milieu ne laisse pas un fichier tronqué.
     let temp = dir.join("grids.bin.tmp");
     std::fs::write(&temp, bytes)?;
@@ -619,9 +632,16 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
         return Ok(grids);
     }
     let bytes = std::fs::read(&path).with_context(|| format!("lecture de {}", path.display()))?;
-    let saved: Vec<SavedGrid> = postcard::from_bytes(&bytes).context("décodage des structures")?;
+    let saved: Vec<(SavedGrid, Option<StructureDrive>)> = match bytes.strip_prefix(DRIVEN_MARK) {
+        Some(rest) => postcard::from_bytes(rest).context("décodage des structures")?,
+        None => postcard::from_bytes::<Vec<SavedGrid>>(&bytes)
+            .context("décodage des structures")?
+            .into_iter()
+            .map(|grid| (grid, None))
+            .collect(),
+    };
     let unknown = registry.id("core:unknown").unwrap_or_default();
-    for s in saved {
+    for (s, drive) in saved {
         let mut grid = SubGrid::new(GridId(s.id), registry.clone());
         let ids: Vec<BlockId> = s
             .palette
@@ -640,6 +660,7 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
         grid.yaw = s.yaw;
         grid.velocity = Vec3::from_array(s.velocity);
         grid.yaw_rate = s.yaw_rate;
+        grid.drive = drive;
         grids.insert(grid);
     }
     Ok(grids)

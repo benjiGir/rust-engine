@@ -83,6 +83,15 @@ pub enum MachineAction {
         pos: IVec3,
         look: IVec3,
     },
+    /// Un actionneur tourne : le jeu met en marche sa structure, si elle peut bouger.
+    Actuate {
+        pos: IVec3,
+    },
+    /// Cheviller (ou décheviller) tous les blocs voisins d'une boîte (`peg_blocks`).
+    PegBox {
+        a: IVec3,
+        b: IVec3,
+    },
     /// Une machine ramasse des exemplaires d'un objet au sol (`take_ground_items`).
     TakeDrop {
         drop: u64,
@@ -528,7 +537,13 @@ impl Machines {
         let crop: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::Crop);
         let berry_bush: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::BerryBush);
         let rail: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailBehavior);
+        let actuator: Rc<dyn BlockBehavior> = Rc::new(crate::motion::drive::Actuator);
         for (id, def) in registry.iter() {
+            // Un vérin (`motion:`) : il réveille le jeu quand sa rotation tourne.
+            if def.motion.as_ref().is_some_and(|m| m.is_actuator()) {
+                machines.register(id, actuator.clone());
+                continue;
+            }
             // Un rail (`rail:` dans blocs.ron) : sa forme suit ses voisins.
             if def.rail.is_some() {
                 machines.register(id, rail.clone());
@@ -722,6 +737,17 @@ impl Machines {
         };
         let mut ctx = self.context(grids, actions);
         behavior.used(&mut ctx, at)
+    }
+
+    /// Range une pile dans le bloc `pos` d'une grille, comme le ferait un tube ; renvoie le
+    /// nombre pris.
+    pub fn insert_item(
+        &self,
+        grid: &mut (impl BlockAccess + ?Sized),
+        pos: IVec3,
+        stack: &crate::tech::capabilities::ItemStack,
+    ) -> u32 {
+        self.networks.insert_item(grid, pos, stack)
     }
 
     /// Les réseaux de rotation (pour le jeu, l'inspecteur et les tests).

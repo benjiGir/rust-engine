@@ -27,9 +27,12 @@
         (pattern: ["ppp", "tgt"], key: {"p": "iron_plate", "t": "tinplate", "g": "gear"}, result: ("harvester", 1)),
         (pattern: ["g", "t", "p"], key: {"p": "iron_plate", "t": "tinplate", "g": "gear"}, result: ("hand", 1)),
         (pattern: [" g ", "ctc"], key: {"c": "copper_plate", "t": "tinplate", "g": "gear"}, result: ("pump", 1)),
+        (pattern: ["tgt", "isi", "ttt"], key: {"t": "tinplate", "g": "gear", "i": "iron_plate", "s": "shaft"}, result: ("piston", 1)),
+        (pattern: ["i", "i", "i"], key: {"i": "iron_plate"}, result: ("piston_rod", 4)),
         (pattern: [" g ", "ctc", "ccc"], key: {"c": "copper_plate", "t": "tinplate", "g": "gear"}, result: ("steam_engine", 1)),
     ],
     shapeless: [
+        (ingredients: ["core:stick", "tinplate"], result: ("peg", 1)),
         (ingredients: ["shaft", "#planks", "core:leather"], result: ("clutch", 1)),
         (ingredients: ["shaft", "gear", "gear"], result: ("reverser", 1)),
     ],

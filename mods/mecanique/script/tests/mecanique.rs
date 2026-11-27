@@ -554,3 +554,52 @@ fn the_steam_engine_is_a_strong_boiler_that_the_wrench_reverses() {
     assert_eq!(h.block(AT), "mecanique:steam_engine[axis=z]");
     assert_eq!(data(&h), Some(vec![1]));
 }
+
+/// Le joueur tient `item` et regarde le dessus du bloc `at`.
+fn look_down_at(h: &mut Harness, at: IVec3, item: &str) {
+    let held = Some(h.item_id(item));
+    h.set_player(PlayerSnapshot {
+        eye: at.as_vec3() + Vec3::new(0.52, 3.0, 0.52),
+        look: Vec3::NEG_Y,
+        held,
+        ..PlayerSnapshot::default()
+    });
+}
+
+#[test]
+fn two_clicks_with_a_peg_pin_the_box_between_them() {
+    let mut h = placed("mecanique:gearbox");
+    let far = AT + IVec3::new(2, 0, 0);
+    h.place(far, "core:stone");
+    let boxes = |actions: Vec<MachineAction>| -> Vec<(IVec3, IVec3)> {
+        actions
+            .into_iter()
+            .filter_map(|action| match action {
+                MachineAction::PegBox { a, b } => Some((a, b)),
+                _ => None,
+            })
+            .collect()
+    };
+    look_down_at(&mut h, AT, "mecanique:peg");
+    assert!(boxes(h.use_item("mecanique:peg").unwrap().actions).is_empty());
+    look_down_at(&mut h, far, "mecanique:peg");
+    assert_eq!(
+        boxes(h.use_item("mecanique:peg").unwrap().actions),
+        [(AT, far)]
+    );
+    // Deux fois le même bloc : le choix est annulé.
+    assert!(boxes(h.use_item("mecanique:peg").unwrap().actions).is_empty());
+    assert!(boxes(h.use_item("mecanique:peg").unwrap().actions).is_empty());
+}
+
+#[test]
+fn the_wrench_aims_a_piston_only_while_it_is_retracted() {
+    let mut h = placed("mecanique:piston");
+    aim_with_wrench(&mut h, Vec3::X);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:piston[facing=east]");
+    h.place(AT + IVec3::X, "mecanique:piston_head[facing=east]");
+    aim_with_wrench(&mut h, Vec3::Y);
+    h.use_block(AT).unwrap();
+    assert_eq!(h.block(AT), "mecanique:piston[facing=east]");
+}

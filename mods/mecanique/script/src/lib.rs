@@ -33,6 +33,7 @@ const WHEEL_PERIOD: u32 = 10;
 /// La portée de la clé à molette, en blocs.
 const REACH: f32 = 6.0;
 const WRENCH: &str = "mecanique:wrench";
+const PEG: &str = "mecanique:peg";
 const TURN_SOUND: &str = "core:place_metal";
 /// Les valeurs de l'état `axis`, dans l'ordre où la clé les parcourt.
 const AXES: [&str; 3] = ["y", "x", "z"];
@@ -56,6 +57,12 @@ struct Mecanique {
     axial: Vec<Block>,
     water: Block,
     wrench: Option<Item>,
+    /// Le vérin, sa rallonge et sa tête : le jeu les anime, la clé les oriente.
+    piston: Block,
+    piston_arm: [Block; 2],
+    peg: Option<Item>,
+    /// Le premier coin choisi avec une cheville, en attendant le second.
+    corner: Option<Pos>,
 }
 
 fn block(key: &str) -> Block {
@@ -139,6 +146,24 @@ impl Mecanique {
             .iter()
             .find(|&&(b, _)| b == block && b != Block::default())
             .map(|&(_, kind)| kind)
+    }
+
+    /// Un clic avec une cheville : le premier choisit un coin, le second cheville la boîte.
+    fn pin(&mut self, pos: Pos) {
+        match self.corner.take() {
+            None => {
+                self.corner = Some(pos);
+                mod_sdk::say("Premier coin choisi : visez le coin opposé.");
+            }
+            Some(first) if first == pos => mod_sdk::say("Choix annulé."),
+            Some(first) => {
+                if mod_sdk::peg_blocks(first, pos) {
+                    mod_sdk::play_sound(pos, TURN_SOUND);
+                } else {
+                    mod_sdk::say("Les deux coins sont trop éloignés.");
+                }
+            }
+        }
     }
 
     /// Un clic sur la main mécanique : l'objet tenu y entre, un exemplaire à la fois ; à main
@@ -289,6 +314,24 @@ impl Mecanique {
             mod_sdk::set_block(pos, next);
             self.work.remove(&pos);
             self.setup(pos, base);
+        } else if base == self.piston {
+            // Le bras sorti resterait en plan.
+            let facing = state_value(current, "north");
+            let ahead = mod_sdk::block_base(mod_sdk::get_block(pos.offset(work::front(&facing))));
+            if self.piston_arm.contains(&ahead) {
+                mod_sdk::say("Rentre d'abord le vérin.");
+                return true;
+            }
+            let wanted = facing_of(face);
+            let next = if facing == wanted {
+                opposite(wanted)
+            } else {
+                wanted
+            };
+            let Some(next) = variant(base, "facing", next, "north") else {
+                return false;
+            };
+            mod_sdk::set_block(pos, next);
         } else if let Some(slope) = self.belts.iter().position(|&b| b == base) {
             // Remplacer un segment effacerait la pile qu'il porte.
             if mod_sdk::slot(pos, 0).is_some() {
@@ -378,6 +421,13 @@ impl Mod for Mecanique {
         ];
         self.water = block("core:water");
         self.wrench = mod_sdk::item_id(WRENCH);
+        self.piston = block("mecanique:piston");
+        self.piston_arm = [
+            block("mecanique:piston_rod"),
+            block("mecanique:piston_head"),
+        ];
+        self.axial.push(self.piston_arm[0]);
+        self.peg = mod_sdk::item_id(PEG);
         mod_sdk::subscribe(EventKind::ItemUsed);
     }
 
@@ -385,10 +435,13 @@ impl Mod for Mecanique {
         // La clé sur une pièce sans comportement (un arbre, une roue dentée) : le clic arrive
         // ici, et le jeu dit quel bloc et quelle face le joueur vise.
         if let Event::ItemUsed { item } = event
-            && Some(item) == self.wrench
             && let Some((pos, face)) = mod_sdk::player_target_block(REACH)
         {
-            self.turn(pos, face);
+            if Some(item) == self.wrench {
+                self.turn(pos, face);
+            } else if Some(item) == self.peg {
+                self.pin(pos);
+            }
         }
     }
 
@@ -434,6 +487,10 @@ impl Mod for Mecanique {
     }
 
     fn used(&mut self, pos: Pos) -> bool {
+        if mod_sdk::held_item().as_deref() == Some(PEG) {
+            self.pin(pos);
+            return true;
+        }
         if mod_sdk::held_item().as_deref() == Some(WRENCH)
             && let Some((target, face)) = mod_sdk::player_target_block(REACH)
             && target == pos

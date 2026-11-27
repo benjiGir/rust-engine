@@ -6,6 +6,7 @@
 pub mod boot;
 pub mod commands;
 pub mod console;
+pub mod contraptions;
 pub mod death;
 pub mod ground;
 pub mod hot_reload;
@@ -41,6 +42,8 @@ use crate::{
 /// L'état du serveur : le monde et ce qui le fait vivre (lot 4 du multijoueur,
 /// `docs/plan-multijoueur.md`). Il ne lit jamais la fenêtre (`ClientSide`).
 pub struct VoxelServer {
+    /// Les structures entraînées par un actionneur (voir `server/contraptions.rs`).
+    pub contraptions: crate::server::contraptions::Contraptions,
     /// Le temps depuis le dernier pas des charmes, et le nombre de pas (voir
     /// `adventure/charms.rs`).
     pub charm_clock: f32,

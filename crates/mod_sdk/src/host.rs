@@ -430,6 +430,13 @@ pub fn place_block(pos: Pos, slot: usize, target: Pos) -> bool {
     unsafe { ffi::place_block(pos.grid.0 as i32, pos.x, pos.y, pos.z, slot as i32, x, y, z) != 0 }
 }
 
+/// Cheville tous les blocs voisins de la boîte de coins `a` et `b` du monde, pour qu'un vérin
+/// les emporte ensemble ; s'ils l'étaient tous, retire les chevilles. `false` : boîte trop grande.
+pub fn peg_blocks(a: Pos, b: Pos) -> bool {
+    // SAFETY: des nombres seulement.
+    unsafe { ffi::peg_blocks(a.grid.0 as i32, a.x, a.y, a.z, b.x, b.y, b.z) != 0 }
+}
+
 /// Lâche des objets au milieu d'un bloc du monde ; renvoie le nombre lâché.
 pub fn drop_item(pos: Pos, item: &str, count: u32) -> u32 {
     let (ptr, len) = addr(item.as_bytes());

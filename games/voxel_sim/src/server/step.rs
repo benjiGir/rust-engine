@@ -18,6 +18,7 @@ impl VoxelServer {
     /// Un pas fixe du monde.
     pub fn fixed_step(&mut self, dt: f32) {
         self.schedule.run(Stage::FixedUpdate, &mut self.ecs);
+        self.update_contraptions(dt);
         // Les machines : un tick tous les 3 pas (20 par seconde).
         let eye = player::eye(&self.ecs, self.players.entity(), 1.0);
         self.refresh_gear(dt);

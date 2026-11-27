@@ -153,6 +153,9 @@ impl crate::server::VoxelServer {
         if let Err(err) = engine_voxel::save_grids(store.dir(), &self.mods.subgrids.borrow()) {
             log::error!("sauvegarde des structures mobiles : {err:#}");
         }
+        if let Err(err) = self.mods.pegs.save(store.dir()) {
+            log::error!("sauvegarde des chevilles : {err:#}");
+        }
         crate::vehicles::carts::save(&self.ecs, store.dir());
         self.save_backpacks();
         self.save_quests();
@@ -262,6 +265,9 @@ impl crate::server::VoxelServer {
         self.save_players();
         if let Err(err) = engine_voxel::save_grids(store.dir(), &self.mods.subgrids.borrow()) {
             log::error!("sauvegarde des structures mobiles : {err:#}");
+        }
+        if let Err(err) = self.mods.pegs.save(store.dir()) {
+            log::error!("sauvegarde des chevilles : {err:#}");
         }
         crate::vehicles::carts::save(&self.ecs, store.dir());
         self.save_backpacks();

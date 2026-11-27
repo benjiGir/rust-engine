@@ -21,7 +21,7 @@ use glam::Vec3;
 use std::collections::HashMap;
 
 use engine_ecs::{Entity, World as Ecs};
-use engine_voxel::{GridId, GridPos, Grids, ShipInput, SubGrid, step_ship};
+use engine_voxel::{GridId, GridPos, Grids, ShipInput, SubGrid, step_drive, step_ship};
 
 use crate::components::{Collider, OnGrid, Transform};
 use crate::shared::{SharedSubGrids, StreamerExt};
@@ -134,6 +134,10 @@ pub fn update(world: &mut Ecs) {
                 0.0
             },
         };
+        if grid.drive.is_some() {
+            step_drive(&mut grid, dt);
+            continue;
+        }
         let report = step_ship(&mut grid, streamer.world(), input, dt);
         turned.insert(id, report.turned);
     }
@@ -228,6 +232,13 @@ impl crate::server::VoxelServer {
     /// Repose une structure dans le monde. Renvoie le nombre de blocs posés.
     pub fn disassemble(&mut self, id: GridId) -> Result<usize, String> {
         let shared = self.mods.subgrids.clone();
+        let driven = shared
+            .borrow()
+            .get(id)
+            .and_then(|g| g.borrow().drive.as_ref().map(|d| d.goal));
+        if driven.is_some() {
+            return Err("une structure entraînée se repose seule".to_string());
+        }
         let grid = shared
             .borrow_mut()
             .remove(id)
@@ -313,6 +324,16 @@ impl crate::server::VoxelServer {
         let Some((id, hit)) = self.ship_hit() else {
             return false;
         };
+        if self
+            .mods
+            .subgrids
+            .borrow()
+            .get(id)
+            .is_some_and(|g| g.borrow().drive.is_some())
+        {
+            self.toast("La structure est en mouvement");
+            return true;
+        }
         let (block, behavior) = {
             let subs = self.mods.subgrids.borrow();
             let grid = subs.get(id).expect("identifiant connu").borrow();

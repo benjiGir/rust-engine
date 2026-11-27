@@ -549,6 +549,8 @@
         ],
         states: [Facing6],
         behavior: "drill",
+        // Emportée par un vérin, elle creuse ce qui lui barre la route.
+        motion: Drill(tier: 2),
         kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0, spin: [
             (face: NegX, boxes: [1]), (face: PosX, boxes: [2]),
             (face: NegZ, boxes: [3, 4], extra: [(from: (3, 3, 3.5), to: (13, 13, 5.5), turn: 45)]),
@@ -569,6 +571,7 @@
         ],
         states: [Facing4],
         behavior: "tree_saw",
+        motion: Saw,
         kinetic: (links: [ShaftOn([PosX, NegX])], impact: 3.0, spin: [
             (face: NegX, boxes: [2]), (face: PosX, boxes: [3]),
             (face: PosY, boxes: [4, 5], extra: [
@@ -590,6 +593,7 @@
         ],
         states: [Facing4],
         behavior: "harvester",
+        motion: Harvester,
         kinetic: (links: [ShaftOn([PosX, NegX])], impact: 2.0, spin: [
             (face: PosX, boxes: [1, 2, 3], extra: [(from: (1, 5, 5), to: (15, 11, 11), turn: 45)]),
         ]),
@@ -660,6 +664,48 @@
         behavior: "core:boiler", boiler: (speed: 48.0, water: 50),
         kinetic: (links: [ShaftEnds], capacity: 128.0, spin: [(face: PosY, boxes: [0])]),
         hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le vérin : un arbre sur ses côtés le fait sortir (un sens) ou rentrer (l'autre). Il pousse
+    // le bloc devant sa tête et tout ce qui y est chevillé, d'autant de cases qu'il a de
+    // rallonges en ligne derrière lui.
+    (
+        id: "mecanique:piston", name: "Vérin", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        boxes: [
+            (from: (1, 1, 1), to: (15, 15, 15)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
+            // La collerette par où sort le bras.
+            (from: (3, 3, 0), to: (13, 13, 1)),
+        ],
+        states: [Facing6],
+        motion: Piston(rod: "mecanique:piston_rod", head: "mecanique:piston_head"),
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0, spin: [
+            (face: NegX, boxes: [1]), (face: PosX, boxes: [2]),
+        ]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:piston_rod", name: "Rallonge de vérin", color: (0.2600, 0.2700, 0.2600), texture: "shaft",
+        boxes: [
+            (from: (6, 0, 6), to: (10, 16, 10)),
+            (from: (5, 7, 5), to: (11, 9, 11)),
+        ],
+        states: [Axis],
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La tête que le vérin laisse au bout de son bras : le jeu la pose et la reprend.
+    (
+        id: "mecanique:piston_head", name: "Tête de vérin", color: (0.2200, 0.1700, 0.1200), texture: "depot",
+        boxes: [
+            (from: (1, 1, 0), to: (15, 15, 3)),
+            (from: (6, 6, 3), to: (10, 10, 16)),
+        ],
+        states: [Facing6],
+        placeable: false,
+        hardness: 1.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
 ]

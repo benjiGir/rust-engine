@@ -1,0 +1,300 @@
+//! Les structures **entraînées** : un actionneur (le vérin) détache des blocs du monde, les
+//! déplace à la vitesse de sa rotation, puis les repose. Contrairement aux vaisseaux, elles ne
+//! tombent pas et ne se heurtent pas : le jeu vérifie la place avant chaque case parcourue.
+//!
+//! Le mouvement se fait toujours d'un nombre entier de cases à un autre : une structure ne
+//! s'arrête jamais à cheval sur deux cases, et se repose alors en blocs ordinaires.
+
+use glam::{IVec3, Vec3};
+use rustc_hash::FxHashSet as HashSet;
+use serde::{Deserialize, Serialize};
+
+use crate::block::BlockId;
+use crate::chunk::BlockEntity;
+use crate::grid::{BlockAccess, GridId, GridPos};
+use crate::motion::pegs::{Peg, Pegs, other_end};
+use crate::motion::subgrid::{AssemblyError, SubGrid, SubGrids};
+use crate::registry::{BlockDef, Shape, StateKind};
+use crate::streaming::ChunkStreamer;
+use crate::tech::kinetics::def::KineticDef;
+use crate::tech::machines::{BlockBehavior, MachineAction, MachineContext};
+use crate::world::World;
+
+/// Le rôle d'un bloc dans les structures entraînées (`motion:` dans `blocks.ron`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum MotionDef {
+    /// Un vérin : pousse la structure chevillée devant lui d'autant de cases qu'il a de
+    /// rallonges (`rod`) derrière lui ; `head` est le bloc qu'il laisse au bout de son bras.
+    Piston { rod: String, head: String },
+    /// Un foret emporté : il creuse ce qui lui barre la route, jusqu'à ce palier.
+    Drill { tier: u8 },
+    /// Une scie emportée : elle abat les arbres qui lui barrent la route.
+    Saw,
+    /// Une faucheuse emportée : elle récolte les cultures mûres qu'elle traverse.
+    Harvester,
+}
+
+impl MotionDef {
+    /// Ce bloc entraîne-t-il des structures ?
+    pub fn is_actuator(&self) -> bool {
+        matches!(self, Self::Piston { .. })
+    }
+
+    pub(crate) fn check(
+        &self,
+        states: &[StateKind],
+        kinetic: Option<&KineticDef>,
+    ) -> Result<(), &'static str> {
+        if self.is_actuator() && !states.contains(&StateKind::Facing6) {
+            return Err("un actionneur demande l'état `Facing6` : il pousse dans un sens");
+        }
+        if matches!(self, Self::Drill { .. } | Self::Saw)
+            && !states.contains(&StateKind::Facing4)
+            && !states.contains(&StateKind::Facing6)
+        {
+            return Err("un outil emporté demande un état `Facing4` ou `Facing6`");
+        }
+        if self.is_actuator() && kinetic.is_none() {
+            return Err("un actionneur demande un `kinetic:` : la rotation l'entraîne");
+        }
+        Ok(())
+    }
+}
+
+/// Le mouvement imposé d'une structure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StructureDrive {
+    /// Le bloc du monde qui l'entraîne.
+    pub anchor: IVec3,
+    /// La direction de sa course.
+    pub dir: IVec3,
+    /// La course parcourue, en cases : la case locale `c` est dans le monde en
+    /// `anchor + c + dir × travel`.
+    pub travel: f32,
+    /// La course (entière) vers laquelle elle va.
+    pub goal: i32,
+    /// Sa vitesse, en cases par seconde.
+    pub pace: f32,
+    /// Les chevilles entre ses cases, en coordonnées locales.
+    pub pegs: Vec<Peg>,
+}
+
+impl StructureDrive {
+    /// La structure est à sa course visée.
+    pub fn arrived(&self) -> bool {
+        self.travel == self.goal as f32
+    }
+
+    /// La case du monde de la case locale `cell` quand la course vaut `travel`.
+    pub fn world_cell(&self, cell: IVec3, travel: i32) -> IVec3 {
+        self.anchor + cell + self.dir * travel
+    }
+}
+
+/// Avance une structure entraînée vers sa course visée.
+pub fn step_drive(grid: &mut SubGrid, dt: f32) {
+    let pivot = grid.pivot;
+    let Some(drive) = grid.drive.as_mut() else {
+        return;
+    };
+    let goal = drive.goal as f32;
+    let left = goal - drive.travel;
+    let step = (drive.pace * dt).max(0.0);
+    drive.travel = if left.abs() <= step {
+        goal
+    } else {
+        drive.travel + step.copysign(left)
+    };
+    let position = drive.anchor.as_vec3() + drive.dir.as_vec3() * drive.travel + pivot;
+    let moved = position - grid.position;
+    grid.position = position;
+    grid.velocity = if dt > 0.0 { moved / dt } else { Vec3::ZERO };
+}
+
+/// Un bloc qu'une structure peut traverser ou recouvrir : de l'air, un liquide, une plante.
+pub fn passable(def: &BlockDef, block: BlockId) -> bool {
+    block.is_air() || def.liquid || (!def.solid && def.shape != Shape::Cube)
+}
+
+/// Les cases qui empêchent la structure d'être à la course `goal` : des paires (case locale,
+/// case du monde). `cells` sont ses cases locales ; `vacated` les cases du monde qu'elle occupe
+/// encore et qu'elle libérera (vide si elle en est déjà détachée). La case de l'actionneur
+/// n'accepte que la case locale `through` (le bras qui le traverse).
+pub fn obstacles(
+    streamer: &ChunkStreamer,
+    drive: &StructureDrive,
+    cells: impl Iterator<Item = IVec3>,
+    goal: i32,
+    through: IVec3,
+    vacated: &HashSet<IVec3>,
+) -> Result<Vec<(IVec3, IVec3)>, AssemblyError> {
+    let world = streamer.world();
+    let mut blocked = Vec::new();
+    for cell in cells {
+        let at = drive.world_cell(cell, goal);
+        if at == drive.anchor {
+            if cell != through {
+                blocked.push((cell, at));
+            }
+            continue;
+        }
+        let chunk = World::split(at).0;
+        if !streamer.is_generated(chunk) || !world.vertical().contains(&chunk.y) {
+            return Err(AssemblyError::NotLoaded);
+        }
+        let block = world.block(at);
+        if !vacated.contains(&at) && !passable(world.registry().def(block), block) {
+            blocked.push((cell, at));
+        }
+    }
+    blocked.sort_by_key(|(c, _)| c.to_array());
+    Ok(blocked)
+}
+
+/// Une case qui rejoint la structure.
+#[derive(Debug, Clone)]
+pub struct DrivenCell {
+    /// Où elle est dans le monde à la course de départ.
+    pub at: IVec3,
+    pub block: BlockId,
+    pub entity: Option<BlockEntity>,
+    /// Elle n'est pas dans le monde (le tronçon du bras caché dans le vérin).
+    pub hidden: bool,
+}
+
+/// Détache du monde ces cases et en fait une structure entraînée à la course `drive.travel`.
+/// Leurs chevilles les suivent. Renvoie la structure et les cases vidées.
+pub fn detach(
+    streamer: &mut ChunkStreamer,
+    grids: &mut SubGrids,
+    pegs: &mut Pegs,
+    cells: Vec<DrivenCell>,
+    mut drive: StructureDrive,
+) -> Result<(GridId, Vec<IVec3>), AssemblyError> {
+    let start = drive.travel.round() as i32;
+    let local = |at: IVec3| at - drive.anchor - drive.dir * start;
+    let taken: HashSet<IVec3> = cells.iter().filter(|c| !c.hidden).map(|c| c.at).collect();
+    if taken
+        .iter()
+        .any(|&at| !streamer.is_generated(World::split(at).0))
+    {
+        return Err(AssemblyError::NotLoaded);
+    }
+    let id = grids.create();
+    let mut grid = grids.remove(id).expect("grille créée");
+    for cell in &cells {
+        let at = local(cell.at);
+        grid.set_block(at, cell.block);
+        if cell.entity.is_some() {
+            grid.set_block_entity(at, cell.entity.clone());
+        }
+    }
+    drive.pegs = pegs
+        .take_group(&taken)
+        .into_iter()
+        .map(|(at, axis)| (local(at), axis))
+        .collect();
+    let mut emptied: Vec<IVec3> = taken.into_iter().collect();
+    emptied.sort_by_key(|c| c.to_array());
+    for &at in &emptied {
+        streamer.set_block_quiet(at, BlockId::AIR);
+    }
+    grid.recenter();
+    grid.position = drive.anchor.as_vec3() + drive.dir.as_vec3() * drive.travel + grid.pivot;
+    grid.drive = Some(drive);
+    grids.insert(grid);
+    Ok((id, emptied))
+}
+
+/// Les cases du monde qu'occuperait la structure reposée à la course `travel` (sans le tronçon
+/// `hidden`) : des paires (case locale, case du monde).
+pub fn rest_cells(grid: &SubGrid, travel: i32, hidden: IVec3) -> Vec<(IVec3, IVec3)> {
+    let Some(drive) = grid.drive.as_ref() else {
+        return Vec::new();
+    };
+    let mut cells: Vec<(IVec3, IVec3)> = grid
+        .cells()
+        .filter(|&c| c != hidden)
+        .map(|c| (c, drive.world_cell(c, travel)))
+        .collect();
+    cells.sort_by_key(|(c, _)| c.to_array());
+    cells
+}
+
+/// Repose la structure à la course entière `travel`. `hidden` est la case locale qui reste dans
+/// l'actionneur. Rien n'est modifié si une case n'est pas libre. Renvoie les cases posées.
+pub fn settle_drive(
+    streamer: &mut ChunkStreamer,
+    pegs: &mut Pegs,
+    grid: &SubGrid,
+    travel: i32,
+    hidden: IVec3,
+) -> Result<Vec<IVec3>, AssemblyError> {
+    let Some(drive) = grid.drive.clone() else {
+        return Err(AssemblyError::NothingHere);
+    };
+    let kept = grid.cells().filter(|&c| c != hidden);
+    let blocked = obstacles(streamer, &drive, kept, travel, hidden, &HashSet::default())?;
+    if let Some(&(_, at)) = blocked.first() {
+        return Err(AssemblyError::Blocked(at));
+    }
+    let cells = rest_cells(grid, travel, hidden);
+    for &(local, at) in &cells {
+        streamer.set_block_quiet(at, grid.block(local));
+    }
+    // Les états après tous les blocs : poser une moitié de porte ne doit rien effacer.
+    for &(local, at) in &cells {
+        if let Some(entity) = grid.block_entity(local) {
+            streamer.set_block_entity(at, Some(entity.clone()));
+        }
+    }
+    for &(local, axis) in &drive.pegs {
+        if local != hidden && other_end((local, axis)) != hidden {
+            pegs.insert((drive.world_cell(local, travel), axis));
+        }
+    }
+    Ok(cells.into_iter().map(|(_, at)| at).collect())
+}
+
+/// Le comportement des actionneurs : tant que sa rotation tourne, il demande au jeu de se mettre
+/// en marche. Le jeu fait le reste (`MachineAction::Actuate`).
+pub(crate) struct Actuator;
+
+/// L'attente entre deux essais d'un actionneur qui ne peut pas bouger, en ticks.
+const RETRY: u32 = 10;
+
+impl Actuator {
+    fn wake(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            // Un actionneur emporté par une structure ne travaille pas.
+            if at.grid != GridId::WORLD {
+                continue;
+            }
+            let turning = ctx
+                .with_block_entity(at, |e| {
+                    e.caps
+                        .as_ref()
+                        .and_then(|c| c.kinetic.as_ref())
+                        .is_some_and(|k| k.speed != 0.0)
+                })
+                .unwrap_or(false);
+            if turning {
+                ctx.act(MachineAction::Actuate { pos: at.pos });
+                ctx.schedule(at, RETRY);
+            }
+        }
+    }
+}
+
+impl BlockBehavior for Actuator {
+    fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            ctx.schedule(at, 2);
+        }
+    }
+
+    fn scheduled_tick(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        self.wake(ctx, positions);
+    }
+}

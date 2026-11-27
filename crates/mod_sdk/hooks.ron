@@ -87,6 +87,9 @@
         (name: "place_block", group: "Blocs",
          params: [("g", I32), ("x", I32), ("y", I32), ("z", I32), ("slot", I32), ("tx", I32), ("ty", I32), ("tz", I32)], ret: I32, fallback: "0",
          doc: "Pose en `tx, ty, tz` le bloc, ou plante la graine, de la case `slot` de la machine, comme le ferait un joueur qui regarde dans ce sens ; un exemplaire est retiré de la case. 1 si ce sera fait à la fin de l'appel ; 0 si l'objet ne se pose pas là."),
+        (name: "peg_blocks", group: "Blocs",
+         params: [("g", I32), ("x", I32), ("y", I32), ("z", I32), ("tx", I32), ("ty", I32), ("tz", I32)], ret: I32, fallback: "0",
+         doc: "Cheville tous les blocs voisins de la boîte du monde dont les coins sont `x, y, z` et `tx, ty, tz`, pour qu'un vérin les emporte ensemble ; s'ils l'étaient tous, retire les chevilles. Le jeu dit au joueur ce qui a été fait. 1 si ce sera fait à la fin de l'appel ; 0 si la boîte dépasse 4 096 cases."),
 
         // Objets au sol.
         (name: "drop_item", group: "Objets au sol",
