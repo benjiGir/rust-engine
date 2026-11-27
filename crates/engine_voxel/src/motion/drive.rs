@@ -47,6 +47,11 @@ pub enum MotionDef {
     Windmill,
     /// Une toile : ce que le vent pousse sur un moulin.
     Sail,
+    /// Une poutre de portique : un chariot avance le long d'elle quand elle tourne.
+    Beam,
+    /// Un chariot de portique : il emporte ce qui lui est chevillé le long des poutres qu'il a
+    /// dans le dos (voir [`crate::motion::gantry`]).
+    Gantry,
 }
 
 impl MotionDef {
@@ -54,7 +59,11 @@ impl MotionDef {
     pub fn is_actuator(&self) -> bool {
         matches!(
             self,
-            Self::Piston { .. } | Self::Bearing | Self::Hinge { .. } | Self::Windmill
+            Self::Piston { .. }
+                | Self::Bearing
+                | Self::Hinge { .. }
+                | Self::Windmill
+                | Self::Gantry
         )
     }
 
@@ -72,8 +81,15 @@ impl MotionDef {
         {
             return Err("un outil emporté demande un état `Facing4` ou `Facing6`");
         }
-        if self.is_actuator() && kinetic.is_none() {
+        // Un chariot lit la rotation de sa poutre : il n'a pas besoin de la sienne.
+        if self.is_actuator() && !matches!(self, Self::Gantry) && kinetic.is_none() {
             return Err("un actionneur demande un `kinetic:` : la rotation l'entraîne");
+        }
+        if matches!(self, Self::Gantry) && !states.contains(&StateKind::Facing6) {
+            return Err("un chariot demande l'état `Facing6` : il tourne le dos à sa poutre");
+        }
+        if matches!(self, Self::Beam) && (!states.contains(&StateKind::Axis) || kinetic.is_none()) {
+            return Err("une poutre demande l'état `Axis` et un `kinetic:` qui transmette");
         }
         if matches!(self, Self::Windmill) {
             if !states.contains(&StateKind::Facing4) {
@@ -389,14 +405,17 @@ pub fn settle_drive(
     Ok(cells.into_iter().map(|(_, at)| at).collect())
 }
 
-/// Le comportement des moyeux de moulin : sans courant, ils demandent régulièrement au jeu de
-/// lancer leurs ailes. Le jeu fait le reste (`MachineAction::Actuate`).
-pub(crate) struct Windmill;
+/// Le comportement des actionneurs qu'aucun arbre ne réveille (moyeu de moulin, chariot de
+/// portique) : ils demandent régulièrement au jeu de se mettre en marche
+/// (`MachineAction::Actuate`), qui vérifie le reste.
+pub(crate) struct Starter {
+    /// L'attente entre deux essais, en ticks.
+    pub every: u32,
+    /// Du courant reçu les retient.
+    pub stopped_by_power: bool,
+}
 
-/// L'attente entre deux essais d'un moulin à l'arrêt, en ticks.
-const WINDMILL_RETRY: u32 = 20;
-
-impl BlockBehavior for Windmill {
+impl BlockBehavior for Starter {
     fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
         for &at in positions {
             ctx.schedule(at, 2);
@@ -408,10 +427,10 @@ impl BlockBehavior for Windmill {
             if at.grid != GridId::WORLD {
                 continue;
             }
-            if ctx.received_power(at) == 0 {
+            if !self.stopped_by_power || ctx.received_power(at) == 0 {
                 ctx.act(MachineAction::Actuate { pos: at.pos });
             }
-            ctx.schedule(at, WINDMILL_RETRY);
+            ctx.schedule(at, self.every);
         }
     }
 }

@@ -538,12 +538,20 @@ impl Machines {
         let berry_bush: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::BerryBush);
         let rail: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailBehavior);
         let actuator: Rc<dyn BlockBehavior> = Rc::new(crate::motion::drive::Actuator);
-        let windmill: Rc<dyn BlockBehavior> = Rc::new(crate::motion::drive::Windmill);
+        // Un moulin essaie de partir chaque seconde ; un chariot de portique, deux fois.
+        let starter = |every, stopped_by_power| -> Rc<dyn BlockBehavior> {
+            Rc::new(crate::motion::drive::Starter {
+                every,
+                stopped_by_power,
+            })
+        };
+        let (windmill, gantry) = (starter(20, true), starter(10, false));
         for (id, def) in registry.iter() {
             // Un vérin (`motion:`) : il réveille le jeu quand sa rotation tourne.
             if def.motion.as_ref().is_some_and(|m| m.is_actuator()) {
                 let moves = match def.motion.as_deref() {
                     Some(crate::motion::drive::MotionDef::Windmill) => &windmill,
+                    Some(crate::motion::drive::MotionDef::Gantry) => &gantry,
                     _ => &actuator,
                 };
                 machines.register(id, moves.clone());

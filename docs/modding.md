@@ -473,8 +473,8 @@ Elles font passer les objets entre les inventaires et les courroies, sans rotati
 ## Les structures entraînées : `motion:`
 
 Un **actionneur** détache des blocs du monde, les déplace à la vitesse de sa rotation, puis les
-repose : le **vérin** les pousse ; le **pivot**, la **charnière** et le **moulin** les font tourner.
-Aucun script n'est nécessaire.
+repose : le **vérin** les pousse ; le **pivot**, la **charnière** et le **moulin** les font tourner ;
+le **chariot de portique** part avec elles. Aucun script n'est nécessaire.
 
 ### Le vérin
 
@@ -552,6 +552,24 @@ Aucun script n'est nécessaire.
   valeur de `capacity` ne sert qu'à déclarer la source.
 - Du **courant** reçu par le moyeu l'arrête au prochain quart de tour ; il se repose en blocs et ne
   fournit plus rien. Le premier octet de ses données (`set_data`) à `1` inverse son sens.
+
+### Le portique
+
+```ron
+(id: "poutre", name: "Poutre", color: (0.2, 0.2, 0.2), states: [Axis], motion: Beam,
+ boxes: [(from: (5, 0, 5), to: (11, 16, 11))], kinetic: (links: [ShaftEnds])),
+(id: "chariot", name: "Chariot", color: (0.2, 0.2, 0.1), states: [Facing6], motion: Gantry),
+```
+
+- La **poutre** (`Beam`) demande l'état `Axis` et un `kinetic:` : elle transmet la rotation, comme un
+  arbre.
+- Le **chariot** (`Gantry`, état `Facing6`) se pose contre le côté d'une file de poutres, le dos
+  vers elle. Il n'a pas besoin de `kinetic:` : il avance quand la poutre sous lui tourne, d'une case
+  par seconde à 32 tours, vers le côté positif de l'axe pour une rotation positive.
+- Il part **avec** tout ce qui lui est chevillé ; les poutres restent, même chevillées. Il se repose
+  en blocs quand la rotation cesse, au bout de la file, si la poutre sous lui est cassée ou devant
+  un obstacle, et repart dès qu'il le peut. Les outils emportés travaillent comme sur un vérin.
+- Un chariot ne charge pas le réseau de rotation.
 
 ### Les outils emportés
 
@@ -1275,8 +1293,8 @@ document. Il contient :
 - une **pompe entraînée** : le comportement `core:pump` du jeu avec un `kinetic:`, qui règle son
   débit sur la vitesse de l'arbre ;
 - une **machine à piston** (`core:boiler`) : un foyer et de l'eau donnent la plus forte rotation ;
-- un **vérin**, ses rallonges, un **pivot**, une **charnière**, un **moulin à toile** et des
-  **chevilles d'assemblage**
+- un **vérin**, ses rallonges, un **pivot**, une **charnière**, un **moulin à toile**, un
+  **portique** et des **chevilles d'assemblage**
   (`motion:`, `peg_blocks`) : la foreuse, la scie et la faucheuse travaillent aussi emportées ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).

@@ -1,9 +1,10 @@
 //! Les structures entraînées dans le jeu : un actionneur qui tourne détache sa charge, la déplace
 //! à la vitesse de sa rotation, puis la repose. Le vérin la pousse case par case ; le pivot la
 //! fait tourner quart de tour par quart de tour ; la charnière s'arrête après un seul ; le moulin
-//! la fait tourner tout seul et en tire sa rotation (`contraptions/windmill.rs`). Les forets,
-//! scies et faucheuses emportés par un vérin travaillent le monde au passage et rangent leur butin
-//! dans les coffres de la structure ; sur un pivot, seules les faucheuses travaillent.
+//! la fait tourner tout seul et en tire sa rotation (`contraptions/windmill.rs`) ; le chariot de
+//! portique part avec elle le long de ses poutres (`contraptions/gantry.rs`). Les forets, scies et
+//! faucheuses emportés en ligne droite travaillent le monde au passage et rangent leur butin dans
+//! les coffres de la structure ; sur un pivot, seules les faucheuses travaillent.
 //!
 //! La géométrie et les vérifications sont dans `engine_voxel` (`motion/drive.rs`,
 //! `motion/piston.rs`) ; le mouvement lui-même est avancé avec les autres structures
@@ -12,7 +13,7 @@
 use std::collections::HashMap;
 
 use engine_voxel::{
-    BlockAccess, BlockId, DrivenCell, GridId, MotionDef, PegChange, Piston, StructureDrive,
+    BlockAccess, BlockId, DrivenCell, Gantry, GridId, MotionDef, PegChange, Piston, StructureDrive,
     ToolKind, TurnAxis, block_facing, obstacles, rest_cells, settle_drive, turntable_cells,
 };
 use glam::{IVec3, Vec3};
@@ -80,13 +81,15 @@ enum Mover {
     Windmill {
         facing: IVec3,
     },
+    /// Un chariot de portique, posé ou parti avec sa charge.
+    Gantry(Gantry),
 }
 
 impl Mover {
     /// Le côté sur lequel est posé ce que fait tourner l'actionneur.
     fn facing(&self) -> Option<IVec3> {
         match self {
-            Self::Piston(_) => None,
+            Self::Piston(_) | Self::Gantry(_) => None,
             Self::Bearing { facing } | Self::Hinge { facing, .. } | Self::Windmill { facing } => {
                 Some(*facing)
             }
@@ -110,6 +113,7 @@ impl VoxelServer {
                 other: other.clone(),
             }),
             MotionDef::Windmill => Some(Mover::Windmill { facing }),
+            MotionDef::Gantry => Gantry::at(&streamer, at).map(Mover::Gantry),
             _ => None,
         }
     }
@@ -118,6 +122,8 @@ impl VoxelServer {
     fn mover_of(&self, drive: &StructureDrive) -> Option<Mover> {
         self.mover(drive.anchor).filter(|mover| match mover {
             Mover::Piston(piston) => piston.dir == drive.dir,
+            // Un chariot posé à la place de l'ancre n'est pas celui qui l'entraînait.
+            Mover::Gantry(_) => false,
             other => drive.rotary() && other.facing().map(TurnAxis::along) == Some(drive.axis()),
         })
     }
@@ -156,6 +162,7 @@ impl VoxelServer {
         }
         let start = match self.mover(anchor) {
             Some(Mover::Windmill { facing }) => self.windmill_start(anchor, facing),
+            Some(Mover::Gantry(gantry)) => self.gantry_start(gantry),
             _ if speed == 0.0 => None,
             Some(Mover::Piston(piston)) => self.piston_start(piston, speed),
             Some(Mover::Bearing { facing }) => self.turn_start(anchor, facing, speed),
@@ -212,14 +219,30 @@ impl VoxelServer {
             pace: pace(speed),
             pegs: Vec::new(),
         };
-        let local = |at: IVec3| at - anchor - piston.dir * out;
+        let through = drive.hidden(drive.goal);
+        self.depart(cells, drive, through)
+    }
+
+    /// Le départ en ligne droite de `cells` vers `drive.goal` : `None` si la voie est barrée par
+    /// autre chose que ce que leurs outils savent dégager. `through` est la case locale qui peut
+    /// traverser l'ancre.
+    fn depart(
+        &self,
+        cells: Vec<DrivenCell>,
+        drive: StructureDrive,
+        through: IVec3,
+    ) -> Option<(Vec<DrivenCell>, StructureDrive)> {
+        let streamer = self.streamer();
+        let start = drive.travel.round() as i32;
+        let way = drive.goal - start;
+        let local = |at: IVec3| at - drive.anchor - drive.dir * start;
         let vacated = cells.iter().filter(|c| !c.hidden).map(|c| c.at).collect();
         let blocked = obstacles(
             &streamer,
             &drive,
             cells.iter().map(|c| local(c.at)),
             drive.goal,
-            drive.hidden(drive.goal),
+            through,
             &vacated,
         )
         .ok()?;
@@ -228,12 +251,16 @@ impl VoxelServer {
             cells
                 .iter()
                 .find(|c| local(c.at) == cell)
-                .is_some_and(|c| self.tool_clears(&streamer, c.block, piston.dir * way, at))
+                .is_some_and(|c| self.tool_clears(&streamer, c.block, drive.dir * way, at))
         });
         if !clearable {
             return None;
         }
-        let goal = if blocked.is_empty() { drive.goal } else { out };
+        let goal = if blocked.is_empty() {
+            drive.goal
+        } else {
+            start
+        };
         Some((cells, StructureDrive { goal, ..drive }))
     }
 
@@ -319,15 +346,25 @@ impl VoxelServer {
     }
 
     fn update_contraption(&mut self, id: GridId, drive: StructureDrive, dt: f32) {
-        // L'actionneur hors de la zone chargée : on attend.
-        let Some(speed) = self.rotation_at(drive.anchor) else {
+        let carriage = self.is_carriage(id);
+        // Un chariot est poussé par la poutre qu'il longe, les autres par leur actionneur.
+        let rotation = if carriage {
+            self.beam_speed(
+                drive.anchor + drive.dir * drive.travel.round() as i32,
+                drive.dir,
+            )
+        } else {
+            self.rotation_at(drive.anchor)
+        };
+        // Hors de la zone chargée : on attend.
+        let Some(speed) = rotation else {
             self.set_pace(id, 0.0);
             return;
         };
-        let mover = self.mover_of(&drive);
+        let held = carriage || self.mover_of(&drive).is_some();
         if !drive.arrived() {
             let wanted = match speed {
-                _ if speed == 0.0 || mover.is_none() => FINISH_PACE,
+                _ if speed == 0.0 || !held => FINISH_PACE,
                 _ if drive.rotary() => turn_pace(speed),
                 _ => pace(speed),
             };
@@ -335,7 +372,14 @@ impl VoxelServer {
             return;
         }
         let travel = drive.goal;
+        let mover = if carriage {
+            None
+        } else {
+            self.mover_of(&drive)
+        };
         match mover {
+            // Un chariot continue tant que sa poutre tourne (voir plus bas).
+            None if carriage => {}
             // Une charnière ne fait qu'un quart de tour.
             None | Some(Mover::Hinge { .. }) => {
                 self.rest(id, travel);
@@ -366,7 +410,7 @@ impl VoxelServer {
         let way = speed.signum() as i32;
         let next = travel + way;
         // Les cases de la structure, ce qui lui barre la route, et les outils face à ces blocs.
-        let (blocked, tools, length) = {
+        let (blocked, tools, in_reach) = {
             let subs = self.mods.subgrids.borrow();
             let Some(grid) = subs.get(id).map(|g| g.borrow()) else {
                 return;
@@ -377,7 +421,7 @@ impl VoxelServer {
                 &drive,
                 grid.cells(),
                 next,
-                drive.hidden(next),
+                self.hidden_of(&grid, &drive, next),
                 &Default::default(),
             );
             let tools: Vec<(BlockId, IVec3)> = grid
@@ -385,9 +429,17 @@ impl VoxelServer {
                 .map(|c| (grid.block(c), drive.world_cell(c, next)))
                 .filter(|&(block, _)| self.registry.def(block).motion.is_some())
                 .collect();
-            (blocked, tools, arm_length(&grid, drive.dir))
+            // Un vérin s'arrête au bout de son bras, un chariot au bout de ses poutres.
+            let in_reach = if carriage {
+                let at = drive.anchor + drive.dir * next;
+                self.rotation_at(at).is_none()
+                    || engine_voxel::beam_along(&streamer, at) == Some(drive.dir)
+            } else {
+                (0..=arm_length(&grid, drive.dir)).contains(&next)
+            };
+            (blocked, tools, in_reach)
         };
-        if !(0..=length).contains(&next) {
+        if !in_reach {
             self.rest(id, travel);
             return;
         }
@@ -502,7 +554,7 @@ impl VoxelServer {
         let Some(drive) = grid.drive.as_ref() else {
             return false;
         };
-        let hidden = drive.hidden(travel);
+        let hidden = self.hidden_of(&grid, drive, travel);
         // La seule case d'arrivée : le trajet pour y aller est vérifié avant de partir.
         let there = StructureDrive {
             travel: travel as f32,
@@ -539,7 +591,8 @@ impl VoxelServer {
             shared.borrow_mut().insert(grid);
             return;
         };
-        let hidden = drive.hidden(travel);
+        let hidden = self.hidden_of(&grid, &drive, travel);
+        let carriage = carriage_in(&self.registry, &grid, &drive);
         // Les plantes sous la structure sont cassées, avec leur butin.
         let plants: Vec<IVec3> = {
             let streamer = self.streamer();
@@ -581,6 +634,7 @@ impl VoxelServer {
         // L'actionneur cassé : le tronçon qu'il cachait tombe à sa place.
         // (La case 1 du bras est toujours une rallonge.)
         if !drive.rotary()
+            && !carriage
             && Piston::at(&self.streamer(), drive.anchor).is_none()
             && let Some(rod) = self
                 .content
@@ -706,7 +760,10 @@ impl VoxelServer {
     }
 }
 
+mod gantry;
 mod windmill;
+
+use gantry::carriage_in;
 
 #[cfg(test)]
 mod tests;

@@ -4,7 +4,7 @@ use super::*;
 
 /// Un espace dégagé au-dessus d'une dalle, loin du joueur. Renvoie la case de l'actionneur, assez
 /// haute pour que deux cases de bras passent dessous.
-fn clearing(server: &mut VoxelServer) -> IVec3 {
+pub(super) fn clearing(server: &mut VoxelServer) -> IVec3 {
     load(server);
     let feet = crate::player::body(&server.ecs, server.players.entity()).position;
     let at = feet.floor().as_ivec3() + IVec3::new(10, 6, 0);

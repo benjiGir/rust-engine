@@ -287,6 +287,16 @@
                 tasks: [Item(item: "windmill"), Item(item: "sail", count: 8)],
                 rewards: [Xp(60)],
             ),
+            (
+                id: "mecanique:rotation/gantry",
+                title: "Un portique",
+                subtitle: "Un chariot sur sa poutre",
+                text: "Un arbre et une plaque de fer donnent deux poutres ; le chariot demande fer-blanc, engrenage et plaques de fer. Alignez des poutres, entraînez-les par un bout, et posez le chariot contre elles : il avance avec tout ce qui lui est chevillé, et revient quand la rotation s'inverse. Une foreuse chevillée devant lui perce un tunnel.",
+                x: 40.0, y: 2.5, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/peg"],
+                tasks: [Item(item: "gantry_carriage"), Item(item: "gantry_beam", count: 4)],
+                rewards: [Xp(40)],
+            ),
         ],
     )],
 )

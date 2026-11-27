@@ -146,7 +146,10 @@ impl Piston {
     }
 }
 
-fn carried(streamer: &ChunkStreamer, cells: Vec<IVec3>) -> impl Iterator<Item = DrivenCell> + '_ {
+pub(super) fn carried(
+    streamer: &ChunkStreamer,
+    cells: Vec<IVec3>,
+) -> impl Iterator<Item = DrivenCell> + '_ {
     cells.into_iter().map(|at| DrivenCell {
         at,
         block: streamer.world().block(at),

@@ -783,4 +783,34 @@
         hardness: 0.8,
         sounds: (step: "core:step_soft", break: "core:break_soft", place: "core:place_soft"),
     ),
+    // Le portique : des poutres qui transmettent la rotation par leurs bouts, et un chariot posé
+    // contre elles qui part avec tout ce qui lui est chevillé quand elles tournent.
+    (
+        id: "mecanique:gantry_beam", name: "Poutre de portique", color: (0.1850, 0.1720, 0.1560), texture: "shaft",
+        boxes: [
+            (from: (5, 0, 5), to: (11, 16, 11)),
+            // Les crans que suit le chariot.
+            (from: (4, 2, 4), to: (12, 4, 12)),
+            (from: (4, 7, 4), to: (12, 9, 12)),
+            (from: (4, 12, 4), to: (12, 14, 12)),
+        ],
+        states: [Axis],
+        motion: Beam,
+        kinetic: (links: [ShaftEnds], spin: [(face: PosY)]),
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:gantry_carriage", name: "Chariot de portique", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        boxes: [
+            // Le plateau, à l'avant.
+            (from: (0, 0, 0), to: (16, 16, 5)),
+            // La chape, contre la poutre.
+            (from: (3, 3, 5), to: (13, 13, 16)),
+        ],
+        states: [Facing6],
+        motion: Gantry,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

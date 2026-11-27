@@ -442,4 +442,5 @@ fn a_world_saved_mid_turn_finishes_its_quarter() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+mod gantry;
 mod lying;

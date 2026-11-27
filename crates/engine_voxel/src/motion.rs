@@ -2,6 +2,7 @@
 //! chemin.
 
 pub(crate) mod drive;
+pub(crate) mod gantry;
 pub(crate) mod pathfind;
 pub(crate) mod pegs;
 pub(crate) mod piston;

@@ -74,6 +74,7 @@ pub use motion::drive::{
     DrivenCell, MotionDef, StructureDrive, detach, obstacles, passable, rest_cells, settle_drive,
     step_drive,
 };
+pub use motion::gantry::{Gantry, beam_along};
 pub use motion::pathfind::{Path, PathRules, find_path};
 pub use motion::pegs::{MAX_PEG_BOX, Peg, PegChange, Pegs, between as peg_between};
 pub use motion::piston::{MAX_STROKE, Piston, block_facing, turntable_cells};
