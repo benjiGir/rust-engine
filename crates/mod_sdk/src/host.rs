@@ -421,6 +421,15 @@ pub fn harvest_block(pos: Pos, drops_at: Pos) -> bool {
     unsafe { ffi::harvest_block(pos.grid.0 as i32, pos.x, pos.y, pos.z, x, y, z) != 0 }
 }
 
+/// Pose en `target` le bloc (ou plante la graine) de la case `slot` de la machine en `pos`, qui
+/// en perd un exemplaire. `false` si l'objet ne se pose pas là. Le bloc apparaît à la fin de
+/// l'appel.
+pub fn place_block(pos: Pos, slot: usize, target: Pos) -> bool {
+    let Pos { x, y, z, .. } = target;
+    // SAFETY: des nombres seulement.
+    unsafe { ffi::place_block(pos.grid.0 as i32, pos.x, pos.y, pos.z, slot as i32, x, y, z) != 0 }
+}
+
 /// Lâche des objets au milieu d'un bloc du monde ; renvoie le nombre lâché.
 pub fn drop_item(pos: Pos, item: &str, count: u32) -> u32 {
     let (ptr, len) = addr(item.as_bytes());

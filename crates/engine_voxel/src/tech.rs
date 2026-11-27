@@ -42,6 +42,8 @@ use crate::tech::machines::{BlockBehavior, MachineContext};
 const SOLAR_PER_SECOND: u64 = 80;
 const LAMP_COST: u64 = 4;
 const PUMP_AMOUNT: u32 = 500;
+/// La vitesse (tr/min) à laquelle une pompe entraînée débite comme la pompe ordinaire.
+const PUMP_RPM: f32 = 24.0;
 const MOTOR_COST: u64 = 8;
 pub const MOTOR_SPEED: f32 = 64.0;
 pub const MOTOR_CAPACITY: f32 = 512.0;
@@ -169,6 +171,8 @@ impl BlockBehavior for PowerLamp {
 
 // ----- Fluides -----
 
+/// La pompe tire l'eau du bloc dessous. Une pompe de mod avec un `kinetic:` est entraînée : elle
+/// débite selon la vitesse de son arbre, et rien à l'arrêt.
 struct Pump {
     water_blocks: Vec<BlockId>,
 }
@@ -176,18 +180,36 @@ struct Pump {
 impl BlockBehavior for Pump {
     fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
         for &at in positions {
-            ensure_caps(ctx, at, |c| c.tanks.push(tank(4_000, Io::Out)));
+            // Une pompe entraînée a déjà sa capacité de rotation : le réservoir s'y ajoute.
+            ctx.grids.write_or_create(at, |e| {
+                let caps = e.caps_mut();
+                if caps.tanks.is_empty() {
+                    caps.tanks.push(tank(4_000, Io::Out));
+                }
+            });
             ctx.schedule(at, 10);
         }
     }
 
     fn scheduled_tick(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        let registry = ctx.registry();
         for &at in positions {
             let below = ctx.block(at.offset(-glam::IVec3::Y));
             if self.water_blocks.contains(&below) {
+                let driven = registry
+                    .as_ref()
+                    .is_some_and(|r| r.def(ctx.block(at)).kinetic.is_some());
                 ctx.grids.write(at, |e| {
                     if let Some(caps) = e.caps.as_mut() {
-                        caps.fill(None, "core:water", PUMP_AMOUNT, false);
+                        let share = match &caps.kinetic {
+                            Some(kinetic) if driven => kinetic.speed.abs() / PUMP_RPM,
+                            None if driven => 0.0,
+                            _ => 1.0,
+                        };
+                        let amount = (PUMP_AMOUNT as f32 * share) as u32;
+                        if amount > 0 {
+                            caps.fill(None, "core:water", amount, false);
+                        }
                     }
                 });
             }

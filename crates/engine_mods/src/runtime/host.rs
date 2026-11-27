@@ -269,7 +269,68 @@ fn define_mining(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
             1
         },
     )?;
+    linker.func_wrap(
+        "voxel",
+        "place_block",
+        |mut caller: Caller<'_, HostState>,
+         g: i32,
+         x: i32,
+         y: i32,
+         z: i32,
+         slot: i32,
+         tx: i32,
+         ty: i32,
+         tz: i32|
+         -> i32 {
+            let state = caller.data_mut();
+            let (machine, pos) = (at(g, x, y, z), IVec3::new(tx, ty, tz));
+            let look = (pos - machine.pos).signum();
+            let Ok(slot) = usize::try_from(slot) else {
+                return 0;
+            };
+            if !fits(state, machine, slot, pos, look) {
+                return 0;
+            }
+            state.requests.actions.push(MachineAction::PlaceFrom {
+                machine: machine.pos,
+                slot,
+                pos,
+                look,
+            });
+            1
+        },
+    )?;
     Ok(())
+}
+
+/// L'objet de cette case se poserait-il en `pos`, et la case visée n'est-elle pas déjà prise
+/// par une autre demande ?
+fn fits(state: &HostState, machine: GridPos, slot: usize, pos: IVec3, look: IVec3) -> bool {
+    let asked = state
+        .requests
+        .actions
+        .iter()
+        .any(|a| matches!(a, MachineAction::PlaceFrom { pos: other, .. } if *other == pos));
+    let Some(grid) = grid(state, machine.grid) else {
+        return false;
+    };
+    let streamer = grid.borrow();
+    let Some(item) = BlockAccess::block_entity(&*streamer, machine.pos)
+        .and_then(|e| {
+            e.caps
+                .as_ref()?
+                .inventory
+                .as_ref()?
+                .slots
+                .get(slot)?
+                .as_ref()
+        })
+        .and_then(|stack| state.content.items.id(&stack.item))
+    else {
+        return false;
+    };
+    let item = state.content.items.get(item);
+    !asked && engine_voxel::machine_placement(&streamer, &state.registry, item, pos, look).is_some()
 }
 
 /// Le bloc du monde en `at`, si rien n'a encore été demandé pour le casser ou le récolter.

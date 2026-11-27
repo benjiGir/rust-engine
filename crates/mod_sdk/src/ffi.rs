@@ -77,6 +77,9 @@ unsafe extern "C" {
     -> i32;
     /// Récolte une plante mûre du monde : une culture est replantée avec une des graines récoltées, un buisson est cueilli ; le butin tombe au milieu de la case `tx, ty, tz`. 1 si ce sera fait à la fin de l'appel ; 0 si rien n'est à récolter, ou déjà demandé.
     pub fn harvest_block(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32;
+    /// Pose en `tx, ty, tz` le bloc, ou plante la graine, de la case `slot` de la machine, comme le ferait un joueur qui regarde dans ce sens ; un exemplaire est retiré de la case. 1 si ce sera fait à la fin de l'appel ; 0 si l'objet ne se pose pas là.
+    pub fn place_block(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32)
+    -> i32;
     /// Lâche des objets au milieu de ce bloc du monde (au plus 16 piles). Renvoie le nombre lâché ; 0 pour un objet inconnu.
     pub fn drop_item(g: i32, x: i32, y: i32, z: i32, ptr: i32, len: i32, count: i32) -> i32;
     /// Les objets neufs au sol à moins de `radius` blocs (16 au plus) du milieu de ce bloc : `objet*nombre;objet*nombre`, écrit à `ptr` (au plus `cap` octets) ; renvoie la taille (0 : rien).
@@ -370,6 +373,19 @@ mod inert {
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
     pub unsafe fn harvest_block(_: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn place_block(
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+    ) -> i32 {
         0
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]

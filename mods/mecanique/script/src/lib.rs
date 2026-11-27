@@ -9,12 +9,12 @@
 //! - **l'embrayage** et **l'inverseur de marche** changent de bloc quand un circuit les alimente ;
 //! - **la clé à molette** oriente les pièces et change le sens d'une roue à aubes.
 //!
-//! - **la foreuse**, **la scie à arbres** et **la faucheuse** travaillent devant elles quand un
-//!   arbre les entraîne (`gather.rs`).
+//! - **la foreuse**, **la scie à arbres**, **la faucheuse** et **la main mécanique** agissent
+//!   devant elles quand un arbre les entraîne (`work.rs`). La main pose ce qu'on lui confie.
 //!
 //! La presse n'a pas de script non plus : c'est une machine à données (`core:processor`).
 
-mod gather;
+mod work;
 
 use std::collections::HashMap;
 
@@ -46,9 +46,9 @@ struct Mecanique {
     reverser_on: Block,
     /// La courroie à plat, montante puis descendante : l'ordre où la clé les parcourt.
     belts: [Block; 3],
-    /// Les machines de récolte, et le travail en cours de chacune.
-    gatherers: [(Block, gather::Kind); 3],
-    work: HashMap<Pos, gather::Work>,
+    /// Les machines qui agissent sur le monde, et le travail en cours de chacune.
+    actors: [(Block, work::Kind); 4],
+    work: HashMap<Pos, work::Work>,
     /// Les pièces que la clé couche sur un autre axe.
     axial: Vec<Block>,
     water: Block,
@@ -131,28 +131,60 @@ fn drive(pos: Pos, speed: f32, capacity: f32) {
 }
 
 impl Mecanique {
-    fn gatherer(&self, block: Block) -> Option<gather::Kind> {
-        self.gatherers
+    fn actor(&self, block: Block) -> Option<work::Kind> {
+        self.actors
             .iter()
             .find(|&&(b, _)| b == block && b != Block::default())
             .map(|&(_, kind)| kind)
     }
 
-    /// Un coup d'une machine de récolte, puis l'attente du suivant.
-    fn gather(&mut self, pos: Pos, kind: gather::Kind) {
+    /// Un clic sur la main mécanique : l'objet tenu y entre, un exemplaire à la fois ; à main
+    /// vide, on reprend ce qu'elle tient.
+    fn handle(&self, pos: Pos) -> bool {
+        let carried = mod_sdk::slot(pos, 0);
+        let Some(held) = mod_sdk::held_item() else {
+            let Some((item, count)) = carried else {
+                return false;
+            };
+            let Some(id) = mod_sdk::item_id(&item) else {
+                return false;
+            };
+            mod_sdk::set_slot(pos, 0, None);
+            mod_sdk::give_stack(id, count);
+            return true;
+        };
+        // Un outil y perdrait son usure.
+        if mod_sdk::item_durability(&held) > 0 {
+            return false;
+        }
+        let count = match carried {
+            None => 0,
+            Some((item, count)) if item == held && count < mod_sdk::item_max_stack(&held) => count,
+            Some(_) => return false,
+        };
+        mod_sdk::set_slot(pos, 0, Some((&held, count + 1)));
+        mod_sdk::consume_held(1);
+        true
+    }
+
+    /// Un coup d'une machine qui agit sur le monde, puis l'attente du suivant.
+    fn act(&mut self, pos: Pos, kind: work::Kind) {
         let speed = mod_sdk::kinetic_speed(pos).abs();
         if speed > 0.0 {
-            let step = gather::front(&state_value(mod_sdk::get_block(pos), "north"));
-            gather::run(kind, pos, step, speed, self.work.entry(pos).or_default());
+            let step = work::front(&state_value(mod_sdk::get_block(pos), "north"));
+            work::run(kind, pos, step, speed, self.work.entry(pos).or_default());
         } else {
             self.work.remove(&pos);
         }
-        mod_sdk::schedule_tick(pos, gather::PERIOD);
+        mod_sdk::schedule_tick(pos, work::PERIOD);
     }
 
     fn setup(&self, pos: Pos, block: Block) {
-        if self.gatherer(block).is_some() {
-            mod_sdk::schedule_tick(pos, gather::PERIOD);
+        if let Some(kind) = self.actor(block) {
+            if kind == work::Kind::Hand {
+                mod_sdk::add_inventory(pos, 1, Sides::ALL);
+            }
+            mod_sdk::schedule_tick(pos, work::PERIOD);
         } else if block == self.crank {
             // Une source : elle n'impose sa vitesse que pendant son tour.
             mod_sdk::add_kinetic(pos, Sides::ALL);
@@ -229,11 +261,16 @@ impl Mecanique {
             };
             mod_sdk::set_block(pos, next);
             self.setup(pos, base);
-        } else if let Some(kind) = self.gatherer(base) {
+        } else if let Some(kind) = self.actor(base) {
+            // Remplacer la main ferait tomber ce qu'elle tient.
+            if kind == work::Kind::Hand && mod_sdk::slot(pos, 0).is_some() {
+                mod_sdk::say("Reprends d'abord ce que tient la main.");
+                return true;
+            }
             // La machine regarde vers la face visée, ou à l'opposé si elle y regarde déjà.
             // La scie et la faucheuse restent à plat : sur le dessus, un quart de tour.
             let facing = state_value(current, "north");
-            let flat = kind != gather::Kind::Drill;
+            let flat = matches!(kind, work::Kind::Saw | work::Kind::Harvester);
             let wanted = match face {
                 Face::PosY | Face::NegY if flat => clockwise(&facing),
                 _ => facing_of(face),
@@ -321,10 +358,11 @@ impl Mod for Mecanique {
             self.reverser_on,
         ];
         self.belts = ["belt", "belt_up", "belt_down"].map(|k| block(&format!("mecanique:{k}")));
-        self.gatherers = [
-            (block("mecanique:drill"), gather::Kind::Drill),
-            (block("mecanique:tree_saw"), gather::Kind::Saw),
-            (block("mecanique:harvester"), gather::Kind::Harvester),
+        self.actors = [
+            (block("mecanique:drill"), work::Kind::Drill),
+            (block("mecanique:tree_saw"), work::Kind::Saw),
+            (block("mecanique:harvester"), work::Kind::Harvester),
+            (block("mecanique:hand"), work::Kind::Hand),
         ];
         self.water = block("core:water");
         self.wrench = mod_sdk::item_id(WRENCH);
@@ -353,8 +391,8 @@ impl Mod for Mecanique {
                         drive(pos, 0.0, CRANK_CAPACITY);
                     } else if block == self.wheel {
                         mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
-                    } else if self.gatherer(block).is_some() {
-                        self.setup(pos, block);
+                    } else if self.actor(block).is_some() {
+                        mod_sdk::schedule_tick(pos, work::PERIOD);
                     } else {
                         self.switch(pos, block);
                     }
@@ -362,8 +400,8 @@ impl Mod for Mecanique {
                 MachineCall::NeighborChanged => {
                     if block == self.wheel {
                         self.run_wheel(pos);
-                    } else if self.gatherer(block).is_some() {
-                        self.setup(pos, block);
+                    } else if self.actor(block).is_some() {
+                        mod_sdk::schedule_tick(pos, work::PERIOD);
                     } else {
                         self.switch(pos, block);
                     }
@@ -375,8 +413,8 @@ impl Mod for Mecanique {
                     } else if block == self.wheel {
                         self.run_wheel(pos);
                         mod_sdk::schedule_tick(pos, WHEEL_PERIOD);
-                    } else if let Some(kind) = self.gatherer(block) {
-                        self.gather(pos, kind);
+                    } else if let Some(kind) = self.actor(block) {
+                        self.act(pos, kind);
                     }
                 }
             }
@@ -392,7 +430,9 @@ impl Mod for Mecanique {
             return true;
         }
         let block = mod_sdk::block_base(mod_sdk::get_block(pos));
-        if block == self.crank {
+        if self.actor(block) == Some(work::Kind::Hand) {
+            self.handle(pos)
+        } else if block == self.crank {
             drive(pos, CRANK_SPEED, CRANK_CAPACITY);
             mod_sdk::schedule_tick(pos, CRANK_TICKS);
             true

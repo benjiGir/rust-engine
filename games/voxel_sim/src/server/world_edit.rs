@@ -217,24 +217,28 @@ impl crate::server::VoxelServer {
         if placed {
             self.players.me_mut().inventory.consume_selected();
             self.punch();
-            // Des feuilles posées par le joueur ne se décomposent pas : une entité de bloc
-            // les marque comme « posées ».
-            // Un piston, un inverseur, un répéteur : ils visent où le joueur regarde.
-            if let Some(state) = self
-                .registry
-                .def(block)
-                .behavior
-                .as_deref()
-                .and_then(|b| engine_voxel::placement_state(b, forward))
-            {
-                self.streamer_mut().set_block_entity(pos, Some(state));
-            }
-            if self.registry.def(block).behavior.as_deref() == Some("core:leaves") {
-                self.streamer_mut()
-                    .set_block_entity(pos, Some(engine_voxel::BlockEntity::default()));
-            }
+            self.mark_placed(pos, block, forward);
         }
         placed.then_some(pos)
+    }
+
+    /// Ce qu'un bloc tout juste posé retient du geste.
+    pub(crate) fn mark_placed(&mut self, pos: IVec3, block: BlockId, look: Vec3) {
+        // Un piston, un inverseur, un répéteur : ils visent où l'on regardait.
+        if let Some(state) = self
+            .registry
+            .def(block)
+            .behavior
+            .as_deref()
+            .and_then(|b| engine_voxel::placement_state(b, look))
+        {
+            self.streamer_mut().set_block_entity(pos, Some(state));
+        }
+        // Des feuilles posées ne se décomposent pas : une entité de bloc les marque.
+        if self.registry.def(block).behavior.as_deref() == Some("core:leaves") {
+            self.streamer_mut()
+                .set_block_entity(pos, Some(engine_voxel::BlockEntity::default()));
+        }
     }
 
     /// L'outil tenu en main.
@@ -340,6 +344,12 @@ impl crate::server::VoxelServer {
                     drops_at,
                 } => self.harvest_by_machine(pos, block, drops_at),
                 MachineAction::TakeDrop { drop, count } => self.take_drop(drop, count),
+                MachineAction::PlaceFrom {
+                    machine,
+                    slot,
+                    pos,
+                    look,
+                } => self.place_by_machine(machine, slot, pos, look),
                 MachineAction::BlockBroken { pos, block } => {
                     events::send(
                         &self.ecs,

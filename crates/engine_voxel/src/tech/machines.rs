@@ -75,6 +75,14 @@ pub enum MachineAction {
         block: BlockId,
         drops_at: IVec3,
     },
+    /// Une machine pose en `pos` le bloc (ou la plante) de la case `slot` de son inventaire
+    /// (`place_block`), en regardant vers `look`.
+    PlaceFrom {
+        machine: IVec3,
+        slot: usize,
+        pos: IVec3,
+        look: IVec3,
+    },
     /// Une machine ramasse des exemplaires d'un objet au sol (`take_ground_items`).
     TakeDrop {
         drop: u64,

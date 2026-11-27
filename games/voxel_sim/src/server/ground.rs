@@ -1,4 +1,4 @@
-//! Ce que les machines font au monde et aux objets au sol : casser un bloc, ramasser une pile
+//! Ce que les machines font au monde et aux objets au sol : casser, récolter, poser, ramasser
 //! (demandes des scripts), et les courroies qui prennent ce qui tombe sur elles.
 
 use engine_ecs::Entity;
@@ -69,6 +69,60 @@ impl crate::server::VoxelServer {
                 self.drop_at_rest(drops_at, stack);
             }
         }
+    }
+
+    /// Une machine pose le bloc d'une case de son inventaire, si rien n'a changé entre-temps et
+    /// que personne ne se tient là.
+    pub(crate) fn place_by_machine(
+        &mut self,
+        machine: IVec3,
+        slot: usize,
+        pos: IVec3,
+        look: IVec3,
+    ) {
+        let block = {
+            let streamer = self.streamer();
+            let item = streamer
+                .block_entity(machine)
+                .and_then(|e| {
+                    e.caps
+                        .as_ref()?
+                        .inventory
+                        .as_ref()?
+                        .slots
+                        .get(slot)?
+                        .as_ref()
+                })
+                .and_then(|stack| self.content.items.id(&stack.item));
+            item.and_then(|item| {
+                let item = self.content.items.get(item);
+                engine_voxel::machine_placement(&streamer, &self.registry, item, pos, look)
+            })
+        };
+        let Some(block) = block else {
+            return;
+        };
+        let occupied = self.mob_overlaps(pos)
+            || self
+                .players
+                .iter()
+                .any(|p| crate::player::body(&self.ecs, p.entity).overlaps_block(pos));
+        if occupied || !self.edit_by(pos, block, None) {
+            return;
+        }
+        self.mark_placed(pos, block, look.as_vec3());
+        if let Some(cell) = self
+            .streamer_mut()
+            .block_entity_mut(machine)
+            .and_then(|e| e.caps.as_mut()?.inventory.as_mut()?.slots.get_mut(slot))
+            && let Some(stack) = cell
+        {
+            stack.count -= 1;
+            if stack.count == 0 {
+                *cell = None;
+            }
+        }
+        self.mods.machines.wake(GridPos::world(machine));
     }
 
     /// Le butin d'un bloc travaillé par une machine : rien de ce que porte un joueur n'y
@@ -349,6 +403,72 @@ mod tests {
             .block_entity(at)
             .and_then(|e| engine_voxel::belt_load(e).map(|s| s.count));
         assert_eq!(carried, Some(3));
+    }
+
+    #[test]
+    fn a_machine_places_from_its_slot_only_where_it_can() {
+        let (mut server, at) = stage();
+        let id = |s: &VoxelServer, k: &str| s.registry.id(k).unwrap();
+        let (hand, stone, wheat) = (
+            id(&server, "mecanique:hand"),
+            id(&server, "core:stone"),
+            id(&server, "core:wheat_0"),
+        );
+        server.edit(at, hand);
+        steps(&mut server, 6);
+        let seeds = server.content.items.id("core:seeds").unwrap();
+        let stack = to_engine(&server.content.items, ItemStack::new(seeds, 2));
+        let slot = |s: &VoxelServer| {
+            let streamer = s.streamer();
+            let caps = streamer.block_entity(at)?.caps.as_ref()?;
+            Some(caps.inventory.as_ref()?.slots.first()?.as_ref()?.count)
+        };
+        server
+            .streamer_mut()
+            .block_entity_mut(at)
+            .and_then(|e| e.caps.as_mut()?.inventory.as_mut())
+            .expect("l'inventaire de la main")
+            .slots[0] = Some(stack);
+        let target = at + IVec3::X;
+        let plant = MachineAction::PlaceFrom {
+            machine: at,
+            slot: 0,
+            pos: target,
+            look: IVec3::X,
+        };
+        // Sur la pierre, une graine ne prend pas.
+        server.apply_machine_actions(vec![plant.clone()]);
+        assert!(server.streamer().world().block(target).is_air());
+        assert_eq!(slot(&server), Some(2));
+        let farmland = id(&server, "core:farmland");
+        assert_ne!(farmland, stone);
+        server.edit(target - IVec3::Y, farmland);
+        server.apply_machine_actions(vec![plant.clone(), plant]);
+        assert_eq!(server.streamer().world().block(target), wheat);
+        assert_eq!(slot(&server), Some(1), "une seule graine");
+    }
+
+    #[test]
+    fn a_driven_pump_draws_water_only_when_its_shaft_turns() {
+        let (mut server, at) = stage();
+        let id = |s: &VoxelServer, k: &str| s.registry.id(k).unwrap();
+        let (pump, water) = (id(&server, "mecanique:pump"), id(&server, "core:water"));
+        server.edit(at - IVec3::Y, water);
+        server.edit(at, pump);
+        let drawn = |s: &VoxelServer| {
+            let streamer = s.streamer();
+            let caps = streamer.block_entity(at).and_then(|e| e.caps.as_ref());
+            caps.map_or(0, |c| c.tanks.iter().map(|t| t.amount).sum::<u32>())
+        };
+        steps(&mut server, 120);
+        assert_eq!(drawn(&server), 0, "à l'arrêt");
+        // Une roue à aubes contre elle : de l'eau sur une de ses aubes.
+        let wheel = id(&server, "mecanique:water_wheel[axis=x]");
+        server.edit(at + IVec3::X + IVec3::Z, id(&server, "core:stone"));
+        server.edit(at + IVec3::X, wheel);
+        server.edit(at + IVec3::X + IVec3::Y, water);
+        steps(&mut server, 120);
+        assert!(drawn(&server) > 0, "entraînée");
     }
 
     #[test]

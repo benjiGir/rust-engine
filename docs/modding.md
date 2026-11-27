@@ -874,6 +874,10 @@ Une machine à script travaille sur le monde sans joueur :
 - ce qui sort va droit sur la courroie ou l'établi de la case `sortie` (libre, ou chargé du même
   objet), sinon au sol, au-dessus de la courroie en attendant qu'elle se libère : laissez la case
   au-dessus libre ;
+- `place_block(pos, case, cible)` pose en `cible` le bloc, ou plante la graine, d'une case de
+  l'inventaire de la machine, comme un joueur qui regarde dans ce sens : la case visée doit être
+  libre (air ou liquide) avec le support voulu, sans personne dedans. Les portes et les lits ne se
+  posent pas ainsi ;
 - `drop_item(pos, objet, nombre)` lâche des objets ;
 - `ground_items(pos, rayon)` liste les objets neufs (non usés) posés au sol, et
   `take_ground_items(pos, rayon, objet, nombre)` en ramasse.
@@ -1016,6 +1020,7 @@ test vérifie que le jeu définit exactement ces fonctions.
 | `block_hardness(id: i32) -> f32` | La dureté d'un bloc (plus c'est grand, plus il est long à casser) ; −1 s'il est incassable ou n'existe pas. |
 | `break_block(g: i32, x: i32, y: i32, z: i32, tier: i32, tx: i32, ty: i32, tz: i32) -> i32` | Casse le bloc du monde avec le bon outil du palier `tier` : son butin tombe au milieu de la case `tx, ty, tz`, ce qu'il contenait à sa place. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé. |
 | `harvest_block(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32` | Récolte une plante mûre du monde : une culture est replantée avec une des graines récoltées, un buisson est cueilli ; le butin tombe au milieu de la case `tx, ty, tz`. 1 si ce sera fait à la fin de l'appel ; 0 si rien n'est à récolter, ou déjà demandé. |
+| `place_block(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32) -> i32` | Pose en `tx, ty, tz` le bloc, ou plante la graine, de la case `slot` de la machine, comme le ferait un joueur qui regarde dans ce sens ; un exemplaire est retiré de la case. 1 si ce sera fait à la fin de l'appel ; 0 si l'objet ne se pose pas là. |
 
 *Objets au sol*
 
@@ -1148,9 +1153,11 @@ document. Il contient :
   avec `held_item` et `player_target_block` pour savoir quelle face est visée, et `play_sound` ;
 - une **presse**, une machine à données (`core:processor`) sans script, qui transforme lingots et
   pavés en plaques et graviers selon `machine_recipes.ron` ;
-- une **foreuse**, une **scie à arbres** et une **faucheuse** (`script/src/gather.rs`) : des
-  machines à script entraînées par la rotation, avec `block_hardness`, `break_block` et
-  `harvest_block` ;
+- une **foreuse**, une **scie à arbres**, une **faucheuse** et une **main mécanique**
+  (`script/src/work.rs`) : des machines à script entraînées par la rotation, avec
+  `block_hardness`, `break_block`, `harvest_block` et `place_block` ;
+- une **pompe entraînée** : le comportement `core:pump` du jeu avec un `kinetic:`, qui règle son
+  débit sur la vitesse de l'arbre ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).
 

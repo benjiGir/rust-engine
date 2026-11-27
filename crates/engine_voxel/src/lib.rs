@@ -55,6 +55,7 @@ pub use blocks::farming::{
     FarmBlocks, IRRIGATION_REACH, fertilized, is_farmland, is_irrigated, is_ripe, next_stage,
     picked_bush, regrown, tilled,
 };
+pub use blocks::machine_placement::machine_placement;
 pub use chunk::{BlockEntity, CHUNK_SIZE, Chunk, DEFAULT_LIGHT, WireError};
 pub use edited_surface::{ChunkSurface, EditedSurfaces};
 pub use fluids::sim::{FULL as FLUID_FULL, FluidKind, FluidReport, FluidSim};

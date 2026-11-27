@@ -1,6 +1,6 @@
-//! La récolte : la foreuse, la scie à arbres et la faucheuse. Entraînées par un arbre, elles
-//! travaillent devant elles et lâchent ce qu'elles obtiennent derrière elles, où une courroie
-//! le ramasse.
+//! Les machines qui agissent sur le monde : la foreuse, la scie à arbres, la faucheuse et la
+//! main mécanique. Entraînées par un arbre, elles travaillent devant elles ; les trois premières
+//! rendent ce qu'elles obtiennent derrière elles, où une courroie le ramasse.
 
 use std::collections::{HashSet, VecDeque};
 
@@ -23,14 +23,17 @@ const TREE_SPREAD: i32 = 6;
 /// Le travail d'une récolte, et la portée de la faucheuse en blocs.
 const HARVEST_WORK: f32 = 160.0;
 const HARVEST_REACH: i32 = 4;
+/// Le travail d'une pose de la main mécanique.
+const HAND_WORK: f32 = 240.0;
 
-/// Ce que fait une machine de récolte.
+/// Ce que fait la machine.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Kind {
     #[default]
     Drill,
     Saw,
     Harvester,
+    Hand,
 }
 
 /// Le travail en cours d'une machine : sur quel bloc, et où elle en est. Il n'est pas
@@ -148,6 +151,13 @@ pub fn run(kind: Kind, pos: Pos, step: Pos, speed: f32, work: &mut Work) {
                     mod_sdk::break_block(log, DRILL_TIER, out);
                 }
                 *work = Work::default();
+            }
+        }
+        Kind::Hand => {
+            // Prête, la main attend que la case se libère.
+            work.done = (work.done + gained).min(HAND_WORK);
+            if work.done >= HAND_WORK && mod_sdk::place_block(pos, 0, pos.offset(step)) {
+                work.done = 0.0;
             }
         }
         Kind::Harvester => {

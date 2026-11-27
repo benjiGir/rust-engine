@@ -473,3 +473,65 @@ fn the_wrench_aims_the_gathering_machines() {
     h.use_block(AT).unwrap();
     assert_eq!(h.block(AT), "mecanique:harvester[facing=east]");
 }
+
+fn placed_by(actions: &[MachineAction]) -> Vec<(usize, IVec3, IVec3)> {
+    actions
+        .iter()
+        .filter_map(|a| match a {
+            MachineAction::PlaceFrom {
+                slot, pos, look, ..
+            } => Some((*slot, *pos, *look)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_hand_plants_what_it_holds_once_the_place_is_free() {
+    let mut h = placed("mecanique:hand");
+    let front = AT + IVec3::NEG_Z;
+    h.place(front, "core:stone");
+    h.place(front - IVec3::Y, "core:dirt");
+    h.put(AT, 0, "core:oak_sapling", 3);
+    spin(&mut h, AT, 24.0);
+    assert!(work(&mut h, 10).is_empty(), "la case est prise");
+    h.place(front, "core:air");
+    assert_eq!(placed_by(&work(&mut h, 1)), [(0, front, IVec3::NEG_Z)]);
+}
+
+#[test]
+fn a_click_hands_over_one_item_and_an_empty_hand_takes_all_back() {
+    let mut h = placed("mecanique:hand");
+    let sapling = h.item_id("core:oak_sapling");
+    let holding = |held| PlayerSnapshot {
+        held,
+        ..PlayerSnapshot::default()
+    };
+    h.set_player(holding(Some(sapling)));
+    h.use_block(AT).unwrap();
+    let (taken, requests) = h.use_block(AT).unwrap();
+    assert!(taken);
+    assert_eq!(requests.actions, [MachineAction::ConsumeHeld { count: 1 }]);
+    h.set_player(holding(None));
+    let (_, requests) = h.use_block(AT).unwrap();
+    assert_eq!(
+        requests.actions,
+        [MachineAction::GiveStack {
+            item: sapling,
+            count: 2,
+        }]
+    );
+    // Au rechargement, la main garde ce qu'elle tient.
+    h.put(AT, 0, "core:stone", 5);
+    h.machines(MACHINES_LOADED, &[AT]).unwrap();
+    let (_, requests) = h.use_block(AT).unwrap();
+    assert_eq!(requests.actions.len(), 1);
+}
+
+#[test]
+fn the_driven_pump_is_the_core_pump_with_a_shaft() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    let pump = h.registry.def(h.block_id("mecanique:pump"));
+    assert_eq!(pump.behavior.as_deref(), Some("core:pump"));
+    assert_eq!(pump.kinetic.as_ref().map(|k| k.impact), Some(3.0));
+}

@@ -596,4 +596,51 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La main mécanique : un clic lui confie un objet (une trémie aussi), et elle le pose dans la
+    // case devant elle dès qu'elle est libre : un bloc, ou la plante d'une graine.
+    (
+        id: "mecanique:hand", name: "Main mécanique", color: (0.1700, 0.1550, 0.1350), texture: "press",
+        boxes: [
+            (from: (1, 1, 10), to: (15, 15, 16)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
+            (from: (1, 6, 6), to: (6, 10, 10)),
+            (from: (10, 6, 6), to: (15, 10, 10)),
+            // Le bras, la paume et trois doigts.
+            (from: (6, 6, 5), to: (10, 10, 10)),
+            (from: (4, 4, 3), to: (12, 12, 5)),
+            (from: (4, 10, 0), to: (6, 12, 3)),
+            (from: (10, 10, 0), to: (12, 12, 3)),
+            (from: (7, 4, 0), to: (9, 6, 3)),
+        ],
+        states: [Facing6],
+        behavior: "hand",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 2.0, spin: [
+            (face: NegX, boxes: [1]), (face: PosX, boxes: [2]),
+        ]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La pompe entraînée : la pompe du jeu (elle tire l'eau du bloc dessous et la rend aux
+    // conduits), mais son débit suit la vitesse de son arbre.
+    (
+        id: "mecanique:pump", name: "Pompe entraînée", color: (0.1400, 0.1650, 0.1800), texture: "basin",
+        boxes: [
+            (from: (1, 0, 1), to: (15, 2, 15)),
+            (from: (3, 2, 3), to: (13, 12, 13)),
+            (from: (0, 6, 6), to: (3, 10, 10)),
+            (from: (13, 6, 6), to: (16, 10, 10)),
+            // Le rotor, puis la sortie.
+            (from: (4, 12, 7), to: (12, 14, 9)),
+            (from: (7, 14, 7), to: (9, 16, 9)),
+        ],
+        states: [Facing4],
+        behavior: "core:pump",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 3.0, spin: [
+            (face: NegX, boxes: [2]), (face: PosX, boxes: [3]),
+            (face: PosY, boxes: [4], extra: [(from: (7, 12, 4), to: (9, 14, 12))]),
+        ]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]
