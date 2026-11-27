@@ -266,20 +266,24 @@ impl Processor {
         })
     }
 
-    /// La recette à faire : parmi celles que la chaleur, les entrées et le réservoir permettent et
-    /// dont les produits tiennent, la plus exigeante (ingrédients, fluide et chaleur comptés), la
-    /// première déclarée à égalité.
-    fn job<'a>(&'a self, caps: &Capabilities, drive: &Drive) -> Option<Job<'a>> {
-        let slots = &caps.inventory.as_ref()?.slots;
-        // Un objet usé ou inconnu ne sert d'ingrédient à rien.
-        let held: Vec<Option<(ItemId, u32)>> = slots
+    /// Le contenu des cases d'entrée. Un objet usé ou inconnu ne sert d'ingrédient à rien.
+    fn usable(&self, slots: &[Option<ItemStack>]) -> Vec<Option<(ItemId, u32)>> {
+        slots
             .iter()
             .take(self.def.inputs)
             .map(|slot| {
                 let stack = slot.as_ref().filter(|s| s.damage == 0)?;
                 Some((self.items.id(&stack.item)?, stack.count))
             })
-            .collect();
+            .collect()
+    }
+
+    /// La recette à faire : parmi celles que la chaleur, les entrées et le réservoir permettent et
+    /// dont les produits tiennent, la plus exigeante (ingrédients, fluide et chaleur comptés), la
+    /// première déclarée à égalité.
+    fn job<'a>(&'a self, caps: &Capabilities, drive: &Drive) -> Option<Job<'a>> {
+        let slots = &caps.inventory.as_ref()?.slots;
+        let held = self.usable(slots);
         let demands =
             |r: &MachineRecipe| r.inputs.len() + r.fluid_inputs.len() + usize::from(r.heat > 0);
         let mut best: Option<Job<'a>> = None;

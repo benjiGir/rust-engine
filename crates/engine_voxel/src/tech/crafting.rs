@@ -443,34 +443,42 @@ impl MachineRecipe {
     /// Ce que la recette prendrait dans ces cases (objet, nombre) : une liste (case, nombre à
     /// retirer), ou `None` s'il manque quelque chose. Un même exemplaire ne sert qu'une fois.
     pub fn take_from(&self, slots: &[Option<(ItemId, u32)>]) -> Option<Vec<(usize, u32)>> {
-        let mut takes: Vec<(usize, u32)> = Vec::new();
-        for (ingredient, need) in &self.inputs {
-            let mut left = *need;
-            for (index, slot) in slots.iter().enumerate() {
-                let Some((item, have)) = *slot else {
-                    continue;
-                };
-                if left == 0 || !ingredient.matches(item) {
-                    continue;
-                }
-                let planned = takes.iter().position(|t| t.0 == index);
-                let free = have - planned.map_or(0, |i| takes[i].1);
-                let n = left.min(free);
-                if n == 0 {
-                    continue;
-                }
-                left -= n;
-                match planned {
-                    Some(i) => takes[i].1 += n,
-                    None => takes.push((index, n)),
-                }
+        take_ingredients(self.inputs.iter().map(|(i, n)| (i, *n)), slots)
+    }
+}
+
+/// De même pour une liste d'ingrédients et leurs nombres.
+pub fn take_ingredients<'a>(
+    needed: impl Iterator<Item = (&'a Ingredient, u32)>,
+    slots: &[Option<(ItemId, u32)>],
+) -> Option<Vec<(usize, u32)>> {
+    let mut takes: Vec<(usize, u32)> = Vec::new();
+    for (ingredient, need) in needed {
+        let mut left = need;
+        for (index, slot) in slots.iter().enumerate() {
+            let Some((item, have)) = *slot else {
+                continue;
+            };
+            if left == 0 || !ingredient.matches(item) {
+                continue;
             }
-            if left > 0 {
-                return None;
+            let planned = takes.iter().position(|t| t.0 == index);
+            let free = have - planned.map_or(0, |i| takes[i].1);
+            let n = left.min(free);
+            if n == 0 {
+                continue;
+            }
+            left -= n;
+            match planned {
+                Some(i) => takes[i].1 += n,
+                None => takes.push((index, n)),
             }
         }
-        Some(takes)
+        if left > 0 {
+            return None;
+        }
     }
+    Some(takes)
 }
 
 #[derive(Debug, Deserialize)]

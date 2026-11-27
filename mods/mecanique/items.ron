@@ -13,5 +13,13 @@
         (id: "mecanique:copper_grit", name: "Grenaille de cuivre", category: Material, color: (0.4726, 0.1843, 0.0641), icon: "copper_grit"),
         (id: "mecanique:tin_grit", name: "Grenaille d'étain", category: Material, color: (0.6000, 0.6500, 0.6100), icon: "tin_grit"),
         (id: "mecanique:tinplate", name: "Fer-blanc", category: Material, color: (0.6700, 0.7500, 0.7800), icon: "tinplate"),
+        // Le maillechort, alliage de cuivre et de nickel, pour les machines de précision.
+        (id: "mecanique:nickel_silver", name: "Lingot de maillechort", category: Material, color: (0.5500, 0.5300, 0.4400), icon: "core:silver_ingot"),
+        (id: "mecanique:nickel_silver_plate", name: "Plaque de maillechort", category: Material, color: (0.5000, 0.4800, 0.4000), icon: "tinplate"),
+        // Le mécanisme de précision s'assemble par étapes sur une courroie.
+        (id: "mecanique:mechanism_blank", name: "Ébauche de mécanisme (1/3)", category: Material, color: (0.2000, 0.3000, 0.2000), icon: "core:upgrade_compact"),
+        (id: "mecanique:mechanism_pressed", name: "Ébauche sertie (2/3)", category: Material, color: (0.2000, 0.2600, 0.4000), icon: "core:upgrade_stack_2"),
+        (id: "mecanique:mechanism_fitted", name: "Ébauche montée (3/3)", category: Material, color: (0.2000, 0.3500, 0.4000), icon: "core:upgrade_restock"),
+        (id: "mecanique:precision_mechanism", name: "Mécanisme de précision", category: Material, color: (0.6000, 0.4500, 0.2500), icon: "core:compass"),
     ],
 )

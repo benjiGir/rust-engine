@@ -819,4 +819,25 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
         hardness: 0.7, tool: Pickaxe,
     ),
+    // Le poseur : au-dessus d'une courroie ou d'un établi de pose, il ajoute à la pile les
+    // pièces qu'on lui confie (recettes `apply`). La case 0 les reçoit.
+    (
+        id: "mecanique:applicator", name: "Poseur", color: (0.1700, 0.1550, 0.1350), texture: "gearbox",
+        boxes: [
+            (from: (0, 12, 2), to: (16, 16, 14)),
+            (from: (1, 3, 5), to: (4, 12, 11)),
+            (from: (12, 3, 5), to: (15, 12, 11)),
+            (from: (7, 6, 7), to: (9, 12, 9)),
+            (from: (5, 4, 5), to: (11, 6, 11)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
+        ],
+        states: [Facing4],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 2.0,
+            spin: [(face: NegX, boxes: [5]), (face: PosX, boxes: [6])]),
+        processor: (recipes: "apply", on_carrier: true),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

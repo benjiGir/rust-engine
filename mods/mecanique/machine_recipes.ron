@@ -7,6 +7,9 @@
         "press": [
             (inputs: [("core:iron_ingot", 1)], outputs: [("mecanique:iron_plate", 1)], time: 2.0),
             (inputs: [("core:copper_ingot", 1)], outputs: [("mecanique:copper_plate", 1)], time: 2.0),
+            (inputs: [("mecanique:nickel_silver", 1)], outputs: [("mecanique:nickel_silver_plate", 1)], time: 2.0),
+            (inputs: [("mecanique:mechanism_blank", 1)], outputs: [("mecanique:mechanism_pressed", 1)], time: 2.0),
+            (inputs: [("mecanique:mechanism_fitted", 1)], outputs: [("mecanique:precision_mechanism", 1)], time: 3.0),
         ],
         // La meule.
         "mill": [
@@ -51,12 +54,19 @@
             (inputs: [("core:raw_fish", 1)], outputs: [("core:cooked_fish", 1)], time: 4.0),
             (inputs: [("core:potato", 1)], outputs: [("core:baked_potato", 1)], time: 5.0),
         ],
+        // Le poseur : le premier ingrédient est sur la courroie ou l'établi, les autres dans le
+        // poseur, au-dessus.
+        "apply": [
+            (inputs: [("mecanique:tinplate", 1), ("mecanique:gear", 1)], outputs: [("mecanique:mechanism_blank", 1)], time: 2.0),
+            (inputs: [("mecanique:mechanism_pressed", 1), ("mecanique:nickel_silver_plate", 1)], outputs: [("mecanique:mechanism_fitted", 1)], time: 2.0),
+        ],
         // Le malaxeur, dans la cuve.
         "mix": [
             (inputs: [("mecanique:iron_grit", 1)], heat: 1, outputs: [("core:iron_ingot", 1)], time: 3.0),
             (inputs: [("mecanique:copper_grit", 1)], heat: 1, outputs: [("core:copper_ingot", 1)], time: 3.0),
             (inputs: [("mecanique:tin_grit", 1)], heat: 1, outputs: [("core:tin_ingot", 1)], time: 3.0),
             (inputs: [("mecanique:iron_plate", 2), ("core:tin_ingot", 1)], heat: 1, outputs: [("mecanique:tinplate", 2)], time: 5.0),
+            (inputs: [("core:copper_ingot", 2), ("core:nickel_ingot", 1)], heat: 1, outputs: [("mecanique:nickel_silver", 3)], time: 5.0),
             (inputs: [("core:dirt", 1), ("core:sand", 1)], fluid_inputs: [("core:water", 250)], outputs: [("core:clay", 2)], time: 3.0),
         ],
     },

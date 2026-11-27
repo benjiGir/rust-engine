@@ -7,6 +7,10 @@
 //! temps proportionnel à son nombre. Une courroie arrête au milieu une pile que la machine du
 //! dessus sait travailler, tant que celle-ci tourne ; les autres passent. Seules les recettes
 //! d'un objet pour un objet, sans fluide, chaleur ni hasard, se font ainsi.
+//!
+//! Une recette à plusieurs ingrédients est un **assemblage** : le premier est sur le support, la
+//! machine fournit les autres depuis ses cases d'entrée, un jeu par objet de la pile. La pile
+//! attend sous la machine tant qu'il en manque.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -16,12 +20,13 @@ use glam::IVec3;
 use super::blower::BlowerDef;
 use super::{Processor, read_progress, write_progress};
 use crate::block::BlockId;
+use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
-use crate::items::ItemRegistry;
+use crate::items::{ItemId, ItemRegistry};
 use crate::registry::BlockRegistry;
 use crate::tech::belt::{belt_load, belt_motion};
 use crate::tech::capabilities::ItemStack;
-use crate::tech::crafting::{MachineRecipe, MachineRecipes, Smelting};
+use crate::tech::crafting::{MachineRecipe, MachineRecipes, Smelting, take_ingredients};
 use crate::tech::machines::MachineContext;
 
 /// Les ticks entre deux regards sur un support vide, ou chargé d'autre chose.
@@ -39,6 +44,14 @@ fn clear(ctx: &MachineContext, at: GridPos, height: i32) -> bool {
 fn fits(recipe: &MachineRecipe) -> bool {
     !recipe.needs_processor()
         && matches!(recipe.inputs[..], [(_, 1)])
+        && matches!(recipe.outputs[..], [(_, 1)])
+}
+
+/// La recette est-elle un assemblage : un objet du support et des pièces de la machine ?
+fn assembles(recipe: &MachineRecipe) -> bool {
+    !recipe.needs_processor()
+        && recipe.inputs.len() > 1
+        && recipe.inputs[0].1 == 1
         && matches!(recipe.outputs[..], [(_, 1)])
 }
 
@@ -89,12 +102,29 @@ impl Workers {
 
     /// La recette de ce type qui transforme cette pile sur un support.
     pub(super) fn recipe(&self, kind: &str, stack: &ItemStack) -> Option<&MachineRecipe> {
+        self.on_load(kind, stack).find(|r| fits(r))
+    }
+
+    /// Les assemblages de ce type qui partent de cette pile.
+    fn assemblies<'a>(
+        &'a self,
+        kind: &str,
+        stack: &ItemStack,
+    ) -> impl Iterator<Item = &'a MachineRecipe> {
+        self.on_load(kind, stack).filter(|r| assembles(r))
+    }
+
+    /// Les recettes de ce type dont le premier ingrédient est cette pile.
+    fn on_load<'a>(
+        &'a self,
+        kind: &str,
+        stack: &ItemStack,
+    ) -> impl Iterator<Item = &'a MachineRecipe> {
         // Un objet usé ne sert d'ingrédient à rien.
-        let item = self.items.id(&stack.item).filter(|_| stack.damage == 0)?;
-        self.recipes
-            .recipes(kind)
-            .iter()
-            .find(|r| fits(r) && r.inputs[0].0.matches(item))
+        let item = self.items.id(&stack.item).filter(|_| stack.damage == 0);
+        self.recipes.recipes(kind).iter().filter(move |r| {
+            item.is_some_and(|item| r.inputs.first().is_some_and(|i| i.0.matches(item)))
+        })
     }
 
     /// La machine (au-dessus, ou une soufflerie à côté) qui tourne et sait travailler la pile du
@@ -113,7 +143,9 @@ impl Workers {
             let wants = clear(ctx, at, height)
                 && speed(ctx, above) != 0.0
                 && ctx.grids.read(at, |e| {
-                    belt_load(e).is_some_and(|s| self.recipe(kind, s).is_some())
+                    belt_load(e).is_some_and(|s| {
+                        self.recipe(kind, s).is_some() || self.assemblies(kind, s).next().is_some()
+                    })
                 }) == Some(true);
             wants.then_some(above)
         })
@@ -163,7 +195,34 @@ pub(super) fn replace_load(workers: &Workers, ctx: &mut MachineContext, at: Grid
     }
 }
 
+/// Retire des cases ce qu'un assemblage a pris : (case, nombre).
+fn use_parts(entity: &mut BlockEntity, takes: &[(usize, u32)]) {
+    let Some(inventory) = entity
+        .caps
+        .as_deref_mut()
+        .and_then(|c| c.inventory.as_mut())
+    else {
+        return;
+    };
+    for &(index, count) in takes {
+        if let Some(slot) = inventory.slots.get_mut(index)
+            && let Some(stack) = slot
+        {
+            stack.count = stack.count.saturating_sub(count);
+            if stack.count == 0 {
+                *slot = None;
+            }
+        }
+    }
+}
+
 impl Processor {
+    /// Ce que les cases d'entrée tiennent, pour y prendre des pièces.
+    fn parts(&self, entity: &BlockEntity) -> Vec<Option<(ItemId, u32)>> {
+        let slots = entity.caps.as_ref().and_then(|c| c.inventory.as_ref());
+        slots.map_or_else(Vec::new, |inventory| self.usable(&inventory.slots))
+    }
+
     /// Le support sous la machine, si elle sait y travailler.
     pub(super) fn support(&self, ctx: &MachineContext, at: GridPos) -> Option<GridPos> {
         if !self.def.on_carrier {
@@ -195,8 +254,18 @@ impl Processor {
             }
             return None;
         };
-        let job = stack.and_then(|s| Some((workers.recipe(drive.recipes, &s)?, s)));
-        let Some((recipe, stack)) = job else {
+        let job = stack.and_then(|s| {
+            if let Some(recipe) = workers.recipe(drive.recipes, &s) {
+                return Some((recipe, Vec::new(), s));
+            }
+            // Un assemblage dont la machine a toutes les pièces.
+            let held = ctx.grids.read(at, |e| self.parts(e)).unwrap_or_default();
+            workers.assemblies(drive.recipes, &s).find_map(|recipe| {
+                let parts = recipe.inputs[1..].iter().map(|(i, n)| (i, n * s.count));
+                Some((recipe, take_ingredients(parts, &held)?, s.clone()))
+            })
+        });
+        let Some((recipe, takes, stack)) = job else {
             ctx.grids.write(at, |e| write_progress(e, 0.0, 0.0));
             return Some(IDLE);
         };
@@ -211,7 +280,10 @@ impl Processor {
             ctx.grids.write(at, |e| write_progress(e, done, total));
             return Some(1);
         }
-        ctx.grids.write(at, |e| write_progress(e, 0.0, 0.0));
+        ctx.grids.write(at, |e| {
+            write_progress(e, 0.0, 0.0);
+            use_parts(e, &takes);
+        });
         let made = workers.items.get(recipe.outputs[0].0).key.clone();
         replace_load(workers, ctx, below, made);
         Some(IDLE)

@@ -40,6 +40,9 @@ const BLOCKS: &str = r#"[
         states: [Facing4], boxes: [(from: (0, 8, 0), to: (16, 12, 16))], belt: (),
         kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25)),
     (id: "test:depot", name: "Établi", color: (1,1,1), behavior: "core:depot"),
+    (id: "test:applier", name: "Poseur", color: (1,1,1), behavior: "core:processor",
+        kinetic: (links: [ShaftOn([NegX])], impact: 2.0),
+        processor: (recipes: "apply", on_carrier: true)),
     (id: "test:grinder", name: "Broyeur", color: (1,1,1), behavior: "core:processor",
         kinetic: (links: [ShaftOn([NegX])], impact: 3.0), processor: (recipes: "flat")),
     (id: "test:drop", name: "Goulotte", color: (1,1,1), behavior: "core:chute"),
@@ -56,6 +59,7 @@ const BLOCKS: &str = r#"[
 const RECIPES: &str = r#"(machines: {
     "flat": [
         (inputs: [("core:iron_ingot", 1)], outputs: [("core:gold_ingot", 1)], time: 0.5),
+        (inputs: [("core:copper_ingot", 1)], outputs: [("core:tin_ingot", 1)], time: 0.5),
     ],
     "mill": [
         (inputs: [("core:iron_ingot", 2)], outputs: [("core:gold_ingot", 1)], time: 1.0),
@@ -66,6 +70,10 @@ const RECIPES: &str = r#"(machines: {
             outputs: [("core:gold_ingot", 1)], time: 0.5),
         (inputs: [("core:iron_ingot", 1)], fluid_inputs: [("core:water", 250)], heat: 1,
             fluid_outputs: [("core:lava", 100)], time: 0.5),
+    ],
+    "apply": [
+        (inputs: [("core:iron_ingot", 1), ("core:stick", 2)], outputs: [("core:gold_ingot", 1)], time: 0.5),
+        (inputs: [("core:iron_ingot", 1), ("core:coal", 1)], outputs: [("core:copper_ingot", 1)], time: 0.5),
     ],
     "mix": [
         (inputs: [("core:iron_ingot", 1)], outputs: [("core:coal", 1)], time: 1.0),
@@ -498,6 +506,74 @@ fn a_belt_holds_a_stack_under_a_running_machine_and_lets_the_others_pass() {
         assert_eq!(under, None);
         assert_eq!(arrived, stack("core:iron_ingot", 2));
     }
+}
+
+#[test]
+fn an_assembly_adds_the_parts_of_the_machine_to_the_stack_below() {
+    let mut rig = Rig::new();
+    let applier = AT + IVec3::Y;
+    rig.place(AT, "test:depot");
+    rig.place(applier, "test:applier");
+    power(&mut rig, applier, 16.0);
+    rig.put(AT, 0, "core:iron_ingot", 3);
+    // Il faut deux bâtons par lingot : cinq ne suffisent pas pour la pile.
+    rig.put(applier, 0, "core:stick", 5);
+    rig.tick(60);
+    assert_eq!(rig.slot(AT, 0), stack("core:iron_ingot", 3));
+    assert_eq!(rig.slot(applier, 0), stack("core:stick", 5));
+    rig.put(applier, 0, "core:stick", 7);
+    rig.tick(60);
+    assert_eq!(rig.slot(AT, 0), stack("core:gold_ingot", 3));
+    assert_eq!(rig.slot(applier, 0), stack("core:stick", 1));
+    // La pièce chargée choisit l'assemblage.
+    rig.put(AT, 0, "core:iron_ingot", 2);
+    rig.put(applier, 0, "core:coal", 2);
+    rig.tick(50);
+    assert_eq!(rig.slot(AT, 0), stack("core:copper_ingot", 2));
+    assert_eq!(rig.slot(applier, 0), None);
+}
+
+#[test]
+fn a_belt_holds_a_stack_that_waits_for_its_parts() {
+    let mut rig = Rig::new();
+    let applier = AT + IVec3::new(1, 1, 0);
+    for x in 0..4 {
+        rig.place(AT + IVec3::X * x, "test:band[facing=east]");
+    }
+    rig.place(applier, "test:applier");
+    power(&mut rig, applier, 16.0);
+    power(&mut rig, AT, 16.0);
+    rig.tick(2);
+    put_on_belt(&mut rig, "core:iron_ingot");
+    rig.tick(120);
+    assert_eq!(rig.slot(AT + IVec3::X, 0), stack("core:iron_ingot", 2));
+    rig.put(applier, 0, "core:coal", 2);
+    rig.machines.wake(GridPos::world(applier));
+    rig.tick(120);
+    assert_eq!(
+        rig.slot(AT + IVec3::X * 3, 0),
+        stack("core:copper_ingot", 2)
+    );
+}
+
+#[test]
+fn an_assembly_line_passes_a_stack_from_machine_to_machine() {
+    let mut rig = Rig::new();
+    for x in 0..6 {
+        rig.place(AT + IVec3::X * x, "test:band[facing=east]");
+    }
+    let applier = AT + IVec3::new(1, 2, 0);
+    let press = AT + IVec3::new(3, 2, 0);
+    rig.place(applier, "test:applier");
+    rig.place(press, "test:stamp");
+    power(&mut rig, applier, 12.0);
+    power(&mut rig, press, 12.0);
+    power(&mut rig, AT, 12.0);
+    rig.tick(2);
+    rig.put(applier, 0, "core:coal", 2);
+    put_on_belt(&mut rig, "core:iron_ingot");
+    rig.tick(600);
+    assert_eq!(rig.slot(AT + IVec3::X * 5, 0), stack("core:tin_ingot", 2));
 }
 
 #[test]

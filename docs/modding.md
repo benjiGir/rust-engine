@@ -296,10 +296,36 @@ Avec `on_carrier: true`, une machine posée au-dessus d'une courroie ou d'un ét
 au-dessus, ou à **deux cases** avec le vide entre eux, ce qui laisse voir la pile) travaille la pile
 qu'ils portent, sans la prendre (ses propres cases attendent) :
 
-- seules les recettes **d'un objet pour un objet**, sans fluide, chaleur ni hasard, se font ainsi ;
+- seules les recettes sans fluide, chaleur ni hasard, avec **un seul produit**, se font ainsi :
+  d'un objet pour un objet, ou un **assemblage** (voir plus bas) ;
 - la pile se transforme **en entier**, après la durée d'une recette multipliée par son nombre ;
 - une courroie arrête au milieu une pile que la machine sait travailler, tant qu'elle tourne ; les
   autres passent.
+
+### L'assemblage par étapes
+
+Une recette de plusieurs ingrédients dont **le premier compte un exemplaire** et qui donne **un seul
+objet** est un assemblage : le premier ingrédient est la pile sur la courroie, les suivants sont les
+pièces que la machine pose dessus, prises dans ses cases d'entrée.
+
+```ron
+(machines: {
+    "apply": [
+        (inputs: [("mecanique:tinplate", 1), ("mecanique:gear", 1)],
+         outputs: [("mecanique:mechanism_blank", 1)], time: 2.0),
+    ],
+})
+```
+
+- Il faut **les pièces de toute la pile** : pour une pile de 4, quatre fois chaque pièce. Une pile qui
+  les attend reste arrêtée sous la machine.
+- Une recette à un seul ingrédient que la machine sait faire passe avant ses assemblages.
+- Enchaîner plusieurs machines sur une même ligne, avec un objet intermédiaire par étape, fait une
+  fabrication en plusieurs temps. Les pièces s'amènent aux machines par les réseaux d'objets.
+
+Le **poseur** de Mécanique est une machine de ce genre (`processor: (recipes: "apply",
+on_carrier: true)`). Avec la presse, il fait le mécanisme de précision : fer-blanc et engrenage, un
+coup de presse, une plaque de maillechort, un dernier coup de presse.
 
 ### Une cuve et son outil
 
@@ -1306,6 +1332,8 @@ document. Il contient :
   avec `held_item` et `player_target_block` pour savoir quelle face est visée, et `play_sound` ;
 - une **presse**, une machine à données (`core:processor`) sans script, qui transforme lingots et
   pavés en plaques et graviers selon `machine_recipes.ron` ;
+- un **poseur**, lui aussi en données, qui assemble par étapes ce que porte une courroie : avec la
+  presse, il fait le mécanisme de précision à partir de fer-blanc, d'engrenages et de maillechort ;
 - une **foreuse**, une **scie à arbres**, une **faucheuse** et une **main mécanique**
   (`script/src/work.rs`) : des machines à script entraînées par la rotation, avec
   `block_hardness`, `break_block`, `harvest_block` et `place_block` ;
