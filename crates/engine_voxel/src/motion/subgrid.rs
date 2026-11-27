@@ -49,6 +49,86 @@ pub fn rotate_y(v: Vec3, yaw: f32) -> Vec3 {
     Vec3::new(v.x * c - v.z * s, v.y, v.x * s + v.z * c)
 }
 
+/// L'axe autour duquel une structure tourne. Les vaisseaux ne tournent qu'autour de la verticale ;
+/// un actionneur couché (moulin, pont-levis) autour d'un axe horizontal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum TurnAxis {
+    #[default]
+    Yaw,
+    X,
+    Z,
+}
+
+impl TurnAxis {
+    /// L'axe que suit la direction `dir`.
+    pub fn along(dir: IVec3) -> Self {
+        if dir.x != 0 {
+            Self::X
+        } else if dir.z != 0 {
+            Self::Z
+        } else {
+            Self::Yaw
+        }
+    }
+
+    /// La direction unitaire de l'axe.
+    pub fn unit(self) -> IVec3 {
+        match self {
+            Self::Yaw => IVec3::Y,
+            Self::X => IVec3::X,
+            Self::Z => IVec3::Z,
+        }
+    }
+
+    /// Fait tourner `v` de `angle` radians autour de l'axe.
+    pub fn rotate(self, v: Vec3, angle: f32) -> Vec3 {
+        let (s, c) = angle.sin_cos();
+        match self {
+            Self::Yaw => rotate_y(v, angle),
+            Self::X => Vec3::new(v.x, v.y * c - v.z * s, v.y * s + v.z * c),
+            Self::Z => Vec3::new(v.x * c - v.y * s, v.x * s + v.y * c, v.z),
+        }
+    }
+
+    /// La case (ou la direction) `v` après `quarters` quarts de tour, sans arrondi.
+    pub fn quarter(self, v: IVec3, quarters: i32) -> IVec3 {
+        let IVec3 { x, y, z } = v;
+        let once = match self {
+            Self::Yaw => IVec3::new(-z, y, x),
+            Self::X => IVec3::new(x, -z, y),
+            Self::Z => IVec3::new(-y, x, z),
+        };
+        match quarters.rem_euclid(4) {
+            0 => v,
+            1 => once,
+            2 => self.quarter(once, 1),
+            _ => self.quarter(self.quarter(once, 1), 1),
+        }
+    }
+
+    /// Le sens, en quarts de tour (+1 ou -1), d'une structure entraînée par une rotation de
+    /// `speed` : celui des arbres à l'écran, comptés autour de l'axe positif.
+    pub fn sense(self, speed: f32) -> i32 {
+        let sign = if speed < 0.0 { -1 } else { 1 };
+        // `rotate_y` tourne à l'envers du sens direct autour de +Y.
+        match self {
+            Self::Yaw => -sign,
+            Self::X | Self::Z => sign,
+        }
+    }
+
+    /// La rotation telle que le dessin d'une structure la lit (`chunk_shader.wgsl`) : l'angle
+    /// ramené à un tour, plus 100 par rang de l'axe.
+    pub fn shader_angle(self, angle: f32) -> f32 {
+        let turn = angle.rem_euclid(std::f32::consts::TAU);
+        match self {
+            Self::Yaw => turn,
+            Self::X => 100.0 + turn,
+            Self::Z => 200.0 + turn,
+        }
+    }
+}
+
 /// Une structure détachée du monde. Copier la structure est peu coûteux : les chunks sont des `Arc`
 /// (le serveur en envoie une copie au client chaque fois que ses blocs changent).
 #[derive(Debug, Clone)]
@@ -61,7 +141,9 @@ pub struct SubGrid {
     pub pivot: Vec3,
     /// Où est le pivot dans le monde.
     pub position: Vec3,
+    /// L'angle de rotation, autour de l'axe `axis` (un lacet pour presque toutes).
     pub yaw: f32,
+    pub axis: TurnAxis,
     pub velocity: Vec3,
     pub yaw_rate: f32,
     /// Le mouvement imposé d'une structure entraînée par un actionneur (voir `motion/drive.rs`) ;
@@ -78,6 +160,7 @@ struct WireGrid {
     pivot: Vec3,
     position: Vec3,
     yaw: f32,
+    axis: TurnAxis,
     velocity: Vec3,
     yaw_rate: f32,
     revision: u64,
@@ -94,6 +177,7 @@ impl SubGrid {
             pivot: Vec3::ZERO,
             position: Vec3::ZERO,
             yaw: 0.0,
+            axis: TurnAxis::Yaw,
             velocity: Vec3::ZERO,
             yaw_rate: 0.0,
             drive: None,
@@ -116,6 +200,7 @@ impl SubGrid {
             pivot: self.pivot,
             position: self.position,
             yaw: self.yaw,
+            axis: self.axis,
             velocity: self.velocity,
             yaw_rate: self.yaw_rate,
             revision: self.revision,
@@ -141,6 +226,7 @@ impl SubGrid {
         grid.pivot = wire.pivot;
         grid.position = wire.position;
         grid.yaw = wire.yaw;
+        grid.axis = wire.axis;
         grid.velocity = wire.velocity;
         grid.yaw_rate = wire.yaw_rate;
         grid.revision = wire.revision;
@@ -170,21 +256,21 @@ impl SubGrid {
 
     /// Un point local (continu) dans le monde.
     pub fn to_world(&self, local: Vec3) -> Vec3 {
-        self.position + rotate_y(local - self.pivot, self.yaw)
+        self.position + self.axis.rotate(local - self.pivot, self.yaw)
     }
 
     /// Un point du monde dans le repère local.
     pub fn to_local(&self, world: Vec3) -> Vec3 {
-        rotate_y(world - self.position, -self.yaw) + self.pivot
+        self.axis.rotate(world - self.position, -self.yaw) + self.pivot
     }
 
     /// Une direction locale dans le monde (sans la position).
     pub fn direction_to_world(&self, local: Vec3) -> Vec3 {
-        rotate_y(local, self.yaw)
+        self.axis.rotate(local, self.yaw)
     }
 
     pub fn direction_to_local(&self, world: Vec3) -> Vec3 {
-        rotate_y(world, -self.yaw)
+        self.axis.rotate(world, -self.yaw)
     }
 
     /// Le centre de la case `cell` dans le monde.
@@ -480,18 +566,22 @@ fn is_oriented(registry: &BlockRegistry, block: BlockId) -> bool {
 }
 
 /// Les données d'un bloc après `k` quarts de tour : l'orientation des comportements orientés, et
-/// les faces, pentes et microblocs d'une case de formes.
+/// les faces, pentes et microblocs d'une case de formes (autour de la verticale seulement).
 pub(crate) fn turned_entity(
     registry: &BlockRegistry,
     block: BlockId,
     mut entity: BlockEntity,
+    axis: TurnAxis,
     k: u8,
 ) -> BlockEntity {
     if is_oriented(registry, block)
         && let Some(f) = entity.data.first_mut()
     {
-        *f = rotate_facing(*f, k);
-    } else if k != 0 && crate::shaped::is_shaped_block(registry.def(block)) {
+        let facing = FACINGS[usize::from(*f) % 6];
+        let turned = axis.quarter(facing, i32::from(k));
+        *f = FACINGS.iter().position(|&d| d == turned).unwrap_or(0) as u8;
+    } else if k != 0 && axis == TurnAxis::Yaw && crate::shaped::is_shaped_block(registry.def(block))
+    {
         entity.data = crate::shaped::Shaped::turned_data(&entity.data, k);
     }
     entity
@@ -552,7 +642,8 @@ pub fn land(streamer: &mut ChunkStreamer, grid: &SubGrid) -> Result<Vec<IVec3>, 
             return Err(AssemblyError::NotLoaded);
         }
         if let Some(entity) = grid.block_entity(local).cloned() {
-            streamer.set_block_entity(target, Some(turned_entity(&registry, block, entity, k)));
+            let entity = turned_entity(&registry, block, entity, TurnAxis::Yaw, k);
+            streamer.set_block_entity(target, Some(entity));
         }
         placed.push(target);
     }
@@ -670,6 +761,10 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
         grid.yaw = s.yaw;
         grid.velocity = Vec3::from_array(s.velocity);
         grid.yaw_rate = s.yaw_rate;
+        // L'axe d'une structure qui tourne se lit dans son mouvement.
+        if let Some(drive) = drive.as_ref().filter(|d| d.rotary()) {
+            grid.axis = drive.axis();
+        }
         grid.drive = drive;
         grids.insert(grid);
     }

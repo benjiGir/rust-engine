@@ -473,8 +473,8 @@ Elles font passer les objets entre les inventaires et les courroies, sans rotati
 ## Les structures entraînées : `motion:`
 
 Un **actionneur** détache des blocs du monde, les déplace à la vitesse de sa rotation, puis les
-repose : le **vérin** les pousse, le **pivot** et la **charnière** les font tourner autour de la
-verticale. Aucun script n'est nécessaire.
+repose : le **vérin** les pousse ; le **pivot**, la **charnière** et le **moulin** les font tourner.
+Aucun script n'est nécessaire.
 
 ### Le vérin
 
@@ -507,27 +507,51 @@ verticale. Aucun script n'est nécessaire.
 ### Le pivot et la charnière
 
 ```ron
-(id: "pivot", name: "Pivot", color: (0.2, 0.2, 0.1), motion: Bearing,
- kinetic: (links: [ShaftOn([NegY])], impact: 4.0)),
-(id: "charniere", name: "Charnière", color: (0.2, 0.2, 0.1),
+(id: "pivot", name: "Pivot", color: (0.2, 0.2, 0.1), states: [Facing6], motion: Bearing,
+ kinetic: (links: [ShaftOn([PosZ])], impact: 4.0)),
+(id: "charniere", name: "Charnière", color: (0.2, 0.2, 0.1), states: [Facing6],
  motion: Hinge(open: false, other: "mon_mod:charniere_ouverte"),
- kinetic: (links: [ShaftOn([NegY])], impact: 4.0)),
-(id: "charniere_ouverte", name: "Charnière ouverte", color: (0.2, 0.2, 0.1), placeable: false,
- motion: Hinge(open: true, other: "mon_mod:charniere"),
- kinetic: (links: [ShaftOn([NegY])], impact: 4.0)),
+ kinetic: (links: [ShaftOn([PosZ])], impact: 4.0)),
+(id: "charniere_ouverte", name: "Charnière ouverte", color: (0.2, 0.2, 0.1), states: [Facing6],
+ placeable: false, motion: Hinge(open: true, other: "mon_mod:charniere"),
+ kinetic: (links: [ShaftOn([PosZ])], impact: 4.0)),
 ```
 
-- La structure est le **bloc posé sur l'actionneur** et tout ce qui lui est chevillé. Elle tourne
-  autour de la colonne de l'actionneur ; le signe de la rotation donne le sens.
+- La structure est le **bloc posé contre l'avant** de l'actionneur et tout ce qui lui est chevillé.
+  Elle tourne autour de l'axe que regarde l'actionneur : la verticale s'il regarde en haut ou en bas
+  (plateau tournant, portail), un axe couché sinon (pont-levis, roue). Sans état d'orientation, il
+  regarde en haut. L'arbre arrive à l'arrière, et la structure tourne dans le même sens que lui.
 - Le **pivot** (`Bearing`) tourne tant que son arbre tourne, un quart de tour par seconde à 15
   tours, et se repose sur le dernier quart de tour quand il s'arrête.
 - La **charnière** (`Hinge`) fait un seul quart de tour : un sens l'ouvre, l'autre la referme.
   `other` est le même bloc dans l'autre position, et `open` dit laquelle est celui-ci ; le jeu les
-  échange à la fin du mouvement. Un inverseur de marche et un levier en font une porte.
+  échange à la fin du mouvement, en gardant l'orientation (les deux blocs ont les mêmes `states`).
+  Un inverseur de marche et un levier en font une porte.
 - Avant chaque quart de tour, tout le trajet est vérifié, pas seulement l'arrivée : un obstacle
   l'empêche de partir.
-- Les blocs orientés (états `Facing4`, `Facing6`, `Axis`, grumes couchées, cases taillées) tournent
-  avec la structure, et les joueurs et les créatures posés dessus sont emportés.
+- Les blocs orientés (états `Facing4`, `Facing6`, `Axis`, grumes couchées, cases taillées) tournent avec la
+  structure. Autour d'un axe couché, un bloc `Facing4` qui devrait regarder en haut ou en bas garde
+  son orientation, et les cases taillées ne basculent pas.
+- Une structure qui tourne autour de la verticale emporte les joueurs et les créatures posés dessus.
+  Une structure couchée n'emporte **personne**.
+
+### Le moulin
+
+```ron
+(id: "moyeu", name: "Moyeu de moulin", color: (0.2, 0.2, 0.1), states: [Facing4], motion: Windmill,
+ kinetic: (links: [ShaftOn([PosZ])], capacity: 1.0)),
+(id: "toile", name: "Toile", color: (0.5, 0.45, 0.3), states: [Facing6], motion: Sail,
+ boxes: [(from: (0, 0, 6), to: (16, 16, 10))]),
+```
+
+- Le moulin demande l'état `Facing4` et un `kinetic:` avec une `capacity` (c'est une source).
+- Il tourne **sans arbre moteur** dès que la structure posée devant lui porte au moins **8 toiles**
+  (`Sail`) et que rien ne barre son prochain quart de tour. Il essaie chaque seconde.
+- Il fournit alors par son arrière 8 tours pour 8 toiles, un de plus toutes les 4 toiles, 16 au
+  plus. Sa force, par tour, est le nombre de toiles (64 au plus) : c'est le jeu qui la fixe, la
+  valeur de `capacity` ne sert qu'à déclarer la source.
+- Du **courant** reçu par le moyeu l'arrête au prochain quart de tour ; il se repose en blocs et ne
+  fournit plus rien. Le premier octet de ses données (`set_data`) à `1` inverse son sens.
 
 ### Les outils emportés
 
@@ -539,7 +563,8 @@ Trois autres rôles travaillent quand on les emporte, tournés dans le sens du m
 | `Saw` | abat l'arbre dont le tronc barre la route |
 | `Harvester` | récolte et replante les cultures mûres qu'elle traverse (tout sens) |
 
-Sur un pivot, seules les faucheuses travaillent : elles récoltent le cercle qu'elles balaient.
+Sur un pivot ou un moulin, seules les faucheuses travaillent : elles récoltent le cercle qu'elles
+balaient.
 `Drill` et `Saw` demandent un état `Facing4` ou `Facing6`. Le butin va dans les coffres
 (`behavior: "core:chest"`) de la structure ; sans place, il tombe sur place.
 
@@ -1250,7 +1275,8 @@ document. Il contient :
 - une **pompe entraînée** : le comportement `core:pump` du jeu avec un `kinetic:`, qui règle son
   débit sur la vitesse de l'arbre ;
 - une **machine à piston** (`core:boiler`) : un foyer et de l'eau donnent la plus forte rotation ;
-- un **vérin**, ses rallonges, un **pivot**, une **charnière** et des **chevilles d'assemblage**
+- un **vérin**, ses rallonges, un **pivot**, une **charnière**, un **moulin à toile** et des
+  **chevilles d'assemblage**
   (`motion:`, `peg_blocks`) : la foreuse, la scie et la faucheuse travaillent aussi emportées ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`) et ses
   tests sans fenêtre (`cargo xtask test-mod mecanique`).

@@ -612,7 +612,20 @@ fn the_wrench_switches_a_pivot_into_a_hinge_and_back() {
     assert_eq!(h.block(AT), "mecanique:hinge");
     h.use_block(AT).unwrap();
     assert_eq!(h.block(AT), "mecanique:bearing");
-    h.place(AT, "mecanique:hinge_open");
+    // L'orientation reste celle de la pose.
+    h.place(AT, "mecanique:hinge_open[facing=up]");
     h.use_block(AT).unwrap();
-    assert_eq!(h.block(AT), "mecanique:bearing");
+    assert_eq!(h.block(AT), "mecanique:bearing[facing=up]");
+}
+
+#[test]
+fn the_wrench_reverses_a_windmill() {
+    let mut h = placed("mecanique:windmill[facing=east]");
+    aim_with_wrench(&mut h, Vec3::NEG_Z);
+    let data = |h: &Harness| h.streamer.borrow().block_entity(AT).map(|e| e.data.clone());
+    h.use_block(AT).unwrap();
+    assert_eq!(data(&h), Some(vec![1]));
+    h.use_block(AT).unwrap();
+    assert_eq!(data(&h), Some(vec![0]));
+    assert_eq!(h.block(AT), "mecanique:windmill[facing=east]");
 }

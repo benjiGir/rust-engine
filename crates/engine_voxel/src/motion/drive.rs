@@ -12,11 +12,11 @@ use rustc_hash::FxHashSet as HashSet;
 use serde::{Deserialize, Serialize};
 
 use crate::block::BlockId;
-use crate::blocks::paired_block::turned;
+use crate::blocks::paired_block::turned_about;
 use crate::chunk::BlockEntity;
 use crate::grid::{BlockAccess, GridId, GridPos};
 use crate::motion::pegs::{Peg, Pegs, between, other_end};
-use crate::motion::subgrid::{AssemblyError, SubGrid, SubGrids, rotate_y, turned_entity};
+use crate::motion::subgrid::{AssemblyError, SubGrid, SubGrids, TurnAxis, turned_entity};
 use crate::registry::{BlockDef, Shape, StateKind};
 use crate::streaming::ChunkStreamer;
 use crate::tech::kinetics::def::KineticDef;
@@ -42,6 +42,11 @@ pub enum MotionDef {
     /// rotation, puis attend le sens inverse. `other` est le même bloc dans l'autre position
     /// (`open` dit laquelle est celui-ci).
     Hinge { open: bool, other: String },
+    /// Un moyeu de moulin : avec assez de toiles dans la structure posée devant lui, il la fait
+    /// tourner et devient une source de rotation. Du courant l'arrête.
+    Windmill,
+    /// Une toile : ce que le vent pousse sur un moulin.
+    Sail,
 }
 
 impl MotionDef {
@@ -49,7 +54,7 @@ impl MotionDef {
     pub fn is_actuator(&self) -> bool {
         matches!(
             self,
-            Self::Piston { .. } | Self::Bearing | Self::Hinge { .. }
+            Self::Piston { .. } | Self::Bearing | Self::Hinge { .. } | Self::Windmill
         )
     }
 
@@ -70,13 +75,19 @@ impl MotionDef {
         if self.is_actuator() && kinetic.is_none() {
             return Err("un actionneur demande un `kinetic:` : la rotation l'entraîne");
         }
+        if matches!(self, Self::Windmill) {
+            if !states.contains(&StateKind::Facing4) {
+                return Err("un moulin demande l'état `Facing4` : ses ailes tournent devant lui");
+            }
+            if kinetic.is_none_or(|k| k.capacity <= 0.0) {
+                return Err(
+                    "un moulin demande un `kinetic:` avec une `capacity` : c'est une source",
+                );
+            }
+        }
         Ok(())
     }
 }
-
-/// La « direction » d'un mouvement tournant autour de la verticale. Sa longueur (2) la distingue
-/// d'une course en ligne droite, qui avance d'une case à la fois.
-pub const TURNTABLE: IVec3 = IVec3::new(0, 2, 0);
 
 /// L'avancée d'un échantillon de la trajectoire d'une case qui tourne, en blocs.
 const SWEEP_STEP: f32 = 0.35;
@@ -86,7 +97,7 @@ const SWEEP_STEP: f32 = 0.35;
 pub struct StructureDrive {
     /// Le bloc du monde qui l'entraîne.
     pub anchor: IVec3,
-    /// La direction de sa course, ou [`TURNTABLE`].
+    /// La direction de sa course, ou [`StructureDrive::turning`].
     pub dir: IVec3,
     /// La course parcourue : des cases en ligne droite (la case locale `c` est alors dans le monde
     /// en `anchor + c + dir × travel`), ou des quarts de tour autour de la colonne de `anchor`.
@@ -105,15 +116,26 @@ impl StructureDrive {
         self.travel == self.goal as f32
     }
 
+    /// La « direction » d'un mouvement tournant autour de l'axe `axis`. Sa longueur (2) la
+    /// distingue d'une course en ligne droite, qui avance d'une case à la fois.
+    pub fn turning(axis: TurnAxis) -> IVec3 {
+        axis.unit() * 2
+    }
+
     /// La structure tourne-t-elle, au lieu d'avancer en ligne droite ?
     pub fn rotary(&self) -> bool {
         self.dir.length_squared() > 1
     }
 
+    /// L'axe d'une structure qui tourne.
+    pub fn axis(&self) -> TurnAxis {
+        TurnAxis::along(self.dir)
+    }
+
     /// La case du monde de la case locale `cell` quand la course vaut `travel`.
     pub fn world_cell(&self, cell: IVec3, travel: i32) -> IVec3 {
         if self.rotary() {
-            self.anchor + quarter_cell(cell, travel)
+            self.anchor + self.axis().quarter(cell, travel)
         } else {
             self.anchor + cell + self.dir * travel
         }
@@ -122,7 +144,7 @@ impl StructureDrive {
     /// La case locale de la case du monde `at` quand la course vaut `travel`.
     fn local_cell(&self, at: IVec3, travel: i32) -> IVec3 {
         if self.rotary() {
-            quarter_cell(at - self.anchor, -travel)
+            self.axis().quarter(at - self.anchor, -travel)
         } else {
             at - self.anchor - self.dir * travel
         }
@@ -145,30 +167,21 @@ impl StructureDrive {
         if !self.rotary() {
             return cells;
         }
-        let arm = Vec3::new(cell.x as f32, 0.0, cell.z as f32);
+        let axis = self.axis();
+        let arm = cell.as_vec3();
+        let radius = (arm - arm * axis.unit().as_vec3()).length();
         let from = self.travel * FRAC_PI_2;
         let span = goal as f32 * FRAC_PI_2 - from;
-        let samples = (span.abs() * arm.length() / SWEEP_STEP).ceil() as u32;
+        let samples = (span.abs() * radius / SWEEP_STEP).ceil() as u32;
         for i in 1..samples {
             let angle = from + span * i as f32 / samples as f32;
-            let centre = rotate_y(arm, angle) + Vec3::new(0.5, cell.y as f32 + 0.5, 0.5);
+            let centre = axis.rotate(arm, angle) + Vec3::splat(0.5);
             let at = self.anchor + centre.floor().as_ivec3();
             if !cells.contains(&at) {
                 cells.push(at);
             }
         }
         cells
-    }
-}
-
-/// La case `cell`, tournée de `quarters` quarts de tour autour de la colonne `x = z = 0`.
-fn quarter_cell(cell: IVec3, quarters: i32) -> IVec3 {
-    let IVec3 { x, y, z } = cell;
-    match quarters.rem_euclid(4) {
-        0 => cell,
-        1 => IVec3::new(-z, y, x),
-        2 => IVec3::new(-x, y, -z),
-        _ => IVec3::new(z, y, -x),
     }
 }
 
@@ -299,6 +312,7 @@ pub fn detach(
     }
     if drive.rotary() {
         grid.pivot = Vec3::splat(0.5);
+        grid.axis = drive.axis();
     } else {
         grid.recenter();
     }
@@ -349,13 +363,14 @@ pub fn settle_drive(
     };
     let cells = rest_cells(grid, travel, hidden);
     for &(local, at) in &cells {
-        streamer.set_block_quiet(at, turned(&registry, grid.block(local), quarters));
+        let block = turned_about(&registry, grid.block(local), drive.axis(), quarters);
+        streamer.set_block_quiet(at, block);
     }
     // Les états après tous les blocs : poser une moitié de porte ne doit rien effacer.
     for &(local, at) in &cells {
         if let Some(entity) = grid.block_entity(local) {
             let block = streamer.world().block(at);
-            let entity = turned_entity(&registry, block, entity.clone(), quarters);
+            let entity = turned_entity(&registry, block, entity.clone(), drive.axis(), quarters);
             streamer.set_block_entity(at, Some(entity));
         }
     }
@@ -372,6 +387,33 @@ pub fn settle_drive(
         }
     }
     Ok(cells.into_iter().map(|(_, at)| at).collect())
+}
+
+/// Le comportement des moyeux de moulin : sans courant, ils demandent régulièrement au jeu de
+/// lancer leurs ailes. Le jeu fait le reste (`MachineAction::Actuate`).
+pub(crate) struct Windmill;
+
+/// L'attente entre deux essais d'un moulin à l'arrêt, en ticks.
+const WINDMILL_RETRY: u32 = 20;
+
+impl BlockBehavior for Windmill {
+    fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            ctx.schedule(at, 2);
+        }
+    }
+
+    fn scheduled_tick(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            if at.grid != GridId::WORLD {
+                continue;
+            }
+            if ctx.received_power(at) == 0 {
+                ctx.act(MachineAction::Actuate { pos: at.pos });
+            }
+            ctx.schedule(at, WINDMILL_RETRY);
+        }
+    }
 }
 
 /// Le comportement des actionneurs : tant que sa rotation tourne, il demande au jeu de se mettre

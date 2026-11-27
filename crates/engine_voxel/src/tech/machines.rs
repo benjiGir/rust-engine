@@ -538,10 +538,15 @@ impl Machines {
         let berry_bush: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::BerryBush);
         let rail: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailBehavior);
         let actuator: Rc<dyn BlockBehavior> = Rc::new(crate::motion::drive::Actuator);
+        let windmill: Rc<dyn BlockBehavior> = Rc::new(crate::motion::drive::Windmill);
         for (id, def) in registry.iter() {
             // Un vérin (`motion:`) : il réveille le jeu quand sa rotation tourne.
             if def.motion.as_ref().is_some_and(|m| m.is_actuator()) {
-                machines.register(id, actuator.clone());
+                let moves = match def.motion.as_deref() {
+                    Some(crate::motion::drive::MotionDef::Windmill) => &windmill,
+                    _ => &actuator,
+                };
+                machines.register(id, moves.clone());
                 continue;
             }
             // Un rail (`rail:` dans blocs.ron) : sa forme suit ses voisins.

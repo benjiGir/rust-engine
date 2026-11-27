@@ -71,8 +71,8 @@ pub use mesh::{
     Neighbourhood, TEXTURE_MASK, mesh_binary, mesh_culled, mesh_greedy,
 };
 pub use motion::drive::{
-    DrivenCell, MotionDef, StructureDrive, TURNTABLE, detach, obstacles, passable, rest_cells,
-    settle_drive, step_drive,
+    DrivenCell, MotionDef, StructureDrive, detach, obstacles, passable, rest_cells, settle_drive,
+    step_drive,
 };
 pub use motion::pathfind::{Path, PathRules, find_path};
 pub use motion::pegs::{MAX_PEG_BOX, Peg, PegChange, Pegs, between as peg_between};
@@ -87,8 +87,8 @@ pub use motion::rails::{
 };
 pub use motion::ship::{ShipInput, StepReport, step as step_ship};
 pub use motion::subgrid::{
-    AssemblyError, MAX_BLOCKS, SubGrid, SubGrids, extract, land, landing_cells, load_grids,
-    quarter_turns, rotate_facing, rotate_y, save_grids,
+    AssemblyError, MAX_BLOCKS, SubGrid, SubGrids, TurnAxis, extract, land, landing_cells,
+    load_grids, quarter_turns, rotate_facing, rotate_y, save_grids,
 };
 pub use physics::{GRAVITY, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerBody};
 pub use raycast::{RayHit, ray_aabb, raycast};

@@ -155,15 +155,16 @@ fn carried(streamer: &ChunkStreamer, cells: Vec<IVec3>) -> impl Iterator<Item = 
     })
 }
 
-/// Les cases qui tournent avec le pivot en `at` : le bloc posé sur lui et tout ce qui lui est
-/// chevillé.
+/// Les cases qui tournent avec le pivot en `at` tourné vers `facing` : le bloc posé contre lui de
+/// ce côté et tout ce qui lui est chevillé.
 pub fn turntable_cells(
     streamer: &ChunkStreamer,
     pegs: &Pegs,
     at: IVec3,
+    facing: IVec3,
 ) -> Result<Vec<DrivenCell>, AssemblyError> {
     let pivot = HashSet::from_iter([at]);
-    let load = cluster(streamer, pegs, at + IVec3::Y, &pivot)?;
+    let load = cluster(streamer, pegs, at + facing, &pivot)?;
     Ok(carried(streamer, load).collect())
 }
 

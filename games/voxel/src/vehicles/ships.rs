@@ -77,7 +77,8 @@ impl GridMeshes {
             if let Some(built) = self.built.get(&id) {
                 for &(origin, mesh) in &built.chunks {
                     let (world_origin, bounds) = place(grid, origin);
-                    renderer.set_mesh_transform(mesh, world_origin, grid.yaw, bounds);
+                    let rotation = grid.axis.shader_angle(grid.yaw);
+                    renderer.set_mesh_transform(mesh, world_origin, rotation, bounds);
                 }
             }
         }

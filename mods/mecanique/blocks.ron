@@ -708,19 +708,21 @@
         hardness: 1.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
-    // Le pivot : un arbre par-dessous fait tourner le bloc posé sur lui, et tout ce qui y est
-    // chevillé, autour de la verticale.
+    // Le pivot : un arbre à l'arrière fait tourner le bloc posé contre son plateau, et tout ce qui
+    // y est chevillé. Posé sur un arbre en regardant vers le bas, c'est un plateau tournant ;
+    // couché, un pont-levis.
     (
         id: "mecanique:bearing", name: "Pivot", color: (0.1900, 0.1500, 0.1100), texture: "large_gear",
         boxes: [
-            (from: (0, 1, 0), to: (16, 11, 16)),
-            // Le bout d'arbre, en dessous.
-            (from: (6, 0, 6), to: (10, 1, 10)),
-            // Le plateau.
-            (from: (2, 11, 2), to: (14, 16, 14)),
+            (from: (0, 0, 5), to: (16, 16, 15)),
+            // Le bout d'arbre, à l'arrière.
+            (from: (6, 6, 15), to: (10, 10, 16)),
+            // Le plateau, à l'avant.
+            (from: (2, 2, 0), to: (14, 14, 5)),
         ],
+        states: [Facing6],
         motion: Bearing,
-        kinetic: (links: [ShaftOn([NegY])], impact: 4.0, spin: [(face: NegY, boxes: [1])]),
+        kinetic: (links: [ShaftOn([PosZ])], impact: 4.0, spin: [(face: PosZ, boxes: [1])]),
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
@@ -729,31 +731,56 @@
     (
         id: "mecanique:hinge", name: "Charnière", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
         boxes: [
-            (from: (0, 1, 0), to: (16, 11, 16)),
-            // Le bout d'arbre, en dessous.
-            (from: (6, 0, 6), to: (10, 1, 10)),
-            // Le plateau.
-            (from: (2, 11, 2), to: (14, 16, 14)),
+            (from: (0, 0, 5), to: (16, 16, 15)),
+            // Le bout d'arbre, à l'arrière.
+            (from: (6, 6, 15), to: (10, 10, 16)),
+            // Le plateau, à l'avant.
+            (from: (2, 2, 0), to: (14, 14, 5)),
         ],
+        states: [Facing6],
         motion: Hinge(open: false, other: "mecanique:hinge_open"),
         placeable: false,
-        kinetic: (links: [ShaftOn([NegY])], impact: 4.0, spin: [(face: NegY, boxes: [1])]),
+        kinetic: (links: [ShaftOn([PosZ])], impact: 4.0, spin: [(face: PosZ, boxes: [1])]),
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
     (
         id: "mecanique:hinge_open", name: "Charnière ouverte", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
         boxes: [
-            (from: (0, 1, 0), to: (16, 11, 16)),
-            // Le bout d'arbre, en dessous.
-            (from: (6, 0, 6), to: (10, 1, 10)),
-            // Le plateau.
-            (from: (2, 11, 2), to: (14, 16, 14)),
+            (from: (0, 0, 5), to: (16, 16, 15)),
+            // Le bout d'arbre, à l'arrière.
+            (from: (6, 6, 15), to: (10, 10, 16)),
+            // Le plateau, à l'avant.
+            (from: (2, 2, 0), to: (14, 14, 5)),
         ],
+        states: [Facing6],
         motion: Hinge(open: true, other: "mecanique:hinge"),
         placeable: false,
-        kinetic: (links: [ShaftOn([NegY])], impact: 4.0, spin: [(face: NegY, boxes: [1])]),
+        kinetic: (links: [ShaftOn([PosZ])], impact: 4.0, spin: [(face: PosZ, boxes: [1])]),
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le moulin : posé sur un arbre, avec des toiles chevillées devant lui, il tourne tout seul
+    // et devient une source. Du courant l'arrête ; la clé à molette inverse son sens.
+    (
+        id: "mecanique:windmill", name: "Moyeu de moulin", color: (0.1900, 0.1500, 0.1100), texture: "gearbox",
+        boxes: [
+            (from: (0, 0, 4), to: (16, 16, 16)),
+            // Le nez, où se plante la voilure.
+            (from: (4, 4, 0), to: (12, 12, 4)),
+        ],
+        states: [Facing4],
+        motion: Windmill,
+        kinetic: (links: [ShaftOn([PosZ])], capacity: 1.0, spin: [(face: PosZ, boxes: [1])]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:sail", name: "Toile de moulin", color: (0.4977, 0.4563, 0.3180),
+        boxes: [(from: (0, 0, 6), to: (16, 16, 10))],
+        states: [Facing6],
+        motion: Sail,
+        hardness: 0.8,
+        sounds: (step: "core:step_soft", break: "core:break_soft", place: "core:place_soft"),
     ),
 ]

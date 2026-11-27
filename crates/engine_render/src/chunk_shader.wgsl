@@ -168,9 +168,20 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
         normal = rotate_axis(normal, axis, angle);
     }
     var world = vertex.origin.xyz + local;
+    // La rotation d'une structure : l'angle, plus 100 pour un axe X ou 200 pour un axe Z
+    // (`TurnAxis::shader_angle` côté jeu).
     if vertex.origin.w != 0.0 {
-        world = vertex.origin.xyz + rotate_y(local, vertex.origin.w);
-        normal = rotate_y(normal, vertex.origin.w);
+        let kind = round(vertex.origin.w / 100.0);
+        let angle = vertex.origin.w - kind * 100.0;
+        if kind == 0.0 {
+            local = rotate_y(local, angle);
+            normal = rotate_y(normal, angle);
+        } else {
+            let axis = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), kind == 1.0);
+            local = rotate_axis(local, axis, angle);
+            normal = rotate_axis(normal, axis, angle);
+        }
+        world = vertex.origin.xyz + local;
     }
     var position = world;
     // Le vent : un petit déplacement horizontal qui ne dépend que de la position dans le

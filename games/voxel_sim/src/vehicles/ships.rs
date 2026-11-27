@@ -175,6 +175,10 @@ pub fn update(world: &mut Ecs) {
             }
             for id in subs.ids() {
                 let grid = subs.get(id).expect("identifiant connu").borrow();
+                // Une structure qui tourne couchée (les ailes d'un moulin) n'emporte personne.
+                if grid.axis != engine_voxel::TurnAxis::Yaw {
+                    continue;
+                }
                 let local = grid.to_local(t.position);
                 if let Some(gap) = deck_gap(&grid, local)
                     && (-0.5..0.2).contains(&gap)

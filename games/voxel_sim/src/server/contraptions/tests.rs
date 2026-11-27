@@ -270,7 +270,11 @@ fn turntable(server: &mut VoxelServer, kind: &str) -> IVec3 {
         put(server, wheel + d, "core:glass");
     }
     put(server, wheel, "mecanique:water_wheel");
-    put(server, wheel + IVec3::Y, &format!("mecanique:{kind}"));
+    put(
+        server,
+        wheel + IVec3::Y,
+        &format!("mecanique:{kind}[facing=up]"),
+    );
     steps(server, 30);
     wheel + IVec3::Y
 }
@@ -317,7 +321,7 @@ fn a_pivot_turns_its_load_and_rests_on_a_quarter_when_the_rotation_stops() {
     bar(&mut server, bearing);
     spin(&mut server, bearing);
     until(&mut server, 900, |s| {
-        driven(s).is_some_and(|(_, d)| d.travel > 1.5)
+        driven(s).is_some_and(|(_, d)| d.travel.abs() > 1.5)
     });
     still(&mut server, bearing);
     until(&mut server, 900, |s| driven(s).is_none());
@@ -387,6 +391,8 @@ fn a_hinge_opens_a_quarter_waits_and_closes_the_other_way() {
     let mut server = headless();
     let hinge = turntable(&mut server, "hinge");
     bar(&mut server, hinge);
+    // Un pivot tourne comme son arbre : il faut la roue inversée pour l'ouvrir.
+    reverse(&mut server, hinge, true);
     spin(&mut server, hinge);
     until(&mut server, 600, |s| {
         driven(s).is_none() && key_at(s, hinge) == "mecanique:hinge_open"
@@ -397,7 +403,7 @@ fn a_hinge_opens_a_quarter_waits_and_closes_the_other_way() {
     steps(&mut server, 240);
     assert!(driven(&server).is_none());
     assert_eq!(tip(&server, hinge), Some(open));
-    reverse(&mut server, hinge, true);
+    reverse(&mut server, hinge, false);
     until(&mut server, 600, |s| {
         driven(s).is_none() && key_at(s, hinge) == "mecanique:hinge"
     });
@@ -414,9 +420,10 @@ fn a_world_saved_mid_turn_finishes_its_quarter() {
     let mut server = headless_in(Some(dir.clone()));
     let hinge = turntable(&mut server, "hinge");
     bar(&mut server, hinge);
+    reverse(&mut server, hinge, true);
     spin(&mut server, hinge);
     until(&mut server, 600, |s| {
-        driven(s).is_some_and(|(_, d)| d.travel > 0.3)
+        driven(s).is_some_and(|(_, d)| d.travel.abs() > 0.3)
     });
     let (_, before) = driven(&server).unwrap();
     server.save_now();
@@ -434,3 +441,5 @@ fn a_world_saved_mid_turn_finishes_its_quarter() {
     assert_eq!(tip(&server, hinge), Some(hinge + IVec3::new(0, 1, 1)));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+mod lying;

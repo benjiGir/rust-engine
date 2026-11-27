@@ -1,6 +1,7 @@
 //! Les structures entraînées dans le jeu : un actionneur qui tourne détache sa charge, la déplace
 //! à la vitesse de sa rotation, puis la repose. Le vérin la pousse case par case ; le pivot la
-//! fait tourner quart de tour par quart de tour ; la charnière s'arrête après un seul. Les forets,
+//! fait tourner quart de tour par quart de tour ; la charnière s'arrête après un seul ; le moulin
+//! la fait tourner tout seul et en tire sa rotation (`contraptions/windmill.rs`). Les forets,
 //! scies et faucheuses emportés par un vérin travaillent le monde au passage et rangent leur butin
 //! dans les coffres de la structure ; sur un pivot, seules les faucheuses travaillent.
 //!
@@ -12,7 +13,7 @@ use std::collections::HashMap;
 
 use engine_voxel::{
     BlockAccess, BlockId, DrivenCell, GridId, MotionDef, PegChange, Piston, StructureDrive,
-    TURNTABLE, ToolKind, block_facing, obstacles, rest_cells, settle_drive, turntable_cells,
+    ToolKind, TurnAxis, block_facing, obstacles, rest_cells, settle_drive, turntable_cells,
 };
 use glam::{IVec3, Vec3};
 
@@ -67,26 +68,48 @@ fn turn_pace(speed: f32) -> f32 {
 #[derive(Debug, Clone, PartialEq)]
 enum Mover {
     Piston(Piston),
-    Bearing,
+    Bearing {
+        facing: IVec3,
+    },
     /// Une charnière, ouverte ou non, et le bloc de son autre position.
     Hinge {
+        facing: IVec3,
         open: bool,
         other: String,
     },
+    Windmill {
+        facing: IVec3,
+    },
+}
+
+impl Mover {
+    /// Le côté sur lequel est posé ce que fait tourner l'actionneur.
+    fn facing(&self) -> Option<IVec3> {
+        match self {
+            Self::Piston(_) => None,
+            Self::Bearing { facing } | Self::Hinge { facing, .. } | Self::Windmill { facing } => {
+                Some(*facing)
+            }
+        }
+    }
 }
 
 impl VoxelServer {
     /// L'actionneur posé en `at`, s'il y en a un.
     fn mover(&self, at: IVec3) -> Option<Mover> {
         let streamer = self.streamer();
-        let block = streamer.world().block(at);
-        match self.registry.def(block).motion.as_deref()? {
+        let def = self.registry.def(streamer.world().block(at));
+        // Un actionneur sans état d'orientation regarde en haut.
+        let facing = block_facing(def).unwrap_or(IVec3::Y);
+        match def.motion.as_deref()? {
             MotionDef::Piston { .. } => Piston::at(&streamer, at).map(Mover::Piston),
-            MotionDef::Bearing => Some(Mover::Bearing),
+            MotionDef::Bearing => Some(Mover::Bearing { facing }),
             MotionDef::Hinge { open, other } => Some(Mover::Hinge {
+                facing,
                 open: *open,
                 other: other.clone(),
             }),
+            MotionDef::Windmill => Some(Mover::Windmill { facing }),
             _ => None,
         }
     }
@@ -95,7 +118,7 @@ impl VoxelServer {
     fn mover_of(&self, drive: &StructureDrive) -> Option<Mover> {
         self.mover(drive.anchor).filter(|mover| match mover {
             Mover::Piston(piston) => piston.dir == drive.dir,
-            Mover::Bearing | Mover::Hinge { .. } => drive.rotary(),
+            other => drive.rotary() && other.facing().map(TurnAxis::along) == Some(drive.axis()),
         })
     }
 
@@ -122,20 +145,26 @@ impl VoxelServer {
         })
     }
 
-    /// Un actionneur tourne : s'il peut avancer d'un cran, sa structure se détache et part.
+    /// Un actionneur tourne (ou un moulin est libre) : s'il peut avancer d'un cran, sa structure
+    /// se détache et part.
     pub(crate) fn actuate(&mut self, anchor: IVec3) {
         let Some(speed) = self.rotation_at(anchor) else {
             return;
         };
-        if speed == 0.0 || self.drives_from(anchor) {
+        if self.drives_from(anchor) {
             return;
         }
-        let way = speed.signum() as i32;
         let start = match self.mover(anchor) {
+            Some(Mover::Windmill { facing }) => self.windmill_start(anchor, facing),
+            _ if speed == 0.0 => None,
             Some(Mover::Piston(piston)) => self.piston_start(piston, speed),
-            Some(Mover::Bearing) => self.turn_start(anchor, speed),
+            Some(Mover::Bearing { facing }) => self.turn_start(anchor, facing, speed),
             // Une charnière ne repart que dans l'autre sens.
-            Some(Mover::Hinge { open, .. }) if open == (way < 0) => self.turn_start(anchor, speed),
+            Some(Mover::Hinge { facing, open, .. })
+                if open == (TurnAxis::along(facing).sense(speed) < 0) =>
+            {
+                self.turn_start(anchor, facing, speed)
+            }
             _ => None,
         };
         let Some((cells, drive)) = start else {
@@ -208,25 +237,41 @@ impl VoxelServer {
         Some((cells, StructureDrive { goal, ..drive }))
     }
 
-    /// Ce qui tournerait d'un quart de tour sur le pivot en `anchor` ; `None` si rien n'est posé
-    /// dessus ou si le trajet est barré.
-    fn turn_start(&self, anchor: IVec3, speed: f32) -> Option<(Vec<DrivenCell>, StructureDrive)> {
+    /// Ce qui tournerait d'un quart de tour sur le pivot en `anchor`, tourné vers `facing` ;
+    /// `None` si rien n'est posé contre lui ou si le trajet est barré.
+    fn turn_start(
+        &self,
+        anchor: IVec3,
+        facing: IVec3,
+        speed: f32,
+    ) -> Option<(Vec<DrivenCell>, StructureDrive)> {
         let streamer = self.streamer();
-        let cells = turntable_cells(&streamer, &self.mods.pegs, anchor).ok()?;
+        let cells = turntable_cells(&streamer, &self.mods.pegs, anchor, facing).ok()?;
+        self.quarter_of(anchor, TurnAxis::along(facing), cells, speed)
+    }
+
+    /// Le départ d'un quart de tour de `cells` autour de `anchor`, si la voie est libre.
+    fn quarter_of(
+        &self,
+        anchor: IVec3,
+        axis: TurnAxis,
+        cells: Vec<DrivenCell>,
+        speed: f32,
+    ) -> Option<(Vec<DrivenCell>, StructureDrive)> {
         if cells.is_empty() {
             return None;
         }
         let drive = StructureDrive {
             anchor,
-            dir: TURNTABLE,
+            dir: StructureDrive::turning(axis),
             travel: 0.0,
-            goal: speed.signum() as i32,
+            goal: axis.sense(speed),
             pace: turn_pace(speed),
             pegs: Vec::new(),
         };
         let vacated = cells.iter().map(|c| c.at).collect();
         let blocked = obstacles(
-            &streamer,
+            &self.streamer(),
             &drive,
             cells.iter().map(|c| c.at - anchor),
             drive.goal,
@@ -296,6 +341,10 @@ impl VoxelServer {
                 self.rest(id, travel);
                 return;
             }
+            Some(Mover::Windmill { .. }) => {
+                self.windmill_quarter(id, &drive);
+                return;
+            }
             _ => {}
         }
         let mut working = self.contraptions.get(&id).copied().unwrap_or_default();
@@ -309,13 +358,13 @@ impl VoxelServer {
             return;
         }
         working.idle = 0.0;
-        let way = speed.signum() as i32;
-        let next = travel + way;
         if drive.rotary() {
             self.contraptions.insert(id, working);
-            self.turn_on(id, &drive, speed, next);
+            self.turn_on(id, &drive, speed, travel + drive.axis().sense(speed));
             return;
         }
+        let way = speed.signum() as i32;
+        let next = travel + way;
         // Les cases de la structure, ce qui lui barre la route, et les outils face à ces blocs.
         let (blocked, tools, length) = {
             let subs = self.mods.subgrids.borrow();
@@ -540,12 +589,20 @@ impl VoxelServer {
         {
             self.drop_stack(drive.anchor, ItemStack::new(rod, 1));
         }
-        // Un quart de tour impair fait passer une charnière dans son autre position.
-        if let Some(Mover::Hinge { open, other }) = self.mover_of(&drive)
-            && travel == if open { -1 } else { 1 }
-            && let Some(block) = self.registry.id(&other)
-        {
-            self.edit(drive.anchor, block);
+        match self.mover_of(&drive) {
+            // Un quart de tour impair fait passer une charnière dans son autre position, avec la
+            // même orientation.
+            Some(Mover::Hinge { open, other, .. }) if travel == if open { -1 } else { 1 } => {
+                let current = self.streamer().world().block(drive.anchor);
+                if let Some(other) = self.registry.id(&other) {
+                    let values = &self.registry.def(current).state_values;
+                    let block = self.registry.variant(other, values);
+                    self.edit(drive.anchor, block);
+                }
+            }
+            // Un moulin posé ne donne plus rien.
+            Some(Mover::Windmill { .. }) => self.set_source(drive.anchor, 0.0, 0.0),
+            _ => {}
         }
         self.sound_at(
             "core:place_metal",
@@ -648,6 +705,8 @@ impl VoxelServer {
             .then(|| self.content.items.of_block(self.registry.base(piston.rod)))?
     }
 }
+
+mod windmill;
 
 #[cfg(test)]
 mod tests;

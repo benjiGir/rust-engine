@@ -63,6 +63,7 @@ struct Mecanique {
     /// Le pivot, la charnière et la charnière ouverte.
     bearing: Block,
     hinges: [Block; 2],
+    windmill: Block,
     peg: Option<Item>,
     /// Le premier coin choisi avec une cheville, en attendant le second.
     corner: Option<Pos>,
@@ -327,8 +328,16 @@ impl Mecanique {
             } else {
                 (self.bearing, "Pivot : il tourne tant que son arbre tourne.")
             };
+            let facing = state_value(current, "north");
+            let Some(next) = variant(next, "facing", &facing, "north") else {
+                return false;
+            };
             mod_sdk::set_block(pos, next);
             mod_sdk::say(text);
+        } else if base == self.windmill {
+            // Le sens des ailes : pris en compte au prochain quart de tour.
+            set_reversed(pos, !reversed(pos));
+            mod_sdk::say("Le moulin tourne dans l'autre sens.");
         } else if base == self.piston {
             // Le bras sorti resterait en plan.
             let facing = state_value(current, "north");
@@ -444,6 +453,7 @@ impl Mod for Mecanique {
         self.axial.push(self.piston_arm[0]);
         self.bearing = block("mecanique:bearing");
         self.hinges = ["hinge", "hinge_open"].map(|k| block(&format!("mecanique:{k}")));
+        self.windmill = block("mecanique:windmill");
         self.peg = mod_sdk::item_id(PEG);
         mod_sdk::subscribe(EventKind::ItemUsed);
     }

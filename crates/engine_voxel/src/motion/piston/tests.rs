@@ -6,10 +6,8 @@ use rustc_hash::FxHashSet as HashSet;
 
 use super::*;
 use crate::chunk::BlockEntity;
-use crate::motion::drive::{
-    StructureDrive, TURNTABLE, detach, obstacles, settle_drive, step_drive,
-};
-use crate::motion::subgrid::{SubGrids, load_grids, save_grids};
+use crate::motion::drive::{StructureDrive, detach, obstacles, settle_drive, step_drive};
+use crate::motion::subgrid::{SubGrids, TurnAxis, load_grids, save_grids};
 use crate::streaming::{StreamingConfig, tests::pump_until_idle};
 use crate::worldgen::generator::TerrainGenerator;
 
@@ -253,10 +251,10 @@ fn a_structure_saved_in_motion_comes_back_with_its_movement_and_pegs() {
 
 /// Fait tourner d'un quart de tour (dans le sens `goal`) ce qui est posé sur la case `AT`.
 fn turn(rig: &mut Rig, goal: i32) -> Result<(), Vec<IVec3>> {
-    let cells = turntable_cells(&rig.s.borrow(), &rig.pegs, AT).expect("structure");
+    let cells = turntable_cells(&rig.s.borrow(), &rig.pegs, AT, IVec3::Y).expect("structure");
     let drive = StructureDrive {
         anchor: AT,
-        dir: TURNTABLE,
+        dir: StructureDrive::turning(TurnAxis::Yaw),
         travel: 0.0,
         goal,
         pace: 2.0,
@@ -346,4 +344,66 @@ fn a_turn_is_stopped_by_what_stands_on_the_way_not_only_at_the_end() {
     // Dans l'autre sens, la voie est libre.
     turn(&mut rig, -1).unwrap();
     assert!(!rig.block(up - IVec3::Z * 2).is_air());
+}
+
+#[test]
+fn a_lying_turn_tips_logs_and_facings_over() {
+    let mut rig = Rig::new(0);
+    // Devant la case, vers le nord : une planche portant une grume debout et un coffre.
+    let root = AT + IVec3::NEG_Z;
+    let (log, chest) = (root + IVec3::Y, root + IVec3::Y * 2);
+    rig.put(root, "core:oak_planks");
+    rig.put(log, "core:oak_log");
+    rig.put(chest, "core:chest[facing=east,part=single]");
+    for pair in [root, log, chest].windows(2) {
+        rig.pegs
+            .insert(crate::motion::pegs::between(pair[0], pair[1]).unwrap());
+    }
+    let cells = turntable_cells(&rig.s.borrow(), &rig.pegs, AT, IVec3::NEG_Z).expect("structure");
+    let drive = StructureDrive {
+        anchor: AT,
+        dir: StructureDrive::turning(TurnAxis::Z),
+        travel: 0.0,
+        goal: 1,
+        pace: 2.0,
+        pegs: Vec::new(),
+    };
+    assert!(drive.rotary() && drive.axis() == TurnAxis::Z);
+    let (id, _) = detach(
+        &mut rig.s.borrow_mut(),
+        &mut rig.grids,
+        &mut rig.pegs,
+        cells,
+        drive,
+    )
+    .expect("détachée");
+    for _ in 0..120 {
+        step_drive(&mut rig.grids.get(id).unwrap().borrow_mut(), 1.0 / 60.0);
+    }
+    {
+        // La grille est couchée : son haut est passé à l'ouest.
+        let grid = rig.grids.get(id).unwrap().borrow();
+        let above = grid.to_world(Vec3::new(0.5, 1.5, -0.5));
+        assert!(above.distance(AT.as_vec3() + Vec3::new(-0.5, 0.5, -0.5)) < 1e-4);
+    }
+    let grid = rig.grids.remove(id).unwrap();
+    settle_drive(
+        &mut rig.s.borrow_mut(),
+        &mut rig.pegs,
+        &grid,
+        1,
+        IVec3::ZERO,
+    )
+    .expect("reposée");
+    assert_eq!(rig.block(root + IVec3::NEG_X), rig.id("core:oak_x_log"));
+    // Le coffre regardait l'est : il ne peut pas regarder en haut, il garde son orientation.
+    assert_eq!(
+        rig.block(root + IVec3::NEG_X * 2),
+        rig.id("core:chest[facing=east,part=single]")
+    );
+    assert!(rig.block(log).is_air() && rig.block(chest).is_air());
+    assert!(
+        rig.pegs
+            .linked(root + IVec3::NEG_X, root + IVec3::NEG_X * 2)
+    );
 }
