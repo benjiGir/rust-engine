@@ -18,7 +18,7 @@ use glam::IVec3;
 use super::column_cache::{ColumnCache, ColumnKey};
 use super::formations::{self, Formations};
 use super::landforms::{LandformCalm, LandformHeight, Landforms};
-use super::regions::Regions;
+use super::regions::{FRINGE_REACH, Regions};
 use super::v3_rules::{BiomeTable, Climate6, Material, SurfaceRules, SurfaceSpot};
 use super::{CHUNK_SIZE, Chunk, Column, FREEZING, SEA_LEVEL, TerrainGenerator, World, hash3};
 use crate::BlockId;
@@ -51,6 +51,9 @@ const BOTTOM: i32 = MIN_CHUNK_Y * SIZE;
 const TOP: i32 = MAX_CHUNK_Y * SIZE;
 /// Coins par axe d'une colonne de chunks : 9 en x et z, 49 en y.
 const CX: usize = (SIZE / CELL_WIDTH) as usize + 1;
+/// Le pas de la grille de climat de la v5, qui déborde de la colonne de chunks (voir la frange des
+/// biomes).
+const FRINGE_STEP: i32 = 8;
 const CY: usize = ((TOP - BOTTOM) / CELL_HEIGHT) as usize + 1;
 /// Les contextes de colonne gardés (16 Kio de densité chacun).
 const CONTEXT_LIMIT: usize = 512;
@@ -210,6 +213,19 @@ pub struct V3Parameters {
 }
 
 impl V3Parameters {
+    /// Les paramètres à la part `t` du chemin de `self` à `other`.
+    fn lerp(self, other: Self, t: f64) -> Self {
+        let mix = |a: f64, b: f64| a + (b - a) * t;
+        Self {
+            continentalness: mix(self.continentalness, other.continentalness),
+            erosion: mix(self.erosion, other.erosion),
+            pv: mix(self.pv, other.pv),
+            temperature: mix(self.temperature, other.temperature),
+            humidity: mix(self.humidity, other.humidity),
+            variety: mix(self.variety, other.variety),
+        }
+    }
+
     /// Les paramètres de la table des biomes.
     fn climate(self) -> Climate6 {
         Climate6 {
@@ -347,9 +363,26 @@ impl TerrainGenerator {
             flat: vec![i32::MIN; CHUNK_SIZE * CHUNK_SIZE],
             sea: vec![true; CHUNK_SIZE * CHUNK_SIZE],
         };
-        // Les paramètres climatiques sur la grille de 4 blocs (ils ne varient guère plus vite).
-        // Les paramètres et la hauteur des volcans, par point de la grille.
-        let climate: Vec<(V3Parameters, f64)> = {
+        // Les paramètres climatiques sur la grille de 4 blocs (ils ne varient guère plus vite). En v5,
+        // la frange des biomes les lit un peu au-delà de la colonne de chunks, et entre les points :
+        // une grille deux fois plus lâche, qui déborde de sa portée, suffit.
+        let fringed = self.version == GenerationVersion::V5;
+        let (from, side, step) = if fringed {
+            let side = (SIZE + 2 * FRINGE_REACH) / FRINGE_STEP + 1;
+            (-FRINGE_REACH, side, FRINGE_STEP)
+        } else {
+            (0, CX as i32, CELL_WIDTH)
+        };
+        let sample_grid = |id, from: i32, side: i32, step: i32| {
+            state.graph.sample_many(
+                id,
+                (0..side).flat_map(move |k| {
+                    (0..side)
+                        .map(move |i| IVec3::new(x0 + from + i * step, 0, z0 + from + k * step))
+                }),
+            )
+        };
+        let climate: Vec<V3Parameters> = {
             let ids = [
                 state.continents,
                 state.erosion,
@@ -357,34 +390,21 @@ impl TerrainGenerator {
                 state.temperature,
                 state.humidity,
                 state.variety,
-                state.volcano,
             ];
-            let grid = |id| {
-                state.graph.sample_many(
-                    id,
-                    (0..CX as i32).flat_map(move |k| {
-                        (0..CX as i32)
-                            .map(move |i| IVec3::new(x0 + i * CELL_WIDTH, 0, z0 + k * CELL_WIDTH))
-                    }),
-                )
-            };
-            let values: Vec<Vec<f64>> = ids.iter().map(|&id| grid(id)).collect();
-            (0..CX * CX)
-                .map(|i| {
-                    (
-                        V3Parameters {
-                            continentalness: values[0][i],
-                            erosion: values[1][i],
-                            pv: values[2][i],
-                            temperature: values[3][i],
-                            humidity: values[4][i],
-                            variety: values[5][i],
-                        },
-                        values[6][i],
-                    )
+            let values = ids.map(|id| sample_grid(id, from, side, step));
+            (0..(side * side) as usize)
+                .map(|i| V3Parameters {
+                    continentalness: values[0][i],
+                    erosion: values[1][i],
+                    pv: values[2][i],
+                    temperature: values[3][i],
+                    humidity: values[4][i],
+                    variety: values[5][i],
                 })
                 .collect()
         };
+        // La hauteur des volcans, par point de la grille de 4 blocs.
+        let volcanoes = sample_grid(state.volcano, 0, CX as i32, CELL_WIDTH);
         let mut max_y = BOTTOM - 1;
         // La nappe de chaque colonne et de ses voisines (une marge de `BANK_REACH` blocs) : la région la
         // plus proche du point déformé (des frontières sinueuses, pas des plans droits).
@@ -454,8 +474,6 @@ impl TerrainGenerator {
             for lx in 0..SIZE {
                 let height = ctx.top(lx, lz, highest);
                 max_y = max_y.max(height);
-                let (params, volcano) =
-                    climate[(lx / CELL_WIDTH) as usize + CX * (lz / CELL_WIDTH) as usize];
                 // La berge : de la roche dans le vide des grottes, du niveau de la colonne jusqu'à la
                 // berge (le niveau de la nappe haute voisine, moins la pente) ; la première colonne au
                 // contact d'une nappe plus haute va jusqu'à son niveau.
@@ -488,7 +506,22 @@ impl TerrainGenerator {
                 let b = corner(ci, ck + 1) + tx * (corner(ci + 1, ck + 1) - corner(ci, ck + 1));
                 ctx.sea[lx as usize + lz as usize * CHUNK_SIZE] =
                     a + tz * (b - a) < 0.3 || height >= SEA_LEVEL - 3;
-                let biome = self.v3_biome_with_volcano(params, volcano, (x0 + lx, z0 + lz));
+                let point = |i: i32, k: i32| climate[(i + side * k) as usize];
+                // En v5, le biome se lit au point de la frange, le climat interpolé entre les points
+                // de la grille.
+                let (params, at) = if fringed {
+                    let at = state.biome_regions.fringe(x0 + lx, z0 + lz);
+                    let (gx, gz) = (at.0 - x0 - from, at.1 - z0 - from);
+                    let (i, k) = (gx / step, gz / step);
+                    let part = |g: i32| f64::from(g % step) / f64::from(step);
+                    let row = |k| point(i, k).lerp(point(i + 1, k), part(gx));
+                    (row(k).lerp(row(k + 1), part(gz)), at)
+                } else {
+                    (point(lx / step, lz / step), (x0 + lx, z0 + lz))
+                };
+                let volcano =
+                    volcanoes[(lx / CELL_WIDTH) as usize + CX * (lz / CELL_WIDTH) as usize];
+                let biome = self.v3_biome_with_volcano(params, volcano, at);
                 // Il fait plus froid en altitude : la neige descend des sommets.
                 // Même règle que `plants::is_cold` (la neige que posent les ticks aléatoires) : sinon la
                 // génération et le jeu se contrediraient et l'herbe changerait sans fin.
@@ -683,9 +716,16 @@ impl TerrainGenerator {
     pub(super) fn column_far_v3(&self, x: i32, z: i32) -> Column {
         let state = self.v3_state();
         let height = self.v3_surface_estimate(x, z);
-        let p = state.parameters(x, z);
+        // En v5, tout le climat du point est lu à la frange : le biome y est le même que de près, et
+        // la température n'y change presque pas.
+        let at = if self.version == GenerationVersion::V5 {
+            state.biome_regions.fringe(x, z)
+        } else {
+            (x, z)
+        };
+        let p = state.parameters(at.0, at.1);
         let volcano = state.graph.sample(state.volcano, x, 0, z);
-        let biome = self.v3_biome_with_volcano(p, volcano, (x, z));
+        let biome = self.v3_biome_with_volcano(p, volcano, at);
         // Même règle que `plants::is_cold` (la neige que posent les ticks aléatoires) : sinon la
         // génération et le jeu se contrediraient et l'herbe changerait sans fin.
         let altitude = (height - (SEA_LEVEL + 40)).max(0) as f32;

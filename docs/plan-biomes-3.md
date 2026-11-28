@@ -1,6 +1,6 @@
 # Plan : beaucoup plus de biomes et de paysages (génération v5)
 
-**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7). Lot L3 (vague 2) fait le 28, en quatre sous-lots.**
+**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7). Lot L3 (vague 2) fait le 28, en quatre sous-lots. Lot L4 (vague 3) en cours.**
 
 ## En bref
 
@@ -369,4 +369,24 @@ baobabs), 3d (falaises d'albâtre, calanques, avec les nouvelles roches).
   les reliefs de L1 ; à traiter avant de rendre la v5 par défaut.
 - **À régler** : sur la carte de la graine 42, le désert classique tombe de 2,3 % (v4) à 0,3 % parce que ses variantes
   se partagent son climat ; champs de glace à 4,5 % et landes à 0,14 %.
+
+### Début de L4 : les changements de biome et leur placement
+
+Retour sur L3 : le découpage plaît, il faut soigner le passage d'un biome à l'autre et leur place. Vus d'en haut en
+jeu, les sols (sable, argile rouge, herbe) se coupaient au cordeau, en escalier de 4 blocs, et la couleur de l'herbe
+sautait sur deux blocs.
+
+- **Lisières dentelées** (v5) : chaque colonne lit son biome à un point voisin (deux bruits et un grain, 24 blocs au
+  plus, `regions.rs`). Sols, plantes et arbres des deux côtés s'interpénètrent en langues et en taches. Le climat est
+  lu sur une grille de 8 blocs interpolée. Le cœur des tourbières reste entier, pour que les mares tiennent.
+- **Couleurs en dégradé** (affichage, toutes les générations, mondes v4 compris) : l'herbe, le feuillage et l'eau
+  prennent la moyenne des biomes à 12 blocs autour, chunks voisins compris (`mesh/tints.rs`). Avant, 1 bloc, sans les
+  voisins.
+- **Lisières parasites** : entre une rivière et une saulaie ou une côte à falaises, une bande de quelques blocs
+  prenait le biome de la famille (des centaines de petits bouts de forêt). Les trois cases descendent maintenant
+  jusqu'à la rivière (pv -0,9). Sur 12 × 12 km (graine 42) : de 555 à 172 morceaux de forêt, grain des lisières
+  compris.
+- **Côtes** : les falaises d'albâtre et les calanques s'arrêtent plus près de la mer (continentalité -0,06 au lieu de
+  -0,02) : calanques à plus de 200 blocs de la mer, de 15 à 10 %.
+- **Coût** : chunk proche inchangé (2,7 ms en zone ordinaire). Terrain des v1, v3 et v4 identique.
 

@@ -30,10 +30,10 @@ use crate::block::BlockId;
 use crate::chunk::{CHUNK_SIZE, Chunk};
 use crate::registry::{BlockBox, BlockDef, BlockRegistry, RotationAxis, Shape, Tint};
 use crate::world::World;
-use crate::worldgen::biome::{BiomeId, BiomeRegistry};
 
 mod binary;
 mod shaped;
+mod tints;
 mod vegetation;
 
 const SIZE: i32 = CHUNK_SIZE as i32;
@@ -443,8 +443,8 @@ pub struct Neighbourhood {
     chunks: [Option<Arc<Chunk>>; 27],
     /// Pour savoir quels blocs sont transparents, et leur couleur.
     registry: Arc<BlockRegistry>,
-    /// Les teintes de l'herbe et du feuillage de chaque colonne du chunk central
-    /// (x + 32 z), déjà lissées. Vides si les biomes sont inconnus (teinte neutre).
+    /// Les teintes de l'herbe, du feuillage et de l'eau de chaque colonne du chunk central
+    /// (x + 32 z), déjà fondues (voir [`tints`]). Vides si les biomes sont inconnus.
     grass_tint: Vec<[f32; 3]>,
     foliage_tint: Vec<[f32; 3]>,
     water_tint: Vec<[f32; 3]>,
@@ -475,7 +475,9 @@ impl Neighbourhood {
         let chunks: [Option<Arc<Chunk>>; 27] =
             std::array::from_fn(|i| world.chunk_arc(chunk_pos + offset_of(i)));
         let [grass_tint, foliage_tint, water_tint] = match (world.biomes(), &chunks[13]) {
-            (Some(biomes), Some(center)) if center.biome(0, 0).is_some() => tints(biomes, center),
+            (Some(biomes), Some(center)) if center.biome(0, 0).is_some() => {
+                tints::tints(biomes, &chunks)
+            }
             _ => [Vec::new(), Vec::new(), Vec::new()],
         };
         Some(Self {
@@ -842,51 +844,6 @@ fn block_flags(def: &BlockDef) -> u32 {
         flags |= FLAG_LAVA;
     }
     flags
-}
-
-/// Les teintes lissées de l'herbe et du feuillage, colonne par colonne : la moyenne des
-/// 3 × 3 colonnes autour, divisée par la couleur de référence (celle des textures).
-/// Lisser évite une couleur qui change d'un coup à la frontière de deux biomes.
-fn tints(biomes: &BiomeRegistry, chunk: &Chunk) -> [Vec<[f32; 3]>; 3] {
-    let (grass_ref, foliage_ref, water_ref) = biomes.tint_reference();
-    let n = CHUNK_SIZE;
-    let mut grass = vec![[1.0; 3]; n * n];
-    let mut foliage = vec![[1.0; 3]; n * n];
-    let mut water = vec![[1.0; 3]; n * n];
-    let count = biomes.len() as u8;
-    for z in 0..n {
-        for x in 0..n {
-            let (mut g, mut f, mut w, mut k) = ([0.0f32; 3], [0.0f32; 3], [0.0f32; 3], 0.0);
-            for dz in -1..=1i32 {
-                for dx in -1..=1i32 {
-                    let (sx, sz) = (x as i32 + dx, z as i32 + dz);
-                    if !(0..n as i32).contains(&sx) || !(0..n as i32).contains(&sz) {
-                        continue;
-                    }
-                    let Some(id) = chunk
-                        .biome(sx as usize, sz as usize)
-                        .filter(|&id| id < count)
-                    else {
-                        continue;
-                    };
-                    let b = biomes.get(BiomeId(id));
-                    for c in 0..3 {
-                        g[c] += b.grass_color[c];
-                        f[c] += b.foliage_color[c];
-                        w[c] += b.water_color[c];
-                    }
-                    k += 1.0;
-                }
-            }
-            if k > 0.0 {
-                let mean = |v: [f32; 3]| v.map(|c| c / k);
-                grass[x + z * n] = BiomeRegistry::tint_factor(mean(g), grass_ref);
-                foliage[x + z * n] = BiomeRegistry::tint_factor(mean(f), foliage_ref);
-                water[x + z * n] = BiomeRegistry::tint_factor(mean(w), water_ref);
-            }
-        }
-    }
-    [grass, foliage, water]
 }
 
 /// Les plantes du chunk : deux panneaux en X (`Cross`) ou un panneau au sol (`Flat`).
@@ -1554,6 +1511,7 @@ fn greedy(hood: &Neighbourhood) -> ChunkMesh {
 mod tests {
     use super::*;
     use crate::registry::test_blocks::{grass, stone};
+    use crate::worldgen::biome::BiomeRegistry;
     use crate::worldgen::generator::TerrainGenerator;
 
     #[test]

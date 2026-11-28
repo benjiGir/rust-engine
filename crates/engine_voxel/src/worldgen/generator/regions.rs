@@ -17,6 +17,15 @@ const JITTER: f64 = 0.8;
 /// puis un grain plus fin.
 const WARPS: [(i32, f64); 2] = [(256, 110.0), (48, 20.0)];
 
+/// La frange des frontières de biome : chaque colonne lit son climat et sa région un peu à côté, pour
+/// que deux biomes s'interpénètrent au lieu de se couper au cordeau. Deux bruits, (maille,
+/// amplitude) en blocs, font des langues puis des dentelures ; un grain tiré bloc par bloc finit de
+/// mêler les sols.
+const FRINGE: [(i32, f32); 2] = [(36, 24.0), (10, 8.0)];
+const GRAIN: i32 = 2;
+/// Le plus grand écart de la frange sur un axe, en blocs.
+pub(super) const FRINGE_REACH: i32 = 24;
+
 /// Une région : sa maille sur la grille.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct Region(i32, i32);
@@ -35,6 +44,24 @@ impl Regions {
     /// La région du bloc (x, z).
     pub(super) fn at(&self, x: i32, z: i32) -> Region {
         self.nearest(self.warped(x, z))
+    }
+
+    /// Le point où la colonne (x, z) lit son biome (voir [`FRINGE`]), à [`FRINGE_REACH`] blocs au
+    /// plus sur chaque axe.
+    pub(super) fn fringe(&self, x: i32, z: i32) -> (i32, i32) {
+        let shift = |salt: u64| {
+            let waves: f32 = FRINGE
+                .into_iter()
+                .zip(salt..)
+                .map(|((cell, amplitude), salt)| {
+                    (value_noise(self.seed, x, z, cell, salt) - 0.5) * 2.0 * amplitude
+                })
+                .sum();
+            let span = 2 * GRAIN as u64 + 1;
+            let grain = (hash3(self.seed, x, 0, z, salt + 4) % span) as i32 - GRAIN;
+            (waves.round() as i32 + grain).clamp(-FRINGE_REACH, FRINGE_REACH)
+        };
+        (x + shift(9_100), z + shift(9_110))
     }
 
     /// La position lue : (x, z) déformé par les bruits.
@@ -126,6 +153,24 @@ mod tests {
         let points: Vec<(i32, i32)> = (-40..40).map(|i| (i * 173, i * -311)).collect();
         assert!(points.iter().all(|&(x, z)| a.at(x, z) == b.at(x, z)));
         assert!(points.iter().any(|&(x, z)| a.at(x, z) != other.at(x, z)));
+    }
+
+    #[test]
+    fn the_fringe_stays_close_and_goes_both_ways() {
+        let regions = Regions::new(42);
+        let shifts: Vec<(i32, i32)> = (-2_000..2_000)
+            .map(|i| {
+                let (x, z) = (i * 7, i * -3);
+                let (qx, qz) = regions.fringe(x, z);
+                (qx - x, qz - z)
+            })
+            .collect();
+        let near = |d: i32| d.abs() <= FRINGE_REACH;
+        assert!(shifts.iter().all(|&(dx, dz)| near(dx) && near(dz)));
+        assert!(shifts.iter().any(|&(dx, _)| dx <= -12));
+        assert!(shifts.iter().any(|&(dx, _)| dx >= 12));
+        assert!(shifts.iter().any(|&(_, dz)| dz <= -12));
+        assert!(shifts.iter().any(|&(_, dz)| dz >= 12));
     }
 
     #[test]

@@ -8,7 +8,7 @@
 
 use super::{SIZE, V3Column};
 use crate::chunk::CHUNK_SIZE;
-use crate::worldgen::generator::{TerrainGenerator, value_noise};
+use crate::worldgen::generator::{SEA_LEVEL, TerrainGenerator, value_noise};
 
 const CELL: i32 = 4;
 /// Les cellules d'une colonne de chunks par axe.
@@ -41,11 +41,19 @@ impl TerrainGenerator {
         for lz in 0..SIZE {
             for lx in 0..SIZE {
                 let (cx, cz) = (lx / CELL, lz / CELL);
-                let column = &mut ctx.columns[lx as usize][lz as usize];
-                if column.biome != bog || !is_core(cx, cz) {
+                if !is_core(cx, cz) {
                     continue;
                 }
                 let i = lx as usize + lz as usize * CHUNK_SIZE;
+                // Le cœur est tout entier tourbière : la frange des biomes n'y laisse pas une colonne
+                // voisine, plus basse, par où l'eau s'échapperait.
+                let column = &mut ctx.columns[lx as usize][lz as usize];
+                if column.biome != bog {
+                    let altitude = (column.height - (SEA_LEVEL + 40)).max(0) as f32;
+                    column.biome = bog;
+                    column.temperature = self.biomes.get(bog).temperature - altitude * 0.012;
+                    ctx.biomes[i] = bog.0;
+                }
                 column.height = level;
                 ctx.flat[i] = level - THICKNESS;
                 ctx.max_y = ctx.max_y.max(level);
