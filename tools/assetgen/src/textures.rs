@@ -2249,7 +2249,12 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             },
         ));
     }
-    for (path, image) in &textures {
+    for (path, image) in &mut textures {
+        if path.starts_with(&core)
+            && let Some(name) = path.file_stem().and_then(|s| s.to_str())
+        {
+            crate::biome_art::finish(name, &mut image.pixels, SIZE);
+        }
         image.save(path)?;
     }
     let mut written: Vec<_> = textures.into_iter().map(|(path, _)| path).collect();

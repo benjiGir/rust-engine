@@ -51,7 +51,11 @@ impl Pack {
             .join(ns)
             .join(kind)
             .join(format!("{name}.png"));
-        let packed: Vec<_> = pixels.iter().copied().map(grade).collect();
+        let mut packed = pixels.to_vec();
+        if ns == "core" && kind == "textures" {
+            crate::biome_art::finish(name, &mut packed, SIDE);
+        }
+        packed.iter_mut().for_each(|pixel| *pixel = grade(*pixel));
         save(&path, SIDE as u32, &packed)?;
         self.paths.push(path);
         Ok(())
@@ -155,6 +159,14 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
         for surface in ["planks", "log", "log_top"] {
             let name = format!("{species}_{surface}");
             pack.write("core", "textures", &name, &terrain::wood(species, surface))?;
+        }
+        let horizontal = format!("{species}_log_h");
+        if crate::biome_art::covers(&horizontal) {
+            let vertical = terrain::wood(species, "log");
+            let rotated: Vec<_> = (0..SIDE * SIDE)
+                .map(|i| vertical[i / SIDE + (SIDE - 1 - i % SIDE) * SIDE])
+                .collect();
+            pack.write("core", "textures", &horizontal, &rotated)?;
         }
         pack.write(
             "core",

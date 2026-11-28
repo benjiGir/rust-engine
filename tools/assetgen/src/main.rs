@@ -6,6 +6,7 @@
 //! Les fichiers produits sont versionnés dans le dépôt ; on ne relance l'outil que
 //! pour les modifier.
 
+mod biome_art;
 mod creature_skins;
 mod doors;
 mod fauna_items;

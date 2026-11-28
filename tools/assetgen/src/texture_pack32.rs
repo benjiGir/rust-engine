@@ -223,17 +223,17 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             sources.sort();
             for source in sources {
                 let name = source.file_stem().unwrap().to_string_lossy();
-                let (size, pixels) = read(&source)?;
+                let (size, source_pixels) = read(&source)?;
                 let native = if namespace == "mecanique" {
                     crate::mechanical_art::draw(&name, SIDE, kind == "items").map(|pixels_native| {
                         let mut canvas = draw::Canvas(pixels_native);
-                        harmonize(&mut canvas, &pixels, None);
+                        harmonize(&mut canvas, &source_pixels, None);
                         canvas.finish()
                     })
                 } else if namespace == "core" && kind == "textures" {
                     if let Some(crop) = crate::texture_pack64::draw_cultivated(&name, SIDE) {
                         let mut image = draw::Canvas(crop);
-                        harmonize(&mut image, &pixels, None);
+                        harmonize(&mut image, &source_pixels, None);
                         Some(image.finish())
                     } else {
                         refine_core_ground(&dir, &name)?
@@ -241,13 +241,19 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
                 } else {
                     None
                 };
-                let pixels = if let Some(native) = native {
+                let mut pixels = if let Some(native) = native {
                     native
                 } else if size == SIDE {
-                    pixels
+                    source_pixels.clone()
                 } else {
-                    refine(&pixels, &name, kind == "items")
+                    refine(&source_pixels, &name, kind == "items")
                 };
+                if namespace == "core" && kind == "textures" && crate::biome_art::covers(&name) {
+                    crate::biome_art::finish(&name, &mut pixels, SIDE);
+                    let mut canvas = draw::Canvas(pixels);
+                    harmonize(&mut canvas, &source_pixels, None);
+                    pixels = canvas.finish();
+                }
                 let target = pack
                     .join("assets")
                     .join(&namespace)
