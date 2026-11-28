@@ -79,7 +79,9 @@ pub(super) fn profile(key: &str, shape: Shape) -> Option<Plant> {
         "seaweed" => Plant::new(0.77, 0.90, 0.19, 2),
         "oak_sapling" | "birch_sapling" | "spruce_sapling" | "acacia_sapling"
         | "jungle_sapling" | "redwood_sapling" | "maple_sapling" | "fir_sapling"
-        | "olive_sapling" | "cherry_sapling" => Plant::new(0.82, 0.91, 0.08, 3),
+        | "olive_sapling" | "cherry_sapling" | "larch_sapling" | "pine_sapling" => {
+            Plant::new(0.82, 0.91, 0.08, 3)
+        }
         _ => {
             let (species, stage) = name.rsplit_once('_')?;
             let stage: u8 = stage.parse().ok()?;

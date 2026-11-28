@@ -1778,6 +1778,38 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             sapling([0.3, 0.17, 0.18], [0.96, 0.62, 0.76]),
         ),
         (core.join("pink_petals.png"), pink_petals()),
+        // Le mélèze et le pin (génération v5, lot L3) : feuillage doré, aiguilles sombres.
+        (
+            core.join("larch_log.png"),
+            log_side([0.44, 0.31, 0.22], 150),
+        ),
+        (
+            core.join("larch_log_top.png"),
+            log_top([0.44, 0.31, 0.22], [0.76, 0.52, 0.3]),
+        ),
+        (
+            core.join("larch_leaves.png"),
+            leaves([0.9, 0.68, 0.18], 151),
+        ),
+        (
+            core.join("larch_planks.png"),
+            planks([0.72, 0.46, 0.26], 152),
+        ),
+        (
+            core.join("larch_sapling.png"),
+            sapling([0.44, 0.31, 0.22], [0.9, 0.68, 0.18]),
+        ),
+        (core.join("pine_log.png"), log_side([0.47, 0.3, 0.2], 154)),
+        (
+            core.join("pine_log_top.png"),
+            log_top([0.47, 0.3, 0.2], [0.74, 0.55, 0.33]),
+        ),
+        (core.join("pine_leaves.png"), leaves([0.22, 0.4, 0.24], 155)),
+        (core.join("pine_planks.png"), planks([0.7, 0.52, 0.31], 156)),
+        (
+            core.join("pine_sapling.png"),
+            sapling([0.47, 0.3, 0.2], [0.22, 0.4, 0.24]),
+        ),
         // Les prés et les champs (lot N5 du plan nature).
         (core.join("barley_0.png"), grain_crop("barley", 0)),
         (core.join("barley_1.png"), grain_crop("barley", 1)),
@@ -2109,7 +2141,7 @@ fn ground_cover_textures(core: &Path, drawn: &[(PathBuf, Image)]) -> Vec<(PathBu
         ),
     ];
     for wood in [
-        "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry",
+        "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
     ] {
         let name = format!("{wood}_log.png");
         if let Some((_, image)) = drawn.iter().find(|(path, _)| path.ends_with(&name)) {

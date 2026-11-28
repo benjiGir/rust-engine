@@ -48,6 +48,13 @@
             cap: "core:moss_carpet",
         )),
 
+        // Le mélézin doré : des rochers gris entre les mélèzes.
+        (name: "rochers_des_melezes", biomes: ["core:golden_larch"], cell: 21, chance: 0.5,
+         far: (0.44, 0.44, 0.43), shape: Boulder(
+            radius: (1.3, 3.4), rock: "core:stone", patch: "core:cobblestone", patch_share: 0.25,
+            cap: "core:moss_carpet",
+        )),
+
         // Les tourbières : des troncs morts, debout dans la mousse ou dans l'eau.
         (name: "troncs_morts", biomes: ["core:peat_bog"], cell: 13, chance: 0.45,
          far: (0.25, 0.20, 0.15), shape: Snag(

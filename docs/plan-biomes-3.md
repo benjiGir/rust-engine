@@ -1,7 +1,7 @@
 # Plan : beaucoup plus de biomes et de paysages (génération v5)
 
-**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7), la vague 1 est complète ; en attente de ton avis
-avant L3.**
+**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7). Lot L3 (vague 2) lancé le 28 : sous-lot 3a
+fait, 3b à 3d à suivre.**
 
 ## En bref
 
@@ -282,3 +282,22 @@ la v5 est en construction. Le relief est celui de la v4 : seuls le choix des bio
   formations ne coûtent rien de près (2,8 ms avec, 3,0 sans, car les arbres leur laissent la place). Terrain lointain
   plus cher : 24 à 26 µs par colonne contre 21 (15 à 19 % de plus, comme depuis L1) et des tuiles 16 à 21 % plus
   longues à construire (73 à 94 ms contre 60 à 82), dont 4 à 9 % viennent des formations.
+
+### L3a : le mélézin doré et la pinède des sables (fait)
+
+L3 se fait en quatre sous-lots : 3a (mélèze, pin), 3b (saulaie, bambouseraie), 3c (palmeraie avec oasis, savane aux
+baobabs), 3d (falaises d'albâtre, calanques, avec les nouvelles roches).
+
+- **Deux essences** (`worldgen/trees/species.rs`) : le mélèze, conique à étages détachés et aiguilles dorées ; le pin
+  parasol, long tronc qui penche sous une couronne plate. Chacune a sa bûche, ses feuilles, ses planches et sa pousse,
+  les recettes (établi et scie des Mécaniques), et des textures dans les trois packs.
+- **Mélézin doré** : sur les montagnes et les collines froides, avec quelques sapins et des rochers gris.
+- **Pinède des sables** : au tempéré sec, sol de sable et d'herbe en taches, bruyère et herbe sèche.
+- **Découpe** : les tests du registre des blocs sont passés dans `registry/tests.rs`.
+- **Place dans le monde** (graine 42, zone de la carte) : pinède 1,4 %, mélézin 0,40 % en plaques d'environ 150 blocs
+  comme les autres biomes de montagne, qui reculent un peu (escarpements 0,43 %, montagnes boisées 0,33 %). Au moins
+  0,5 % pour le mélézin et 0,7 % pour la pinède sur la zone des tests (graines 7, 42 et 99).
+- **Tests** : moteur au vert, terrain des v1, v3 et v4 inchangé. Le test des textures du pack 64, signalé en échec,
+  passe en mode `--release` : l'écart vient du mode de compilation.
+- **Coût** : à mesurer à la fin de L3.
+

@@ -49,7 +49,7 @@
 
         // Les montagnes.
         (family: "montagne_froide", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.3), pv: (0.15, 0.6), temperature: (-2.0, -0.15),
-         variants: [("core:crag", 2), ("core:wooded_mountains", 1), ("core:mountains", 1)]),
+         variants: [("core:crag", 2), ("core:wooded_mountains", 1), ("core:mountains", 1), ("core:golden_larch", 2)]),
         (family: "montagne_douce", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.3), pv: (0.15, 0.6), temperature: (-0.15, 0.55),
          variants: [("core:mountains", 1), ("core:wooded_mountains", 1), ("core:alpine_meadow", 2)]),
         (family: "montagne_chaude", continentalness: (-0.115, 2.0), erosion: (-2.0, -0.3), pv: (0.15, 0.6), temperature: (0.55, 2.0),
@@ -57,7 +57,7 @@
 
         // Les collines.
         (family: "collines_froides", continentalness: (-0.115, 2.0), erosion: (-0.3, 0.05), pv: (0.2, 0.7), temperature: (-0.45, -0.15),
-         variants: [("core:highland", 2), ("core:crag", 1)]),
+         variants: [("core:highland", 2), ("core:crag", 1), ("core:golden_larch", 2)]),
         (family: "collines_temperees", continentalness: (-0.115, 2.0), erosion: (-0.3, 0.05), pv: (0.2, 0.7), temperature: (-0.15, 0.2),
          variants: [("core:wooded_hills", 3), ("core:cherry_grove", 2), ("core:highland", 1)]),
 
@@ -82,7 +82,7 @@
 
         // Tempéré (le milieu, où l'on apparaît).
         (family: "tempere_sec", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (-2.0, 0.16),
-         variants: [("core:plains", 3), ("core:great_prairie", 3), ("core:flower_meadow", 2), ("core:sunflower_plains", 3), ("core:lavender_field", 2), ("core:orchard", 2), ("core:forest", 1)]),
+         variants: [("core:plains", 3), ("core:great_prairie", 3), ("core:flower_meadow", 2), ("core:sunflower_plains", 3), ("core:lavender_field", 2), ("core:orchard", 2), ("core:forest", 1), ("core:pine_barrens", 2)]),
         (family: "tempere_humide", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (0.16, 2.0),
          variants: [("core:forest", 3), ("core:mixed_forest", 2), ("core:dark_forest", 2), ("core:redwood_forest", 3), ("core:orchard", 1), ("core:plains", 1), ("core:needle_forest", 2)]),
 

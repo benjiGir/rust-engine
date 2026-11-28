@@ -330,11 +330,13 @@ fn heather(p: &mut Plant) {
 }
 
 fn woody(p: &mut Plant, name: &str) {
-    let needles = matches!(name, "spruce" | "fir" | "redwood");
+    let needles = matches!(name, "spruce" | "fir" | "redwood" | "larch" | "pine");
     let tint = match name {
         "spruce" => [65, 111, 81],
         "fir" => [50, 99, 76],
         "redwood" => [74, 120, 62],
+        "larch" => [196, 156, 52],
+        "pine" => [62, 104, 62],
         "acacia" => [99, 129, 54],
         "olive" => [112, 132, 86],
         "maple" => [159, 100, 47],
@@ -397,6 +399,8 @@ fn woody(p: &mut Plant, name: &str) {
                     let (size, width) = match name {
                         "spruce" => (5.5, 1.02),
                         "fir" | "redwood" => (4.2, 0.97),
+                        "larch" => (4.6, 1.0),
+                        "pine" => (6.4, 0.9),
                         "jungle" => (12.0, 2.8),
                         "olive" | "acacia" => (7.3, 1.45),
                         "maple" => (7.2, 3.15),

@@ -7,6 +7,8 @@
 //! La fonction n'écrit rien elle-même : elle appelle `put` pour chaque bloc. C'est
 //! l'appelant qui décide quoi faire (écrire dans un chunk, vérifier la place libre...).
 
+mod species;
+
 use anyhow::{Context as _, Result};
 use glam::IVec3;
 use serde::Deserialize;
@@ -66,6 +68,10 @@ pub enum TreeKind {
     /// Un cerisier : un tronc court qui se divise en deux ou trois branches en biais, chacune sous une
     /// large couronne rose dont le bord retombe.
     Cherry,
+    /// Un mélèze doré : haut et conique, des étages aérés d'aiguilles jaunes.
+    Larch,
+    /// Un pin parasol : un long tronc nu sous une couronne large et plate.
+    UmbrellaPine,
 }
 
 /// Ce qu'est un bloc d'arbre : il décide de ce qu'il a le droit de remplacer.
@@ -106,6 +112,9 @@ pub struct TreeBlocks {
     pub olive_leaves: Option<BlockId>,
     /// Le cerisier (lot N4 de `docs/plan-nature.md`), s'il est dans le registre.
     pub cherry: Option<Wood>,
+    /// Le mélèze et le pin (génération v5, lot L3), s'ils sont dans le registre.
+    pub larch: Option<Wood>,
+    pub pine: Option<Wood>,
     pub vine: BlockId,
     /// Les grands arbres de la génération v3 : les essences courantes (chêne, bouleau, épicéa, sapin,
     /// érable...) poussent plus haut et plus large, à l'échelle de son relief. Faux en v1.
@@ -116,7 +125,7 @@ pub struct TreeBlocks {
     pub cactus: BlockId,
     /// Les bûches couchées de chaque essence : (debout, couchée selon X, couchée selon Z). Un registre
     /// sans elles donne des `None` : pas d'arbres tombés.
-    pub lying: [Option<(BlockId, BlockId, BlockId)>; 7],
+    pub lying: [Option<(BlockId, BlockId, BlockId)>; 9],
 }
 
 impl TreeBlocks {
@@ -162,12 +171,14 @@ impl TreeBlocks {
                 .zip(registry.id("core:mossy_cobblestone")),
             olive_leaves: registry.id("core:olive_leaves"),
             cherry: wood("cherry").ok(),
+            larch: wood("larch").ok(),
+            pine: wood("pine").ok(),
             tall: false,
             supported: true,
             vine: id("core:vine")?,
             cactus: id("core:cactus")?,
             lying: [
-                "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry",
+                "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
             ]
             .map(|name| {
                 Some((
@@ -193,6 +204,8 @@ impl TreeBlocks {
             TreeKind::Acacia => self.acacia,
             TreeKind::Jungle | TreeKind::JungleBush => self.jungle,
             TreeKind::Redwood => self.redwood.unwrap_or(self.spruce),
+            TreeKind::Larch => self.larch.unwrap_or(self.spruce),
+            TreeKind::UmbrellaPine => self.pine.unwrap_or(self.spruce),
             TreeKind::Cherry => self.cherry.unwrap_or(Wood {
                 log: self.oak.log,
                 leaves: self.blossom_leaves.unwrap_or(self.oak.leaves),
@@ -262,6 +275,8 @@ impl TreeBlocks {
             "core:fir_sapling" => TreeKind::Fir,
             "core:olive_sapling" => TreeKind::Olive,
             "core:cherry_sapling" => TreeKind::Cherry,
+            "core:larch_sapling" => TreeKind::Larch,
+            "core:pine_sapling" => TreeKind::UmbrellaPine,
             _ => return None,
         })
     }
@@ -404,6 +419,14 @@ fn shape_tree(
         TreeKind::Cherry => {
             let trunk = pick(rng, (2, 3), (3, 4));
             cherry(base, trunk, rng, tall, wood, put)
+        }
+        TreeKind::Larch => {
+            let height = pick(rng, (9, 13), (12, 18));
+            species::larch(base, height, rng, wood, put)
+        }
+        TreeKind::UmbrellaPine => {
+            let height = pick(rng, (6, 8), (8, 12));
+            species::umbrella_pine(base, height, rng, wood, put)
         }
         TreeKind::Spruce => {
             let height = pick(rng, (7, 12), (9, 15));
@@ -1133,6 +1156,8 @@ mod tests {
             TreeKind::GiantSpruce,
             TreeKind::YoungOak,
             TreeKind::Cherry,
+            TreeKind::Larch,
+            TreeKind::UmbrellaPine,
         ] {
             for seed in 0..40 {
                 let mut rng = Rng64::new(seed);
@@ -1246,6 +1271,8 @@ mod tests {
             TreeKind::GiantSpruce,
             TreeKind::YoungOak,
             TreeKind::Cherry,
+            TreeKind::Larch,
+            TreeKind::UmbrellaPine,
         ];
         for tall in [false, true] {
             let blocks = TreeBlocks { tall, ..small };

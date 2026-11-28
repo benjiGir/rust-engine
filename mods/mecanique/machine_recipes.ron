@@ -28,6 +28,8 @@
             (inputs: [("core:jungle_log", 1)], outputs: [("core:jungle_planks", 6)], time: 2.0),
             (inputs: [("core:redwood_log", 1)], outputs: [("core:redwood_planks", 6)], time: 2.0),
             (inputs: [("core:cherry_log", 1)], outputs: [("core:cherry_planks", 6)], time: 2.0),
+            (inputs: [("core:larch_log", 1)], outputs: [("core:larch_planks", 6)], time: 2.0),
+            (inputs: [("core:pine_log", 1)], outputs: [("core:pine_planks", 6)], time: 2.0),
             (inputs: [("#planks", 1)], outputs: [("core:stick", 3)], time: 1.0),
         ],
         // Le broyeur à rouleaux : deux limailles par minerai brut.

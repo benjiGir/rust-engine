@@ -290,6 +290,29 @@ fn v5_formations_stand_in_their_biome_whatever_the_chunk_order() {
     }
 }
 
+/// Les biomes de la vague 2 montrent leur essence.
+#[test]
+fn v5_new_species_grow_in_their_biomes() {
+    for (key, log) in [
+        ("core:golden_larch", "core:larch_log"),
+        ("core:pine_barrens", "core:pine_log"),
+    ] {
+        let g = generator(42);
+        let spot = find_biome(&g, key);
+        let chunks = chunks_around(&g, spot, 3);
+        let log = g.registry().id(log).expect("le bloc existe");
+        let found = chunks
+            .values()
+            .map(|c| {
+                (0..32 * 32 * 32)
+                    .filter(|&i| c.get(i % 32, i / 1024, i / 32 % 32) == log)
+                    .count()
+            })
+            .sum::<usize>();
+        assert!(found >= 40, "{key} en {spot:?} : {found} bûches");
+    }
+}
+
 /// Les mares des tourbières ont toutes un bord : aucune eau au-dessus de la mer ne touche le vide.
 #[test]
 fn v5_bog_pools_hold_their_water() {

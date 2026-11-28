@@ -10,6 +10,10 @@ pub(super) fn palette(name: &str) -> Color {
         [168, 104, 65]
     } else if name.starts_with("jungle") {
         [149, 113, 75]
+    } else if name.starts_with("larch") {
+        [182, 122, 72]
+    } else if name.starts_with("pine") {
+        [172, 128, 80]
     } else {
         [157, 121, 72]
     }

@@ -94,6 +94,8 @@ fn crown(kind: TreeKind) -> Option<(f32, f32, [f32; 3])> {
         TreeKind::DarkOak => (4.5, 8.0, [0.11, 0.24, 0.08]),
         TreeKind::GiantSpruce => (3.5, 22.0, [0.06, 0.19, 0.11]),
         TreeKind::Cherry => (4.2, 7.5, [0.90, 0.58, 0.70]),
+        TreeKind::Larch => (2.4, 14.0, [0.66, 0.44, 0.06]),
+        TreeKind::UmbrellaPine => (4.0, 11.0, [0.08, 0.20, 0.10]),
         TreeKind::Cactus
         | TreeKind::Bush
         | TreeKind::JungleBush
@@ -145,16 +147,22 @@ pub(crate) fn props_for_tile(
                     if !inside(x, z) || edited(site.base.x, site.base.z, site.base.y - 1) {
                         continue;
                     }
-                    let spruce = matches!(
-                        site.kind,
-                        TreeKind::Spruce | TreeKind::TallSpruce | TreeKind::GiantSpruce
-                    );
+                    // Où commence la couronne : bas pour les conifères en cône, très haut pour le
+                    // pin parasol.
+                    let foot = match site.kind {
+                        TreeKind::Spruce
+                        | TreeKind::TallSpruce
+                        | TreeKind::GiantSpruce
+                        | TreeKind::Larch => 0.12,
+                        TreeKind::UmbrellaPine => 0.62,
+                        _ => 0.38,
+                    };
                     props.push(Prop::Pyramid {
                         x,
                         z,
                         ground: site.base.y as f32,
                         radius: radius * CROWN_SCALE,
-                        base: height * if spruce { 0.12 } else { 0.38 },
+                        base: height * foot,
                         top: height,
                         color,
                     });

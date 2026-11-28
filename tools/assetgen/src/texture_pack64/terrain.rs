@@ -289,8 +289,8 @@ pub(super) fn loose(name: &str) -> Vec<Pixel> {
     )
 }
 
-pub(super) const WOODS: [&str; 7] = [
-    "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry",
+pub(super) const WOODS: [&str; 9] = [
+    "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
 ];
 
 fn timber(u: f32, v: f32, base: [u8; 3], seed: u64) -> Surface {
@@ -315,6 +315,8 @@ pub(super) fn wood(wood: &str, surface: &str) -> Vec<Pixel> {
     let (base, bark, seed) = match wood {
         "redwood" => ([156, 91, 66], [104, 64, 53], 8759),
         "cherry" => ([214, 156, 146], [86, 52, 56], 8761),
+        "larch" => ([186, 124, 72], [112, 80, 58], 8767),
+        "pine" => ([176, 132, 82], [124, 80, 54], 8773),
         "birch" => ([182, 162, 129], [174, 166, 144], 8731),
         "spruce" => ([119, 91, 63], [90, 70, 55], 8737),
         "acacia" => ([158, 100, 72], [106, 92, 81], 8741),

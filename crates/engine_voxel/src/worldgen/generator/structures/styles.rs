@@ -71,7 +71,7 @@ impl Style {
             },
             "taiga" | "old_taiga" | "snowy_taiga" | "snowy_tundra" | "snowy_plains" | "tundra"
             | "steppe" | "highland" | "moor" | "ice_field" | "high_plateau" | "fallen_giants"
-            | "peat_bog" => Self {
+            | "peat_bog" | "golden_larch" => Self {
                 region: Region::Cold,
                 wall: "core:spruce_log",
                 post: "core:spruce_log",

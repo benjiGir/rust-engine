@@ -561,4 +561,23 @@
         plants: [("heather", 0.12, 0.8), ("tall_grass", 0.16, 0.5), ("fern", 0.04), ("brown_mushroom", 0.008)],
         ground_patches: [("moss_block", 0.3), ("podzol", 0.18), ("coarse_dirt", 0.06)],
     ),
+    // La vague 2 (lot L3) : de nouvelles essences.
+    (
+        id: "core:golden_larch", name: "Mélézin doré", kind: Mountains, temperature: 0.4, v3_only: true,
+        surface: "grass", subsurface: "dirt", underwater: "gravel",
+        grass_color: (0.55, 0.55, 0.3), foliage_color: (0.5, 0.46, 0.2), water_color: (0.2, 0.36, 0.66),
+        trees: [(Larch, 0.84), (Fir, 0.1), (Boulder, 0.06)], tree_density: 5.0,
+        v3_tree_density: 8.0, groves: 0.6,
+        plants: [("tall_grass", 0.12, 0.5), ("heather", 0.04, 0.8), ("fern", 0.03)],
+        ground_patches: [("podzol", 0.14), ("coarse_dirt", 0.08), ("stone", 0.05), ("gravel", 0.04)],
+    ),
+    (
+        id: "core:pine_barrens", name: "Pinède des sables", kind: Land, temperature: 0.9, v3_only: true,
+        surface: "sand", subsurface: "sand", subsurface_depth: 4, underwater: "sand",
+        grass_color: (0.6, 0.62, 0.32), foliage_color: (0.46, 0.5, 0.26), water_color: (0.22, 0.46, 0.68),
+        trees: [(UmbrellaPine, 0.84), (Bush, 0.16)], tree_density: 4.0,
+        v3_tree_density: 8.0, groves: 0.6,
+        plants: [("heather", 0.14, 0.7), ("dry_grass", 0.1, 0.5), ("tall_grass", 0.05, 0.5), ("dead_bush", 0.008)],
+        ground_patches: [("grass", 0.28), ("podzol", 0.08), ("coarse_dirt", 0.05)],
+    ),
 ]
