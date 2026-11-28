@@ -61,5 +61,20 @@
             height: (2, 7),
             logs: [("core:spruce_log", "core:spruce_x_log", "core:spruce_z_log"), ("core:birch_log", "core:birch_x_log", "core:birch_z_log")],
         )),
+
+        // Les oasis : fréquentes dans la palmeraie, rares dans les autres déserts. (À ajouter en fin de
+        // liste : le tirage d'une formation dépend de son rang.)
+        (name: "oasis", biomes: ["core:palm_grove"], cell: 64, chance: 0.85,
+         far: (0.20, 0.34, 0.30), shape: Oasis(
+            radius: (4.0, 8.5), rim: 3.8, palms: (3, 6),
+            water: "core:water", shore: "core:grass", soil: "core:dirt", bed: "core:sand",
+            reed: ("core:reed", "core:reed_top"), tuft: "core:tall_grass",
+        )),
+        (name: "oasis_perdues", biomes: ["core:desert", "core:arid_desert", "core:flowering_desert"], cell: 150, chance: 0.3,
+         far: (0.20, 0.34, 0.30), shape: Oasis(
+            radius: (3.0, 6.0), rim: 3.5, palms: (2, 5),
+            water: "core:water", shore: "core:grass", soil: "core:dirt", bed: "core:sand",
+            reed: ("core:reed", "core:reed_top"), tuft: "core:tall_grass",
+        )),
     ],
 )

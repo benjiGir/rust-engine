@@ -80,7 +80,10 @@ pub(super) fn profile(key: &str, shape: Shape) -> Option<Plant> {
         "oak_sapling" | "birch_sapling" | "spruce_sapling" | "acacia_sapling"
         | "jungle_sapling" | "redwood_sapling" | "maple_sapling" | "fir_sapling"
         | "olive_sapling" | "cherry_sapling" | "larch_sapling" | "pine_sapling"
-        | "willow_sapling" | "bamboo_shoot" => Plant::new(0.82, 0.91, 0.08, 3),
+        | "willow_sapling" | "bamboo_shoot" | "palm_sapling" | "baobab_sapling" => {
+            Plant::new(0.82, 0.91, 0.08, 3)
+        }
+        "golden_grass" | "golden_grass_top" => Plant::new(0.9, 1.0, 0.15, 2),
         "willow_fronds" => Plant::new(1.0, 1.0, 0.10, 3),
         "bamboo_leaves" => Plant::new(1.35, 0.95, 0.16, 3),
         "reed" | "reed_top" => Plant::new(0.92, 1.0, 0.10, 3),
@@ -203,6 +206,8 @@ pub(super) fn mesh(
             | "core:sunflower_top"
             | "core:reed"
             | "core:reed_top"
+            | "core:golden_grass"
+            | "core:golden_grass_top"
     );
     let upper = both && key.ends_with("_top");
     // Les feuillages pendants s'alignent d'une case à l'autre.

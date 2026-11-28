@@ -47,7 +47,7 @@ impl Style {
         let name = biome.rsplit(':').next().unwrap_or(biome);
         match name {
             "desert" | "arid_desert" | "flowering_desert" | "badlands" | "sandstone_gorges"
-            | "dune_sea" => Self {
+            | "dune_sea" | "palm_grove" => Self {
                 region: Region::Desert,
                 wall: "core:sandstone",
                 post: "core:sandstone",
@@ -58,17 +58,19 @@ impl Style {
                 path: ["core:red_sand", "core:sandstone"],
                 paving: ["core:sandstone", "core:terracotta_pale"],
             },
-            "savanna" | "shrubland" | "maquis" | "great_prairie" | "prairie" => Self {
-                region: Region::Savanna,
-                wall: "core:acacia_planks",
-                post: "core:acacia_log",
-                beam: ["core:acacia_x_log", "core:acacia_z_log"],
-                planks: "core:acacia_planks",
-                roofs: ["core:terracotta_dark", "core:terracotta"],
-                base: "core:cobblestone",
-                path: ["core:coarse_dirt", "core:gravel"],
-                paving: ["core:cobblestone", "core:coarse_dirt"],
-            },
+            "savanna" | "shrubland" | "maquis" | "great_prairie" | "prairie" | "baobab_savanna" => {
+                Self {
+                    region: Region::Savanna,
+                    wall: "core:acacia_planks",
+                    post: "core:acacia_log",
+                    beam: ["core:acacia_x_log", "core:acacia_z_log"],
+                    planks: "core:acacia_planks",
+                    roofs: ["core:terracotta_dark", "core:terracotta"],
+                    base: "core:cobblestone",
+                    path: ["core:coarse_dirt", "core:gravel"],
+                    paving: ["core:cobblestone", "core:coarse_dirt"],
+                }
+            }
             "taiga" | "old_taiga" | "snowy_taiga" | "snowy_tundra" | "snowy_plains" | "tundra"
             | "steppe" | "highland" | "moor" | "ice_field" | "high_plateau" | "fallen_giants"
             | "peat_bog" | "golden_larch" => Self {

@@ -289,8 +289,9 @@ pub(super) fn loose(name: &str) -> Vec<Pixel> {
     )
 }
 
-pub(super) const WOODS: [&str; 10] = [
+pub(super) const WOODS: [&str; 12] = [
     "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine", "willow",
+    "palm", "baobab",
 ];
 
 fn timber(u: f32, v: f32, base: [u8; 3], seed: u64) -> Surface {
@@ -318,6 +319,8 @@ pub(super) fn wood(wood: &str, surface: &str) -> Vec<Pixel> {
         "larch" => ([186, 124, 72], [112, 80, 58], 8767),
         "pine" => ([176, 132, 82], [124, 80, 54], 8773),
         "willow" => ([180, 150, 90], [96, 84, 58], 8779),
+        "palm" => ([190, 138, 80], [138, 104, 66], 8783),
+        "baobab" => ([186, 112, 78], [140, 122, 108], 8803),
         "birch" => ([182, 162, 129], [174, 166, 144], 8731),
         "spruce" => ([119, 91, 63], [90, 70, 55], 8737),
         "acacia" => ([158, 100, 72], [106, 92, 81], 8741),
@@ -356,6 +359,32 @@ pub(super) fn wood(wood: &str, surface: &str) -> Vec<Pixel> {
                     Surface::new(
                         shade(pigment, early * (0.86 + fine * 0.25) - split),
                         ring * 0.10 + fine * 0.12 - split,
+                    )
+                }
+                // Le palmier : des anneaux de cicatrices en travers du tronc.
+                "log" if wood == "palm" => {
+                    let level =
+                        (v * 8.0 + (u * 4.0 * std::f32::consts::TAU).sin() * 0.12 + wave * 0.18)
+                            .rem_euclid(1.0);
+                    let lip = if level < 0.14 {
+                        0.6
+                    } else if level < 0.3 {
+                        1.2
+                    } else {
+                        1.0
+                    };
+                    Surface::new(
+                        shade(bark, lip * (0.84 + wave * 0.2 + fine * 0.12)),
+                        (1.0 - level) * 0.24 + fine * 0.1,
+                    )
+                }
+                // Le baobab : une écorce lisse, de larges plis verticaux à peine marqués.
+                "log" if wood == "baobab" => {
+                    let fold = noise(u * 2.0, v * 0.5, 6, seed + 11);
+                    let spot = noise(u, v, 12, seed + 12);
+                    Surface::new(
+                        shade(bark, 0.82 + fold * 0.3 + spot * 0.1 + fine * 0.05),
+                        fold * 0.2 + fine * 0.06,
                     )
                 }
                 "log" => {

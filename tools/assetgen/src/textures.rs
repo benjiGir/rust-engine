@@ -17,6 +17,7 @@ mod machines;
 mod mod_assets;
 mod nature;
 mod rails;
+mod savanna;
 mod shaping;
 mod storage;
 mod traps;
@@ -1839,6 +1840,40 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         (core.join("bamboo_shoot.png"), wetland::bamboo_shoot()),
         (core.join("reed.png"), wetland::reed(false)),
         (core.join("reed_top.png"), wetland::reed(true)),
+        // La palmeraie et la savane aux baobabs (lot L3).
+        (core.join("palm_log.png"), savanna::palm_bark()),
+        (
+            core.join("palm_log_top.png"),
+            log_top([0.5, 0.38, 0.24], [0.76, 0.56, 0.32]),
+        ),
+        (core.join("palm_leaves.png"), leaves([0.32, 0.62, 0.2], 164)),
+        (core.join("palm_planks.png"), planks([0.74, 0.54, 0.3], 165)),
+        (
+            core.join("palm_sapling.png"),
+            sapling([0.5, 0.38, 0.24], [0.32, 0.62, 0.2]),
+        ),
+        (core.join("baobab_log.png"), savanna::baobab_bark()),
+        (
+            core.join("baobab_log_top.png"),
+            log_top([0.54, 0.47, 0.42], [0.72, 0.44, 0.3]),
+        ),
+        (
+            core.join("baobab_leaves.png"),
+            leaves([0.46, 0.56, 0.2], 166),
+        ),
+        (
+            core.join("baobab_planks.png"),
+            planks([0.72, 0.44, 0.3], 167),
+        ),
+        (
+            core.join("baobab_sapling.png"),
+            sapling([0.54, 0.47, 0.42], [0.46, 0.56, 0.2]),
+        ),
+        (core.join("golden_grass.png"), savanna::golden_grass(false)),
+        (
+            core.join("golden_grass_top.png"),
+            savanna::golden_grass(true),
+        ),
         // Les prés et les champs (lot N5 du plan nature).
         (core.join("barley_0.png"), grain_crop("barley", 0)),
         (core.join("barley_1.png"), grain_crop("barley", 1)),
@@ -2171,7 +2206,7 @@ fn ground_cover_textures(core: &Path, drawn: &[(PathBuf, Image)]) -> Vec<(PathBu
     ];
     for wood in [
         "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
-        "willow",
+        "willow", "palm", "baobab",
     ] {
         let name = format!("{wood}_log.png");
         if let Some((_, image)) = drawn.iter().find(|(path, _)| path.ends_with(&name)) {

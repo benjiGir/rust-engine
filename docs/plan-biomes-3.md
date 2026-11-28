@@ -1,7 +1,7 @@
 # Plan : beaucoup plus de biomes et de paysages (génération v5)
 
-**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7). Lot L3 (vague 2) lancé le 28 : sous-lots 3a et
-3b faits, 3c et 3d à suivre.**
+**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7). Lot L3 (vague 2) lancé le 28 : sous-lots 3a, 3b et
+3c faits, 3d à suivre.**
 
 ## En bref
 
@@ -316,4 +316,22 @@ baobabs), 3d (falaises d'albâtre, calanques, avec les nouvelles roches).
 - **Place dans le monde** (graine 42, zone de la carte) : saulaie 2,3 %, bambouseraie 1,4 %. Au moins 1,8 % et 0,9 % sur
   la zone des tests. Les champs de lavande sont près du plancher (0,31 % au pire).
 - **Tests** : moteur au vert (nouveaux tests pour les roseaux et la canne qui tombe), terrain des v1, v3 et v4 inchangé.
+
+### L3c : la palmeraie et la savane aux baobabs (fait)
+
+- **Palmier** : un tronc qui se courbe en un à trois coudes, une couronne étoilée de grandes palmes retombantes.
+- **Baobab** : un tronc énorme et renflé (trois à cinq blocs de large) qui descend jusqu'au sol dans les pentes,
+  quelques grosses branches et des bouquets plats. Les deux essences sont complètes (bûche, feuilles, planches, pousse,
+  recettes, scie des Mécaniques, textures des trois packs).
+- **Herbe dorée** : une plante de deux blocs, qui donne parfois des graines.
+- **Oasis** (nouvelle forme dans `formations_v5.ron`) : une nappe d'eau profonde de un à trois blocs, une couronne
+  d'herbe avec roseaux, et trois à six palmiers. Fréquente dans la palmeraie, rare dans les autres déserts. Deux oasis
+  voisines ne se chevauchent jamais (marge dans leur case de tirage), sinon le déblai de l'une vidait les palmes de
+  l'autre. Elles ne sont pas dessinées dans le lointain, seuls les palmiers de la palmeraie le sont.
+- **Palmeraie** : variante des déserts chauds, sable, taches d'herbe, palmiers clairsemés.
+- **Savane aux baobabs** : variante des pays chauds et secs, herbe jaunie, baobabs et quelques acacias.
+- **Place dans le monde** : les poids des familles chaudes ont été réajustés pour garder le désert et les plaines
+  volcaniques au-dessus de 0,3 % et les falaises des gorges. Au moins 0,4 % pour la palmeraie et 1,5 % pour la savane
+  aux baobabs sur la zone des tests (graines 7, 42 et 99) ; 0,21 % et 1,3 % sur la zone de la carte, graine 42.
+- **Tests** : moteur au vert (nouveau test : l'eau des oasis ne fuit pas), terrain des v1, v3 et v4 inchangé.
 

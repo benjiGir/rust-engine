@@ -227,3 +227,114 @@ pub(super) fn bamboo_stalk(
         }
     }
 }
+
+/// Le palmier : un tronc fin qui se courbe, un cœur élargi sous la gerbe, et huit palmes qui montent
+/// puis retombent.
+pub(super) fn palm(
+    base: IVec3,
+    height: i32,
+    rng: &mut Rng64,
+    wood: Wood,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    let (lx, lz) = DIRECTIONS[(rng.below(4) * 2) as usize];
+    // Un à trois coudes, plus rapprochés vers le haut : le tronc se courbe.
+    let bends = [height / 3, height * 3 / 5, height - 2];
+    let count = rng.range(1, 3) as usize;
+    let mut top = base;
+    for y in 0..height {
+        if bends[..count].contains(&y) {
+            top += IVec3::new(lx, 0, lz);
+            put(top, wood.log, Part::Log);
+        }
+        top = IVec3::new(top.x, base.y + y, top.z);
+        put(top, wood.log, Part::Log);
+    }
+    // Le cœur : les palmes en partent, assez près du bois pour ne pas faner.
+    for (dx, dz) in DIRECTIONS.into_iter().step_by(2) {
+        put(top + IVec3::new(dx, 0, dz), wood.log, Part::Log);
+    }
+    let mut leaf =
+        |x: i32, y: i32, z: i32| put(top + IVec3::new(x, y, z), wood.leaves, Part::Leaves);
+    leaf(0, 1, 0);
+    leaf(0, 2, 0);
+    for (dx, dz) in DIRECTIONS.into_iter().step_by(2) {
+        leaf(dx, 1, dz);
+        leaf(2 * dx, 1, 2 * dz);
+        leaf(2 * dx, 0, 2 * dz);
+        leaf(3 * dx, 0, 3 * dz);
+        leaf(3 * dx, -1, 3 * dz);
+    }
+    // Entre les grandes palmes, de courtes : vue de haut, la couronne reste étoilée.
+    for (dx, dz) in DIRECTIONS.into_iter().skip(1).step_by(2) {
+        leaf(dx, 0, dz);
+        leaf(dx, 1, dz);
+    }
+}
+
+/// Le baobab : un tronc énorme, un peu renflé, quelques grosses branches au sommet et, au bout de
+/// chacune, un bouquet plat.
+pub(super) fn baobab(
+    base: IVec3,
+    height: i32,
+    rng: &mut Rng64,
+    wood: Wood,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    let girth = 1.5 + rng.below(4) as f32 * 0.25;
+    let belly = height / 3;
+    for y in -3..height {
+        // Renflé au tiers, resserré sous les branches.
+        let r = if y >= height - 2 {
+            girth - 0.4
+        } else if (y - belly).abs() <= 1 && y >= 0 {
+            girth + 0.35
+        } else {
+            girth
+        };
+        let n = r.ceil() as i32;
+        for dx in -n..=n {
+            for dz in -n..=n {
+                if ((dx * dx + dz * dz) as f32).sqrt() <= r {
+                    // Sous la base, le tronc rejoint le sol là où il est plus bas.
+                    let part = if y < 0 { Part::Foot } else { Part::Log };
+                    put(base + IVec3::new(dx, y, dz), wood.log, part);
+                }
+            }
+        }
+    }
+    let top = base + IVec3::Y * (height - 1);
+    let first = rng.below(8) as usize;
+    let branches = rng.range(4, 6) as usize;
+    for k in 0..branches {
+        let (dx, dz) = DIRECTIONS[(first + k * 8 / branches) % 8];
+        // Le départ est au bord du tronc.
+        let mut p = top + IVec3::new(dx, 0, dz);
+        put(p, wood.log, Part::Log);
+        let reach = rng.range(2, 3);
+        for step in 0..reach {
+            p += IVec3::new(dx, 1, dz);
+            // En diagonale, la branche ne dépasse pas la portée d'un arbre.
+            if step < 2 || dx == 0 || dz == 0 {
+                put(p, wood.log, Part::Log);
+            }
+        }
+        tuft(p, 2.0 + rng.below(3) as f32 * 0.25, wood, put);
+    }
+    tuft(top + IVec3::Y * 2, 2.0, wood, put);
+    put(top + IVec3::Y, wood.log, Part::Log);
+}
+
+/// Un bouquet plat : une couche large et une petite au-dessus.
+fn tuft(at: IVec3, radius: f32, wood: Wood, put: &mut impl FnMut(IVec3, BlockId, Part)) {
+    for (dy, r) in [(0, radius), (1, radius - 1.0)] {
+        let n = r.ceil() as i32;
+        for dx in -n..=n {
+            for dz in -n..=n {
+                if ((dx * dx + dz * dz) as f32).sqrt() <= r + 0.2 {
+                    put(at + IVec3::new(dx, dy, dz), wood.leaves, Part::Leaves);
+                }
+            }
+        }
+    }
+}

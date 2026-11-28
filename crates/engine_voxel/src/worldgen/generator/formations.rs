@@ -1,6 +1,6 @@
 //! Les **formations** (v5, lot L2 de `docs/plan-biomes-3.md`) : des repères trop fins pour le graphe de
 //! densité, posés comme des arbres : aiguilles de pierre, troncs géants couchés, flèches de glace,
-//! rochers, troncs morts. Leur liste est dans `assets/core/worldgen/formations_v5.ron`, leurs formes
+//! rochers, troncs morts, et les oasis (lot L3). Leur liste est dans `assets/core/worldgen/formations_v5.ron`, leurs formes
 //! dans [`shapes`].
 //!
 //! Comme les arbres, les formations d'une colonne de chunks ne dépendent que de la graine et de leur
@@ -23,7 +23,7 @@ use crate::chunk::{CHUNK_SIZE, Chunk};
 use crate::registry::{BlockRegistry, Shape as BlockShape};
 use crate::world::World;
 use crate::worldgen::biome::{BiomeId, BiomeRegistry};
-use crate::worldgen::trees::Rng64;
+use crate::worldgen::trees::{self, Part, Rng64, TreeKind};
 
 use shapes::Layer;
 
@@ -74,6 +74,19 @@ enum ShapeDef {
     Snag {
         height: (i32, i32),
         logs: Vec<(String, String, String)>,
+    },
+    /// Une oasis : un bassin au ras du sol, une couronne d'herbe large de `rim`, des roseaux au bord
+    /// et `palms` palmiers autour. `reed` : (pied, tête).
+    Oasis {
+        radius: (f32, f32),
+        rim: f32,
+        palms: (u32, u32),
+        water: String,
+        shore: String,
+        soil: String,
+        bed: String,
+        reed: (String, String),
+        tuft: String,
     },
 }
 
@@ -133,6 +146,17 @@ enum Kind {
         height: (i32, i32),
         logs: Vec<(BlockId, BlockId, BlockId)>,
     },
+    Oasis {
+        radius: (f32, f32),
+        rim: f32,
+        palms: (u32, u32),
+        water: BlockId,
+        shore: BlockId,
+        soil: BlockId,
+        bed: BlockId,
+        reed: (BlockId, BlockId),
+        tuft: BlockId,
+    },
 }
 
 #[derive(Debug)]
@@ -165,6 +189,9 @@ pub(super) enum Body {
         height: i32,
         log: usize,
     },
+    Oasis {
+        radius: f32,
+    },
 }
 
 /// Une formation à poser.
@@ -175,6 +202,19 @@ pub(super) struct Site {
     center: IVec2,
     seed: u64,
     body: Body,
+}
+
+impl Kind {
+    /// La distance gardée entre le centre et le bord de sa case de tirage. Deux oasis voisines ne
+    /// doivent pas se chevaucher : le déblai de l'une viderait l'eau ou les palmes de l'autre.
+    fn margin(&self, cell: i32) -> i32 {
+        match *self {
+            Kind::Oasis { radius, rim, .. } => {
+                (shapes::oasis_reach(radius.1, rim) + 1).min((cell - 1) / 2)
+            }
+            _ => 0,
+        }
+    }
 }
 
 impl Site {
@@ -200,6 +240,13 @@ impl Site {
                 }
             }
             Body::Snag { .. } => IVec2::ONE,
+            Body::Oasis { radius } => {
+                let rim = match kind {
+                    Kind::Oasis { rim, .. } => *rim,
+                    _ => 0.0,
+                };
+                IVec2::splat(shapes::oasis_reach(radius, rim))
+            }
         }
     }
 
@@ -208,6 +255,28 @@ impl Site {
         let c = self.center;
         match self.body {
             Body::Snag { .. } => vec![c],
+            // Le tour de la couronne, dans huit directions : le bassin se creuse au plus bas.
+            Body::Oasis { radius } => {
+                let rim = match kind {
+                    Kind::Oasis { rim, .. } => *rim,
+                    _ => 0.0,
+                };
+                let r = (radius + rim).round() as i32;
+                let d = (r * 7 + 5) / 10;
+                [
+                    (0, 0),
+                    (r, 0),
+                    (-r, 0),
+                    (0, r),
+                    (0, -r),
+                    (d, d),
+                    (-d, d),
+                    (d, -d),
+                    (-d, -d),
+                ]
+                .map(|(x, z)| c + IVec2::new(x, z))
+                .to_vec()
+            }
             Body::Trunk {
                 along_x, length, ..
             } => {
@@ -236,6 +305,7 @@ impl Site {
             Body::Boulder { .. } => 4,
             Body::Trunk { .. } => 3,
             Body::Snag { .. } => 0,
+            Body::Oasis { .. } => 3,
         }
     }
 }
@@ -386,6 +456,28 @@ fn resolve(shape: ShapeDef, blocks: &BlockRegistry) -> Option<Kind> {
                 .collect::<Option<Vec<_>>>()
                 .filter(|l| !l.is_empty())?,
         },
+        ShapeDef::Oasis {
+            radius,
+            rim,
+            palms,
+            water,
+            shore,
+            soil,
+            bed,
+            reed,
+            tuft,
+        } => Kind::Oasis {
+            radius,
+            // Une couronne plus étroite ne retiendrait pas l'eau.
+            rim: rim.max(2.0),
+            palms,
+            water: id(&water)?,
+            shore: id(&shore)?,
+            soil: id(&soil)?,
+            bed: id(&bed)?,
+            reed: (id(&reed.0)?, id(&reed.1)?),
+            tuft: id(&tuft)?,
+        },
     })
 }
 
@@ -421,6 +513,9 @@ fn draw(kind: &Kind, rng: &mut Rng64) -> Body {
         Kind::Snag { height, logs } => Body::Snag {
             height: rng.range(height.0, height.1),
             log: rng.below(logs.len() as u32) as usize,
+        },
+        Kind::Oasis { radius, .. } => Body::Oasis {
+            radius: between(rng, *radius),
         },
     }
 }
@@ -458,8 +553,10 @@ impl TerrainGenerator {
             for gz in z0.div_euclid(cell)..=(z0 + SIZE - 1).div_euclid(cell) {
                 for gx in x0.div_euclid(cell)..=(x0 + SIZE - 1).div_euclid(cell) {
                     let mut rng = Rng64::new(hash3(self.seed, gx, 0, gz, formation.salt));
-                    let x = gx * cell + rng.below(cell as u32) as i32;
-                    let z = gz * cell + rng.below(cell as u32) as i32;
+                    let margin = formation.kind.margin(cell);
+                    let span = (cell - 2 * margin) as u32;
+                    let x = gx * cell + margin + rng.below(span) as i32;
+                    let z = gz * cell + margin + rng.below(span) as i32;
                     // La cellule appartient à la colonne qui contient son centre.
                     if x.div_euclid(SIZE) != cx || z.div_euclid(SIZE) != cz {
                         continue;
@@ -572,6 +669,27 @@ impl TerrainGenerator {
             .unwrap_or(SEA_LEVEL);
         let base = IVec3::new(site.center.x, ground + 1, site.center.y);
         shapes::build(kind, site.body, base, site.seed, put);
+        // Les palmiers d'une oasis : de vrais arbres, plantés sur sa couronne.
+        if let (&Kind::Oasis { rim, palms, .. }, Body::Oasis { radius }, Some(blocks)) =
+            (kind, site.body, &self.tree_blocks)
+        {
+            for (at, seed) in shapes::oasis_palms(base, radius, rim, palms, site.seed) {
+                let mut rng = Rng64::new(seed);
+                trees::grow(
+                    TreeKind::Palm,
+                    at,
+                    &mut rng,
+                    blocks,
+                    &mut |p, block, part| {
+                        let layer = match part {
+                            Part::Log => Layer::Solid,
+                            Part::Leaves | Part::Foot => Layer::Decor,
+                        };
+                        put(p, block, layer);
+                    },
+                );
+            }
+        }
     }
 
     /// Écrit dans ce chunk les formations des 9 colonnes autour.

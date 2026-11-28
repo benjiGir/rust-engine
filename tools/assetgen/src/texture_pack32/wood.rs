@@ -16,6 +16,10 @@ pub(super) fn palette(name: &str) -> Color {
         [172, 128, 80]
     } else if name.starts_with("willow") {
         [172, 142, 82]
+    } else if name.starts_with("palm") {
+        [188, 136, 80]
+    } else if name.starts_with("baobab") {
+        [180, 114, 82]
     } else {
         [157, 121, 72]
     }
@@ -92,8 +96,14 @@ pub(super) fn draw(name: &str) -> Option<Canvas> {
         return None;
     }
     let birch = name.starts_with("birch");
+    let palm = name.starts_with("palm");
+    let baobab = name.starts_with("baobab");
     let base = if birch {
         [196, 195, 175]
+    } else if palm {
+        [134, 102, 66]
+    } else if baobab {
+        [146, 128, 114]
     } else {
         shade(base, 0.63)
     };
@@ -105,6 +115,21 @@ pub(super) fn draw(name: &str) -> Option<Canvas> {
             let lane = (u * 6.0 + bend + noise(u, v, 4, seed(name)) * 0.3).fract();
             let f = if birch {
                 0.97 + noise(u, v, 8, 661) * 0.10
+            } else if palm {
+                // Les anneaux de cicatrices, en travers du tronc.
+                let level =
+                    (v * 5.0 + (u * 3.0 * std::f32::consts::TAU).sin() * 0.11).rem_euclid(1.0);
+                if level < 0.18 {
+                    0.6
+                } else if level < 0.36 {
+                    1.28
+                } else {
+                    0.9 + noise(u, v, 11, 664) * 0.2
+                }
+            } else if baobab {
+                // Une écorce lisse aux larges plis.
+                let fold = (u * 4.0 * std::f32::consts::TAU + bend * 3.0).sin();
+                0.96 + fold * 0.13 + noise(u, v, 8, 667) * 0.1
             } else if lane < 0.15 {
                 0.56
             } else if lane < 0.27 {
@@ -121,7 +146,7 @@ pub(super) fn draw(name: &str) -> Option<Canvas> {
             c.line((x + 2, y + 1), (x + w - 1, y + 1), [98, 99, 88]);
             c.line((x, y - 1), (x + w - 3, y - 1), shade(base, 1.1));
         }
-    } else {
+    } else if !palm && !baobab {
         for y in 11..22 {
             for x in 9..18 {
                 let r = (((x - 13) as f32 * 0.8).powi(2) + ((y - 16) as f32 * 0.43).powi(2)).sqrt();

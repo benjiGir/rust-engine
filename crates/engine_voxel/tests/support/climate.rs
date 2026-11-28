@@ -43,14 +43,16 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:rainforest"
         | "core:bayou"
         | "core:sandstone_gorges"
-        | "core:bamboo_forest" => (3.0, "chaud"),
+        | "core:bamboo_forest"
+        | "core:baobab_savanna" => (3.0, "chaud"),
         "core:jungle" => (4.0, "tropical"),
         "core:desert"
         | "core:badlands"
         | "core:arid_desert"
         | "core:flowering_desert"
         | "core:volcanic_plains"
-        | "core:dune_sea" => (4.0, "aride"),
+        | "core:dune_sea"
+        | "core:palm_grove" => (4.0, "aride"),
         _ => return None,
     };
     Some(rank)

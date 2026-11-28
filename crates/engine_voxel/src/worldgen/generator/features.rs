@@ -109,6 +109,7 @@ fn spacing(kind: TreeKind) -> i32 {
         | TreeKind::Fir
         | TreeKind::Boulder
         | TreeKind::Bamboo => 3,
+        TreeKind::Palm => 4,
         TreeKind::Fruit | TreeKind::Cypress | TreeKind::Olive | TreeKind::Larch => 4,
         TreeKind::Swamp
         | TreeKind::Acacia
@@ -125,6 +126,7 @@ fn spacing(kind: TreeKind) -> i32 {
         | TreeKind::Redwood
         | TreeKind::GiantSpruce
         | TreeKind::Willow => 6,
+        TreeKind::Baobab => 11,
     }
 }
 
@@ -258,8 +260,8 @@ impl TerrainGenerator {
                     let def = self.registry.def(ground);
                     def.solid && def.shape == Shape::Cube && !def.gravity
                 }
-                // Le pin parasol pousse aussi dans le sable.
-                TreeKind::UmbrellaPine => {
+                // Le pin parasol et le palmier poussent aussi dans le sable.
+                TreeKind::UmbrellaPine | TreeKind::Palm => {
                     ground == self.blocks.sand || self.plant_blocks.is_soil(ground)
                 }
                 _ => self.plant_blocks.is_soil(ground) || ground == self.blocks.snow,

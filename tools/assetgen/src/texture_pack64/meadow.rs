@@ -4,6 +4,7 @@ use crate::Rng;
 use std::f32::consts::{PI, TAU};
 
 mod cultivated;
+mod savanna;
 mod wetland;
 
 pub(crate) fn draw_cultivated(name: &str, side: usize) -> Option<Vec<Pixel>> {
@@ -339,6 +340,8 @@ fn woody(p: &mut Plant, name: &str) {
         "larch" => [196, 156, 52],
         "pine" => [62, 104, 62],
         "willow" => [130, 162, 70],
+        "palm" => [78, 138, 52],
+        "baobab" => [112, 130, 54],
         "acacia" => [99, 129, 54],
         "olive" => [112, 132, 86],
         "maple" => [159, 100, 47],
@@ -753,7 +756,7 @@ fn sunflower(p: &mut Plant) {
 }
 
 pub(super) fn draw(name: &str) -> Option<Vec<Pixel>> {
-    if let Some(pixels) = wetland::draw(name) {
+    if let Some(pixels) = wetland::draw(name).or_else(|| savanna::draw(name)) {
         return Some(pixels);
     }
     if matches!(

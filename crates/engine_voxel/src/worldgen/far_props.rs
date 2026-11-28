@@ -99,6 +99,8 @@ fn crown(kind: TreeKind) -> Option<(f32, f32, [f32; 3])> {
         TreeKind::Willow => (4.6, 8.5, [0.24, 0.40, 0.10]),
         TreeKind::Bamboo => (1.8, 10.0, [0.26, 0.45, 0.08]),
         TreeKind::BambooStalk => (0.7, 9.0, [0.26, 0.45, 0.08]),
+        TreeKind::Palm => (3.0, 10.5, [0.12, 0.34, 0.05]),
+        TreeKind::Baobab => (4.8, 12.0, [0.20, 0.28, 0.05]),
         TreeKind::Cactus
         | TreeKind::Bush
         | TreeKind::JungleBush
@@ -158,6 +160,7 @@ pub(crate) fn props_for_tile(
                         | TreeKind::GiantSpruce
                         | TreeKind::Larch => 0.12,
                         TreeKind::UmbrellaPine => 0.62,
+                        TreeKind::Palm | TreeKind::Baobab => 0.7,
                         _ => 0.38,
                     };
                     props.push(Prop::Pyramid {

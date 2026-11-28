@@ -146,6 +146,68 @@ pub(super) fn build(
                 }
             }
         }
+        (
+            &Kind::Oasis {
+                rim,
+                water,
+                shore,
+                soil,
+                bed,
+                reed,
+                tuft,
+                ..
+            },
+            Body::Oasis { radius },
+        ) => {
+            let pool = Pool {
+                base,
+                radius,
+                rim,
+                seed,
+            };
+            for dz in -pool.reach()..=pool.reach() {
+                for dx in -pool.reach()..=pool.reach() {
+                    let d = ((dx * dx + dz * dz) as f32).sqrt();
+                    let edge = pool.edge(dx, dz);
+                    if d > edge + rim {
+                        continue;
+                    }
+                    // Le niveau de l'eau et du sol de la couronne : le plus bas du tour.
+                    let at = |y: i32| base + IVec3::new(dx, y - 1, dz);
+                    // Le terrain plus haut est dégagé.
+                    for y in 1..=7 {
+                        put(at(y), BlockId::AIR, Layer::Air);
+                    }
+                    if d <= edge {
+                        let depth = if d < edge - 3.0 {
+                            3
+                        } else if d < edge - 1.5 {
+                            2
+                        } else {
+                            1
+                        };
+                        for y in -depth - 3..=0 {
+                            let block = if y > -depth { water } else { bed };
+                            put(at(y), block, Layer::Solid);
+                        }
+                        continue;
+                    }
+                    let dry = d > edge + rim - 1.3 && noise(seed ^ 0x0A51, dx, dz) < 0.5;
+                    for y in -5..0 {
+                        put(at(y), soil, Layer::Solid);
+                    }
+                    put(at(0), if dry { bed } else { shore }, Layer::Solid);
+                    let growth = noise(seed ^ 0x2EED, dx, dz);
+                    // La bordure sèche reste nue.
+                    if !dry && d < edge + 1.6 && growth < 0.35 {
+                        put(at(1), reed.0, Layer::Decor);
+                        put(at(2), reed.1, Layer::Decor);
+                    } else if !dry && growth > 0.7 {
+                        put(at(1), tuft, Layer::Decor);
+                    }
+                }
+            }
+        }
         // Le corps vient toujours de la forme.
         _ => {}
     }
@@ -373,4 +435,65 @@ impl Trunk {
             }
         }
     }
+}
+
+/// Le bassin d'une oasis : un disque au bord sinueux.
+#[derive(Clone, Copy)]
+struct Pool {
+    base: IVec3,
+    radius: f32,
+    rim: f32,
+    seed: u64,
+}
+
+impl Pool {
+    fn reach(&self) -> i32 {
+        oasis_reach(self.radius, self.rim)
+    }
+
+    /// Le rayon de l'eau dans la direction (dx, dz).
+    fn edge(&self, dx: i32, dz: i32) -> f32 {
+        let angle = (dz as f32).atan2(dx as f32);
+        let turn = |k: i32| noise(self.seed ^ 0x0ED6, k, 0) * TAU;
+        self.radius
+            * (1.0 + 0.16 * (2.0 * angle + turn(1)).sin() + 0.08 * (5.0 * angle + turn(2)).sin())
+    }
+}
+
+/// La demi-emprise d'une oasis : l'eau à son plus large, puis la couronne.
+pub(super) fn oasis_reach(radius: f32, rim: f32) -> i32 {
+    (radius * 1.25 + rim).ceil() as i32
+}
+
+/// Les pieds des palmiers d'une oasis (et la graine de chacun), répartis sur sa couronne.
+pub(super) fn oasis_palms(
+    base: IVec3,
+    radius: f32,
+    rim: f32,
+    palms: (u32, u32),
+    seed: u64,
+) -> Vec<(IVec3, u64)> {
+    let pool = Pool {
+        base,
+        radius,
+        rim,
+        seed,
+    };
+    let mut rng = Rng64::new(seed ^ 0x9A13);
+    let count = palms.0 + rng.below(palms.1.saturating_sub(palms.0) + 1);
+    let start = rng.next_f32() * TAU;
+    (0..count)
+        .map(|k| {
+            let angle = start + (k as f32 + 0.6 * rng.next_f32()) * TAU / count as f32;
+            let (sin, cos) = angle.sin_cos();
+            let edge = pool.edge((cos * 100.0) as i32, (sin * 100.0) as i32);
+            let distance = edge + 1.2 + rng.next_f32() * (rim - 1.8).max(0.0);
+            let offset = IVec3::new(
+                (cos * distance).round() as i32,
+                0,
+                (sin * distance).round() as i32,
+            );
+            (pool.base + offset, rng.next_u64())
+        })
+        .collect()
 }

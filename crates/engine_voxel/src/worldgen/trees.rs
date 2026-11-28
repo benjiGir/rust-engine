@@ -78,6 +78,10 @@ pub enum TreeKind {
     Bamboo,
     /// Une canne de bambou seule (celle qui pousse d'une pousse).
     BambooStalk,
+    /// Un palmier : un tronc fin et courbe, une gerbe de palmes retombantes.
+    Palm,
+    /// Un baobab : un tronc énorme et court, de grosses branches et de petits bouquets plats.
+    Baobab,
 }
 
 /// Ce qu'est un bloc d'arbre : il décide de ce qu'il a le droit de remplacer.
@@ -129,6 +133,8 @@ pub struct TreeBlocks {
     pub fronds: Option<BlockId>,
     /// Le bambou : (canne, touffes de feuilles).
     pub bamboo: Option<(BlockId, BlockId)>,
+    pub palm: Option<Wood>,
+    pub baobab: Option<Wood>,
     pub vine: BlockId,
     /// Les grands arbres de la génération v3 : les essences courantes (chêne, bouleau, épicéa, sapin,
     /// érable...) poussent plus haut et plus large, à l'échelle de son relief. Faux en v1.
@@ -139,7 +145,7 @@ pub struct TreeBlocks {
     pub cactus: BlockId,
     /// Les bûches couchées de chaque essence : (debout, couchée selon X, couchée selon Z). Un registre
     /// sans elles donne des `None` : pas d'arbres tombés.
-    pub lying: [Option<(BlockId, BlockId, BlockId)>; 10],
+    pub lying: [Option<(BlockId, BlockId, BlockId)>; 12],
 }
 
 impl TreeBlocks {
@@ -202,13 +208,15 @@ impl TreeBlocks {
             bamboo: registry
                 .id("core:bamboo")
                 .zip(registry.id("core:bamboo_leaves")),
+            palm: wood("palm").ok(),
+            baobab: wood("baobab").ok(),
             tall: false,
             supported: true,
             vine: id("core:vine")?,
             cactus: id("core:cactus")?,
             lying: [
                 "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
-                "willow",
+                "willow", "palm", "baobab",
             ]
             .map(|name| {
                 Some((
@@ -237,6 +245,8 @@ impl TreeBlocks {
             TreeKind::Larch => self.larch.unwrap_or(self.spruce),
             TreeKind::UmbrellaPine => self.pine.unwrap_or(self.spruce),
             TreeKind::Willow => self.willow.unwrap_or(self.oak),
+            TreeKind::Palm => self.palm.unwrap_or(self.jungle),
+            TreeKind::Baobab => self.baobab.unwrap_or(self.acacia),
             TreeKind::Bamboo | TreeKind::BambooStalk => self
                 .bamboo
                 .map_or(self.jungle, |(stalk, leaves)| Wood { log: stalk, leaves }),
@@ -313,6 +323,8 @@ impl TreeBlocks {
             "core:pine_sapling" => TreeKind::UmbrellaPine,
             "core:willow_sapling" => TreeKind::Willow,
             "core:bamboo_shoot" => TreeKind::BambooStalk,
+            "core:palm_sapling" => TreeKind::Palm,
+            "core:baobab_sapling" => TreeKind::Baobab,
             _ => return None,
         })
     }
@@ -472,6 +484,14 @@ fn shape_tree(
         TreeKind::BambooStalk => {
             let height = pick(rng, (5, 8), (7, 12));
             species::bamboo_stalk(base, height, rng, wood, put)
+        }
+        TreeKind::Palm => {
+            let height = pick(rng, (5, 7), (7, 11));
+            species::palm(base, height, rng, wood, put)
+        }
+        TreeKind::Baobab => {
+            let height = pick(rng, (5, 7), (7, 11));
+            species::baobab(base, height, rng, wood, put)
         }
         TreeKind::Spruce => {
             let height = pick(rng, (7, 12), (9, 15));
@@ -1321,6 +1341,8 @@ mod tests {
             TreeKind::Willow,
             TreeKind::Bamboo,
             TreeKind::BambooStalk,
+            TreeKind::Palm,
+            TreeKind::Baobab,
         ];
         for tall in [false, true] {
             let blocks = TreeBlocks { tall, ..small };

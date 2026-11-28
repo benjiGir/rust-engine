@@ -171,6 +171,8 @@
         (ingredients: ["larch_log"], result: ("larch_planks", 4)),
         (ingredients: ["pine_log"], result: ("pine_planks", 4)),
         (ingredients: ["willow_log"], result: ("willow_planks", 4)),
+        (ingredients: ["palm_log"], result: ("palm_planks", 4)),
+        (ingredients: ["baobab_log"], result: ("baobab_planks", 4)),
         (ingredients: ["oats", "oats", "sweet_berries"], result: ("porridge", 1)),
         (ingredients: ["oats", "oats", "blueberries"], result: ("porridge", 1)),
         (ingredients: ["jungle_log"], result: ("jungle_planks", 4)),

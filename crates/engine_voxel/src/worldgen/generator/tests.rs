@@ -703,7 +703,7 @@ fn v3_forest_floor_is_alive_and_v1_is_untouched() {
     ];
     let lying = [
         "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
-        "willow",
+        "willow", "palm", "baobab",
     ]
     .iter()
     .flat_map(|w| [format!("core:{w}_x_log"), format!("core:{w}_z_log")])

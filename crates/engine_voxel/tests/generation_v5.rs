@@ -334,6 +334,8 @@ fn v5_new_species_grow_in_their_biomes() {
         ("core:pine_barrens", "core:pine_log"),
         ("core:willow_grove", "core:willow_log"),
         ("core:bamboo_forest", "core:bamboo"),
+        ("core:palm_grove", "core:palm_log"),
+        ("core:baobab_savanna", "core:baobab_log"),
     ] {
         let g = generator(42);
         let spot = find_biome(&g, key);
@@ -351,13 +353,23 @@ fn v5_new_species_grow_in_their_biomes() {
     }
 }
 
-/// Les mares des tourbières ont toutes un bord : aucune eau au-dessus de la mer ne touche le vide.
+/// Les mares des tourbières et les oasis ont toutes un bord : aucune eau au-dessus de la mer ne
+/// touche le vide.
 #[test]
 fn v5_bog_pools_hold_their_water() {
+    water_holds("core:peat_bog", 50);
+}
+
+#[test]
+fn v5_oases_hold_their_water_among_the_palms() {
+    water_holds("core:palm_grove", 200);
+}
+
+fn water_holds(key: &str, least: u32) {
     let g = generator(42);
     let water = g.registry().id("core:water").expect("l'eau existe");
-    let bog = g.biomes().id("core:peat_bog").expect("le biome existe");
-    let spot = find_biome(&g, "core:peat_bog");
+    let biome = g.biomes().id(key).expect("le biome existe");
+    let spot = find_biome(&g, key);
     let chunks = chunks_around(&g, spot, 7);
     let (mut pools, mut leaks) = (0, Vec::new());
     for (&pos, chunk) in &chunks {
@@ -368,7 +380,7 @@ fn v5_bog_pools_hold_their_water() {
                     let p = origin + IVec3::new(x as i32, y as i32, z as i32);
                     if p.y <= SEA_LEVEL
                         || chunk.get(x, y, z) != water
-                        || g.column(p.x, p.z).biome != bog
+                        || g.column(p.x, p.z).biome != biome
                     {
                         continue;
                     }
@@ -386,10 +398,10 @@ fn v5_bog_pools_hold_their_water() {
             }
         }
     }
-    assert!(pools >= 50, "en {spot:?} : {pools} blocs d'eau");
+    assert!(pools >= least, "{key} en {spot:?} : {pools} blocs d'eau");
     assert!(
         leaks.is_empty(),
-        "fuites en {:?}",
+        "{key}, fuites en {:?}",
         &leaks[..leaks.len().min(8)]
     );
 }

@@ -598,4 +598,22 @@
         plants: [("reed", 0.2, 0.6), ("fern", 0.1, 0.5), ("tall_grass", 0.08, 0.5), ("brown_mushroom", 0.004)],
         ground_patches: [("podzol", 0.22), ("moss_block", 0.08), ("coarse_dirt", 0.04)],
     ),
+    (
+        id: "core:palm_grove", name: "Palmeraie", kind: Land, temperature: 1.8, v3_only: true,
+        surface: "sand", subsurface: "sand", subsurface_depth: 4, underwater: "sand",
+        grass_color: (0.52, 0.68, 0.24), foliage_color: (0.34, 0.6, 0.18), water_color: (0.16, 0.52, 0.56),
+        trees: [(Palm, 0.94), (Bush, 0.06)], tree_density: 2.0,
+        v3_tree_density: 2.6, groves: 0.85,
+        plants: [("tall_grass", 0.07, 0.8), ("dry_grass", 0.05, 0.6), ("dead_bush", 0.006)],
+        ground_patches: [("grass", 0.24), ("coarse_dirt", 0.03)],
+    ),
+    (
+        id: "core:baobab_savanna", name: "Savane aux baobabs", kind: Land, temperature: 1.5, v3_only: true,
+        surface: "grass", subsurface: "dirt", underwater: "sand",
+        grass_color: (0.72, 0.64, 0.27), foliage_color: (0.54, 0.52, 0.18), water_color: (0.24, 0.42, 0.55),
+        trees: [(Baobab, 0.5), (Acacia, 0.2), (Bush, 0.3)], tree_density: 0.6,
+        v3_tree_density: 1.2, groves: 0.5,
+        plants: [("golden_grass", 0.26, 0.5), ("dry_grass", 0.18, 0.4), ("dandelion", 0.002)],
+        ground_patches: [("coarse_dirt", 0.09)],
+    ),
 ]
