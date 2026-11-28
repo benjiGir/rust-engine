@@ -33,7 +33,7 @@ pub struct SpinVertex {
     pub texture: u32,
     /// L'axe de rotation : 0 = X, 1 = Y, 2 = Z.
     pub axis: u8,
-    /// La vitesse de ce groupe pour une unité de vitesse du bloc : +1 ou -1.
+    /// La vitesse de ce groupe pour une unité de vitesse du bloc : +1 ou -1. 0 pour le tapis.
     pub factor: i8,
 }
 
@@ -105,9 +105,6 @@ pub(crate) fn spinning_boxes(def: &BlockDef) -> u64 {
 /// La forme tournante de ce type de bloc, `None` s'il ne tourne pas.
 pub fn spin_shape(def: &BlockDef) -> Option<SpinShape> {
     let groups = groups(def);
-    if groups.is_empty() {
-        return None;
-    }
     let mut shape = SpinShape::default();
     for group in groups {
         for i in group.spin.turning(def.boxes.len()) {
@@ -128,7 +125,37 @@ pub fn spin_shape(def: &BlockDef) -> Option<SpinShape> {
             }
         }
     }
-    Some(shape)
+    if let Some(belt) = &def.belt {
+        // Les UV suivent la longueur du tapis dans le repère du modèle, même en pente.
+        let across = oriented(def, Vec3::X);
+        let along = oriented(def, Vec3::Z);
+        let half = Vec3::splat(0.5);
+        for &i in &belt.surface {
+            let b = def.boxes[i];
+            let a = Vec3::new(b.min.x, b.max.y, b.min.z);
+            let d = Vec3::new(b.max.x, b.max.y, b.max.z);
+            let start = shape.vertices.len() as u32;
+            shape.vertices.extend(
+                [a, Vec3::new(a.x, a.y, d.z), d, Vec3::new(d.x, d.y, a.z)].map(|corner| {
+                    SpinVertex {
+                        position: corner - half,
+                        normal: Vec3::Y,
+                        uv_position: Vec3::new(
+                            (corner - half).dot(across) + 0.5,
+                            0.,
+                            (corner - half).dot(along) + 0.5,
+                        ),
+                        uv_normal: Vec3::Y,
+                        texture: def.face_texture(1, true),
+                        axis: 1,
+                        factor: 0,
+                    }
+                }),
+            );
+            shape.indices.extend([0, 1, 2, 0, 2, 3].map(|i| start + i));
+        }
+    }
+    (!shape.indices.is_empty()).then_some(shape)
 }
 
 /// Les six faces d'une boîte (coins relatifs au centre du bloc), tournées de `angle` autour de
@@ -142,6 +169,8 @@ fn push_box(
     angle: f32,
 ) {
     let turn = glam::Quat::from_axis_angle(Vec3::AXES[group.axis], angle);
+    let projection_axes = Vec3::AXES.map(|v| oriented(def, v));
+    let to_model = |v: Vec3| Vec3::from_array(projection_axes.map(|axis| v.dot(axis)));
     for face in Face::ALL {
         let n = normal(face);
         let axis = face as usize / 2;
@@ -161,14 +190,31 @@ fn push_box(
             [origin, origin + dv, origin + du + dv, origin + du]
         };
         let start = shape.vertices.len() as u32;
-        shape.vertices.extend(corners.map(|corner| SpinVertex {
-            position: turn * corner,
-            normal: turn * n.as_vec3(),
-            uv_position: corner + Vec3::splat(0.5),
-            uv_normal: n.as_vec3(),
-            texture: def.face_texture(axis, positive),
-            axis: group.axis as u8,
-            factor: group.factor,
+        let projected = group.spin.face_radius > 0.0;
+        let uv_normal = if projected {
+            to_model(n.as_vec3())
+        } else {
+            n.as_vec3()
+        };
+        let uv_axis = main_axis(uv_normal);
+        shape.vertices.extend(corners.map(|corner| {
+            let position = turn * corner;
+            let uv = if projected && axis == group.axis {
+                to_model(position) * (8.0 / group.spin.face_radius)
+            } else if projected {
+                to_model(corner)
+            } else {
+                corner
+            };
+            SpinVertex {
+                position,
+                normal: turn * n.as_vec3(),
+                uv_position: uv + Vec3::splat(0.5),
+                uv_normal,
+                texture: def.face_texture(uv_axis, uv_normal[uv_axis] > 0.0),
+                axis: group.axis as u8,
+                factor: group.factor,
+            }
         }));
         shape.indices.extend([0, 1, 2, 0, 2, 3].map(|i| start + i));
     }
@@ -215,6 +261,10 @@ mod tests {
         (id: "test:open", name: "Coupé", color: (1,1,1), states: [Axis],
             boxes: [(from: (6,0,6), to: (10,16,10))],
             kinetic: (links: [], spin: [(face: PosY)])),
+        (id: "test:slope", name: "Montée", color: (1,1,1), states: [Facing4],
+            boxes: [(from: (1,0,8), to: (15,5,16)), (from: (1,4,0), to: (15,13,8))],
+            kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25),
+            behavior: "core:belt", belt: (slope: Up, surface: [0, 1])),
     ]"#;
 
     fn registry() -> BlockRegistry {
@@ -262,6 +312,26 @@ mod tests {
         }
         assert!(spin_shape(def(&registry, "test:open")).is_none());
         assert_eq!(spinning_boxes(def(&registry, "test:open")), 0);
+    }
+
+    #[test]
+    fn belt_uvs_follow_the_direction_across_both_steps() {
+        let registry = registry();
+        for key in [
+            "test:slope",
+            "test:slope[facing=east]",
+            "test:slope[facing=south]",
+            "test:slope[facing=west]",
+        ] {
+            let def = def(&registry, key);
+            let shape = spin_shape(def).unwrap();
+            assert_eq!(shape.vertices.len(), 8);
+            let forward = def.flow.unwrap().as_vec3();
+            for v in shape.vertices {
+                assert_eq!(v.factor, 0);
+                assert_eq!(v.uv_position.z, 0.5 - v.position.dot(forward));
+            }
+        }
     }
 
     /// Au point de contact, une dent d'une roue fait toujours face à un creux de l'autre.

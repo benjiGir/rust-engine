@@ -1098,7 +1098,12 @@ fn model_boxes(
     } else {
         0
     };
-    if spinning != 0 {
+    let belt_surface = def
+        .belt
+        .as_ref()
+        .filter(|_| hood.spinning)
+        .map_or(&[][..], |belt| belt.surface.as_slice());
+    if spinning != 0 || !belt_surface.is_empty() {
         // La plus forte lumière autour : la pièce n'a qu'une lumière pour toutes ses faces.
         let light = Face::ALL.iter().fold([own_sky, own_light], |best, face| {
             let (_, sky, light) = hood.cell(p + face.normal());
@@ -1160,6 +1165,9 @@ fn model_boxes(
                 continue;
             }
             for face in Face::ALL {
+                if face.axis == 1 && face.positive && belt_surface.contains(&box_index) {
+                    continue;
+                }
                 let a = face.axis;
                 let on_edge = if face.positive {
                     b.max[a] >= 1.0

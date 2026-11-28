@@ -22,6 +22,8 @@ struct Network {
     /// L'angle d'une pièce de rapport 1 à l'instant `since`, en radians (jamais ramené à un tour :
     /// une pièce de rapport 1/2 en a besoin de deux).
     angle: f64,
+    /// Rotation cumulée sans signe. Les tapis avancent aussi quand l'arbre tourne à l'envers.
+    travel: f64,
     since: f64,
     members: Vec<IVec3>,
 }
@@ -29,6 +31,10 @@ struct Network {
 impl Network {
     fn angle_at(&self, now: f64) -> f64 {
         self.angle + radians_per_second(self.state.speed) * (now - self.since)
+    }
+
+    fn travel_at(&self, now: f64) -> f64 {
+        self.travel + radians_per_second(self.state.speed).abs() * (now - self.since)
     }
 }
 
@@ -72,24 +78,31 @@ impl Spinning {
             self.changed = true;
             // L'angle d'un réseau neuf se lit sur une pièce déjà connue, avant de défaire les
             // anciens : poser une roue ne fait pas sauter celles qui tournaient.
-            let angles: Vec<f64> = batch
+            let phases: Vec<_> = batch
                 .iter()
                 .map(|change| match change {
                     KineticChange::Network { members, .. } => members
                         .iter()
                         .find_map(|&(cell, ratio)| {
-                            Some(self.angle_of(cell, now)? / f64::from(ratio))
+                            let &(root, before) = self.parts.get(&cell)?;
+                            let net = self.networks.get(&root)?;
+                            let factor = f64::from(before) / f64::from(ratio);
+                            Some((
+                                net.angle_at(now) * factor,
+                                net.travel_at(now) * factor.abs(),
+                            ))
                         })
-                        .unwrap_or(0.0),
-                    _ => 0.0,
+                        .unwrap_or_default(),
+                    _ => (0.0, 0.0),
                 })
                 .collect();
-            for (change, angle) in batch.into_iter().zip(angles) {
+            for (change, (angle, travel)) in batch.into_iter().zip(phases) {
                 match change {
                     KineticChange::Gone { root } => self.remove(root),
                     KineticChange::State { root, state } => {
                         if let Some(net) = self.networks.get_mut(&root) {
                             net.angle = net.angle_at(now);
+                            net.travel = net.travel_at(now);
                             net.since = now;
                             net.state = state;
                         }
@@ -106,6 +119,7 @@ impl Spinning {
                         let network = Network {
                             state,
                             angle,
+                            travel,
                             since: now,
                             members: members.into_iter().map(|m| m.0).collect(),
                         };
@@ -149,7 +163,7 @@ impl Spinning {
     fn instances(&self, registry: &BlockRegistry, now: f64) -> BTreeMap<u16, Vec<SpinInstance>> {
         let mut groups: BTreeMap<u16, Vec<SpinInstance>> = BTreeMap::new();
         for spinner in self.chunks.values().flatten() {
-            let (angle, speed) = self
+            let (angle, speed, travel) = self
                 .parts
                 .get(&spinner.cell)
                 .and_then(|&(root, ratio)| {
@@ -157,10 +171,18 @@ impl Spinning {
                     Some((
                         (f64::from(ratio) * net.angle_at(now)).rem_euclid(TAU),
                         f64::from(ratio) * radians_per_second(net.state.speed),
+                        f64::from(ratio).abs() * net.travel_at(now),
                     ))
                 })
                 .unwrap_or_default();
             let def = registry.def(spinner.block);
+            let belt = def.belt.as_ref().map_or([0.; 2], |belt| {
+                let per_radian = 60.0 / (TAU * f64::from(belt.speed));
+                [
+                    (travel * per_radian).rem_euclid(1.0) as f32,
+                    (speed.abs() * per_radian) as f32,
+                ]
+            });
             let [sky, block] = spinner.light.map(|l| f32::from(l) / 15.0);
             groups
                 .entry(spinner.block.0)
@@ -172,6 +194,7 @@ impl Spinning {
                     speed: speed as f32,
                     since: now as f32,
                     light: [sky, block],
+                    belt,
                 });
         }
         groups
@@ -288,5 +311,27 @@ mod tests {
         assert!((spinning.angle_of(a, 9.0).unwrap() + before).abs() < 1e-9);
         assert_eq!(spinning.parts.len(), 3);
         assert_eq!(spinning.networks.len(), 1);
+    }
+
+    #[test]
+    fn a_belt_keeps_its_phase_at_a_stop_and_advances_with_a_reversed_shaft() {
+        let root = IVec3::ZERO;
+        let mut spinning = Spinning::default();
+        spinning.apply(vec![network(root, 30., &[(root, 1.)])]);
+        spinning.advance(0.);
+        let before = spinning.networks[&root].travel_at(1.);
+        spinning.apply(vec![KineticChange::State {
+            root,
+            state: at(0.),
+        }]);
+        spinning.advance(1.);
+        assert_eq!(spinning.networks[&root].travel_at(4.), before);
+        spinning.apply(vec![KineticChange::State {
+            root,
+            state: at(-30.),
+        }]);
+        spinning.advance(4.);
+        assert_eq!(spinning.networks[&root].travel_at(4.), before);
+        assert!((spinning.networks[&root].travel_at(5.) - TAU).abs() < 1e-9);
     }
 }

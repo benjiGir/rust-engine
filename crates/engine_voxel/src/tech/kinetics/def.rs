@@ -64,6 +64,10 @@ pub struct Spin {
     /// d'une roue ne sont régulières qu'en mouvement).
     #[serde(default)]
     pub hide: Vec<usize>,
+    /// Rayon de projection de la texture sur le disque, en pixels du modèle.
+    /// À zéro, chaque pièce garde ses coordonnées de texture habituelles.
+    #[serde(default)]
+    pub face_radius: f32,
 }
 
 /// Une course en seizièmes de bloc, dans le repère du modèle.
@@ -98,7 +102,7 @@ impl Spin {
     }
 }
 
-/// Une boîte en plus d'un groupe tournant, en seizièmes de bloc, de -8 à 24.
+/// Une boîte en plus d'un groupe tournant, en seizièmes de bloc, de -16 à 32.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpinBox {
@@ -138,6 +142,9 @@ impl KineticDef {
         }
         let mut seen = std::collections::BTreeSet::new();
         for spin in &self.spin {
+            if !(0.0..=24.0).contains(&spin.face_radius) {
+                return Err("`spin.face_radius` va de 0 à 24".into());
+            }
             for i in spin.turning(boxes).chain(spin.hide.iter().copied()) {
                 if i >= boxes.min(64) {
                     return Err(format!("`spin` : la boîte {i} n'existe pas"));
@@ -150,9 +157,11 @@ impl KineticDef {
                 let (a, b) = (extra.from, extra.to);
                 let inside = [a.0, a.1, a.2, b.0, b.1, b.2]
                     .iter()
-                    .all(|v| (-8.0..=24.0).contains(v));
+                    .all(|v| (-16.0..=32.0).contains(v));
                 if !inside || a.0 >= b.0 || a.1 >= b.1 || a.2 >= b.2 {
-                    return Err("`spin` : une boîte en plus va de `from` à `to`, de -8 à 24".into());
+                    return Err(
+                        "`spin` : une boîte en plus va de `from` à `to`, de -16 à 32".into(),
+                    );
                 }
                 if !(1..=MAX_REPEAT).contains(&extra.repeat) {
                     return Err(format!("`spin` : `repeat` va de 1 à {MAX_REPEAT}"));

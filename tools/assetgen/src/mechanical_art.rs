@@ -343,13 +343,16 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
         }
         "gear" | "large_gear" => {
             if top {
-                c.disk(8., 8., 6.7, Black, 1.);
-                c.disk(8., 8., 6.3, Copper, 0.9);
-                c.disk(8., 8., 5.6, Wood, 1.15);
-                c.spokes(Steel, if kind == "gear" { 4 } else { 6 });
+                c.disk(8., 8., 8.4, Iron, 0.88);
+                c.disk(8., 8., 6.95, Copper, 1.22);
+                c.disk(8., 8., 6.0, Wood, 1.08);
+                if kind == "large_gear" {
+                    c.spokes(Iron, 4);
+                }
                 for i in 0..8 {
                     let a = i as f32 * std::f32::consts::FRAC_PI_4;
-                    c.bolt(8. + a.cos() * 4.8, 8. + a.sin() * 4.8);
+                    let radius = if kind == "large_gear" { 6.15 } else { 3.8 };
+                    c.bolt(8. + a.cos() * radius, 8. + a.sin() * radius);
                 }
                 c.hub();
             } else {
@@ -362,8 +365,15 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
         }
         "water_wheel" => {
             if top {
-                c.frame(Steel);
-                c.spokes(Wood, 8);
+                c.disk(8., 8., 8.4, Wood, 0.94);
+                c.disk(8., 8., 7.2, Iron, 0.88);
+                c.disk(8., 8., 6.75, Copper, 1.1);
+                c.disk(8., 8., 6.15, Wood, 1.16);
+                c.spokes(Wood, 12);
+                for i in 0..12 {
+                    let a = i as f32 * std::f32::consts::TAU / 12.;
+                    c.bolt(8. + a.cos() * 6.65, 8. + a.sin() * 6.65);
+                }
                 c.hub();
             } else {
                 for x in [1., 4., 7., 10., 13.] {
@@ -415,8 +425,12 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 for x in [0., 14.8] {
                     c.panel([x, 0., 1.2, 16.], Steel);
                 }
-                for y in [1., 7., 13.] {
-                    c.line((2., y), (14., y), 0.25, Belt, 1.7);
+                for y in [1., 5., 9., 13.] {
+                    c.rect([2., y, 12., 1.], Belt, 1.9);
+                    c.rect([2., y + 1., 12., 1.], Belt, 0.65);
+                    for x in [2., 13.] {
+                        c.rect([x, y, 1., 1.], Iron, 0.64);
+                    }
                 }
                 c.line((2.5, 0.), (2.5, 16.), 0.2, Copper, 0.9);
                 c.line((13.5, 0.), (13.5, 16.), 0.2, Copper, 0.9);

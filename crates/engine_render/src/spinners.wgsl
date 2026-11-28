@@ -10,7 +10,7 @@ struct SpinIn {
     // Le point et la face d'où viennent les coordonnées de texture, depuis le coin de la case.
     @location(4) uv_position: vec3<f32>,
     @location(5) uv_normal: vec4<f32>,
-    // xyz : l'axe de rotation ; w : +1 ou -1, le sens de ce groupe de boîtes.
+    // xyz : l'axe de rotation ; w : le sens de rotation (0 pour le tapis).
     @location(6) axis: vec4<f32>,
     // Instance. xyz : centre de la case ; w : décalage des dents.
     @location(7) centre_tooth: vec4<f32>,
@@ -18,11 +18,14 @@ struct SpinIn {
     @location(8) motion: vec3<f32>,
     // Lumière du ciel et des blocs.
     @location(9) light: vec2<f32>,
+    @location(10) belt: vec2<f32>,
 };
 
 fn project_spin(vertex: SpinIn, projection: mat4x4<f32>) -> VertexOut {
-    let turned = vertex.motion.x + vertex.motion.y * (camera.sun_color.w - vertex.motion.z);
-    let angle = vertex.axis.w * turned + vertex.centre_tooth.w;
+    let elapsed = camera.sun_color.w - vertex.motion.z;
+    let turned = vertex.motion.x + vertex.motion.y * elapsed;
+    let is_belt = vertex.axis.w == 0.0;
+    let angle = select(vertex.axis.w * turned + vertex.centre_tooth.w, 0.0, is_belt);
     let axis = round(vertex.axis.xyz);
     let world = vertex.centre_tooth.xyz + rotate_axis(vertex.position, axis, angle);
     var out: VertexOut;
@@ -35,6 +38,9 @@ fn project_spin(vertex: SpinIn, projection: mat4x4<f32>) -> VertexOut {
     out.flags = vertex.texture & ~TEXTURE_MASK;
     // La texture reste dans le repère de repos : elle tourne avec la pièce.
     out.tex_position = vertex.centre_tooth.xyz - vec3<f32>(0.5) + vertex.uv_position;
+    if is_belt {
+        out.tex_position = vertex.uv_position + vec3<f32>(0.0, 0.0, vertex.belt.x + vertex.belt.y * elapsed);
+    }
     out.tex_normal = vertex.uv_normal.xyz;
     out.water_depth = 0.0;
     out.side_tint = 0u;

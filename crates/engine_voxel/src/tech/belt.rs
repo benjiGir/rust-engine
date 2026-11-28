@@ -52,6 +52,9 @@ pub struct BeltDef {
     /// À plat par défaut.
     #[serde(default)]
     pub slope: BeltSlope,
+    /// Boîtes dont le dessus est le tapis mobile, du bas vers le haut pour une pente.
+    #[serde(default)]
+    pub surface: Vec<usize>,
 }
 
 /// La pente d'un segment : à plat, ou une case de dénivelé vers son avant.
@@ -132,6 +135,7 @@ impl BeltDef {
         kinetic: Option<&KineticDef>,
         states: &[StateKind],
         ports: bool,
+        boxes: usize,
     ) -> Result<(), &'static str> {
         if behavior != Some(BELT) {
             return Err("`belt:` demande `behavior: \"core:belt\"`");
@@ -147,6 +151,9 @@ impl BeltDef {
         }
         if !(self.speed.is_finite() && self.speed > 0.0) {
             return Err("`speed` doit être positive");
+        }
+        if self.surface.iter().any(|&i| i >= boxes) {
+            return Err("`surface` doit désigner des boîtes du modèle");
         }
         Ok(())
     }

@@ -252,6 +252,27 @@ fn the_pieces_declare_how_they_transmit() {
     assert_eq!(kinetic("mecanique:water_wheel").capacity, 24.0);
 }
 
+#[test]
+fn the_wheels_keep_their_distinct_diameters_on_every_axis() {
+    let h = Harness::for_mod("mecanique").unwrap();
+    for (suffix, axis) in [("", 1), ("[axis=x]", 0), ("[axis=z]", 2)] {
+        let diameters = ["gear", "large_gear", "water_wheel"].map(|name| {
+            let id = h.block_id(&format!("mecanique:{name}{suffix}"));
+            let def = h.registry.def(id);
+            let model = engine_voxel::spin_shape(def).unwrap();
+            let radius = model.vertices.iter().fold(0.0f32, |radius, v| {
+                let mut radial = v.position;
+                radial[axis] = 0.;
+                radius.max(radial.length())
+            });
+            radius * 2.
+        });
+        let [small, large, water] = diameters;
+        assert!(small < 1.2 && large > 1.9 && large < 2.05);
+        assert!((2.95..=3.0).contains(&water), "{diameters:?} {suffix}");
+    }
+}
+
 /// Le minerai de rubis n'a qu'une définition, celle du jeu : des filons dans la roche des pays
 /// chauds, comme les autres minerais (aucun mod n'en ajoute partout).
 #[test]

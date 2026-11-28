@@ -1099,6 +1099,7 @@ impl BlockRegistry {
                     entry.kinetic.as_ref(),
                     &entry.states,
                     entry.ports.is_some(),
+                    boxes.len(),
                 )
             {
                 bail!("{origin} : « {} » : {why}", entry.id);

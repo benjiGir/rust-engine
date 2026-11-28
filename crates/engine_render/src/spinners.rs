@@ -74,6 +74,8 @@ pub struct SpinInstance {
     pub since: f32,
     /// Lumière du ciel et des blocs, de 0 à 1.
     pub light: [f32; 2],
+    /// Déplacement de la courroie en blocs à `since`, puis sa vitesse en blocs par seconde.
+    pub belt: [f32; 2],
 }
 
 /// Les deux passes, construites avec le shader des chunks (et refaites avec lui).
@@ -107,7 +109,7 @@ pub(crate) fn pipelines(
         Some(wgpu::VertexBufferLayout {
             array_stride: size_of::<SpinInstance>() as u64,
             step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &wgpu::vertex_attr_array![7 => Float32x4, 8 => Float32x3, 9 => Float32x2],
+            attributes: &wgpu::vertex_attr_array![7 => Float32x4, 8 => Float32x3, 9 => Float32x2, 10 => Float32x2],
         }),
     ];
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
