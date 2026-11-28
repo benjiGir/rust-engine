@@ -351,3 +351,22 @@ baobabs), 3d (falaises d'albâtre, calanques, avec les nouvelles roches).
 - **Tests** : moteur au vert (nouveau test : des falaises tombent dans la mer sur les trois graines), terrain des v1,
   v3 et v4 inchangé.
 
+### Fin de L3 : bilan
+
+- **Huit paysages** ajoutés (la vague 2 en entier), six essences ou plantes de bois nouvelles, deux roches.
+- **Tests** : tout le projet en mode `--release`, 1 437 réussis, 19 ignorés, 1 échec déjà là avant ce lot
+  (`new_worlds_are_v3_...`, qui attend la v3 comme version par défaut). Terrain des v1, v3 et v4 inchangé.
+- **Coût** (programme temporaire, à froid, graine 42, trois passages concordants) :
+
+| Zones | Chunk, v4 → v5 | Colonne lointaine | Tuile lointaine |
+|---|---|---|---|
+| ordinaires | 3,3 → 2,7 ms | 21 → 24 µs | 82 → 98 ms (+19 %) |
+| reliefs (L1) | 1,8 → 2,0 ms (+9 %) | 22 → 26 µs | 61 → 76 ms (+25 %) |
+| formations (L2) | 5,8 → 2,9 ms | 21 → 25 µs | 81 → 97 ms (+19 %) |
+| paysages de L3 | 2,2 → 2,1 ms | 21 → 25 µs | 76 → 91 ms (+20 %) |
+
+  Le terrain proche tient le budget de +10 %. Le **terrain lointain le dépasse** (17 à 25 % de plus), surtout depuis
+  les reliefs de L1 ; à traiter avant de rendre la v5 par défaut.
+- **À régler** : sur la carte de la graine 42, le désert classique tombe de 2,3 % (v4) à 0,3 % parce que ses variantes
+  se partagent son climat ; champs de glace à 4,5 % et landes à 0,14 %.
+
