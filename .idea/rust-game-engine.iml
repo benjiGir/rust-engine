@@ -37,6 +37,8 @@
       <sourceFolder url="file://$MODULE_DIR$/crates/engine_voxel/examples" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/engine_net/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/games/voxel_sim/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/mods/fonderie/script/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/mods/fonderie/script/tests" isTestSource="true" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />
