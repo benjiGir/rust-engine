@@ -16,6 +16,7 @@ mod tools;
 mod workshop;
 
 pub(crate) use meadow::draw_cultivated;
+pub(crate) use minerals::paint_scaled as paint_mineral;
 
 const SIDE: usize = 64;
 const FOLDER: &str = "texture_packs/earth-copper-64";

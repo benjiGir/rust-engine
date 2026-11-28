@@ -4,6 +4,27 @@ Dans le menu principal, ouvrir **Packs de textures…**, choisir un pack puis
 sélectionner **Appliquer** avant d'ouvrir ou de créer un monde. Le jeu mémorise
 la préférence. **Classique · 16 × 16** restaure le rendu d'origine.
 
+## Terres et matières · 128 × 128
+
+Ce pack s’appuie sur un atlas original de matières créé pour le jeu. Les sols,
+la mousse et la pierre reprennent le grain des scans. Les planches ont des joints
+décalés et les machines mêlent bois, cuivre, fer et toile. Les textures des biomes V5,
+des créatures, des objets et des mods sont aussi disponibles dans le pack. Leurs
+dessins de référence servent à conserver les silhouettes et les repères visuels.
+
+Le rendu filtre les textures en 128 et utilise les mipmaps jusqu’à 1 × 1.
+À nombre de couches égal, les textures GPU occupent environ quatre fois la mémoire
+du pack 64. Le relief fin est intégré à la texture de couleur. L’eau et la lave
+utilisent les shaders du jeu.
+
+```sh
+cargo run -p assetgen -- --pack128-only
+```
+
+Le générateur réutilise les dessins du pack 64 et l’atlas
+`tools/assetgen/art/terres-materials.png`. `VOXEL_TEXTURE_PACK=earth128` permet
+de sélectionner le pack au lancement.
+
 ## Sous-bois et forge · 64 × 64
 
 **Sous-bois et forge · 64 × 64** propose 850 textures de blocs, de créatures et d’objets. Les pépites
@@ -50,7 +71,7 @@ Les PNG et le manifeste sont générés et versionnés. Pour les reproduire :
 cargo run -p assetgen -- --pack32-only
 ```
 
-La commande `--textures-only` régénère les dessins de base et les deux packs. Modifier
+La commande `--textures-only` régénère les dessins de base et les trois packs. Modifier
 `tools/assetgen/src/texture_pack32.rs` et ses modules dans `texture_pack32/`
 pour faire évoluer les dessins 32 × 32.
 F5 et le rechargement automatique prennent aussi en compte ses images.

@@ -938,6 +938,9 @@ impl Game for App {
         // sans toucher à `settings.ron` : seules les actions du menu des options l'écrivent.
         match std::env::var("VOXEL_TEXTURE_PACK").as_deref() {
             Ok("earth64") => settings.texture_pack = settings::TexturePack::Earth64,
+            Ok("earth128" | "earth-copper-128") => {
+                settings.texture_pack = settings::TexturePack::Earth128
+            }
             Ok("earth32") => settings.texture_pack = settings::TexturePack::Earth32,
             Ok("classic") => settings.texture_pack = settings::TexturePack::Classic,
             _ => {}

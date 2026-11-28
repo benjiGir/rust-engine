@@ -1939,18 +1939,18 @@ range son orientation et son état dans `data`, casse le bloc devant lui et donn
 
 ## Packs graphiques optionnels
 
-Le menu principal permet de choisir entre les packs 16 × 16, 32 × 32 et 64 × 64
+Le menu principal permet de choisir entre les packs 16 × 16, 32 × 32, 64 × 64 et 128 × 128
 avant l'ouverture d'un monde. La sélection est une préférence
 visuelle du joueur, indépendante des sauvegardes. Voir
 [`texture_packs/README.md`](../texture_packs/README.md).
 
 Un remplacement graphique réside dans
 `texture_packs/earth-copper-32/assets/<namespace>/textures/<nom>.png` (ou
-`earth-copper-64` pour le pack 64) ou
+`earth-copper-64` ou `earth-copper-128` pour les packs 64 et 128) ou
 `.../items/<nom>.png`. Les noms restent ceux des assets du mod ; aucun nouveau
 champ n'est requis dans `blocks.ron`. Les PNG absents reviennent aux images du mod.
 Le tableau de textures GPU utilise la résolution du pack choisi : une texture
-16 × 16 non remplacée est agrandie au plus proche voisin dans les packs 32 et 64.
+16 × 16 non remplacée est agrandie au plus proche voisin à la résolution du pack.
 Le pack ne remplace pas les scripts, sons, recettes ou définitions de blocs.
 
 ## Packs de shaders

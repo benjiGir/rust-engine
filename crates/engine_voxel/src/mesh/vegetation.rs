@@ -471,14 +471,14 @@ mod tests {
     }
 
     #[test]
-    fn the_64_pack_uses_folded_fern_cards_with_rooted_wind_in_each_mesher() {
+    fn detailed_packs_use_folded_fern_cards_with_rooted_wind_in_each_mesher() {
         let p = IVec3::new(10, 4, 4);
-        for size in [16, 32, 64] {
+        for size in [16, 32, 64, 128] {
             let mut world = world(size);
             place(&mut world, "core:fern", p);
             for mesher in [mesh_greedy, mesh_binary, mesh_culled] {
                 let mesh = mesher(&world, IVec3::ZERO);
-                if size != 64 {
+                if size < 64 {
                     assert_eq!(mesh.vertices.len(), 8);
                     assert!(mesh.vertices.iter().all(|v| v.texture & FLAG_PLANT_UV == 0));
                     continue;

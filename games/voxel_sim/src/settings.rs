@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 pub enum TexturePack {
     Earth32,
     Earth64,
+    Earth128,
     #[default]
     #[serde(other)]
     Classic,
@@ -307,7 +308,7 @@ mod tests {
         assert_eq!(settings.keys.name(Action::Forward), "KeyW");
         *settings.keys.name_mut(Action::Forward) = "ArrowUp".into();
         settings.fov = 90.0;
-        settings.texture_pack = TexturePack::Earth64;
+        settings.texture_pack = TexturePack::Earth128;
         settings.shader_pack = Some("crepuscule".into());
         settings.save(&dir);
         let back = Settings::load(&dir);

@@ -28,7 +28,7 @@ pub fn build(item: ItemId, items: &ItemRegistry, blocks: &BlockRegistry) -> Vec<
 
 /// Miniature de la plante entière pour le pack qui sépare réellement pied et fleur.
 pub fn tall_plant_sprite(blocks: &BlockRegistry, block: BlockId) -> Option<Vec<u8>> {
-    if blocks.texture_size() != 64 {
+    if blocks.texture_size() < 64 {
         return None;
     }
     let top = engine_voxel::blocks::tall_plant::top_of(blocks, block)?;
@@ -40,15 +40,17 @@ pub fn tall_plant_sprite(blocks: &BlockRegistry, block: BlockId) -> Option<Vec<u
         let key = blocks.textures().get(layer)?;
         let path = blocks.asset_path(key, "textures", "png")?;
         let image = crate::assets::load_png(&path).ok()?;
-        if image.len() != SIDE * SIDE * 4 {
+        let native = engine_render::texture_side(&image)? as usize;
+        if native < SIDE {
             return None;
         }
+        let step = native / HALF;
         for y in 0..HALF {
             for x in 0..HALF {
-                let first = (y * 2 * SIDE + x * 2) * 4;
+                let first = (y * step * native + x * step) * 4;
                 // Garde les petits pétales et brindilles dans la réduction 2 × 2.
-                let src = [first, first + 4, first + 4 * SIDE, first + 4 * (SIDE + 1)]
-                    .into_iter()
+                let src = (0..step)
+                    .flat_map(|dy| (0..step).map(move |dx| first + 4 * (dx + dy * native)))
                     .max_by_key(|&at| image[at + 3])?;
                 let dst = ((y + half * HALF) * SIDE + x + HALF / 2) * 4;
                 pixels[dst..dst + 4].copy_from_slice(&image[src..src + 4]);
@@ -137,6 +139,12 @@ fn extrude(pixels: &[u8]) -> Vec<CubeInstance> {
     let Some(side) = engine_render::texture_side(pixels).map(|s| s as usize) else {
         return Vec::new();
     };
+    // Les détails des icônes restent dans l'interface ; les piles au sol gardent un maillage léger.
+    if side > 64 {
+        let image = image::RgbaImage::from_raw(side as u32, side as u32, pixels.to_vec()).unwrap();
+        let sprite = image::imageops::resize(&image, 32, 32, image::imageops::FilterType::Nearest);
+        return extrude(sprite.as_raw());
+    }
     let mut parts = Vec::new();
     let linear = |c: u8| {
         let c = c as f32 / 255.0;

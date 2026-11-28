@@ -13,6 +13,7 @@ pub fn details(pack: TexturePack) -> Option<(&'static str, u32)> {
         TexturePack::Classic => None,
         TexturePack::Earth32 => Some(("earth-copper-32", 32)),
         TexturePack::Earth64 => Some(("earth-copper-64", 64)),
+        TexturePack::Earth128 => Some(("earth-copper-128", 128)),
     }
 }
 

@@ -138,7 +138,7 @@ struct Inclusion {
     profile: u64,
 }
 
-fn draw(stone: &mut [Pixel], material: &Mineral, lens: Inclusion) {
+fn draw(stone: &mut [Pixel], side: usize, material: &Mineral, lens: Inclusion) {
     let (sin, cos) = lens.angle.sin_cos();
     let (w, h) = match material.shape {
         Nugget => (lens.scale, lens.scale * 0.79),
@@ -147,9 +147,12 @@ fn draw(stone: &mut [Pixel], material: &Mineral, lens: Inclusion) {
         Nodule => (lens.scale * 1.05, lens.scale * 0.90),
     };
     // Le relief s'arrête avant le raccord de la texture avec la pierre nue.
-    for y in 2..SIDE - 2 {
-        for x in 2..SIDE - 2 {
-            let (dx, dy) = (x as f32 + 0.5 - lens.x, y as f32 + 0.5 - lens.y);
+    let scale = SIDE as f32 / side as f32;
+    let border = side * 2 / SIDE;
+    for y in border..side - border {
+        for x in border..side - border {
+            let dx = (x as f32 + 0.5) * scale - lens.x;
+            let dy = (y as f32 + 0.5) * scale - lens.y;
             let (u, v) = ((dx * cos + dy * sin) / w, (-dx * sin + dy * cos) / h);
             let grain = (texel_hash(x, y, lens.profile) % 100) as f32 * 0.01;
             let contour = match material.shape {
@@ -170,7 +173,7 @@ fn draw(stone: &mut [Pixel], material: &Mineral, lens: Inclusion) {
             }
 
             let up_light = (-dx / lens.scale - dy / lens.scale) * 0.73;
-            let at = x + y * SIDE;
+            let at = x + y * side;
             if contour < 1.0 {
                 stone[at] = color(material.face(u, v, contour, grain, up_light));
             } else {
@@ -184,6 +187,11 @@ fn draw(stone: &mut [Pixel], material: &Mineral, lens: Inclusion) {
 }
 
 pub(super) fn paint(name: &str, stone: &mut [Pixel]) {
+    paint_scaled(name, stone, SIDE);
+}
+
+/// Dessine les mêmes pépites et cristaux dans le repère du bloc à la résolution voulue.
+pub(crate) fn paint_scaled(name: &str, stone: &mut [Pixel], side: usize) {
     let material = Mineral::of(name);
     let seed = name.bytes().fold(2677u64, |a, b| {
         a.wrapping_mul(41).wrapping_add(u64::from(b))
@@ -214,6 +222,7 @@ pub(super) fn paint(name: &str, stone: &mut [Pixel]) {
             let direction = if (h >> 33) & 1 == 0 { -1.0 } else { 1.0 };
             draw(
                 stone,
+                side,
                 &material,
                 Inclusion {
                     x: x + direction * (scale * 0.88 + 4.0),
@@ -231,6 +240,7 @@ pub(super) fn paint(name: &str, stone: &mut [Pixel]) {
         }
         draw(
             stone,
+            side,
             &material,
             Inclusion {
                 x,

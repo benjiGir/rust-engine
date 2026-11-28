@@ -898,7 +898,7 @@ fn plants(hood: &Neighbourhood, mesh: &mut ChunkMesh) {
                         );
                         continue;
                     }
-                    if visual_size == 64 && def.key == "core:cactus" && def.shape == Shape::Model {
+                    if visual_size >= 64 && def.key == "core:cactus" && def.shape == Shape::Model {
                         vegetation::cactus(
                             mesh,
                             base,
@@ -912,7 +912,7 @@ fn plants(hood: &Neighbourhood, mesh: &mut ChunkMesh) {
                         );
                         continue;
                     }
-                    if (visual_size == 64 || def.key == "core:lavender")
+                    if (visual_size >= 64 || def.key == "core:lavender")
                         && let Some(plant) = vegetation::profile(&def.key, def.shape)
                     {
                         vegetation::mesh(

@@ -2,10 +2,11 @@
 use engine_render::egui::{self, TextureHandle};
 use std::{collections::HashMap, path::PathBuf};
 use voxel_sim::settings::TexturePack;
-const PACKS: [TexturePack; 3] = [
+const PACKS: [TexturePack; 4] = [
     TexturePack::Classic,
     TexturePack::Earth32,
     TexturePack::Earth64,
+    TexturePack::Earth128,
 ];
 
 #[allow(unused_imports)]
@@ -206,6 +207,7 @@ mod tests {
     fn a_click_selects_the_optional_pack_and_apply_returns_the_selection() {
         click_and_apply(TexturePack::Earth32, "Terre, ardoise");
         click_and_apply(TexturePack::Earth64, "Sous-bois et forge");
+        click_and_apply(TexturePack::Earth128, "Terres et matières");
     }
 
     fn click_and_apply(expected: TexturePack, label: &str) {
@@ -234,7 +236,7 @@ mod tests {
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
-                        egui::vec2(1280.0, 720.0),
+                        egui::vec2(1280.0, 960.0),
                     )),
                     events,
                     ..Default::default()

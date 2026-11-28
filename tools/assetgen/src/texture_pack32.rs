@@ -28,8 +28,8 @@ pub(crate) fn read(path: &Path) -> Result<(usize, Vec<Pixel>)> {
     let mut buf = vec![0; reader.output_buffer_size().context("taille PNG")?];
     let info = reader.next_frame(&mut buf)?;
     ensure!(
-        info.width == info.height && matches!(info.width, 16 | 32 | 64),
-        "PNG source attendu en 16, 32 ou 64 : {}",
+        info.width == info.height && matches!(info.width, 16 | 32 | 64 | 128),
+        "PNG source attendu en 16, 32, 64 ou 128 : {}",
         path.display()
     );
     let pixels = match info.color_type {

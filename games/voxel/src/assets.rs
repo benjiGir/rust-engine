@@ -19,10 +19,12 @@ fn missing_texture_at(size: u32) -> Vec<u8> {
         .collect()
 }
 
-/// Lit un PNG RGBA, en conservant sa résolution 16 × 16, 32 × 32 ou 64 × 64.
+/// Lit un PNG RGBA, en conservant sa résolution native si elle est prise en charge.
 pub(crate) fn load_png(path: &std::path::Path) -> anyhow::Result<Vec<u8>> {
     let image = image::open(path)?.to_rgba8();
-    let image = if matches!(image.dimensions(), (16, 16) | (32, 32) | (64, 64)) {
+    let image = if image.width() == image.height()
+        && engine_render::texture_side(image.as_raw()).is_some()
+    {
         image
     } else {
         log::warn!(
@@ -78,6 +80,42 @@ pub(crate) fn load_png_at(path: &std::path::Path, side: u32) -> anyhow::Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_realistic_pack_uploads_native_layers_and_includes_mod_materials() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut registry =
+            BlockRegistry::load(&root.join("assets"), Some(&root.join("mods"))).unwrap();
+        let packs = root.join("texture_packs");
+        let pack = packs.join("earth-copper-128");
+        crate::render::texture_packs::configure(
+            &mut registry,
+            voxel_sim::settings::TexturePack::Earth128,
+            &[packs],
+        );
+        assert_eq!(registry.texture_size(), 128);
+        for (key, kind) in [
+            ("core:stone", "textures"),
+            ("core:mangrove_leaves", "textures"),
+            ("core:iron_pickaxe", "items"),
+            ("mecanique:belt_top", "textures"),
+            ("mecanique:precision_mechanism", "items"),
+        ] {
+            let path = registry.asset_path(key, kind, "png").unwrap();
+            assert!(path.starts_with(&pack));
+            assert_eq!(
+                engine_render::texture_side(&load_png(&path).unwrap()),
+                Some(128)
+            );
+        }
+        let missing = missing_texture_at(128);
+        for pixels in load_textures(&registry) {
+            assert_eq!(pixels.len(), 128 * 128 * 4);
+            assert_ne!(pixels, missing);
+        }
+        let sunflower = registry.id("core:sunflower").unwrap();
+        assert!(crate::render::item_models::tall_plant_sprite(&registry, sunflower).is_some());
+    }
 
     #[test]
     fn the_64_pack_loads_native_blocks_plants_and_items() {

@@ -30,7 +30,7 @@ const SURFACE_TORCH_FLAME: u32 = 2;
 const SURFACE_TORCH_WOOD: u32 = 3;
 const SURFACE_LAVA_BUBBLE: u32 = 4;
 const SURFACE_LAVA_DROP: u32 = 5;
-/// Côté par défaut des textures de blocs. Un pack peut utiliser 32 ou 64 pixels.
+/// Côté par défaut des textures de blocs.
 pub const TEXTURE_SIZE: u32 = 16;
 
 /// Résolutions RGBA prises en charge par le rendu et les icônes.
@@ -39,6 +39,7 @@ pub fn texture_side(pixels: &[u8]) -> Option<u32> {
         1024 => Some(16),
         4096 => Some(32),
         16384 => Some(64),
+        65536 => Some(128),
         _ => None,
     }
 }
@@ -2103,15 +2104,20 @@ fn create_texture_bind_group(
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
     });
+    let filter = if side == 128 {
+        wgpu::FilterMode::Linear
+    } else {
+        wgpu::FilterMode::Nearest
+    };
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("block sampler"),
         // `Repeat` : la texture se répète sur les grands quads du greedy.
         address_mode_u: wgpu::AddressMode::Repeat,
         address_mode_v: wgpu::AddressMode::Repeat,
-        // `Nearest` : des pixels nets, le style « pixel art ». Les mipmaps évitent le
-        // scintillement au loin ; on les mélange en douceur (`Linear`).
-        mag_filter: wgpu::FilterMode::Nearest,
-        min_filter: wgpu::FilterMode::Nearest,
+        // Le pack réaliste filtre ses matières de près. Les packs pixel art restent nets.
+        // Les mipmaps limitent le scintillement de loin.
+        mag_filter: filter,
+        min_filter: filter,
         mipmap_filter: wgpu::MipmapFilterMode::Linear,
         ..Default::default()
     });
@@ -2248,10 +2254,10 @@ mod texture_pack_tests {
     }
 
     #[test]
-    fn rgba_sizes_and_the_full_mip_chain_keep_the_64_pixel_image() {
-        let mut data = [180, 90, 30, 255].repeat(64 * 64);
-        assert_eq!(texture_side(&data), Some(64));
-        for side in [64, 32, 16, 8, 4, 2, 1] {
+    fn rgba_sizes_and_the_full_mip_chain_keep_the_128_pixel_image() {
+        let mut data = [180, 90, 30, 255].repeat(128 * 128);
+        assert_eq!(texture_side(&data), Some(128));
+        for side in [128, 64, 32, 16, 8, 4, 2, 1] {
             assert_eq!(data.len(), side * side * 4);
             assert!(
                 data.as_chunks::<4>()
@@ -2261,13 +2267,14 @@ mod texture_pack_tests {
             );
             data = downsample(&data, side as u32);
         }
+        assert_eq!(texture_side(&[0; 16384]), Some(64));
         assert_eq!(texture_side(&[0; 4096]), Some(32));
         assert_eq!(texture_side(&[0; 1024]), Some(16));
         assert_eq!(texture_side(&[0; 4]), None);
     }
 
     #[test]
-    #[ignore = "nécessite un adaptateur GPU pour vérifier les trois résolutions"]
+    #[ignore = "nécessite un adaptateur GPU pour vérifier les quatre résolutions"]
     fn gpu_texture_packs_upload_all_mips_and_can_return_to_16() {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter =
@@ -2298,7 +2305,7 @@ mod texture_pack_tests {
             ],
         });
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        for side in [16, 32, 64, 16] {
+        for side in [16, 32, 64, 128, 16] {
             let layers = vec![[120, 180, 90, 255].repeat(side * side); 3];
             let _binding = create_texture_bind_group(&device, &queue, &layout, &layers);
             queue.submit([]);
@@ -2320,7 +2327,7 @@ mod shadow_pipeline_tests {
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let camera = camera_bind_layout(&device);
         let textures = block_texture_layout(&device);
-        let layers = vec![[120, 180, 90, 255].repeat(64 * 64)];
+        let layers = vec![[120, 180, 90, 255].repeat(128 * 128)];
         let packed_textures = create_texture_bind_group(&device, &queue, &textures, &layers);
         let mut shadow = crate::sun_shadows::SunShadows::new(&device);
         shadow.set_enabled(&device, true);
