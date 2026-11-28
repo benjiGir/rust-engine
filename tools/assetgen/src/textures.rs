@@ -17,6 +17,7 @@ mod machines;
 mod mod_assets;
 mod nature;
 mod rails;
+mod rocks;
 mod savanna;
 mod shaping;
 mod storage;
@@ -1873,6 +1874,14 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         (
             core.join("golden_grass_top.png"),
             savanna::golden_grass(true),
+        ),
+        // Les roches des côtes (lot L3).
+        (core.join("chalk.png"), rocks::raw("chalk")),
+        (core.join("chalk_bricks.png"), rocks::bricks("chalk_bricks")),
+        (core.join("limestone.png"), rocks::raw("limestone")),
+        (
+            core.join("limestone_bricks.png"),
+            rocks::bricks("limestone_bricks"),
         ),
         // Les prés et les champs (lot N5 du plan nature).
         (core.join("barley_0.png"), grain_crop("barley", 0)),

@@ -129,6 +129,62 @@ pub(super) fn rock(name: &str) -> Vec<Pixel> {
     )
 }
 
+/// La craie et le calcaire blond : en place, des lits doux et des rognons ou des trous ; en briques,
+/// quatre assises en quinconce.
+pub(super) fn coast(name: &str) -> Vec<Pixel> {
+    let chalk = name.starts_with("chalk");
+    let (base, seed) = if chalk {
+        ([243, 240, 228], 8819)
+    } else {
+        ([208, 176, 116], 8821)
+    };
+    let bricks = name.ends_with("_bricks");
+    material(
+        move |u, v| {
+            let soft = noise(u, v, 4, seed);
+            let grain = noise(u, v, 27, seed + 1);
+            let fine = noise(u, v, 47, seed + 2);
+            if bricks {
+                let row = (v * 4.0).floor();
+                let along = (u * 2.0 + row * 0.5).rem_euclid(1.0);
+                let across = (v * 4.0).fract();
+                let joint = across.min(1.0 - across) * 0.25;
+                let joint = joint.min(along.min(1.0 - along) * 0.5);
+                let ledge = (joint / 0.025).clamp(0.0, 1.0);
+                let brick = ((u * 2.0 + row * 0.5).floor() as i32).rem_euclid(2) as usize;
+                let value = (texel_hash(brick, row as usize, seed) % 5) as f32 * 0.025;
+                let tone = 0.9 + value + grain * 0.12 + fine * 0.05;
+                return Surface::new(
+                    shade(base, tone * (0.76 + ledge * 0.24)),
+                    ledge * 0.5 + grain * 0.1,
+                );
+            }
+            // Des lits horizontaux qui ondulent et s'interrompent.
+            let bed = (v * 5.0 + soft * 0.9).fract();
+            let line = if bed < 0.09 && noise(u, v, 7, seed + 5) > 0.42 {
+                0.9
+            } else {
+                1.0
+            };
+            let spot = noise(u, v, 13, seed + 7);
+            let spread = if chalk { 0.6 } else { 1.0 };
+            let tone = (0.97 + (soft * 0.16 + grain * 0.1 + fine * 0.05 - 0.07) * spread) * line;
+            let mut pigment = shade(base, tone);
+            let mut height = soft * 0.2 + grain * 0.12 + if line < 1.0 { -0.12 } else { 0.0 };
+            if chalk && spot > 0.79 {
+                // Le silex.
+                pigment = mix(pigment, [128, 128, 130], ((spot - 0.79) * 6.0).min(1.0));
+                height += 0.1;
+            } else if !chalk && spot < 0.27 {
+                pigment = shade(pigment, 0.78 + spot);
+                height -= (0.27 - spot) * 1.4;
+            }
+            Surface::new(pigment, height)
+        },
+        0.8,
+    )
+}
+
 pub(super) fn dirt() -> Vec<Pixel> {
     material(
         |u, v| {

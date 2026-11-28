@@ -336,6 +336,7 @@ fn v5_new_species_grow_in_their_biomes() {
         ("core:bamboo_forest", "core:bamboo"),
         ("core:palm_grove", "core:palm_log"),
         ("core:baobab_savanna", "core:baobab_log"),
+        ("core:calanques", "core:pine_log"),
     ] {
         let g = generator(42);
         let spot = find_biome(&g, key);
@@ -404,4 +405,37 @@ fn water_holds(key: &str, least: u32) {
         "{key}, fuites en {:?}",
         &leaks[..leaks.len().min(8)]
     );
+}
+
+/// Les falaises d'albâtre et les calanques tombent droit dans la mer : sur chaque graine, le long de
+/// leur rivage, des points d'eau ont à moins de 12 blocs un sol qui les domine de 12 blocs ou plus.
+#[test]
+fn v5_sea_cliffs_drop_into_the_water() {
+    for seed in [7, 42, 99] {
+        let g = generator(seed);
+        let keys = ["core:chalk_cliffs", "core:calanques"];
+        let biomes = keys.map(|key| g.biomes().id(key).expect("le biome existe"));
+        let mut cliffs = [0_u32; 2];
+        for gz in (-1536..1536).step_by(6) {
+            for gx in (-1536..1536).step_by(6) {
+                let here = g.column_at_grid_point(gx, gz);
+                let Some(i) = biomes.iter().position(|&b| b == here.biome) else {
+                    continue;
+                };
+                if here.height >= SEA_LEVEL {
+                    continue;
+                }
+                let high = [(3, 0), (-3, 0), (0, 3), (0, -3)].iter().any(|&(dx, dz)| {
+                    g.column_at_grid_point(gx + dx, gz + dz).height >= SEA_LEVEL + 12
+                });
+                cliffs[i] += u32::from(high);
+            }
+        }
+        for (key, found) in keys.iter().zip(cliffs) {
+            assert!(
+                found >= 30,
+                "graine {seed}, {key} : {found} points au pied d'une falaise"
+            );
+        }
+    }
 }

@@ -122,6 +122,9 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
     let mut tint = vec![[0; 4]; SIDE * SIDE];
     textures::grass_side_tint(&mut tint, SIDE);
     pack.write("core", "textures", "grass_side_tint", &tint)?;
+    for name in ["chalk", "chalk_bricks", "limestone", "limestone_bricks"] {
+        pack.write("core", "textures", name, &terrain::coast(name))?;
+    }
     for name in ["sand", "red_sand", "snow", "ice", "gravel"] {
         pack.write("core", "textures", name, &terrain::loose(name))?;
     }

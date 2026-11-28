@@ -12,6 +12,8 @@
         "side_gorges": (first_octave: -8, amplitudes: [1.0, 0.6]),
         "dune_bend": (first_octave: -7, amplitudes: [1.0, 0.4]),
         "dune_size": (first_octave: -8, amplitudes: [1.0]),
+        "coast_bend": (first_octave: -6, amplitudes: [1.0, 0.5]),
+        "inlets": (first_octave: -7, amplitudes: [1.0, 0.4]),
     },
     forms: [
         // Les mesas des plateaux rouges : deux paliers à falaises et des buttes isolées.
@@ -48,5 +50,17 @@
         )),
         // Les tourbières : un sol plat à `level`, creusé de mares (voir generator/bogs.rs).
         (biome: "core:peat_bog", calm: 1.0, shape: Bog(level: 65.0, river: (-0.92, -0.76))),
+        // Les falaises d'albâtre : un plateau de craie qui tombe droit dans la mer.
+        (biome: "core:chalk_cliffs", calm: 0.9, shape: Coast(
+            top: 86.0, line: -0.158, edge: 0.004, wobble_noise: "coast_bend", wobble: 0.012,
+            inlets: None,
+            river: (-0.84, -0.7),
+        )),
+        // Les calanques : un plateau de calcaire découpé par des bras de mer étroits.
+        (biome: "core:calanques", calm: 0.85, shape: Coast(
+            top: 84.0, line: -0.156, edge: 0.004, wobble_noise: "coast_bend", wobble: 0.014,
+            inlets: Some((noise: "inlets", width: (0.03, 0.09), floor: 55.0)),
+            river: (-0.84, -0.7),
+        )),
     ],
 )

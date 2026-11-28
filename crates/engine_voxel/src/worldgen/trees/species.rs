@@ -104,6 +104,51 @@ pub(super) fn umbrella_pine(
     }
 }
 
+/// Le pin tordu : un tronc court qui zigzague, couché par le vent d'un côté, un plateau d'aiguilles au
+/// bout et un second, plus bas, au bout d'une branche.
+pub(super) fn twisted_pine(
+    base: IVec3,
+    height: i32,
+    rng: &mut Rng64,
+    wood: Wood,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    let side = rng.below(4) as usize * 2;
+    let (lx, lz) = DIRECTIONS[side];
+    let (ax, az) = DIRECTIONS[(side + if rng.below(2) == 0 { 2 } else { 6 }) % 8];
+    let branch = height / 2;
+    let mut fork = base;
+    let mut top = base;
+    for y in 0..height {
+        // Un coude tous les deux blocs, surtout sous le vent, parfois de côté.
+        if y > 0 && y % 2 == 0 {
+            let (dx, dz) = if rng.below(3) == 0 {
+                (ax, az)
+            } else {
+                (lx, lz)
+            };
+            top += IVec3::new(dx, 0, dz);
+            put(top, wood.log, Part::Log);
+        }
+        top = IVec3::new(top.x, base.y + y, top.z);
+        put(top, wood.log, Part::Log);
+        if y == branch {
+            fork = top;
+        }
+    }
+    let radius = 2.4 + rng.below(3) as f32 * 0.3;
+    let head = top + IVec3::new(lx, 1, lz);
+    put(head, wood.log, Part::Log);
+    tuft(head, radius, wood, put);
+    // La branche basse, à l'opposé du coude.
+    let mut end = fork;
+    for _ in 0..2 {
+        end -= IVec3::new(ax, 0, az);
+        put(end, wood.log, Part::Log);
+    }
+    tuft(end + IVec3::Y, radius - 0.8, wood, put);
+}
+
 /// Le saule pleureur : un tronc court qui fait un coude, des charpentières en biais, un dôme large
 /// et bas, et des rideaux de rameaux (`fronds`) qui pendent de son bord presque jusqu'au sol.
 pub(super) fn willow(

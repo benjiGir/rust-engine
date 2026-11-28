@@ -616,4 +616,22 @@
         plants: [("golden_grass", 0.26, 0.5), ("dry_grass", 0.18, 0.4), ("dandelion", 0.002)],
         ground_patches: [("coarse_dirt", 0.09)],
     ),
+    (
+        id: "core:chalk_cliffs", name: "Falaises d'albâtre", kind: Land, temperature: 0.65, v3_only: true,
+        surface: "grass", subsurface: "chalk", subsurface_depth: 24, underwater: "gravel",
+        grass_color: (0.46, 0.7, 0.3), foliage_color: (0.36, 0.6, 0.24), water_color: (0.22, 0.52, 0.66),
+        trees: [(Bush, 1.0)], tree_density: 0.05,
+        v3_tree_density: 0.12, groves: 0.8,
+        plants: [("tall_grass", 0.07, 0.7), ("daisy", 0.012, 0.6), ("dandelion", 0.006), ("cornflower", 0.003)],
+        seaweed: 0.04,
+    ),
+    (
+        id: "core:calanques", name: "Calanques", kind: Land, temperature: 1.1, v3_only: true,
+        surface: "grass", subsurface: "limestone", subsurface_depth: 24, underwater: "sand",
+        grass_color: (0.56, 0.66, 0.28), foliage_color: (0.4, 0.55, 0.2), water_color: (0.04, 0.7, 0.72),
+        trees: [(TwistedPine, 0.55), (Bush, 0.35), (Olive, 0.1)], tree_density: 0.8,
+        v3_tree_density: 1.6, groves: 0.6,
+        plants: [("dry_grass", 0.14, 0.5), ("heather", 0.04, 0.8), ("tall_grass", 0.03), ("allium", 0.004)],
+        ground_patches: [("limestone", 0.45)],
+    ),
 ]

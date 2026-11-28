@@ -2478,4 +2478,25 @@
         sounds: (break: "break_soft", place: "place_soft"),
         hardness: 0.0, support: None,
     ),
+    // ----- La craie et le calcaire blond des côtes (génération v5, lot L3). -----
+    (
+        id: "core:chalk", name: "Craie", color: (0.88, 0.86, 0.79), texture: "chalk",
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 1.0, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:chalk_bricks", name: "Briques de craie", color: (0.86, 0.84, 0.78), texture: "chalk_bricks",
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 1.2, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:limestone", name: "Calcaire blond", color: (0.66, 0.51, 0.29), texture: "limestone",
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 1.5, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:limestone_bricks", name: "Briques de calcaire blond", color: (0.64, 0.49, 0.28), texture: "limestone_bricks",
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 1.5, tool: Pickaxe, tier: 1,
+    ),
 ]

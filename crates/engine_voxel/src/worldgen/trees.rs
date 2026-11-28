@@ -72,6 +72,8 @@ pub enum TreeKind {
     Larch,
     /// Un pin parasol : un long tronc nu sous une couronne large et plate.
     UmbrellaPine,
+    /// Le pin tordu par le vent des calanques (même bois que le pin parasol).
+    TwistedPine,
     /// Un saule pleureur : tronc court, charpentières étalées, dôme large et rideaux de rameaux.
     Willow,
     /// Une touffe de bambous : plusieurs cannes serrées de hauteurs différentes.
@@ -243,7 +245,7 @@ impl TreeBlocks {
             TreeKind::Jungle | TreeKind::JungleBush => self.jungle,
             TreeKind::Redwood => self.redwood.unwrap_or(self.spruce),
             TreeKind::Larch => self.larch.unwrap_or(self.spruce),
-            TreeKind::UmbrellaPine => self.pine.unwrap_or(self.spruce),
+            TreeKind::UmbrellaPine | TreeKind::TwistedPine => self.pine.unwrap_or(self.spruce),
             TreeKind::Willow => self.willow.unwrap_or(self.oak),
             TreeKind::Palm => self.palm.unwrap_or(self.jungle),
             TreeKind::Baobab => self.baobab.unwrap_or(self.acacia),
@@ -475,6 +477,10 @@ fn shape_tree(
         TreeKind::UmbrellaPine => {
             let height = pick(rng, (6, 8), (8, 12));
             species::umbrella_pine(base, height, rng, wood, put)
+        }
+        TreeKind::TwistedPine => {
+            let height = pick(rng, (3, 5), (5, 7));
+            species::twisted_pine(base, height, rng, wood, put)
         }
         TreeKind::Willow => {
             let height = pick(rng, (4, 5), (5, 7));
@@ -1223,6 +1229,7 @@ mod tests {
             TreeKind::Cherry,
             TreeKind::Larch,
             TreeKind::UmbrellaPine,
+            TreeKind::TwistedPine,
         ] {
             for seed in 0..40 {
                 let mut rng = Rng64::new(seed);
@@ -1338,6 +1345,7 @@ mod tests {
             TreeKind::Cherry,
             TreeKind::Larch,
             TreeKind::UmbrellaPine,
+            TreeKind::TwistedPine,
             TreeKind::Willow,
             TreeKind::Bamboo,
             TreeKind::BambooStalk,

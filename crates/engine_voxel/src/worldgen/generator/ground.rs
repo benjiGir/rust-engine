@@ -67,6 +67,7 @@ fn crown(kind: TreeKind) -> Option<(Litter, i32)> {
         Maple | MapleYellow | MapleGold | MapleRed | MapleCrimson => (Litter::Maple, 4),
         Spruce | TallSpruce | Fir | GiantSpruce | Redwood | Cypress | Larch => (Litter::Needles, 3),
         UmbrellaPine => (Litter::Needles, 4),
+        TwistedPine => (Litter::Needles, 2),
         // Les pétales du cerisier sont déjà posés par le biome ; pas de litière pour le reste.
         Willow => (Litter::Birch, 3),
         Cherry | Bush | JungleBush | Boulder | Cactus | Bamboo | BambooStalk | Palm | Baobab => {

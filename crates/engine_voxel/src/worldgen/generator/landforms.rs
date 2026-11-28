@@ -1,5 +1,6 @@
 //! Les **reliefs propres à un biome** (v5, lots L1 et L2 de `docs/plan-biomes-3.md`) : les mesas, les
-//! gorges, les dunes, les hauts plateaux et les tourbières. Leur dessin est dans `assets/core/worldgen/landforms_v5.ron`.
+//! gorges, les dunes, les hauts plateaux, les tourbières et les côtes à falaises. Leur dessin est dans
+//! `assets/core/worldgen/landforms_v5.ron`.
 //!
 //! La densité du relief lit deux champs en (x, z) (voir `terrain_v5.ron`) :
 //!
@@ -85,6 +86,29 @@ enum Shape {
     /// Une tourbière : un sol plat à `level`. Les mares sont creusées par le générateur (voir
     /// `bogs.rs`).
     Bog { level: f64, river: (f64, f64) },
+    /// Une côte à falaises : là où la continentalité passe `line` (décalée par `wobble_noise`, pour
+    /// un trait de côte festonné), le sol monte d'un coup jusqu'à un plateau à `top`. La mer devant
+    /// ne bouge pas.
+    Coast {
+        top: f64,
+        line: f64,
+        /// La demi-largeur de la falaise, en continentalité.
+        edge: f64,
+        wobble_noise: String,
+        wobble: f64,
+        /// Les bras de mer qui entaillent le plateau (les calanques).
+        inlets: Option<Inlets>,
+        river: (f64, f64),
+    },
+}
+
+/// Des bras de mer étroits : là où le bruit `noise` passe près de zéro, le sol descend à `floor`.
+#[derive(Debug, Clone, Deserialize)]
+struct Inlets {
+    noise: String,
+    /// La demi-largeur du fond puis du haut, en valeur de bruit.
+    width: (f64, f64),
+    floor: f64,
 }
 
 impl Shape {
@@ -104,6 +128,13 @@ impl Shape {
                 ..
             } => vec![warp_noise, size_noise],
             Self::Bog { .. } => Vec::new(),
+            Self::Coast {
+                wobble_noise,
+                inlets,
+                ..
+            } => std::iter::once(wobble_noise.as_str())
+                .chain(inlets.iter().map(|i| i.noise.as_str()))
+                .collect(),
         }
     }
 }
@@ -222,7 +253,7 @@ impl Landforms {
             if weight <= 0.0 {
                 continue;
             }
-            height += weight * (form.target(x, z, base, pv) - base);
+            height += weight * (form.target(x, z, base, climate) - base);
             calm = calm.max(weight * form.calm);
         }
         (height.clamp(-REACH, REACH), calm)
@@ -232,15 +263,22 @@ impl Landforms {
     /// formes qui ne les traitent pas elles-mêmes.
     fn weight(&self, form: &Form, climate: Climate6, x: i32, z: i32) -> f64 {
         let river = match form.shape {
-            Shape::Mesa { river, .. } | Shape::Dunes { river, .. } | Shape::Bog { river, .. } => {
-                ramp(climate.pv, river)
-            }
+            Shape::Mesa { river, .. }
+            | Shape::Dunes { river, .. }
+            | Shape::Bog { river, .. }
+            | Shape::Coast { river, .. } => ramp(climate.pv, river),
             Shape::Gorge { .. } => 1.0,
         };
         if river <= 0.0 {
             return 0.0;
         }
-        river * self.presence(climate, form.biome, x, z)
+        let presence = self.presence(climate, form.biome, x, z);
+        match form.shape {
+            // Une falaise à demi effacée n'est qu'une pente : elle garde sa hauteur presque jusqu'au
+            // bord de ses cases.
+            Shape::Coast { .. } => river * ramp(presence, (0.0, 0.4)),
+            _ => river * presence,
+        }
     }
 
     /// La tourbière : son biome et la hauteur de son sol (`None` : aucune).
@@ -291,7 +329,8 @@ fn ramp(v: f64, (from, to): (f64, f64)) -> f64 {
 
 impl Form {
     /// La hauteur que la forme veut au sol en (x, z), là où le relief ordinaire serait à `base`.
-    fn target(&self, x: i32, z: i32, base: f64, pv: f64) -> f64 {
+    fn target(&self, x: i32, z: i32, base: f64, climate: Climate6) -> f64 {
+        let pv = climate.pv;
         let (x, z) = (f64::from(x), f64::from(z));
         let at = |i: usize| self.noises[i].sample(x, 0.0, z);
         match &self.shape {
@@ -349,6 +388,26 @@ impl Form {
                 floor + (base - floor).max(0.0) * keep + height * size * dune
             }
             Shape::Bog { level, .. } => *level,
+            Shape::Coast {
+                top,
+                line,
+                edge,
+                wobble,
+                inlets,
+                ..
+            } => {
+                let bend = at(0);
+                let line = line + wobble * bend;
+                let wall = ramp(climate.continentalness, (line - edge, line + edge));
+                // Le plateau ondule un peu ; un relief ordinaire plus haut le reste.
+                let plateau = base.max(top + 3.0 * bend);
+                let mut ground = base + (plateau - base) * wall;
+                if let Some(inlets) = inlets {
+                    let cut = 1.0 - ramp(at(1).abs(), inlets.width);
+                    ground += (inlets.floor - ground).min(0.0) * cut;
+                }
+                ground
+            }
         }
     }
 }

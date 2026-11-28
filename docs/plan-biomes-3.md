@@ -1,7 +1,6 @@
 # Plan : beaucoup plus de biomes et de paysages (génération v5)
 
-**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7). Lot L3 (vague 2) lancé le 28 : sous-lots 3a, 3b et
-3c faits, 3d à suivre.**
+**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7). Lot L3 (vague 2) fait le 28, en quatre sous-lots.**
 
 ## En bref
 
@@ -334,4 +333,21 @@ baobabs), 3d (falaises d'albâtre, calanques, avec les nouvelles roches).
   volcaniques au-dessus de 0,3 % et les falaises des gorges. Au moins 0,4 % pour la palmeraie et 1,5 % pour la savane
   aux baobabs sur la zone des tests (graines 7, 42 et 99) ; 0,21 % et 1,3 % sur la zone de la carte, graine 42.
 - **Tests** : moteur au vert (nouveau test : l'eau des oasis ne fuit pas), terrain des v1, v3 et v4 inchangé.
+
+### L3d : les falaises d'albâtre et les calanques (fait)
+
+- **Deux roches** : la craie et le calcaire blond, avec leurs briques (2 × 2 donne 4). Comme tout cube plein, elles
+  passent à l'établi de taille. Textures dans les trois packs. Le grès rose, l'ardoise bleue et le basalte du §3.4
+  viendront avec les paysages de la vague 3 qui les montrent.
+- **Nouvelle forme de relief** (`Coast` dans `landforms_v5.ron`) : un plateau vers y = 84 qui tombe d'un coup dans la
+  mer, au trait de côte festonné ; pour les calanques, des bras de mer étroits l'entaillent.
+- **Falaises d'albâtre** : côtes tempérées, parois de craie blanche, pelouse presque nue.
+- **Calanques** : côtes chaudes, calcaire blond qui affleure, **pins tordus** (nouvelle forme, même bois que le pin
+  parasol, ils s'accrochent aussi au rocher), maquis, eau turquoise.
+- **Place dans le monde** : deux cases en tête de `biomes_v5.ron`, avant les mers et les plages dont elles prennent la
+  bande du rivage, une partie des côtes seulement (selon la variété). Au moins 1,7 % et 2,5 % sur la zone des tests ;
+  1,9 % et 3,4 % sur la carte (graine 42, bande d'eau comprise), où les plages passent de 5,8 % (v4) à 2,7 %. Le poids
+  des champs de lavande passe de 2 à 3 pour qu'ils restent au-dessus de 0,3 %.
+- **Tests** : moteur au vert (nouveau test : des falaises tombent dans la mer sur les trois graines), terrain des v1,
+  v3 et v4 inchangé.
 

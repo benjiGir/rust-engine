@@ -546,7 +546,7 @@ mod tests {
         // La v5 ne garde pas les deux anciennes versions que de meilleures ont remplacées.
         const REPLACED_IN_V5: [&str; 2] = ["core:prairie", "core:maple_woods"];
         // Les biomes apparus avec la v5 : les tables d'avant ne changent jamais.
-        const V5_ONLY: [&str; 13] = [
+        const V5_ONLY: [&str; 15] = [
             "core:sandstone_gorges",
             "core:dune_sea",
             "core:needle_forest",
@@ -560,6 +560,8 @@ mod tests {
             "core:bamboo_forest",
             "core:palm_grove",
             "core:baobab_savanna",
+            "core:chalk_cliffs",
+            "core:calanques",
         ];
         for (_, def) in biomes
             .iter()

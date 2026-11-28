@@ -24,6 +24,11 @@
 // reste.
 (
     biomes: [
+        // Les côtes à falaises (voir landforms_v5.ron) : avant les mers et les plages, dont elles
+        // prennent la bande du rivage ; les rivières les traversent au fond de leur vallée.
+        (biome: "core:chalk_cliffs", continentalness: (-0.24, -0.02), temperature: (-0.15, 0.2), erosion: (-0.35, 0.35), pv: (-0.84, 2.0), variety: (0.0, 2.0)),
+        (biome: "core:calanques", continentalness: (-0.24, -0.02), temperature: (0.24, 0.55), erosion: (-0.45, 0.35), pv: (-0.84, 2.0), variety: (-0.1, 2.0)),
+
         // Les mers.
         (biome: "core:deep_ocean", continentalness: (-2.0, -0.45), temperature: (-0.45, 0.55)),
         (biome: "core:ocean", continentalness: (-0.45, -0.15), temperature: (-0.45, 0.55)),
@@ -85,7 +90,7 @@
 
         // Tempéré (le milieu, où l'on apparaît).
         (family: "tempere_sec", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (-2.0, 0.16),
-         variants: [("core:plains", 3), ("core:great_prairie", 3), ("core:flower_meadow", 2), ("core:sunflower_plains", 3), ("core:lavender_field", 2), ("core:orchard", 2), ("core:forest", 1), ("core:pine_barrens", 2)]),
+         variants: [("core:plains", 3), ("core:great_prairie", 3), ("core:flower_meadow", 2), ("core:sunflower_plains", 3), ("core:lavender_field", 3), ("core:orchard", 2), ("core:forest", 1), ("core:pine_barrens", 2)]),
         (family: "tempere_humide", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (0.16, 2.0),
          variants: [("core:forest", 3), ("core:mixed_forest", 2), ("core:dark_forest", 2), ("core:redwood_forest", 3), ("core:orchard", 1), ("core:plains", 1), ("core:needle_forest", 2)]),
 

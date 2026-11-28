@@ -138,6 +138,59 @@ pub(super) fn rock(name: &str) -> Canvas {
     c
 }
 
+/// La craie et le calcaire blond, bruts ou en briques.
+fn coast(name: &str) -> Canvas {
+    let chalk = name.starts_with("chalk");
+    let base = if chalk {
+        [244, 241, 230]
+    } else {
+        [209, 178, 118]
+    };
+    let seed = seed(name);
+    let mut c = Canvas::new(base);
+    for y in 0..32 {
+        for x in 0..32 {
+            let (u, v) = ((x % 31) as f32 / 31.0, (y % 31) as f32 / 31.0);
+            let grain = noise(u, v, 13, seed + 1);
+            let factor = if name.ends_with("_bricks") {
+                let row = y / 8;
+                let along = (x + row % 2 * 8) % 16;
+                if y % 8 == 7 || along == 15 {
+                    0.74
+                } else if y % 8 == 0 || along == 0 {
+                    1.08
+                } else {
+                    0.9 + grain * 0.18
+                }
+            } else {
+                let soft = noise(u, v, 4, seed);
+                let bed = (v * 4.0 + soft * 0.8).fract();
+                let line = if bed < 0.1 && grain > 0.4 { 0.9 } else { 1.0 };
+                let spread = if chalk { 0.6 } else { 1.0 };
+                (0.96 + (soft * 0.14 + grain * 0.08 - 0.05) * spread) * line
+            };
+            c.put(x, y, shade(base, factor));
+        }
+    }
+    if !name.ends_with("_bricks") {
+        // Des rognons de silex dans la craie, des trous dans le calcaire.
+        for i in 0..if chalk { 4 } else { 14 } {
+            let h = hash(i, 3, seed);
+            let (x, y) = ((h % 29) as i32, ((h >> 9) % 29) as i32);
+            let (dark, light) = if chalk {
+                ([158, 157, 156], [190, 188, 182])
+            } else {
+                (shade(base, 0.72), shade(base, 1.13))
+            };
+            c.put(x, y, dark);
+            c.put(x + 1, y, dark);
+            c.put(x + 1, y + 1, light);
+        }
+    }
+    c.periodic(true);
+    c
+}
+
 pub(super) fn stone() -> Canvas {
     let slate = [127, 131, 135];
     let quartz = [163, 158, 146];
@@ -282,6 +335,7 @@ pub(super) fn draw(source: &[Pixel], name: &str) -> Option<Canvas> {
             c
         }
         "stone" => stone(),
+        "chalk" | "chalk_bricks" | "limestone" | "limestone_bricks" => coast(name),
         "cobblestone" | "bedrock" | "deepstone" | "volcanic_rock" | "sandstone"
         | "sandstone_top" | "crypt_brick" => rock(name),
         "sand" | "red_sand" | "snow" | "ice" | "gravel" | "clay" | "terracotta"

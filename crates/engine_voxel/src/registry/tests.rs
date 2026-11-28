@@ -90,8 +90,8 @@ fn builtin_has_the_core_blocks() {
     assert!(!registry.is_solid(BlockId::AIR) && registry.is_transparent(BlockId::AIR));
     assert_eq!(
         registry.placeable().count(),
-        199,
-        "quatre portes constructibles, les moitiés hautes et états ouverts restent internes ; huit minerais v3 ; l'établi de taille (la case de formes ne se pose pas) ; le cerisier et les pétales roses ; la grande herbe, le tournesol, la tulipe et l'ail des ours ; quatre teintes d'érable d'automne (les cultures, les buissons et les têtes des plantes hautes ne se posent pas seuls) ; le tapis et le bloc de mousse ; le tonnelet de poudre (inerte) et le coffre à déclencheur ; le mélèze et le pin ; le saule, ses rameaux, le bambou et le roseau ; le palmier, le baobab et l'herbe dorée"
+        203,
+        "quatre portes constructibles, les moitiés hautes et états ouverts restent internes ; huit minerais v3 ; l'établi de taille (la case de formes ne se pose pas) ; le cerisier et les pétales roses ; la grande herbe, le tournesol, la tulipe et l'ail des ours ; quatre teintes d'érable d'automne (les cultures, les buissons et les têtes des plantes hautes ne se posent pas seuls) ; le tapis et le bloc de mousse ; le tonnelet de poudre (inerte) et le coffre à déclencheur ; le mélèze et le pin ; le saule, ses rameaux, le bambou et le roseau ; le palmier, le baobab et l'herbe dorée ; la craie et le calcaire, bruts et en briques"
     );
     let water = registry.id("core:water").unwrap();
     assert!(registry.def(water).liquid && registry.is_translucent(water));
