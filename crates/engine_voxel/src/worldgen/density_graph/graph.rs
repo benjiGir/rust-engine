@@ -9,6 +9,7 @@
 //! Les deux donnent la même valeur aux coins des cellules ; entre eux, `fill_chunk` interpole. Deux
 //! chunks voisins partagent leurs coins de bord : l'interpolation est continue d'un chunk à l'autre.
 
+use rustc_hash::FxHashMap;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -354,6 +355,20 @@ impl DensityGraph {
             .into_iter()
             .map(|p| eval.eval(id, p.x, p.y, p.z))
             .collect()
+    }
+
+    /// Évalue les positions une à une, caches partagés comme [`Self::sample_many`], jusqu'à ce que
+    /// `until` réponde : les suivantes ne sont pas calculées.
+    pub fn sample_until<T>(
+        &self,
+        id: NodeId,
+        positions: impl IntoIterator<Item = IVec3>,
+        mut until: impl FnMut(f64) -> Option<T>,
+    ) -> Option<T> {
+        let mut eval = Eval::new(self, None);
+        positions
+            .into_iter()
+            .find_map(|p| until(eval.eval(id, p.x, p.y, p.z)))
     }
 
     /// Remplit `out` (32³ valeurs, dans l'ordre de `Chunk::index` : x + 32 z + 1024 y) avec la
@@ -846,7 +861,8 @@ impl Grids<'_> {
 struct Eval<'a> {
     graph: &'a DensityGraph,
     grids: Option<Grids<'a>>,
-    flat: Vec<HashMap<(i32, i32), f64>>,
+    /// Les caches à plat, consultés à chaque évaluation : un hachage rapide suffit.
+    flat: Vec<FxHashMap<(i32, i32), f64>>,
     last2d: Vec<Option<(i32, i32, f64)>>,
     once: Vec<Option<(i32, i32, i32, f64)>>,
 }
@@ -856,7 +872,7 @@ impl<'a> Eval<'a> {
         Self {
             graph,
             grids,
-            flat: vec![HashMap::new(); graph.flat],
+            flat: vec![FxHashMap::default(); graph.flat],
             last2d: vec![None; graph.cache2d],
             once: vec![None; graph.once],
         }

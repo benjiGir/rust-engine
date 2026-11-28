@@ -199,6 +199,14 @@ impl V3State {
     }
 }
 
+/// Les nappes déjà lues pour une colonne de chunks.
+#[derive(Default)]
+struct KnownTables {
+    levels: rustc_hash::FxHashMap<(i32, i32), RegionLevel>,
+    /// La dernière région demandée et ses neuf voisines, ligne par ligne.
+    around: Option<((i32, i32), [RegionLevel; 9])>,
+}
+
 /// Les paramètres climatiques d'un point (de -1 à 1 environ).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct V3Parameters {
@@ -410,7 +418,7 @@ impl TerrainGenerator {
         // plus proche du point déformé (des frontières sinueuses, pas des plans droits).
         const M: i32 = BANK_REACH;
         const W: i32 = SIZE + 2 * M;
-        let mut known = std::collections::HashMap::new();
+        let mut known = KnownTables::default();
         let levels: Vec<i32> = {
             let positions = || {
                 (-M..SIZE + M).flat_map(move |lz| {
@@ -644,21 +652,26 @@ impl TerrainGenerator {
         let positions = (0..CY as i32)
             .rev()
             .map(|j| IVec3::new(x, BOTTOM + j * CELL_HEIGHT, z));
-        let values = state.graph.sample_many(state.sloped, positions);
-        for (k, pair) in values.windows(2).enumerate() {
-            let (above, below) = (pair[0], pair[1]);
-            if below > 0.0 {
-                let y_above = BOTTOM + (CY as i32 - 1 - k as i32) * CELL_HEIGHT;
-                // Le zéro entre les deux niveaux, en ligne droite.
-                let t = if above < 0.0 {
-                    below / (below - above)
-                } else {
-                    1.0
-                };
-                return y_above - CELL_HEIGHT + (t * CELL_HEIGHT as f64).floor() as i32;
-            }
-        }
-        BOTTOM
+        // Du haut vers le bas, jusqu'au premier niveau plein : rien n'est calculé plus bas.
+        let mut above = None;
+        let mut level = BOTTOM + (CY as i32 - 1) * CELL_HEIGHT;
+        state
+            .graph
+            .sample_until(state.sloped, positions, |below| {
+                let y_above = level + CELL_HEIGHT;
+                level -= CELL_HEIGHT;
+                let above = above.replace(below)?;
+                (below > 0.0).then(|| {
+                    // Le zéro entre les deux niveaux, en ligne droite.
+                    let t = if above < 0.0 {
+                        below / (below - above)
+                    } else {
+                        1.0
+                    };
+                    y_above - CELL_HEIGHT + (t * CELL_HEIGHT as f64).floor() as i32
+                })
+            })
+            .unwrap_or(BOTTOM)
     }
 
     /// Le biome d'une colonne, les volcans compris : au-dessus de 12 blocs de cône, c'est le volcan.
@@ -961,24 +974,28 @@ impl TerrainGenerator {
 
     /// Le niveau de nappe au point (x, z) déformé : celui de la région la plus proche (les barrages sont
     /// calculés par la colonne, en comparant ses voisines).
-    fn v3_water_table(
-        &self,
-        known: &mut std::collections::HashMap<(i32, i32), RegionLevel>,
-        x: f64,
-        z: f64,
-    ) -> i32 {
+    fn v3_water_table(&self, known: &mut KnownTables, x: f64, z: f64) -> i32 {
         let home = ((x as i32).div_euclid(REGION), (z as i32).div_euclid(REGION));
+        // Les points voisins ont presque tous la même région : ses neuf voisines sont gardées.
+        let around = match known.around {
+            Some((last, around)) if last == home => around,
+            _ => {
+                let around = std::array::from_fn(|i| {
+                    let key = (home.0 + i as i32 % 3 - 1, home.1 + i as i32 / 3 - 1);
+                    *known
+                        .levels
+                        .entry(key)
+                        .or_insert_with(|| self.v3_region_level(key))
+                });
+                known.around = Some((home, around));
+                around
+            }
+        };
         let mut best = (f64::MAX, i32::MIN);
-        for dz in -1..=1 {
-            for dx in -1..=1 {
-                let key = (home.0 + dx, home.1 + dz);
-                let (cx, cz, level) = *known
-                    .entry(key)
-                    .or_insert_with(|| self.v3_region_level(key));
-                let d = (f64::from(cx) - x).powi(2) + (f64::from(cz) - z).powi(2);
-                if d < best.0 {
-                    best = (d, level);
-                }
+        for (cx, cz, level) in around {
+            let d = (f64::from(cx) - x).powi(2) + (f64::from(cz) - z).powi(2);
+            if d < best.0 {
+                best = (d, level);
             }
         }
         best.1

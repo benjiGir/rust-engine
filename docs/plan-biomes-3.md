@@ -389,4 +389,9 @@ sautait sur deux blocs.
 - **Côtes** : les falaises d'albâtre et les calanques s'arrêtent plus près de la mer (continentalité -0,06 au lieu de
   -0,02) : calanques à plus de 200 blocs de la mer, de 15 à 10 %.
 - **Coût** : chunk proche inchangé (2,7 ms en zone ordinaire). Terrain des v1, v3 et v4 identique.
+- **Désert classique** : le seuil d'humidité entre pays chauds secs et moyens passe de -0,17 à -0,08 et ses poids
+  montent : de 0,3 à 1 % de la carte (graine 42), 1,5 % en moyenne sur la zone des tests (la palmeraie monte aussi).
+- **Terrain au loin accéléré**, sans changer un bloc : la hauteur approchée s'arrête au premier niveau plein au lieu
+  de calculer toute la verticale, les caches du graphe de densité et des nappes sont plus rapides. Tuile lointaine
+  ordinaire, v5 : de 114 à 73 ms (82 ms en v4 avant ce travail) ; chunk proche : de 2,7 à 2,4 ms.
 
