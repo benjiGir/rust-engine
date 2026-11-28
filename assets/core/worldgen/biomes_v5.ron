@@ -92,7 +92,7 @@
 
         // Froid.
         (family: "froid_sec", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.15), humidity: (-2.0, 0.16),
-         variants: [("core:steppe", 3), ("core:tundra", 3), ("core:birch_forest", 2), ("core:taiga", 2), ("core:autumn_maples", 1), ("core:high_plateau", 2)]),
+         variants: [("core:steppe", 3), ("core:tundra", 2), ("core:birch_forest", 2), ("core:taiga", 2), ("core:autumn_maples", 1), ("core:high_plateau", 2), ("core:lichen_taiga", 3)]),
         (family: "froid_humide", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.15), humidity: (0.16, 2.0),
          variants: [("core:taiga", 3), ("core:old_taiga", 3), ("core:moor", 3), ("core:autumn_maples", 2), ("core:birch_forest", 1), ("core:fallen_giants", 4)]),
 

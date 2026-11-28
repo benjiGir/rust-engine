@@ -120,7 +120,8 @@ fn spacing(kind: TreeKind) -> i32 {
         | TreeKind::TallSpruce
         | TreeKind::Fir
         | TreeKind::Boulder
-        | TreeKind::Bamboo => 3,
+        | TreeKind::Bamboo
+        | TreeKind::BlackSpruce => 3,
         TreeKind::Palm | TreeKind::TwistedPine | TreeKind::Mangrove => 4,
         TreeKind::Fruit | TreeKind::Cypress | TreeKind::Olive | TreeKind::Larch => 4,
         TreeKind::Swamp
@@ -542,6 +543,8 @@ pub(super) struct PlantBlocks {
     pub lily_pad: BlockId,
     /// La vase des mangroves, si elle est dans le registre.
     pub mud: Option<BlockId>,
+    /// Le tapis de lichen du grand nord, s'il est dans le registre.
+    pub lichen: Option<BlockId>,
     pub red_mushroom: BlockId,
     pub brown_mushroom: BlockId,
     /// Le pied du roseau, s'il est dans le registre.
@@ -549,9 +552,10 @@ pub(super) struct PlantBlocks {
 }
 
 impl PlantBlocks {
-    /// Un sol où poussent les plantes et les arbres : herbe, terre, podzol, terre grossière.
+    /// Un sol où poussent les plantes et les arbres : herbe, terre, podzol, terre grossière, lichen.
     pub fn is_soil(&self, block: BlockId) -> bool {
         [self.grass, self.dirt, self.podzol, self.coarse_dirt].contains(&block)
+            || self.lichen == Some(block)
     }
 
     pub fn resolve(registry: &crate::registry::BlockRegistry) -> anyhow::Result<Self> {
@@ -571,6 +575,7 @@ impl PlantBlocks {
             seaweed: id("core:seaweed")?,
             lily_pad: id("core:lily_pad")?,
             mud: registry.id("core:mud"),
+            lichen: registry.id("core:lichen"),
             red_mushroom: id("core:red_mushroom")?,
             brown_mushroom: id("core:brown_mushroom")?,
             reed: registry.id("core:reed"),

@@ -391,6 +391,7 @@ fn granular(name: &str) -> Canvas {
         "gravel" => [126, 123, 119],
         "clay" => [149, 155, 155],
         "mud" => [74, 61, 50],
+        "lichen" => [178, 184, 146],
         "terracotta_pale" => [191, 164, 132],
         "terracotta_dark" => [111, 72, 64],
         _ => [168, 108, 79],
@@ -517,8 +518,8 @@ pub(super) fn draw(source: &[Pixel], name: &str) -> Option<Canvas> {
         }
         "cobblestone" | "bedrock" | "deepstone" | "volcanic_rock" | "sandstone"
         | "sandstone_top" | "crypt_brick" => rock(name),
-        "sand" | "red_sand" | "snow" | "ice" | "gravel" | "clay" | "mud" | "terracotta"
-        | "terracotta_dark" | "terracotta_pale" => granular(name),
+        "sand" | "red_sand" | "snow" | "ice" | "gravel" | "clay" | "mud" | "lichen"
+        | "terracotta" | "terracotta_dark" | "terracotta_pale" => granular(name),
         n if n.ends_with("_leaves") => leaves(source, name),
         "cactus_side" => {
             let mut c = Canvas::new([83, 121, 67]);

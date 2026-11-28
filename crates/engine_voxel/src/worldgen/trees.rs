@@ -88,6 +88,8 @@ pub enum TreeKind {
     Jacaranda,
     /// Un palétuvier : un tronc perché sur des racines en arceaux, les pieds dans l'eau ou la vase.
     Mangrove,
+    /// Un épicéa noir du grand nord : maigre et étroit, une touffe serrée près de la cime.
+    BlackSpruce,
 }
 
 /// Ce qu'est un bloc d'arbre : il décide de ce qu'il a le droit de remplacer.
@@ -266,7 +268,10 @@ impl TreeBlocks {
             | TreeKind::DarkOak
             | TreeKind::YoungOak => self.oak,
             TreeKind::Birch | TreeKind::TallBirch => self.birch,
-            TreeKind::Spruce | TreeKind::TallSpruce | TreeKind::GiantSpruce => self.spruce,
+            TreeKind::Spruce
+            | TreeKind::TallSpruce
+            | TreeKind::GiantSpruce
+            | TreeKind::BlackSpruce => self.spruce,
             TreeKind::Acacia => self.acacia,
             TreeKind::Jungle | TreeKind::JungleBush => self.jungle,
             TreeKind::Redwood => self.redwood.unwrap_or(self.spruce),
@@ -537,6 +542,10 @@ fn shape_tree(
             let height = pick(rng, (3, 4), (3, 5));
             let roots = blocks.roots.unwrap_or(wood.log);
             species::mangrove(base, height, rng, wood, roots, blocks.vine, put)
+        }
+        TreeKind::BlackSpruce => {
+            let height = pick(rng, (6, 10), (8, 14));
+            species::black_spruce(base, height, rng, wood, put)
         }
         TreeKind::Spruce => {
             let height = pick(rng, (7, 12), (9, 15));
@@ -1392,6 +1401,7 @@ mod tests {
             TreeKind::Baobab,
             TreeKind::Jacaranda,
             TreeKind::Mangrove,
+            TreeKind::BlackSpruce,
         ];
         for tall in [false, true] {
             let blocks = TreeBlocks { tall, ..small };

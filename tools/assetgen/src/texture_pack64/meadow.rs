@@ -331,6 +331,32 @@ fn heather(p: &mut Plant) {
     }
 }
 
+/// Le lichen des rennes : une boule basse de rameaux pâles qui se ramifient.
+fn lichen_tuft(p: &mut Plant) {
+    let mut rng = Rng::new(1801);
+    let base = p.height as f32 + 1.0;
+    for _ in 0..11 {
+        let root = (24.0 + rng.next_f32() * 16.0, base);
+        let tip = (
+            8.0 + rng.next_f32() * 48.0,
+            base * (0.38 + rng.next_f32() * 0.4),
+        );
+        let tint = mix([138, 150, 112], [214, 218, 188], rng.next_f32());
+        let at = p.stem(root, tip, 1.5, rng.signed() * 6.0, tint);
+        for j in 0..4 {
+            let (x, y) = at(0.45 + j as f32 * 0.17);
+            let side = if j % 2 == 0 { -1.0 } else { 1.0 };
+            p.blade((x, y), (x + side * 6.0, y - 5.0), 1.3, side, tint, 0.0);
+            p.ellipse(
+                (x + side * 6.0, y - 5.0),
+                (1.6, 1.4),
+                0.0,
+                shade(tint, 1.14),
+            );
+        }
+    }
+}
+
 fn woody(p: &mut Plant, name: &str) {
     let needles = matches!(name, "spruce" | "fir" | "redwood" | "larch" | "pine");
     let tint = match name {
@@ -782,6 +808,7 @@ pub(super) fn draw(name: &str) -> Option<Vec<Pixel>> {
         "tall_grass" => grass(&mut p, false),
         "fern" => fern(&mut p),
         "heather" => heather(&mut p),
+        "lichen_tuft" => lichen_tuft(&mut p),
         "poppy" | "cornflower" | "daisy" | "dandelion" | "marigold" | "tulip" | "allium" => {
             wildflower(&mut p, name)
         }

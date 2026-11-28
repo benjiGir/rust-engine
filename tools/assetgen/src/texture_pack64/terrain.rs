@@ -464,6 +464,7 @@ pub(super) fn loose(name: &str) -> Vec<Pixel> {
         "snow" => ([198, 214, 222], [240, 241, 233], 8647),
         "ice" => ([89, 143, 156], [191, 225, 228], 8651),
         "mud" => ([52, 42, 34], [104, 86, 68], 8669),
+        "lichen" => ([122, 134, 96], [212, 215, 182], 8677),
         _ => ([102, 99, 94], [166, 157, 144], 8663),
     };
     material(
@@ -499,6 +500,11 @@ pub(super) fn loose(name: &str) -> Vec<Pixel> {
                     0.18 + clusters * 0.34 + undulation * 0.14 + grain * 0.05,
                     clusters * 0.07,
                 ),
+                // Le lichen : des coussins pâles et serrés, des creux verdâtres.
+                "lichen" => {
+                    let cushion = (clusters * 1.5 - 0.2).clamp(0.0, 1.0);
+                    (cushion * 0.7 + grain * 0.3, cushion * 0.34 + grain * 0.14)
+                }
                 "snow" => (
                     0.49 + undulation * 0.3 + grain * 0.13,
                     clusters * 0.16 + grain * 0.11,

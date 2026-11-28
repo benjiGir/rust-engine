@@ -10,6 +10,7 @@ use anyhow::Result;
 use crate::Rng;
 
 mod adventure;
+mod boreal;
 mod enchanting;
 mod ground_cover;
 mod items;
@@ -1926,6 +1927,9 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             petals(tropics::JACARANDA_PETALS),
         ),
         (core.join("mud.png"), tropics::mud()),
+        // La taïga à lichen (lot L4).
+        (core.join("lichen.png"), boreal::lichen()),
+        (core.join("lichen_tuft.png"), boreal::lichen_tuft()),
         (core.join("mangrove_roots.png"), tropics::roots()),
         // Les roches des côtes (lot L3).
         (core.join("chalk.png"), rocks::raw("chalk")),

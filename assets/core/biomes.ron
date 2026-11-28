@@ -686,4 +686,13 @@
         plants: [("tall_grass", 0.1, 0.6), ("fern", 0.03, 0.5)],
         ground_patches: [("grass", 0.22), ("moss_block", 0.08)],
     ),
+    (
+        id: "core:lichen_taiga", name: "Taïga à lichen", kind: Land, temperature: 0.2, v3_only: true,
+        surface: "lichen", subsurface: "dirt", underwater: "gravel",
+        grass_color: (0.56, 0.62, 0.44), foliage_color: (0.28, 0.42, 0.3), water_color: (0.14, 0.3, 0.44),
+        trees: [(BlackSpruce, 0.78), (Spruce, 0.1), (Boulder, 0.12)], tree_density: 1.4,
+        v3_tree_density: 2.6, groves: 0.85,
+        plants: [("lichen_tuft", 0.17, 0.8), ("heather", 0.016, 0.8), ("brown_mushroom", 0.004)],
+        ground_patches: [("moss_block", 0.08), ("podzol", 0.025), ("coarse_dirt", 0.015)],
+    ),
 ]

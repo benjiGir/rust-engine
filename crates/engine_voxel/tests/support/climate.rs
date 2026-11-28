@@ -19,6 +19,7 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:birch_forest"
         | "core:steppe"
         | "core:tundra"
+        | "core:lichen_taiga"
         | "core:moor"
         | "core:maple_woods"
         | "core:autumn_maples"

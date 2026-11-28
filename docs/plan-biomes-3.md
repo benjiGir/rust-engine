@@ -448,3 +448,14 @@ sautait sur deux blocs.
   tuiles lointaines ; les autres zones ne bougent pas.
 - **Tests** : nouveau test des palétuviers dans l'eau ; les deux essences poussent dans leur biome. Terrain des v1,
   v3 et v4 identique.
+
+### L4d : la taïga à lichen (fait)
+
+- **Deux blocs** : le tapis de lichen (sol pâle) et la touffe de lichen, avec leurs textures dans les trois packs.
+- **Un nouvel arbre** : l'épicéa noir, maigre, aux rameaux clairsemés et à la touffe serrée près de la cime (même
+  bois que l'épicéa).
+- **Le paysage** : conifères en bosquets lâches sur le lichen, taches de mousse et de terre, bruyère, rochers moussus
+  et rares chicots.
+- **Place dans le monde** : variante de la famille froide et sèche, sans neige. Graine 42, carte : 1,7 %.
+- **Coût** : +1 % par chunk sur les zones de ce paysage.
+- **Tests** : moteur au vert. Terrain des v1, v3 et v4 identique.

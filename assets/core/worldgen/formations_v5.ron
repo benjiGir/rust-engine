@@ -110,5 +110,12 @@
             radius: (1.0, 2.4), rock: "core:granite", patch: "core:granite", patch_share: 0.0,
             cap: "core:moss_carpet",
         )),
+
+        // La taïga à lichen : de rares chicots gris debout.
+        (name: "chicots", biomes: ["core:lichen_taiga"], cell: 23, chance: 0.28,
+         far: (0.25, 0.20, 0.15), shape: Snag(
+            height: (3, 7),
+            logs: [("core:spruce_log", "core:spruce_x_log", "core:spruce_z_log")],
+        )),
     ],
 )

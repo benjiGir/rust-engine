@@ -527,3 +527,39 @@ pub(super) fn mangrove(
         }
     }
 }
+
+/// L'épicéa noir : un fût maigre, des rameaux courts et clairsemés qui laissent voir le tronc, une
+/// touffe serrée près de la cime et une flèche.
+pub(super) fn black_spruce(
+    base: IVec3,
+    height: i32,
+    rng: &mut Rng64,
+    wood: Wood,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    for y in 0..height {
+        put(base + IVec3::Y * y, wood.log, Part::Log);
+    }
+    for y in height..height + 2 {
+        put(base + IVec3::Y * y, wood.leaves, Part::Leaves);
+    }
+    let sides = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+    for y in 2..height {
+        // Sous la cime, trois couches pleines ; plus bas, deux ou trois rameaux par couche.
+        let tuft = (2..=4).contains(&(height - y));
+        let first = rng.below(4) as usize;
+        let count = if tuft { 4 } else { rng.range(1, 3) as usize };
+        for k in 0..count {
+            let (dx, dz) = sides[(first + k) % 4];
+            put(base + IVec3::new(dx, y, dz), wood.leaves, Part::Leaves);
+            if tuft && rng.below(2) == 0 {
+                let (ex, ez) = sides[(first + k + 1) % 4];
+                put(
+                    base + IVec3::new(dx + ex, y, dz + ez),
+                    wood.leaves,
+                    Part::Leaves,
+                );
+            }
+        }
+    }
+}

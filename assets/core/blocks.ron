@@ -2637,4 +2637,16 @@
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
         hardness: 0.5, tool: Shovel,
     ),
+    // La taïga à lichen (génération v5, lot L4).
+    (
+        id: "core:lichen", name: "Tapis de lichen", color: (0.45, 0.50, 0.33), texture: "lichen",
+        sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
+        hardness: 0.4, tool: Hoe,
+    ),
+    (
+        id: "core:lichen_tuft", name: "Touffe de lichen", color: (0.55, 0.60, 0.42), texture: "lichen_tuft", shape: Cross,
+        cutout: true, solid: false, transparent: true, light_opacity: 0, sway: true,
+        sounds: (break: "break_soft", place: "place_soft"),
+        hardness: 0.0, support: Floor,
+    ),
 ]

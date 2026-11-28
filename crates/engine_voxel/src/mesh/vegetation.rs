@@ -73,6 +73,7 @@ pub(super) fn profile(key: &str, shape: Shape) -> Option<Plant> {
         }
         "lavender" => Plant::new(1.06, 1.13, 0.16, 3),
         "heather" => Plant::new(0.86, 0.67, 0.14, 3),
+        "lichen_tuft" => Plant::new(0.8, 0.5, 0.03, 3),
         "brown_mushroom" | "red_mushroom" | "glowcap" => Plant::new(0.73, 0.59, 0.05, 2),
         "dead_bush" => Plant::new(0.79, 0.65, 0.12, 3),
         "vine" => Plant::new(0.90, 1.0, 0.09, 2),

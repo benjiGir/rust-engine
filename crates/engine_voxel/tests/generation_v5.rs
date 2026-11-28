@@ -339,6 +339,7 @@ fn v5_new_species_grow_in_their_biomes() {
         ("core:calanques", "core:pine_log"),
         ("core:jacaranda_grove", "core:jacaranda_log"),
         ("core:mangrove", "core:mangrove_log"),
+        ("core:lichen_taiga", "core:spruce_log"),
     ] {
         let g = generator(42);
         let spot = find_biome(&g, key);
