@@ -16,6 +16,7 @@ use anyhow::{Context as _, Result};
 use glam::IVec3;
 
 use super::column_cache::{ColumnCache, ColumnKey};
+use super::formations::{self, Formations};
 use super::landforms::{LandformCalm, LandformHeight, Landforms};
 use super::regions::Regions;
 use super::v3_rules::{BiomeTable, Climate6, Material, SurfaceRules, SurfaceSpot};
@@ -40,6 +41,9 @@ const SURFACE_V4: &str = include_str!("../../../../../assets/core/worldgen/surfa
 const BIOMES_V5: &str = include_str!("../../../../../assets/core/worldgen/biomes_v5.ron");
 const SURFACE_V5: &str = include_str!("../../../../../assets/core/worldgen/surface_v5.ron");
 const LANDFORMS_V5: &str = include_str!("../../../../../assets/core/worldgen/landforms_v5.ron");
+const FORMATIONS_V5: &str = include_str!("../../../../../assets/core/worldgen/formations_v5.ron");
+
+mod bogs;
 
 const SIZE: i32 = CHUNK_SIZE as i32;
 /// Le bas et le haut du monde v3, en blocs.
@@ -85,11 +89,14 @@ pub(super) struct V3State {
     cave_kind: NodeId,
     caves: Option<CaveBiomes>,
     biome_table: Arc<BiomeTable>,
-    /// La hauteur que les reliefs propres à un biome ajoutent (v5).
+    /// La hauteur que les reliefs propres à un biome ajoutent (v5), et leurs formes.
     landform: Option<NodeId>,
+    landforms: Option<Arc<Landforms>>,
     /// Le tirage des variantes d'une famille de biomes (v5).
     biome_regions: Regions,
     surface: SurfaceRules,
+    /// Les formations posées comme des arbres (v5).
+    formations: Option<Formations>,
     contexts: ColumnCache<V3Column>,
 }
 
@@ -117,18 +124,16 @@ impl V3State {
         let biome_table = Arc::new(BiomeTable::parse(biome_text, biomes)?);
         // Les reliefs propres à un biome : des champs que le relief v5 lit.
         let mut fields: Vec<(&str, Arc<dyn Field>)> = Vec::new();
-        if version == GenerationVersion::V5 {
-            let landforms = Arc::new(Landforms::parse(
-                LANDFORMS_V5,
-                seed,
-                biomes,
-                biome_table.clone(),
-            )?);
+        let landforms = (version == GenerationVersion::V5)
+            .then(|| Landforms::parse(LANDFORMS_V5, seed, biomes, biome_table.clone()))
+            .transpose()?
+            .map(Arc::new);
+        if let Some(landforms) = &landforms {
             fields.push((
                 "landform_height",
                 Arc::new(LandformHeight(landforms.clone())),
             ));
-            fields.push(("landform_calm", Arc::new(LandformCalm(landforms))));
+            fields.push(("landform_calm", Arc::new(LandformCalm(landforms.clone()))));
         }
         let graph =
             DensityGraph::parse_with(terrain, u64::from(seed), &fields).context("relief v3")?;
@@ -161,12 +166,20 @@ impl V3State {
             caves: CaveBiomes::resolve(blocks, biomes),
             springs_biome: biomes.id("core:hot_springs"),
             landform: graph.function("landform"),
+            landforms,
             graph,
             biome_table,
             biome_regions: Regions::new(seed),
             surface: SurfaceRules::parse(surface_text, u64::from(seed), blocks, biomes)?,
+            formations: (version == GenerationVersion::V5)
+                .then(|| Formations::parse(FORMATIONS_V5, blocks, biomes))
+                .transpose()?,
             contexts: ColumnCache::with_limit(CONTEXT_LIMIT),
         })
+    }
+
+    pub(super) fn formations(&self) -> Option<&Formations> {
+        self.formations.as_ref()
     }
 
     /// Les paramètres climatiques en (x, z) (pour les cartes et les tests).
@@ -229,6 +242,9 @@ pub(super) struct V3Column {
     /// la colonne (x + 32 z) ; `i32::MIN` : rien.
     lava: Vec<i32>,
     pool: Vec<i32>,
+    /// Les sols aplanis (tourbières) : le plus bas y rendu plein jusqu'à la hauteur de la colonne, au-dessus
+    /// de laquelle tout est vide ; `i32::MIN` : le sol suit la densité.
+    flat: Vec<i32>,
     /// La mer peut remplir la colonne (x + 32 z) au-dessus de son sol : le relief sans grottes y est
     /// sous l'eau, ou le sol est à peine sous la mer.
     sea: Vec<bool>,
@@ -328,6 +344,7 @@ impl TerrainGenerator {
             steep: vec![false; CHUNK_SIZE * CHUNK_SIZE],
             lava: vec![i32::MIN; CHUNK_SIZE * CHUNK_SIZE],
             pool: vec![i32::MIN; CHUNK_SIZE * CHUNK_SIZE],
+            flat: vec![i32::MIN; CHUNK_SIZE * CHUNK_SIZE],
             sea: vec![true; CHUNK_SIZE * CHUNK_SIZE],
         };
         // Les paramètres climatiques sur la grille de 4 blocs (ils ne varient guère plus vite).
@@ -486,6 +503,8 @@ impl TerrainGenerator {
             }
         }
         ctx.max_y = max_y;
+        // Avant les pentes : les tourbières aplanissent leur sol.
+        self.v3_bogs(&mut ctx, x0, z0);
         // La pente : l'écart de hauteur entre les deux voisins de chaque axe (vers l'intérieur au bord
         // de la colonne de chunks).
         let height = |lx: i32, lz: i32| ctx.columns[lx as usize][lz as usize].height;
@@ -688,8 +707,10 @@ impl TerrainGenerator {
         // Les structures qui touchent ce chunk (villages, ruines, donjons : les mêmes que la v1, posées
         // sur les hauteurs v3) ; un toit peut dépasser du terrain.
         let plans = self.structure_plans(chunk_pos);
-        // Les arbres dépassent la surface d'une trentaine de blocs, les toits d'une quarantaine.
-        let above = if plans.is_empty() { 32 } else { 40 };
+        // Les arbres dépassent la surface d'une trentaine de blocs, les toits d'une quarantaine, les
+        // formations aussi (leur pied peut être sur la colonne voisine, plus haut).
+        let tall = !plans.is_empty() || self.version == GenerationVersion::V5;
+        let above = if tall { formations::HEIGHT + 8 } else { 32 };
         if origin.y > ctx.max_y.max(SEA_LEVEL) + above {
             return None;
         }
@@ -701,6 +722,7 @@ impl TerrainGenerator {
             self.v3_cave_decor(&mut chunk, origin, &ctx, &grid);
         }
         self.place_moss_patches(&mut chunk, chunk_pos, &ctx.columns);
+        self.place_formations(&mut chunk, chunk_pos);
         self.place_plants(&mut chunk, chunk_pos, &ctx.columns);
         self.place_trees(&mut chunk, chunk_pos);
         self.place_forest_floor(&mut chunk, chunk_pos, &ctx.columns);
@@ -723,9 +745,15 @@ impl TerrainGenerator {
                 let lava = ctx.lava[lx as usize + lz as usize * CHUNK_SIZE];
                 let pool = ctx.pool[lx as usize + lz as usize * CHUNK_SIZE];
                 let sea = ctx.sea[lx as usize + lz as usize * CHUNK_SIZE];
-                // Le bassin d'une source chaude remplace le haut du sol par de l'eau.
-                let solid_at =
-                    |y: i32| ctx.density(lx, y, lz) > 0.0 && !(y > column.height && y <= pool);
+                let flat = ctx.flat[lx as usize + lz as usize * CHUNK_SIZE];
+                // Le bassin d'une source chaude ou d'une tourbière remplace le haut du sol par de l'eau.
+                let solid_at = |y: i32| {
+                    if flat != i32::MIN && y >= flat {
+                        return y <= column.height;
+                    }
+                    ctx.density(lx, y, lz) > 0.0 && !(y > column.height && y <= pool)
+                };
+                let lilies = flat != i32::MIN && pool != i32::MIN && !frozen;
                 // Combien de blocs pleins d'affilée au-dessus (jusqu'à l'air ou l'eau) : la surface,
                 // puis la sous-couche, puis la roche. On part du haut du chunk.
                 let mut solid_above = {
@@ -815,6 +843,13 @@ impl TerrainGenerator {
                     } else if y <= pool {
                         solid_above = 0;
                         Some(b.water)
+                    } else if lilies
+                        && y == pool + 1
+                        && ((hash3(self.seed, x, y, z, 772) % 1000) as f32)
+                            < biome.lily_pads * 1000.0
+                    {
+                        solid_above = 0;
+                        Some(self.plant_blocks.lily_pad)
                     } else {
                         solid_above = 0;
                         (y <= SEA_LEVEL && sea).then_some(if y == SEA_LEVEL && frozen {

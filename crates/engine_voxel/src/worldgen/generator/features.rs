@@ -28,7 +28,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use glam::IVec3;
+use glam::{IVec2, IVec3};
 
 use super::{Column, SEA_LEVEL, TerrainGenerator, hash3, value_noise};
 use crate::block::BlockId;
@@ -143,6 +143,9 @@ impl TerrainGenerator {
             .clear();
         self.site_cache.clear();
         self.column_cache.clear();
+        if let Some(formations) = self.v3.as_ref().and_then(|v3| v3.formations()) {
+            formations.clear();
+        }
     }
 
     /// Les arbres plantés dans la colonne de chunks (cx, cz), depuis le cache si possible.
@@ -210,7 +213,7 @@ impl TerrainGenerator {
             if accept >= density * grove / candidates as f32 {
                 continue;
             }
-            if column.height < SEA_LEVEL {
+            if column.height < SEA_LEVEL || self.formation_covers(x, z) {
                 continue;
             }
             // La forme, tirée selon les poids du biome.
@@ -331,6 +334,8 @@ impl TerrainGenerator {
         let b = self.plant_blocks;
         let inside = |y: i32| (origin.y..origin.y + size).contains(&y);
         let v3 = self.v3.is_some();
+        // Rien ne pousse là où se dresse une formation.
+        let footprints = self.formation_footprints(chunk_pos.x, chunk_pos.z);
         for (lx, row) in columns.iter().enumerate() {
             for (lz, &column) in row.iter().enumerate() {
                 let (x, z) = (origin.x + lx as i32, origin.z + lz as i32);
@@ -338,6 +343,13 @@ impl TerrainGenerator {
                 let r = roll(self.seed, x, z, 600);
                 // Sous l'eau : la mer.
                 let (wet, water_top) = (column.height < SEA_LEVEL, SEA_LEVEL);
+                let at = IVec2::new(x, z);
+                if footprints
+                    .iter()
+                    .any(|&(low, high)| at.cmpge(low).all() && at.cmple(high).all())
+                {
+                    continue;
+                }
                 if !wet {
                     // Sur la terre : au plus une plante par colonne. Chaque plante du biome a
                     // son propre tirage, modulé par ses taches ; les plus rares passent

@@ -1,5 +1,5 @@
-//! Les **reliefs propres à un biome** (v5, lot L1 de `docs/plan-biomes-3.md`) : les mesas, les gorges
-//! et les dunes. Leur dessin est dans `assets/core/worldgen/landforms_v5.ron`.
+//! Les **reliefs propres à un biome** (v5, lots L1 et L2 de `docs/plan-biomes-3.md`) : les mesas, les
+//! gorges, les dunes, les hauts plateaux et les tourbières. Leur dessin est dans `assets/core/worldgen/landforms_v5.ron`.
 //!
 //! La densité du relief lit deux champs en (x, z) (voir `terrain_v5.ron`) :
 //!
@@ -82,6 +82,9 @@ enum Shape {
         size_noise: String,
         river: (f64, f64),
     },
+    /// Une tourbière : un sol plat à `level`. Les mares sont creusées par le générateur (voir
+    /// `bogs.rs`).
+    Bog { level: f64, river: (f64, f64) },
 }
 
 impl Shape {
@@ -100,6 +103,7 @@ impl Shape {
                 size_noise,
                 ..
             } => vec![warp_noise, size_noise],
+            Self::Bog { .. } => Vec::new(),
         }
     }
 }
@@ -123,8 +127,8 @@ struct Form {
     biome: BiomeId,
     calm: f64,
     shape: Shape,
-    /// Les deux bruits de la forme, dans l'ordre de [`Shape::noises`].
-    noises: [NormalNoise; 2],
+    /// Les bruits de la forme, dans l'ordre de [`Shape::noises`].
+    noises: Vec<NormalNoise>,
 }
 
 /// Les reliefs d'un monde.
@@ -163,8 +167,12 @@ impl Landforms {
                     noise_def,
                 ))
             };
-            let names = def.shape.noises();
-            let noises = [noise(names[0])?, noise(names[1])?];
+            let noises = def
+                .shape
+                .noises()
+                .into_iter()
+                .map(noise)
+                .collect::<Result<_>>()?;
             forms.push(Form {
                 biome,
                 calm: def.calm.clamp(0.0, 1.0),
@@ -210,14 +218,7 @@ impl Landforms {
             if !self.table.may_hold(climate, form.biome) {
                 continue;
             }
-            let river = match form.shape {
-                Shape::Mesa { river, .. } | Shape::Dunes { river, .. } => ramp(pv, river),
-                Shape::Gorge { .. } => 1.0,
-            };
-            if river <= 0.0 {
-                continue;
-            }
-            let weight = river * self.presence(climate, form.biome, x, z);
+            let weight = self.weight(form, climate, x, z);
             if weight <= 0.0 {
                 continue;
             }
@@ -225,6 +226,38 @@ impl Landforms {
             calm = calm.max(weight * form.calm);
         }
         (height.clamp(-REACH, REACH), calm)
+    }
+
+    /// Le poids d'une forme en (x, z) : la présence de son biome, effacée près des rivières pour les
+    /// formes qui ne les traitent pas elles-mêmes.
+    fn weight(&self, form: &Form, climate: Climate6, x: i32, z: i32) -> f64 {
+        let river = match form.shape {
+            Shape::Mesa { river, .. } | Shape::Dunes { river, .. } | Shape::Bog { river, .. } => {
+                ramp(climate.pv, river)
+            }
+            Shape::Gorge { .. } => 1.0,
+        };
+        if river <= 0.0 {
+            return 0.0;
+        }
+        river * self.presence(climate, form.biome, x, z)
+    }
+
+    /// La tourbière : son biome et la hauteur de son sol (`None` : aucune).
+    pub(super) fn bog(&self) -> Option<(BiomeId, i32)> {
+        self.forms.iter().find_map(|form| match form.shape {
+            Shape::Bog { level, .. } => Some((form.biome, level as i32)),
+            _ => None,
+        })
+    }
+
+    /// Le cœur d'une tourbière : là où sa forme s'applique entièrement.
+    pub(super) fn bog_core(&self, climate: Climate6, x: i32, z: i32) -> bool {
+        self.forms.iter().any(|form| {
+            matches!(form.shape, Shape::Bog { .. })
+                && self.table.may_hold(climate, form.biome)
+                && self.weight(form, climate, x, z) >= 0.98
+        })
     }
 
     /// La présence du biome en (x, z), régions comprises.
@@ -260,8 +293,7 @@ impl Form {
     /// La hauteur que la forme veut au sol en (x, z), là où le relief ordinaire serait à `base`.
     fn target(&self, x: i32, z: i32, base: f64, pv: f64) -> f64 {
         let (x, z) = (f64::from(x), f64::from(z));
-        let [first, second] = &self.noises;
-        let at = |noise: &NormalNoise| noise.sample(x, 0.0, z);
+        let at = |i: usize| self.noises[i].sample(x, 0.0, z);
         match &self.shape {
             Shape::Mesa {
                 floor,
@@ -273,9 +305,9 @@ impl Form {
             } => {
                 let cliff =
                     |n: f64, step: &Step| step.rise * ramp(n, (step.at - edge, step.at + edge));
-                let n = at(first);
+                let n = at(0);
                 let plateaus: f64 = steps.iter().map(|step| cliff(n, step)).sum();
-                floor + (base - floor).max(0.0) * keep + plateaus + cliff(at(second), butte)
+                floor + (base - floor).max(0.0) * keep + plateaus + cliff(at(1), butte)
             }
             Shape::Gorge {
                 top,
@@ -285,12 +317,12 @@ impl Form {
                 side_depth,
                 ..
             } => {
-                let pv = pv + wobble * at(first);
+                let pv = pv + wobble * at(0);
                 let climb: f64 = walls
                     .iter()
                     .map(|&(low, high, share)| share * ramp(pv, (low, high)))
                     .sum();
-                let cut = 1.0 - ramp(at(second).abs(), *side_width);
+                let cut = 1.0 - ramp(at(1).abs(), *side_width);
                 base + (top.max(base) - base) * climb.min(1.0) * (1.0 - side_depth * cut)
             }
             Shape::Dunes {
@@ -304,7 +336,7 @@ impl Form {
                 ..
             } => {
                 let (sin, cos) = angle.to_radians().sin_cos();
-                let bend = warp * at(first);
+                let bend = warp * at(0);
                 let across = x * cos + z * sin + bend;
                 let t = (across / wavelength).rem_euclid(1.0);
                 // Le long versant au vent se redresse vers la crête, le versant sous le vent tombe.
@@ -313,9 +345,10 @@ impl Form {
                 } else {
                     ((1.0 - t) / (1.0 - crest)).powf(1.2)
                 };
-                let size = (0.8 + at(second)).clamp(0.55, 1.0);
+                let size = (0.8 + at(1)).clamp(0.55, 1.0);
                 floor + (base - floor).max(0.0) * keep + height * size * dune
             }
+            Shape::Bog { level, .. } => *level,
         }
     }
 }

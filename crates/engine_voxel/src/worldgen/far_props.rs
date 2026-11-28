@@ -15,7 +15,7 @@ use glam::Vec3;
 use crate::edited_surface::EditedSurfaces;
 use crate::mesh::MeshVertex;
 use crate::worldgen::far::{FarDebug, FarTile};
-use crate::worldgen::generator::{SEA_LEVEL, StructureKind, TerrainGenerator};
+use crate::worldgen::generator::{SEA_LEVEL, Silhouette, StructureKind, TerrainGenerator};
 use crate::worldgen::trees::{Rng64, TreeKind};
 
 /// Au-delà de ce niveau (inclus), plus d'arbres.
@@ -164,6 +164,7 @@ pub(crate) fn props_for_tile(
     }
 
     if tile.level <= BUILDING_MAX_LEVEL {
+        formation_props(generator, tile, edits, &mut props);
         for site in generator.structure_sites_in((ox, oz), (ox + size - 1, oz + size - 1)) {
             let mut rng = Rng64::new(site.seed ^ 0x0057_A71C);
             match site.kind {
@@ -296,6 +297,83 @@ pub(crate) fn props_for_tile(
         }
     }
     props
+}
+
+/// Les formations de la tuile (aiguilles, troncs géants, glaces...).
+fn formation_props(
+    generator: &TerrainGenerator,
+    tile: FarTile,
+    edits: Option<&EditedSurfaces>,
+    props: &mut Vec<Prop>,
+) {
+    let (ox, oz) = tile.origin_blocks();
+    let size = tile.size_blocks();
+    let chunk = 32;
+    for cz in oz.div_euclid(chunk)..=(oz + size - 1).div_euclid(chunk) {
+        for cx in ox.div_euclid(chunk)..=(ox + size - 1).div_euclid(chunk) {
+            for silhouette in generator.formation_silhouettes(cx, cz) {
+                let (x, z, ground) = match silhouette {
+                    Silhouette::Column { x, z, ground, .. }
+                    | Silhouette::Block { x, z, ground, .. } => (x, z, ground),
+                };
+                let inside = x >= ox as f32
+                    && x < (ox + size) as f32
+                    && z >= oz as f32
+                    && z < (oz + size) as f32;
+                let (bx, bz, floor) = (x.floor() as i32, z.floor() as i32, ground as i32 - 1);
+                if !inside
+                    || edits.is_some_and(|e| {
+                        e.surface_at(bx, bz, floor, generator.registry()).is_some()
+                    })
+                {
+                    continue;
+                }
+                match silhouette {
+                    Silhouette::Column {
+                        half,
+                        height,
+                        tip,
+                        color,
+                        ..
+                    } => {
+                        props.push(Prop::Box {
+                            x,
+                            z,
+                            ground,
+                            half_x: half,
+                            half_z: half,
+                            height,
+                            color,
+                        });
+                        props.push(Prop::Pyramid {
+                            x,
+                            z,
+                            ground: ground + height,
+                            radius: half,
+                            base: 0.0,
+                            top: tip.max(1.0),
+                            color,
+                        });
+                    }
+                    Silhouette::Block {
+                        half_x,
+                        half_z,
+                        height,
+                        color,
+                        ..
+                    } => props.push(Prop::Box {
+                        x,
+                        z,
+                        ground,
+                        half_x,
+                        half_z,
+                        height,
+                        color,
+                    }),
+                }
+            }
+        }
+    }
 }
 
 /// Écrit un volume dans le maillage de la tuile. `local` convertit une position monde (x, y, z) en

@@ -12,10 +12,13 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:snowy_taiga"
         | "core:snowy_fir_forest"
         | "core:snowy_tundra"
+        | "core:ice_field"
         | "core:fjord" => (0.0, "polaire"),
         "core:taiga" | "core:old_taiga" | "core:birch_forest" | "core:steppe" | "core:tundra"
         | "core:moor" | "core:maple_woods" | "core:autumn_maples" | "core:highland"
-        | "core:crag" => (1.0, "froid"),
+        | "core:crag" | "core:fallen_giants" | "core:high_plateau" | "core:peat_bog" => {
+            (1.0, "froid")
+        }
         "core:forest"
         | "core:dark_forest"
         | "core:plains"
@@ -29,7 +32,8 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:redwood_forest"
         | "core:mixed_forest"
         | "core:swamp"
-        | "core:wooded_hills" => (2.0, "tempéré"),
+        | "core:wooded_hills"
+        | "core:needle_forest" => (2.0, "tempéré"),
         "core:savanna"
         | "core:shrubland"
         | "core:sparse_jungle"

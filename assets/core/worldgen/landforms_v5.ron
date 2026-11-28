@@ -38,5 +38,15 @@
             size_noise: "dune_size",
             river: (-0.92, -0.72),
         )),
+        // Les hauts plateaux : une table herbeuse bordée d'une haute falaise.
+        (biome: "core:high_plateau", calm: 0.8, shape: Mesa(
+            floor: 70.0, keep: 0.25,
+            noise: "plateaus", steps: [(at: -0.12, rise: 28.0)],
+            butte_noise: "buttes", butte: (at: 2.0, rise: 0.0),
+            edge: 0.016,
+            river: (-0.86, -0.74),
+        )),
+        // Les tourbières : un sol plat à `level`, creusé de mares (voir generator/bogs.rs).
+        (biome: "core:peat_bog", calm: 1.0, shape: Bog(level: 65.0, river: (-0.92, -0.76))),
     ],
 )

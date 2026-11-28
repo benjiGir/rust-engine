@@ -1430,6 +1430,7 @@ fn spline(x: f64, points: &[(f64, f64)]) -> f64 {
 
 mod column_cache;
 mod features;
+mod formations;
 mod ground;
 mod landforms;
 mod regions;
@@ -1443,6 +1444,7 @@ pub use v3::V3Parameters;
 use column_cache::{ColumnCache, ColumnGrid, ColumnKey};
 use features::PlantBlocks;
 pub use features::TreeSite;
+pub(crate) use formations::Silhouette;
 use structures::StructureBlocks;
 pub use structures::{
     Blueprint, ChestLoot, ChestLootEntry, PENDING_LOOT, Spot, StructureDef, StructureKind,

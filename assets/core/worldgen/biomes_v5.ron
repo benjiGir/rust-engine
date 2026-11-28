@@ -63,27 +63,28 @@
 
         // Les bas-fonds détrempés.
         (biome: "core:swamp", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (0.2, 2.0), erosion: (0.3, 2.0), pv: (-2.0, 0.2)),
+        (biome: "core:peat_bog", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.1), humidity: (0.16, 2.0), erosion: (0.2, 2.0), pv: (-2.0, 0.2)),
         (biome: "core:bayou", continentalness: (-0.115, 2.0), temperature: (0.2, 0.55), humidity: (0.35, 2.0), erosion: (0.3, 2.0), pv: (-2.0, 0.2)),
 
         // ----- Les terres, par bande de latitude. -----
 
         // Glacial (le grand nord).
         (family: "glacial_sec", continentalness: (-0.115, 2.0), temperature: (-2.0, -0.45), humidity: (-2.0, 0.1),
-         variants: [("core:snowy_tundra", 4), ("core:snowy_plains", 3), ("core:snowy_taiga", 1)]),
+         variants: [("core:snowy_tundra", 4), ("core:snowy_plains", 3), ("core:snowy_taiga", 1), ("core:ice_field", 2)]),
         (family: "glacial_humide", continentalness: (-0.115, 2.0), temperature: (-2.0, -0.45), humidity: (0.1, 2.0),
-         variants: [("core:snowy_fir_forest", 3), ("core:snowy_taiga", 3), ("core:snowy_plains", 1), ("core:snowy_tundra", 1)]),
+         variants: [("core:snowy_fir_forest", 3), ("core:snowy_taiga", 3), ("core:snowy_plains", 1), ("core:snowy_tundra", 1), ("core:ice_field", 1)]),
 
         // Froid.
         (family: "froid_sec", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.15), humidity: (-2.0, 0.16),
-         variants: [("core:steppe", 3), ("core:tundra", 3), ("core:birch_forest", 2), ("core:taiga", 2), ("core:autumn_maples", 1)]),
+         variants: [("core:steppe", 3), ("core:tundra", 3), ("core:birch_forest", 2), ("core:taiga", 2), ("core:autumn_maples", 1), ("core:high_plateau", 2)]),
         (family: "froid_humide", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.15), humidity: (0.16, 2.0),
-         variants: [("core:taiga", 3), ("core:old_taiga", 2), ("core:moor", 2), ("core:autumn_maples", 2), ("core:birch_forest", 1)]),
+         variants: [("core:taiga", 3), ("core:old_taiga", 3), ("core:moor", 3), ("core:autumn_maples", 2), ("core:birch_forest", 1), ("core:fallen_giants", 4)]),
 
         // Tempéré (le milieu, où l'on apparaît).
         (family: "tempere_sec", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (-2.0, 0.16),
          variants: [("core:plains", 3), ("core:great_prairie", 3), ("core:flower_meadow", 2), ("core:sunflower_plains", 3), ("core:lavender_field", 2), ("core:orchard", 2), ("core:forest", 1)]),
         (family: "tempere_humide", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (0.16, 2.0),
-         variants: [("core:forest", 3), ("core:mixed_forest", 2), ("core:dark_forest", 2), ("core:redwood_forest", 3), ("core:orchard", 1), ("core:plains", 1)]),
+         variants: [("core:forest", 3), ("core:mixed_forest", 2), ("core:dark_forest", 2), ("core:redwood_forest", 3), ("core:orchard", 1), ("core:plains", 1), ("core:needle_forest", 2)]),
 
         // Chaud : la lisière du tempéré (0,2 à 0,32) sépare la jungle des forêts tempérées.
         (family: "doux_sec", continentalness: (-0.115, 2.0), temperature: (0.2, 0.32), humidity: (-2.0, 0.4),

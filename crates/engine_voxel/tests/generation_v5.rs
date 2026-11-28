@@ -4,7 +4,8 @@
 
 use std::collections::HashMap;
 
-use engine_voxel::{BiomeKind, GenerationVersion, TerrainGenerator};
+use engine_voxel::{BiomeKind, BlockId, Chunk, GenerationVersion, SEA_LEVEL, TerrainGenerator};
+use glam::IVec3;
 
 mod support {
     pub mod climate;
@@ -176,4 +177,158 @@ fn v5_landforms_have_their_shape_and_no_wall_at_their_borders() {
             "graine {seed} : {walls} murs sur {borders} frontières"
         );
     }
+}
+
+/// La première colonne d'un biome, au-dessus de la mer, en partant de l'origine.
+fn find_biome(g: &TerrainGenerator, key: &str) -> (i32, i32) {
+    let id = g.biomes().id(key).expect("le biome existe");
+    // La surface approchée d'abord (bien moins chère), sur de grands carrés.
+    for ring in 0..200_i32 {
+        for gz in -ring..=ring {
+            for gx in -ring..=ring {
+                if i32::max(gx.abs(), gz.abs()) != ring {
+                    continue;
+                }
+                // Un point tous les 96 blocs, au milieu d'une plaque.
+                let (x, z) = (gx * 96, gz * 96);
+                let inside =
+                    [(0, 0), (48, 0), (-48, 0), (0, 48), (0, -48)]
+                        .iter()
+                        .all(|&(dx, dz)| {
+                            let c = g.column_at_grid_point((x + dx) / 4, (z + dz) / 4);
+                            c.biome == id && c.height >= SEA_LEVEL
+                        });
+                if inside {
+                    return (x, z);
+                }
+            }
+        }
+    }
+    panic!("{key} introuvable");
+}
+
+/// Les chunks de `size` × `size` colonnes autour de (x, z), de la mer au ciel.
+fn chunks_around(g: &TerrainGenerator, (x, z): (i32, i32), size: i32) -> HashMap<IVec3, Chunk> {
+    let center = IVec3::new(x.div_euclid(32), 0, z.div_euclid(32));
+    let half = size / 2;
+    let mut chunks = HashMap::new();
+    for cz in -half..=half {
+        for cx in -half..=half {
+            for cy in 1..6 {
+                let pos = IVec3::new(center.x + cx, cy, center.z + cz);
+                if let Some(chunk) = g.generate(pos) {
+                    chunks.insert(pos, chunk);
+                }
+            }
+        }
+    }
+    chunks
+}
+
+fn block_at(chunks: &HashMap<IVec3, Chunk>, p: IVec3) -> BlockId {
+    let size = IVec3::splat(32);
+    let local = p.rem_euclid(size);
+    chunks.get(&p.div_euclid(size)).map_or(BlockId::AIR, |c| {
+        c.get(local.x as usize, local.y as usize, local.z as usize)
+    })
+}
+
+/// Chaque forêt ou champ à formations en montre, et le résultat ne dépend pas de l'ordre de
+/// génération des chunks.
+#[test]
+fn v5_formations_stand_in_their_biome_whatever_the_chunk_order() {
+    let cases: [(&str, &[&str]); 3] = [
+        ("core:needle_forest", &["core:mossy_cobblestone"]),
+        (
+            "core:fallen_giants",
+            &[
+                "core:redwood_x_log",
+                "core:redwood_z_log",
+                "core:spruce_x_log",
+            ],
+        ),
+        ("core:ice_field", &["core:ice"]),
+    ];
+    for (key, materials) in cases {
+        let g = generator(42);
+        let spot = find_biome(&g, key);
+        let chunks = chunks_around(&g, spot, 5);
+        let wanted: Vec<BlockId> = materials
+            .iter()
+            .map(|m| g.registry().id(m).expect("le bloc existe"))
+            .collect();
+        // Des blocs de formation nettement au-dessus du sol.
+        let mut standing = 0;
+        for (&pos, chunk) in &chunks {
+            let origin = pos * 32;
+            for y in 0..32 {
+                for z in 0..32 {
+                    for x in 0..32 {
+                        if wanted.contains(&chunk.get(x, y, z)) {
+                            let (bx, bz) = (origin.x + x as i32, origin.z + z as i32);
+                            let above = origin.y + y as i32 - g.column(bx, bz).height;
+                            standing += u32::from(above >= 2);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(standing >= 20, "{key} en {spot:?} : {standing} blocs");
+        // Un générateur neuf, qui ne demande qu'un chunk, trouve les mêmes blocs.
+        let fresh = generator(42);
+        let mut positions: Vec<&IVec3> = chunks.keys().collect();
+        positions.sort_by_key(|p| (p.x, p.y, p.z));
+        for &&pos in positions.iter().rev().step_by(7) {
+            fresh.clear_caches();
+            let alone = fresh.generate(pos).expect("le chunk n'est pas vide");
+            let same = (0..32 * 32 * 32).all(|i| {
+                let (x, y, z) = (i % 32, i / 1024, i / 32 % 32);
+                alone.get(x, y, z) == chunks[&pos].get(x, y, z)
+            });
+            assert!(same, "{key} : le chunk {pos} dépend de l'ordre");
+        }
+    }
+}
+
+/// Les mares des tourbières ont toutes un bord : aucune eau au-dessus de la mer ne touche le vide.
+#[test]
+fn v5_bog_pools_hold_their_water() {
+    let g = generator(42);
+    let water = g.registry().id("core:water").expect("l'eau existe");
+    let bog = g.biomes().id("core:peat_bog").expect("le biome existe");
+    let spot = find_biome(&g, "core:peat_bog");
+    let chunks = chunks_around(&g, spot, 7);
+    let (mut pools, mut leaks) = (0, Vec::new());
+    for (&pos, chunk) in &chunks {
+        let origin = pos * 32;
+        for y in 0..32 {
+            for z in 0..32 {
+                for x in 0..32 {
+                    let p = origin + IVec3::new(x as i32, y as i32, z as i32);
+                    if p.y <= SEA_LEVEL
+                        || chunk.get(x, y, z) != water
+                        || g.column(p.x, p.z).biome != bog
+                    {
+                        continue;
+                    }
+                    pools += 1;
+                    for step in [IVec3::X, -IVec3::X, IVec3::Z, -IVec3::Z, -IVec3::Y] {
+                        let next = p + step;
+                        // Le bord de la zone générée ne compte pas.
+                        if chunks.contains_key(&next.div_euclid(IVec3::splat(32)))
+                            && block_at(&chunks, next).is_air()
+                        {
+                            leaks.push(next);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(pools >= 50, "en {spot:?} : {pools} blocs d'eau");
+    assert!(
+        leaks.is_empty(),
+        "fuites en {:?}",
+        &leaks[..leaks.len().min(8)]
+    );
 }

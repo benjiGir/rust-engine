@@ -1,0 +1,376 @@
+//! Les formes des formations : à partir du pied et d'une graine, elles énumèrent leurs blocs.
+
+use std::collections::BTreeMap;
+use std::f32::consts::TAU;
+
+use glam::IVec3;
+
+use super::{Body, Cover, Kind};
+use crate::block::BlockId;
+use crate::worldgen::trees::Rng64;
+
+/// Ce qu'un bloc de formation a le droit de remplacer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Layer {
+    /// Il remplace tout : le sol, l'eau, les plantes.
+    Solid,
+    /// L'intérieur d'un tronc creux : de l'air.
+    Air,
+    /// Un tapis posé dessus : seulement dans l'air.
+    Decor,
+}
+
+/// Un nombre entre 0 et 1 pour deux entiers et la graine d'un site.
+fn noise(seed: u64, a: i32, b: i32) -> f32 {
+    let mix = (a as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        ^ (b as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+    Rng64::new(seed ^ mix).next_f32()
+}
+
+pub(super) fn build(
+    kind: &Kind,
+    body: Body,
+    base: IVec3,
+    seed: u64,
+    put: &mut impl FnMut(IVec3, BlockId, Layer),
+) {
+    match (kind, body) {
+        (
+            &Kind::Spire {
+                taper,
+                lean,
+                companions,
+                rock,
+                patch,
+                patch_share,
+                cap,
+                ..
+            },
+            Body::Spire { height, radius },
+        ) => {
+            let mut rng = Rng64::new(seed ^ 0x5919);
+            let mut blocks = BTreeMap::new();
+            let stone = Stone {
+                rock,
+                patch,
+                share: patch_share,
+            };
+            spire(&mut blocks, base, height, radius, taper, lean, seed, stone);
+            let count = if companions == 0 {
+                0
+            } else {
+                rng.below(companions + 1)
+            };
+            for k in 0..count {
+                let angle = rng.next_f32() * TAU;
+                let distance = radius + 1.0 + rng.next_f32() * 3.0;
+                let at = base
+                    + IVec3::new(
+                        (angle.cos() * distance).round() as i32,
+                        0,
+                        (angle.sin() * distance).round() as i32,
+                    );
+                let small = (height as f32 * (0.2 + 0.3 * rng.next_f32())).round() as i32;
+                let thin = (radius * (0.35 + 0.2 * rng.next_f32())).max(1.0);
+                let seed = seed.rotate_left(7 + k);
+                spire(&mut blocks, at, small, thin, taper, lean * 1.5, seed, stone);
+            }
+            emit(blocks, cap, base.y + 2, 1.0, seed, put);
+        }
+        (
+            &Kind::Boulder {
+                rock,
+                patch,
+                patch_share,
+                cap,
+                ..
+            },
+            Body::Boulder { radius },
+        ) => {
+            let stone = Stone {
+                rock,
+                patch,
+                share: patch_share,
+            };
+            let blocks = boulder(base, radius, seed, stone);
+            // Un tapis ne couvre pas tout le dessus ; une couverture pleine, si.
+            let share = if cap.thin { 0.55 } else { 0.8 };
+            emit(blocks, cap, base.y, share, seed, put);
+        }
+        (
+            Kind::Trunk {
+                woods,
+                moss,
+                carpet,
+                roots,
+                ..
+            },
+            Body::Trunk {
+                along_x,
+                length,
+                radius,
+                wood,
+            },
+        ) => {
+            let log = if along_x {
+                woods[wood].0
+            } else {
+                woods[wood].1
+            };
+            let blocks = Trunk {
+                base,
+                along_x,
+                length,
+                radius,
+                seed,
+            };
+            blocks.build(log, *moss, *carpet, *roots, put);
+        }
+        (Kind::Snag { logs, .. }, Body::Snag { height, log }) => {
+            let (upright, along_x, along_z) = logs[log];
+            for dy in -2..height {
+                put(base + IVec3::Y * dy, upright, Layer::Solid);
+            }
+            // Un moignon de branche, parfois.
+            let mut rng = Rng64::new(seed ^ 0x5A46);
+            if height >= 4 && rng.below(5) < 3 {
+                let (step, lying) = match rng.below(4) {
+                    0 => (IVec3::X, along_x),
+                    1 => (-IVec3::X, along_x),
+                    2 => (IVec3::Z, along_z),
+                    _ => (-IVec3::Z, along_z),
+                };
+                let from = base + IVec3::Y * (height - 2);
+                for k in 1..=rng.range(1, 2) {
+                    put(from + step * k, lying, Layer::Decor);
+                }
+            }
+        }
+        // Le corps vient toujours de la forme.
+        _ => {}
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Stone {
+    rock: BlockId,
+    patch: BlockId,
+    share: f32,
+}
+
+impl Stone {
+    /// La roche ou sa tache, en strates et en points.
+    fn at(self, p: IVec3, seed: u64) -> BlockId {
+        let band = noise(seed ^ 0x57A7, p.y.div_euclid(2), 0);
+        let spot = noise(seed ^ 0x5907, p.x * 31 + p.z, p.y);
+        if (band < self.share && spot < 0.75) || spot < self.share * 0.4 {
+            self.patch
+        } else {
+            self.rock
+        }
+    }
+}
+
+/// Les blocs d'une forme pleine, rangés pour trouver ses dessus (ordre stable).
+type Blocks = BTreeMap<(i32, i32, i32), BlockId>;
+
+/// Écrit les blocs, puis la couverture sur les dessus au-dessus de `from`.
+fn emit(
+    mut blocks: Blocks,
+    cap: Cover,
+    from: i32,
+    share: f32,
+    seed: u64,
+    put: &mut impl FnMut(IVec3, BlockId, Layer),
+) {
+    let mut tops = BTreeMap::new();
+    for &(x, y, z) in blocks.keys() {
+        let top = tops.entry((x, z)).or_insert(y);
+        *top = (*top).max(y);
+    }
+    for ((x, z), y) in tops {
+        if y < from || noise(seed ^ 0xCA9, x, z) >= share {
+            continue;
+        }
+        if cap.thin {
+            put(IVec3::new(x, y + 1, z), cap.block, Layer::Decor);
+        } else {
+            blocks.insert((x, y, z), cap.block);
+        }
+    }
+    for ((x, y, z), block) in blocks {
+        put(IVec3::new(x, y, z), block, Layer::Solid);
+    }
+}
+
+/// Une colonne irrégulière : à chaque niveau un disque dont le rayon ondule selon l'angle, qui
+/// s'amincit vers le haut et se décale pour pencher. Elle s'enfonce de 5 blocs.
+#[allow(clippy::too_many_arguments)]
+fn spire(
+    blocks: &mut Blocks,
+    base: IVec3,
+    height: i32,
+    radius: f32,
+    taper: f32,
+    lean: f32,
+    seed: u64,
+    stone: Stone,
+) {
+    const SECTORS: i32 = 7;
+    let heading = noise(seed, 1, 2) * TAU;
+    for dy in -5..height {
+        let t = dy.max(0) as f32 / height.max(1) as f32;
+        let mut r = radius * (1.0 - (1.0 - taper) * t.powf(1.3));
+        // Le haut s'arrondit.
+        if dy >= height - 2 {
+            r *= if dy == height - 1 { 0.55 } else { 0.8 };
+        }
+        let r = r.max(0.7);
+        let shift = lean * dy.max(0) as f32;
+        let (ox, oz) = (heading.cos() * shift, heading.sin() * shift);
+        let reach = (r * 1.25).ceil() as i32 + 1;
+        let (cx, cz) = (ox.round() as i32, oz.round() as i32);
+        for dz in cz - reach..=cz + reach {
+            for dx in cx - reach..=cx + reach {
+                let (fx, fz) = (dx as f32 - ox, dz as f32 - oz);
+                let sector = (fz.atan2(fx) / TAU).rem_euclid(1.0) * SECTORS as f32;
+                let (a, f) = (sector.floor() as i32, sector.fract());
+                // Les creux et les bosses changent tous les 4 niveaux.
+                let level = dy.div_euclid(4);
+                let wave = noise(seed, a % SECTORS, level) * (1.0 - f)
+                    + noise(seed, (a + 1) % SECTORS, level) * f;
+                if (fx * fx + fz * fz).sqrt() <= r * (0.75 + 0.5 * wave) {
+                    let p = base + IVec3::new(dx, dy, dz);
+                    blocks.insert((p.x, p.y, p.z), stone.at(p, seed));
+                }
+            }
+        }
+    }
+}
+
+/// Un rocher : un ellipsoïde cabossé, à demi enfoncé.
+fn boulder(base: IVec3, radius: f32, seed: u64, stone: Stone) -> Blocks {
+    let stretch = |k: i32| 0.85 + 0.35 * noise(seed, k, 7);
+    let (rx, rz) = (radius * stretch(1), radius * stretch(2));
+    let ry = radius * (0.65 + 0.3 * noise(seed, 3, 7));
+    let middle = ry * 0.35 - 0.5;
+    let mut blocks = Blocks::new();
+    let (nx, nz) = (rx.ceil() as i32 + 1, rz.ceil() as i32 + 1);
+    for dy in -3..=(middle + ry).ceil() as i32 {
+        for dz in -nz..=nz {
+            for dx in -nx..=nx {
+                let flat = (dx as f32 / rx).powi(2) + (dz as f32 / rz).powi(2);
+                // Sous le milieu, le rocher descend droit : rien ne flotte sur une pente.
+                let up = (dy as f32 - middle).max(0.0) / ry;
+                let bump = 0.8
+                    + 0.4
+                        * noise(
+                            seed,
+                            dx.div_euclid(2) * 97 + dz.div_euclid(2),
+                            dy.div_euclid(2),
+                        );
+                if flat + up * up <= bump {
+                    let p = base + IVec3::new(dx, dy, dz);
+                    blocks.insert((p.x, p.y, p.z), stone.at(p, seed));
+                }
+            }
+        }
+    }
+    blocks
+}
+
+/// Un tronc couché : `base` est au milieu de sa longueur, au niveau du premier bloc d'air.
+struct Trunk {
+    base: IVec3,
+    along_x: bool,
+    length: i32,
+    radius: f32,
+    seed: u64,
+}
+
+impl Trunk {
+    /// La position à `i` blocs du bout (le long du tronc) et `u` blocs de côté.
+    fn at(&self, i: i32, u: i32, y: i32) -> IVec3 {
+        let along = i - self.length / 2;
+        let (x, z) = if self.along_x { (along, u) } else { (u, along) };
+        IVec3::new(self.base.x + x, y, self.base.z + z)
+    }
+
+    fn build(
+        &self,
+        log: BlockId,
+        moss: BlockId,
+        carpet: BlockId,
+        roots: BlockId,
+        put: &mut impl FnMut(IVec3, BlockId, Layer),
+    ) {
+        let r = self.radius;
+        // Le tronc s'enfonce d'un tiers de son rayon.
+        let middle = self.base.y as f32 + r * 0.65;
+        let hollow = r >= 2.2;
+        let reach = r.ceil() as i32 + 1;
+        let (low, high) = (
+            (middle - r - 1.0).floor() as i32,
+            (middle + r + 1.0).ceil() as i32,
+        );
+        for i in 0..self.length {
+            // Le tronc s'amincit un peu vers la cime.
+            let here = r * (1.0 - 0.12 * i as f32 / self.length as f32);
+            for u in -reach..=reach {
+                let mut top = None;
+                for y in low..=high {
+                    let v = y as f32 - middle;
+                    let d = ((u * u) as f32 + v * v).sqrt();
+                    if d > here + 0.25 {
+                        continue;
+                    }
+                    if hollow && d < here - 1.15 {
+                        if y >= self.base.y {
+                            put(self.at(i, u, y), BlockId::AIR, Layer::Air);
+                        }
+                        continue;
+                    }
+                    // Les bouts sont cassés.
+                    let broken = (noise(self.seed, u, y) * 3.0) as i32;
+                    let far_end = (noise(self.seed ^ 0xE4D, u, y) * 4.0) as i32;
+                    if i >= broken.min(1) && i < self.length - far_end {
+                        put(self.at(i, u, y), log, Layer::Solid);
+                        top = Some(y);
+                    }
+                }
+                // La mousse sur le dos du tronc.
+                let Some(y) = top else {
+                    continue;
+                };
+                if y as f32 <= middle {
+                    continue;
+                }
+                let roll = noise(self.seed ^ 0x30B, i, u);
+                if roll < 0.16 {
+                    put(self.at(i, u, y), moss, Layer::Solid);
+                } else if roll < 0.5 {
+                    put(self.at(i, u, y + 1), carpet, Layer::Decor);
+                }
+            }
+        }
+        // La motte de racines arrachées, au gros bout.
+        let disc = r + 1.3;
+        let n = disc.ceil() as i32;
+        for u in -n..=n {
+            for y in (middle - disc).floor() as i32..=(middle + disc).ceil() as i32 {
+                let v = y as f32 - middle;
+                let d = ((u * u) as f32 + v * v).sqrt();
+                let edge = disc - 1.4 * noise(self.seed ^ 0x2007, u, y);
+                if d > edge || (hollow && d < r - 1.15) || y < self.base.y - 2 {
+                    continue;
+                }
+                let block = if noise(self.seed ^ 0x2008, u, y) < 0.35 {
+                    log
+                } else {
+                    roots
+                };
+                put(self.at(-1, u, y), block, Layer::Solid);
+            }
+        }
+    }
+}

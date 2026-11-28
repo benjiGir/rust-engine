@@ -70,7 +70,8 @@ impl Style {
                 paving: ["core:cobblestone", "core:coarse_dirt"],
             },
             "taiga" | "old_taiga" | "snowy_taiga" | "snowy_tundra" | "snowy_plains" | "tundra"
-            | "steppe" | "highland" | "moor" => Self {
+            | "steppe" | "highland" | "moor" | "ice_field" | "high_plateau" | "fallen_giants"
+            | "peat_bog" => Self {
                 region: Region::Cold,
                 wall: "core:spruce_log",
                 post: "core:spruce_log",

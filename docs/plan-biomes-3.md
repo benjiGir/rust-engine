@@ -1,6 +1,7 @@
 # Plan : beaucoup plus de biomes et de paysages (génération v5)
 
-**Statut : go reçu le 27 novembre. Lots L0 et L1 faits (voir §7), en attente de ton avis avant L2.**
+**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7), la vague 1 est complète ; en attente de ton avis
+avant L3.**
 
 ## En bref
 
@@ -252,3 +253,32 @@ la v5 est en construction. Le relief est celui de la v4 : seuls le choix des bio
   des zones ordinaires, 1,8 ms dans les deux cas sur les nouveaux reliefs). Terrain lointain : 24 à 26 µs par colonne contre
   22, soit 12 à 19 % de plus.
 
+### L2 : les formations et le reste de la vague 1 (fait)
+
+- **Formations** (`formations_v5.ron`, `generator/formations.rs`) : des repères posés comme des arbres, au plus un par
+  cellule d'une grille, là où le biome convient et le sol est assez plat. Quatre formes : flèche (aiguilles de pierre,
+  flèches de glace), rocher, tronc couché (creux pour les plus gros, avec sa motte de racines) et tronc mort debout.
+  Une formation s'étend à 24 blocs au plus de son centre et ne dépend pas de l'ordre de génération des chunks. Les
+  arbres et les plantes lui laissent la place. Vue de loin, c'est un volume simple de la même couleur.
+- **Cinq biomes** :
+  - Forêt aux aiguilles : des colonnes de pierre moussue jusqu'à 27 blocs entre les arbres.
+  - Forêt des géants couchés : des troncs de 14 à 30 blocs à terre et des rochers moussus, forêt plus claire que
+    ses voisines pour qu'ils se voient.
+  - Champs de glace : des bouquets de flèches et des blocs de glace, des plaques de glace au sol.
+  - Hauts plateaux : une table herbeuse à y = 98 environ, bordée de falaises, avec de rares rochers (c'est le
+    « plateau à falaises » du §3.3).
+  - Tourbières : un sol plat à y = 65, des mares de un ou deux blocs avec nénuphars (`generator/v3/bogs.rs`), de la
+    mousse et des troncs morts. L'eau ne se place que là où elle est bordée de tous côtés.
+- **Pas fait** : aucune nouvelle roche ni nouvelle texture ; les lacs du §3.3 ; les arches.
+- **Tests** : `tests/generation_v5.rs` vérifie que les formations sont là et ne dépendent pas de l'ordre de
+  génération, et que les mares retiennent leur eau ; des tests couvrent le fichier de formations et la taille des
+  formes. La suite du moteur passe. Les empreintes de terrain des v1, v3 et v4 sont inchangées.
+- **Place dans le monde** (graine 42, zone de la carte, hors océans) : champs de glace 4,6 %, hauts plateaux 1,9 %,
+  tourbières 1,4 %, forêt aux aiguilles 1,2 %, géants couchés 0,85 %. En contrepartie, des biomes froids reculent par
+  rapport à L1 : landes 1,2 % puis 0,14 %, érablière 2,2 % puis 1,0 %, bouleaux 1,7 % puis 0,71 %. Sur la zone plus
+  large des tests (graines 7, 42 et 99), tous les biomes ordinaires restent au-dessus de 0,3 %.
+- **Coût** (programme temporaire, à froid, 6 zones par ligne) : terrain proche à 3,1 ms par chunk en v5 contre 3,3 en
+  v4 sur des zones ordinaires et 1,9 contre 1,8 sur les reliefs de L1, donc dans le budget. Sur les zones de L2, les
+  formations ne coûtent rien de près (2,8 ms avec, 3,0 sans, car les arbres leur laissent la place). Terrain lointain
+  plus cher : 24 à 26 µs par colonne contre 21 (15 à 19 % de plus, comme depuis L1) et des tuiles 16 à 21 % plus
+  longues à construire (73 à 94 ms contre 60 à 82), dont 4 à 9 % viennent des formations.

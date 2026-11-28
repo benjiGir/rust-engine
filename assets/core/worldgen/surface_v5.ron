@@ -22,7 +22,11 @@
         (when: [Biomes(["core:dune_sea"]), Depth(max: 3)], then: BiomeSurface),
 
         // Les parois rayées des mesas et des gorges, sur toute leur hauteur.
-        (when: [Biomes(["core:badlands", "core:sandstone_gorges"]), Steep, Depth(max: 48)], then: Band),
+        (when: [Biomes(["core:badlands", "core:sandstone_gorges", "core:high_plateau"]), Steep, Depth(max: 48)], then: Band),
+
+        // Les champs de glace : des parois de glace, et la glace nue qui affleure par plaques.
+        (when: [Biomes(["core:ice_field"]), Steep, Depth(max: 12)], then: Block("core:ice")),
+        (when: [Biomes(["core:ice_field"]), Depth(max: 0), Noise(noise: "scree", min: 0.3, max: 9.0)], then: Block("core:ice")),
 
         // Les falaises des autres pays chauds : du grès dans les déserts et la savane, du calcaire clair
         // sous la garrigue et le maquis.

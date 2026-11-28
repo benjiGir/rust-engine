@@ -1,0 +1,58 @@
+// Les formations de la génération v5 (docs/plan-biomes-3.md, lot L2) : des repères posés comme des
+// arbres (aiguilles de pierre, troncs géants, flèches de glace, rochers, troncs morts). Voir
+// generator/formations.rs.
+//
+// Le monde est coupé en cellules de `cell` blocs ; chaque cellule a au plus une formation, avec la
+// chance `chance`, là où le biome de son centre est dans `biomes` et le sol assez plat. Elle ne
+// dépasse pas de plus de 24 blocs autour de son centre. `far` : sa couleur vue de loin.
+(
+    formations: [
+        // La forêt aux aiguilles : des colonnes de pierre moussue entre les arbres.
+        (name: "aiguilles", biomes: ["core:needle_forest"], cell: 17, chance: 0.7,
+         far: (0.33, 0.37, 0.28), shape: Spire(
+            height: (9, 27), radius: (1.8, 3.8), taper: 0.55, lean: 0.1, companions: 1,
+            rock: "core:stone", patch: "core:mossy_cobblestone", patch_share: 0.35,
+            cap: "core:moss_block",
+        )),
+
+        // La forêt des géants couchés : d'énormes troncs à terre, creux pour les plus gros, et des
+        // rochers moussus.
+        (name: "geants", biomes: ["core:fallen_giants"], cell: 27, chance: 0.85,
+         far: (0.20, 0.09, 0.06), shape: Trunk(
+            length: (14, 30), radius: (1.4, 3.3),
+            woods: [("core:redwood_x_log", "core:redwood_z_log"), ("core:redwood_x_log", "core:redwood_z_log"), ("core:spruce_x_log", "core:spruce_z_log")],
+            moss: "core:moss_block", carpet: "core:moss_carpet", roots: "core:coarse_dirt",
+        )),
+        (name: "rochers_moussus", biomes: ["core:fallen_giants"], cell: 27, chance: 0.45,
+         far: (0.33, 0.38, 0.28), shape: Boulder(
+            radius: (1.5, 3.4), rock: "core:mossy_cobblestone", patch: "core:stone", patch_share: 0.3,
+            cap: "core:moss_carpet",
+        )),
+
+        // Les champs de glace : des flèches en bouquets et des blocs de glace.
+        (name: "fleches_de_glace", biomes: ["core:ice_field"], cell: 33, chance: 0.65,
+         far: (0.66, 0.80, 0.95), shape: Spire(
+            height: (8, 25), radius: (1.6, 4.0), taper: 0.08, lean: 0.18, companions: 4,
+            rock: "core:ice", patch: "core:snow", patch_share: 0.12, cap: "core:snow",
+        )),
+        (name: "blocs_de_glace", biomes: ["core:ice_field"], cell: 19, chance: 0.4,
+         far: (0.70, 0.82, 0.94), shape: Boulder(
+            radius: (1.3, 3.6), rock: "core:ice", patch: "core:snow", patch_share: 0.15,
+            cap: "core:snow",
+        )),
+
+        // Les hauts plateaux : de rares rochers posés sur l'herbe.
+        (name: "rochers_des_plateaux", biomes: ["core:high_plateau"], cell: 37, chance: 0.45,
+         far: (0.45, 0.45, 0.43), shape: Boulder(
+            radius: (1.4, 3.2), rock: "core:stone", patch: "core:mossy_cobblestone", patch_share: 0.2,
+            cap: "core:moss_carpet",
+        )),
+
+        // Les tourbières : des troncs morts, debout dans la mousse ou dans l'eau.
+        (name: "troncs_morts", biomes: ["core:peat_bog"], cell: 13, chance: 0.45,
+         far: (0.25, 0.20, 0.15), shape: Snag(
+            height: (2, 7),
+            logs: [("core:spruce_log", "core:spruce_x_log", "core:spruce_z_log"), ("core:birch_log", "core:birch_x_log", "core:birch_z_log")],
+        )),
+    ],
+)

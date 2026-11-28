@@ -48,7 +48,7 @@ impl GroundBlocks {
 /// Part du sol couverte de mousse dans un biome (les forêts humides et sombres), ou 0.
 fn moss_share(key: &str) -> f32 {
     match key {
-        "core:dark_forest" => 0.2,
+        "core:dark_forest" | "core:needle_forest" | "core:fallen_giants" => 0.2,
         "core:swamp" | "core:bayou" | "core:rainforest" | "core:redwood_forest" => 0.15,
         "core:old_taiga" | "core:jungle" => 0.12,
         "core:mixed_forest" | "core:sparse_jungle" => 0.07,
