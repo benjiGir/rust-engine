@@ -14,6 +14,8 @@ pub(super) fn palette(name: &str) -> Color {
         [182, 122, 72]
     } else if name.starts_with("pine") {
         [172, 128, 80]
+    } else if name.starts_with("willow") {
+        [172, 142, 82]
     } else {
         [157, 121, 72]
     }

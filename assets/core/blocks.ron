@@ -2311,4 +2311,84 @@
         sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
         hardness: 2.0, tool: Axe,
     ),
+    // ----- Le saule, le bambou et le roseau (génération v5, lot L3). -----
+    (
+        id: "core:willow_log", name: "Bûche de saule", color: (0.17, 0.13, 0.07),
+        textures: (top: "willow_log_top", side: "willow_log", bottom: "willow_log_top"),
+        sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
+        hardness: 2.0, tool: Axe,
+    ),
+    (
+        id: "core:willow_leaves", name: "Feuilles de saule", color: (0.20, 0.38, 0.06),
+        texture: "willow_leaves", transparent: true, light_opacity: 1, cutout: true, tint: None,
+        sway: true, behavior: "core:leaves",
+        sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
+        hardness: 0.2, tool: Shears,
+    ),
+    (
+        id: "core:willow_planks", name: "Planches de saule", color: (0.38, 0.30, 0.13), texture: "willow_planks",
+        sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
+        hardness: 2.0, tool: Axe,
+    ),
+    (
+        id: "core:willow_sapling", name: "Pousse de saule", color: (0.22, 0.40, 0.07),
+        texture: "willow_sapling", shape: Cross, cutout: true, solid: false, transparent: true,
+        light_opacity: 0, behavior: "core:sapling",
+        sounds: (break: "break_soft", place: "place_soft"),
+        hardness: 0.0, support: Floor,
+    ),
+    (
+        id: "core:willow_x_log", name: "Bûche couchée de saule", color: (0.17, 0.13, 0.07),
+        textures: (top: "willow_log_top", side: "willow_log_h", bottom: "willow_log_top"), lying: X, placeable: false,
+        sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
+        hardness: 2.0, tool: Axe,
+    ),
+    (
+        id: "core:willow_z_log", name: "Bûche couchée de saule", color: (0.17, 0.13, 0.07),
+        textures: (top: "willow_log_top", side: "willow_log_h", bottom: "willow_log_top"), lying: Z, placeable: false,
+        sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
+        hardness: 2.0, tool: Axe,
+    ),
+    // Des rameaux qui pendent : comme les lianes, ils ne meurent pas loin du bois.
+    (
+        id: "core:willow_fronds", name: "Rameaux de saule", color: (0.22, 0.42, 0.07), texture: "willow_fronds", shape: Cross,
+        cutout: true, solid: false, transparent: true, light_opacity: 0, sway: true,
+        sounds: (break: "break_soft", place: "place_soft"),
+        hardness: 0.2, tool: Shears,
+    ),
+    // La canne : une tige fine, qui tient sur le sol ou sur une autre canne.
+    (
+        id: "core:bamboo", name: "Bambou", color: (0.22, 0.38, 0.05),
+        boxes: [
+            (from: (6, 0, 6), to: (10, 16, 10)),
+        ],
+        textures: (top: "bamboo_top", side: "bamboo", bottom: "bamboo_top"),
+        sounds: (step: "step_wood", break: "break_wood", place: "place_wood"),
+        hardness: 1.0, tool: Axe, support: Stalk,
+    ),
+    (
+        id: "core:bamboo_leaves", name: "Feuilles de bambou", color: (0.24, 0.42, 0.06), texture: "bamboo_leaves", shape: Cross,
+        cutout: true, solid: false, transparent: true, light_opacity: 0, sway: true,
+        sounds: (break: "break_soft", place: "place_soft"),
+        hardness: 0.1, tool: Shears,
+    ),
+    (
+        id: "core:bamboo_shoot", name: "Pousse de bambou", color: (0.24, 0.34, 0.08),
+        texture: "bamboo_shoot", shape: Cross, cutout: true, solid: false, transparent: true,
+        light_opacity: 0, behavior: "core:sapling",
+        sounds: (break: "break_soft", place: "place_soft"),
+        hardness: 0.0, support: Floor,
+    ),
+    (
+        id: "core:reed", name: "Roseau", color: (0.24, 0.34, 0.08), texture: "reed", shape: Cross,
+        cutout: true, solid: false, transparent: true, light_opacity: 0, sway: true, behavior: "core:tall_plant",
+        sounds: (break: "break_soft", place: "place_soft"),
+        hardness: 0.0, support: Floor,
+    ),
+    (
+        id: "core:reed_top", name: "Roseau (haut)", color: (0.28, 0.22, 0.08), texture: "reed_top", shape: Cross,
+        cutout: true, solid: false, transparent: true, light_opacity: 0, sway: true, behavior: "core:tall_plant", placeable: false,
+        sounds: (break: "break_soft", place: "place_soft"),
+        hardness: 0.0, support: None,
+    ),
 ]

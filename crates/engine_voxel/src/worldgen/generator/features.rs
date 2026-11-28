@@ -44,6 +44,8 @@ use crate::{FREEZING, LAVA_LEVEL};
 /// 24 en v1 (figée : ses mondes ne changent jamais), 64 en v3 (des forêts plus denses).
 const CANDIDATES: u32 = 24;
 const CANDIDATES_V3: u32 = 64;
+/// La hauteur au-dessus de la mer jusqu'où poussent les roseaux.
+const REED_REACH: i32 = 3;
 /// Le facteur de bosquet maximal (au cœur d'un bosquet).
 const MAX_GROVE: f32 = 1.0 / 0.45;
 
@@ -94,14 +96,19 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
 /// L'écart minimal entre deux troncs, selon la forme : les grands arbres se gênent plus.
 fn spacing(kind: TreeKind) -> i32 {
     match kind {
-        TreeKind::Cactus | TreeKind::Bush | TreeKind::JungleBush | TreeKind::YoungOak => 2,
+        TreeKind::Cactus
+        | TreeKind::Bush
+        | TreeKind::JungleBush
+        | TreeKind::YoungOak
+        | TreeKind::BambooStalk => 2,
         TreeKind::Oak
         | TreeKind::Birch
         | TreeKind::TallBirch
         | TreeKind::Spruce
         | TreeKind::TallSpruce
         | TreeKind::Fir
-        | TreeKind::Boulder => 3,
+        | TreeKind::Boulder
+        | TreeKind::Bamboo => 3,
         TreeKind::Fruit | TreeKind::Cypress | TreeKind::Olive | TreeKind::Larch => 4,
         TreeKind::Swamp
         | TreeKind::Acacia
@@ -113,7 +120,11 @@ fn spacing(kind: TreeKind) -> i32 {
         | TreeKind::DarkOak
         | TreeKind::Cherry
         | TreeKind::UmbrellaPine => 5,
-        TreeKind::BigOak | TreeKind::Jungle | TreeKind::Redwood | TreeKind::GiantSpruce => 6,
+        TreeKind::BigOak
+        | TreeKind::Jungle
+        | TreeKind::Redwood
+        | TreeKind::GiantSpruce
+        | TreeKind::Willow => 6,
     }
 }
 
@@ -310,7 +321,7 @@ impl TerrainGenerator {
                             let (x, y, z) = (local.x as usize, local.y as usize, local.z as usize);
                             let existing = chunk.get(x, y, z);
                             let replace = match part {
-                                Part::Leaves => existing.is_air(),
+                                Part::Leaves | Part::Foot => existing.is_air(),
                                 Part::Log => {
                                     let def = self.registry.def(existing);
                                     existing.is_air() || def.shape != Shape::Cube || def.cutout
@@ -377,6 +388,10 @@ impl TerrainGenerator {
                             ground == self.blocks.sand
                                 || ground == b.coarse_dirt
                                 || self.registry.def(ground).gravity
+                        } else if Some(plant.block) == b.reed {
+                            // Les roseaux ne poussent qu'au ras de l'eau.
+                            column.height <= SEA_LEVEL + REED_REACH
+                                && (b.is_soil(ground) || ground == self.blocks.sand)
                         } else {
                             // Les biomes de la v3 fleurissent aussi sur leur propre sol (les fleurs du
                             // désert fleuri sur le sable) ; la v1 ne change pas.
@@ -481,6 +496,8 @@ pub(super) struct PlantBlocks {
     pub lily_pad: BlockId,
     pub red_mushroom: BlockId,
     pub brown_mushroom: BlockId,
+    /// Le pied du roseau, s'il est dans le registre.
+    pub reed: Option<BlockId>,
 }
 
 impl PlantBlocks {
@@ -507,6 +524,7 @@ impl PlantBlocks {
             lily_pad: id("core:lily_pad")?,
             red_mushroom: id("core:red_mushroom")?,
             brown_mushroom: id("core:brown_mushroom")?,
+            reed: registry.id("core:reed"),
         })
     }
 }

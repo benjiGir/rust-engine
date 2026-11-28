@@ -20,6 +20,7 @@ mod rails;
 mod shaping;
 mod storage;
 mod traps;
+mod wetland;
 mod workstations;
 use items::item_icons;
 
@@ -1810,6 +1811,34 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             core.join("pine_sapling.png"),
             sapling([0.47, 0.3, 0.2], [0.22, 0.4, 0.24]),
         ),
+        // La saulaie et la bambouseraie (lot L3) : saule, bambou, roseaux.
+        (
+            core.join("willow_log.png"),
+            log_side([0.36, 0.3, 0.19], 157),
+        ),
+        (
+            core.join("willow_log_top.png"),
+            log_top([0.36, 0.3, 0.19], [0.7, 0.57, 0.33]),
+        ),
+        (
+            core.join("willow_leaves.png"),
+            leaves([0.5, 0.72, 0.28], 159),
+        ),
+        (
+            core.join("willow_planks.png"),
+            planks([0.68, 0.56, 0.3], 160),
+        ),
+        (
+            core.join("willow_sapling.png"),
+            sapling([0.36, 0.3, 0.19], [0.5, 0.72, 0.28]),
+        ),
+        (core.join("willow_fronds.png"), wetland::willow_fronds()),
+        (core.join("bamboo.png"), wetland::bamboo()),
+        (core.join("bamboo_top.png"), wetland::bamboo_top()),
+        (core.join("bamboo_leaves.png"), wetland::bamboo_leaves()),
+        (core.join("bamboo_shoot.png"), wetland::bamboo_shoot()),
+        (core.join("reed.png"), wetland::reed(false)),
+        (core.join("reed_top.png"), wetland::reed(true)),
         // Les prés et les champs (lot N5 du plan nature).
         (core.join("barley_0.png"), grain_crop("barley", 0)),
         (core.join("barley_1.png"), grain_crop("barley", 1)),
@@ -2142,6 +2171,7 @@ fn ground_cover_textures(core: &Path, drawn: &[(PathBuf, Image)]) -> Vec<(PathBu
     ];
     for wood in [
         "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
+        "willow",
     ] {
         let name = format!("{wood}_log.png");
         if let Some((_, image)) = drawn.iter().find(|(path, _)| path.ends_with(&name)) {

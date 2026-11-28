@@ -1,7 +1,7 @@
 # Plan : beaucoup plus de biomes et de paysages (génération v5)
 
-**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7). Lot L3 (vague 2) lancé le 28 : sous-lot 3a
-fait, 3b à 3d à suivre.**
+**Statut : go reçu le 27 novembre. Lots L0, L1 et L2 faits (voir §7). Lot L3 (vague 2) lancé le 28 : sous-lots 3a et
+3b faits, 3c et 3d à suivre.**
 
 ## En bref
 
@@ -300,4 +300,20 @@ baobabs), 3d (falaises d'albâtre, calanques, avec les nouvelles roches).
 - **Tests** : moteur au vert, terrain des v1, v3 et v4 inchangé. Le test des textures du pack 64, signalé en échec,
   passe en mode `--release` : l'écart vient du mode de compilation.
 - **Coût** : à mesurer à la fin de L3.
+
+### L3b : la saulaie et la bambouseraie (fait)
+
+- **Saule pleureur** : tronc court qui fait un coude, dôme large et bas, rideaux de rameaux presque jusqu'au sol. Les
+  rameaux sont un bloc à part qui, comme les lianes, ne meurt pas loin du bois. Essence complète (bûche, feuilles,
+  planches, pousse).
+- **Bambou** : une canne fine qui tient sur le sol ou sur une autre canne (nouveau support `Stalk`) : casser le pied
+  fait tomber toute la canne. La génération pousse des touffes de trois à six cannes ; la pousse de bambou en donne une
+  seule. Deux cannes font deux bâtons. Pas de planches de bambou pour l'instant.
+- **Roseau** : une plante de deux blocs qui ne pousse qu'au ras de l'eau (au plus trois blocs au-dessus de la mer).
+- **Saulaie** : une bande tempérée et plutôt humide juste au-dessus des rivières (case propre dans `biomes_v5.ron`, avant
+  les marais). Environ un quart de ses colonnes sont sous l'eau, près de la moitié au ras de l'eau.
+- **Bambouseraie** : variante des familles chaudes et humides, cannes serrées sur herbe et podzol.
+- **Place dans le monde** (graine 42, zone de la carte) : saulaie 2,3 %, bambouseraie 1,4 %. Au moins 1,8 % et 0,9 % sur
+  la zone des tests. Les champs de lavande sont près du plancher (0,31 % au pire).
+- **Tests** : moteur au vert (nouveaux tests pour les roseaux et la canne qui tombe), terrain des v1, v3 et v4 inchangé.
 

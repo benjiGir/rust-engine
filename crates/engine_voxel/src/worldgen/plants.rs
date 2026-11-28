@@ -259,7 +259,7 @@ impl Sapling {
                     return false; // Pas chargé : on attendra.
                 }
                 let existing = world.block(p);
-                part == Part::Leaves || p == at.pos || existing.is_air() || {
+                part != Part::Log || p == at.pos || existing.is_air() || {
                     let def = registry.def(existing);
                     def.shape != Shape::Cube || def.cutout
                 }
@@ -271,7 +271,7 @@ impl Sapling {
         for (p, block, part) in parts {
             let existing = ctx.block(GridPos::world(p));
             let replace = match part {
-                Part::Leaves => existing.is_air(),
+                Part::Leaves | Part::Foot => existing.is_air(),
                 Part::Log => true,
             };
             if replace {

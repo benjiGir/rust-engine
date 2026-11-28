@@ -60,6 +60,10 @@ pub fn is_supported(
         Support::Farmland => {
             crate::blocks::farming::is_farmland(registry, world.block(pos - IVec3::Y))
         }
+        Support::Stalk => {
+            solid(pos - IVec3::Y)
+                || registry.def(world.block(pos - IVec3::Y)).support == Support::Stalk
+        }
     }
 }
 
@@ -160,6 +164,27 @@ mod tests {
         let settled = settle(&mut s, ground);
         assert_eq!(settled.broken, vec![(ground + IVec3::Y, flower)]);
         assert!(s.world().block(ground + IVec3::Y).is_air());
+    }
+
+    #[test]
+    fn a_bamboo_cane_stands_on_itself_and_falls_whole() {
+        let mut s = world();
+        let (stone, cane) = (id(&s, "core:stone"), id(&s, "core:bamboo"));
+        let ground = IVec3::new(8, 140, 8);
+        s.set_block(ground, stone);
+        let registry = s.world().registry().clone();
+        for k in 1..=4 {
+            let at = ground + IVec3::Y * k;
+            assert!(is_supported(&s, &registry, at, Support::Stalk), "y + {k}");
+            s.set_block(at, cane);
+        }
+        assert!(
+            settle(&mut s, ground + IVec3::Y).broken.is_empty(),
+            "elle tient"
+        );
+        s.set_block(ground + IVec3::Y, BlockId::AIR);
+        assert_eq!(settle(&mut s, ground + IVec3::Y).broken.len(), 3);
+        assert!(s.world().block(ground + IVec3::Y * 4).is_air());
     }
 
     #[test]

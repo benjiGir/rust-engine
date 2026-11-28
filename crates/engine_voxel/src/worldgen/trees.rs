@@ -72,6 +72,12 @@ pub enum TreeKind {
     Larch,
     /// Un pin parasol : un long tronc nu sous une couronne large et plate.
     UmbrellaPine,
+    /// Un saule pleureur : tronc court, charpentières étalées, dôme large et rideaux de rameaux.
+    Willow,
+    /// Une touffe de bambous : plusieurs cannes serrées de hauteurs différentes.
+    Bamboo,
+    /// Une canne de bambou seule (celle qui pousse d'une pousse).
+    BambooStalk,
 }
 
 /// Ce qu'est un bloc d'arbre : il décide de ce qu'il a le droit de remplacer.
@@ -81,6 +87,9 @@ pub enum Part {
     Log,
     /// Les feuilles et les lianes ne remplacent que l'air.
     Leaves,
+    /// Le bas d'une canne voisine, sous la base de l'arbre : il rejoint le sol là où il est plus bas.
+    /// Il ne remplit que le vide, et une pousse ne le compte pas comme un obstacle.
+    Foot,
 }
 
 /// Une essence : sa bûche et ses feuilles.
@@ -115,6 +124,11 @@ pub struct TreeBlocks {
     /// Le mélèze et le pin (génération v5, lot L3), s'ils sont dans le registre.
     pub larch: Option<Wood>,
     pub pine: Option<Wood>,
+    /// Le saule et ses rameaux pendants (lot L3).
+    pub willow: Option<Wood>,
+    pub fronds: Option<BlockId>,
+    /// Le bambou : (canne, touffes de feuilles).
+    pub bamboo: Option<(BlockId, BlockId)>,
     pub vine: BlockId,
     /// Les grands arbres de la génération v3 : les essences courantes (chêne, bouleau, épicéa, sapin,
     /// érable...) poussent plus haut et plus large, à l'échelle de son relief. Faux en v1.
@@ -125,10 +139,20 @@ pub struct TreeBlocks {
     pub cactus: BlockId,
     /// Les bûches couchées de chaque essence : (debout, couchée selon X, couchée selon Z). Un registre
     /// sans elles donne des `None` : pas d'arbres tombés.
-    pub lying: [Option<(BlockId, BlockId, BlockId)>; 9],
+    pub lying: [Option<(BlockId, BlockId, BlockId)>; 10],
 }
 
 impl TreeBlocks {
+    /// Les feuillages qui pendent ou poussent sans mourir loin du bois : lianes, rameaux de saule,
+    /// feuilles de bambou. Le bois de soutien les ignore.
+    pub fn undecaying(&self) -> [BlockId; 3] {
+        [
+            self.vine,
+            self.fronds.unwrap_or(self.vine),
+            self.bamboo.map_or(self.vine, |(_, leaves)| leaves),
+        ]
+    }
+
     /// Les deux bûches couchées (selon X, selon Z) de l'essence dont la bûche debout est `log`.
     pub fn lying(&self, log: BlockId) -> Option<(BlockId, BlockId)> {
         self.lying
@@ -173,12 +197,18 @@ impl TreeBlocks {
             cherry: wood("cherry").ok(),
             larch: wood("larch").ok(),
             pine: wood("pine").ok(),
+            willow: wood("willow").ok(),
+            fronds: registry.id("core:willow_fronds"),
+            bamboo: registry
+                .id("core:bamboo")
+                .zip(registry.id("core:bamboo_leaves")),
             tall: false,
             supported: true,
             vine: id("core:vine")?,
             cactus: id("core:cactus")?,
             lying: [
                 "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
+                "willow",
             ]
             .map(|name| {
                 Some((
@@ -206,6 +236,10 @@ impl TreeBlocks {
             TreeKind::Redwood => self.redwood.unwrap_or(self.spruce),
             TreeKind::Larch => self.larch.unwrap_or(self.spruce),
             TreeKind::UmbrellaPine => self.pine.unwrap_or(self.spruce),
+            TreeKind::Willow => self.willow.unwrap_or(self.oak),
+            TreeKind::Bamboo | TreeKind::BambooStalk => self
+                .bamboo
+                .map_or(self.jungle, |(stalk, leaves)| Wood { log: stalk, leaves }),
             TreeKind::Cherry => self.cherry.unwrap_or(Wood {
                 log: self.oak.log,
                 leaves: self.blossom_leaves.unwrap_or(self.oak.leaves),
@@ -277,6 +311,8 @@ impl TreeBlocks {
             "core:cherry_sapling" => TreeKind::Cherry,
             "core:larch_sapling" => TreeKind::Larch,
             "core:pine_sapling" => TreeKind::UmbrellaPine,
+            "core:willow_sapling" => TreeKind::Willow,
+            "core:bamboo_shoot" => TreeKind::BambooStalk,
             _ => return None,
         })
     }
@@ -350,7 +386,7 @@ pub fn grow_in_grove(
     });
     tree_branches::add_wood_detail(kind, base, rng, blocks, &mut parts);
     if blocks.supported {
-        tree_support::support_leaves(&mut parts, blocks.vine);
+        tree_support::support_leaves(&mut parts, &blocks.undecaying());
     }
     for (p, b, part) in parts {
         put(p, b, part);
@@ -427,6 +463,15 @@ fn shape_tree(
         TreeKind::UmbrellaPine => {
             let height = pick(rng, (6, 8), (8, 12));
             species::umbrella_pine(base, height, rng, wood, put)
+        }
+        TreeKind::Willow => {
+            let height = pick(rng, (4, 5), (5, 7));
+            species::willow(base, height, rng, wood, blocks.fronds, put)
+        }
+        TreeKind::Bamboo => species::bamboo_clump(base, rng, tall, wood, put),
+        TreeKind::BambooStalk => {
+            let height = pick(rng, (5, 8), (7, 12));
+            species::bamboo_stalk(base, height, rng, wood, put)
         }
         TreeKind::Spruce => {
             let height = pick(rng, (7, 12), (9, 15));
@@ -1273,6 +1318,9 @@ mod tests {
             TreeKind::Cherry,
             TreeKind::Larch,
             TreeKind::UmbrellaPine,
+            TreeKind::Willow,
+            TreeKind::Bamboo,
+            TreeKind::BambooStalk,
         ];
         for tall in [false, true] {
             let blocks = TreeBlocks { tall, ..small };
@@ -1296,10 +1344,10 @@ mod tests {
                                 Part::Log => {
                                     logs.insert(p);
                                 }
-                                Part::Leaves if b != blocks.vine => {
+                                Part::Leaves if !blocks.undecaying().contains(&b) => {
                                     leaves.insert(p, b);
                                 }
-                                Part::Leaves => {}
+                                Part::Leaves | Part::Foot => {}
                             }
                         },
                     );

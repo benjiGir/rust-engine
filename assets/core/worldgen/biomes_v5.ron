@@ -61,6 +61,9 @@
         (family: "collines_temperees", continentalness: (-0.115, 2.0), erosion: (-0.3, 0.05), pv: (0.2, 0.7), temperature: (-0.15, 0.2),
          variants: [("core:wooded_hills", 3), ("core:cherry_grove", 2), ("core:highland", 1)]),
 
+        // Les berges tempérées, juste au-dessus des rivières ; avant les marais.
+        (biome: "core:willow_grove", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.24), humidity: (0.05, 2.0), erosion: (-0.3, 2.0), pv: (-0.84, -0.6)),
+
         // Les bas-fonds détrempés.
         (biome: "core:swamp", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (0.2, 2.0), erosion: (0.3, 2.0), pv: (-2.0, 0.2)),
         (biome: "core:peat_bog", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.1), humidity: (0.16, 2.0), erosion: (0.2, 2.0), pv: (-2.0, 0.2)),
@@ -92,9 +95,9 @@
         (family: "chaud_sec", continentalness: (-0.115, 2.0), temperature: (0.32, 0.55), humidity: (-2.0, 0.4),
          variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1), ("core:sandstone_gorges", 3)]),
         (family: "doux_humide", continentalness: (-0.115, 2.0), temperature: (0.2, 0.32), humidity: (0.4, 2.0),
-         variants: [("core:rainforest", 3), ("core:sparse_jungle", 2), ("core:hot_springs", 1)]),
+         variants: [("core:rainforest", 3), ("core:sparse_jungle", 2), ("core:hot_springs", 1), ("core:bamboo_forest", 2)]),
         (family: "chaud_humide", continentalness: (-0.115, 2.0), temperature: (0.32, 0.55), humidity: (0.4, 2.0),
-         variants: [("core:jungle", 2), ("core:rainforest", 2), ("core:sparse_jungle", 2), ("core:hot_springs", 1)]),
+         variants: [("core:jungle", 2), ("core:rainforest", 2), ("core:sparse_jungle", 2), ("core:hot_springs", 1), ("core:bamboo_forest", 2)]),
 
         // Brûlant (le grand sud) : l'aridité monte avec la latitude.
         (family: "brulant_humide", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (0.16, 2.0),

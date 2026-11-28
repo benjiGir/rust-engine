@@ -79,9 +79,11 @@ pub(super) fn profile(key: &str, shape: Shape) -> Option<Plant> {
         "seaweed" => Plant::new(0.77, 0.90, 0.19, 2),
         "oak_sapling" | "birch_sapling" | "spruce_sapling" | "acacia_sapling"
         | "jungle_sapling" | "redwood_sapling" | "maple_sapling" | "fir_sapling"
-        | "olive_sapling" | "cherry_sapling" | "larch_sapling" | "pine_sapling" => {
-            Plant::new(0.82, 0.91, 0.08, 3)
-        }
+        | "olive_sapling" | "cherry_sapling" | "larch_sapling" | "pine_sapling"
+        | "willow_sapling" | "bamboo_shoot" => Plant::new(0.82, 0.91, 0.08, 3),
+        "willow_fronds" => Plant::new(1.0, 1.0, 0.10, 3),
+        "bamboo_leaves" => Plant::new(1.35, 0.95, 0.16, 3),
+        "reed" | "reed_top" => Plant::new(0.92, 1.0, 0.10, 3),
         _ => {
             let (species, stage) = name.rsplit_once('_')?;
             let stage: u8 = stage.parse().ok()?;
@@ -199,9 +201,12 @@ pub(super) fn mesh(
             | "core:tall_grass_double_top"
             | "core:sunflower"
             | "core:sunflower_top"
+            | "core:reed"
+            | "core:reed_top"
     );
     let upper = both && key.ends_with("_top");
-    let vine = key == "core:vine";
+    // Les feuillages pendants s'alignent d'une case à l'autre.
+    let vine = matches!(key, "core:vine" | "core:willow_fronds");
     let root = if vine {
         IVec3::new(cell.x, 0, cell.z)
     } else {

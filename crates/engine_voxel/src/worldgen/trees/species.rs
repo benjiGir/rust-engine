@@ -3,6 +3,7 @@
 use glam::IVec3;
 
 use super::{Part, Rng64, Wood};
+use crate::block::BlockId;
 
 const DIRECTIONS: [(i32, i32); 8] = [
     (1, 0),
@@ -22,7 +23,7 @@ pub(super) fn larch(
     height: i32,
     rng: &mut Rng64,
     wood: Wood,
-    put: &mut impl FnMut(IVec3, crate::block::BlockId, Part),
+    put: &mut impl FnMut(IVec3, BlockId, Part),
 ) {
     for y in 0..height {
         put(base + IVec3::Y * y, wood.log, Part::Log);
@@ -60,7 +61,7 @@ pub(super) fn umbrella_pine(
     height: i32,
     rng: &mut Rng64,
     wood: Wood,
-    put: &mut impl FnMut(IVec3, crate::block::BlockId, Part),
+    put: &mut impl FnMut(IVec3, BlockId, Part),
 ) {
     let (lx, lz) = DIRECTIONS[(rng.below(4) * 2) as usize];
     // Le tronc se décale d'un bloc au tiers, parfois encore aux deux tiers.
@@ -99,6 +100,130 @@ pub(super) fn umbrella_pine(
                 }
                 put(top + IVec3::new(dx, dy, dz), wood.leaves, Part::Leaves);
             }
+        }
+    }
+}
+
+/// Le saule pleureur : un tronc court qui fait un coude, des charpentières en biais, un dôme large
+/// et bas, et des rideaux de rameaux (`fronds`) qui pendent de son bord presque jusqu'au sol.
+pub(super) fn willow(
+    base: IVec3,
+    height: i32,
+    rng: &mut Rng64,
+    wood: Wood,
+    fronds: Option<BlockId>,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    let (lx, lz) = DIRECTIONS[(rng.below(4) * 2) as usize];
+    let mut top = base;
+    for y in 0..height {
+        if y == height / 2 {
+            // Le bloc de coude relie les deux segments par une face.
+            top += IVec3::new(lx, 0, lz);
+            put(top, wood.log, Part::Log);
+        }
+        top = IVec3::new(top.x, base.y + y, top.z);
+        put(top, wood.log, Part::Log);
+    }
+    // Deux ou trois racines apparentes au pied.
+    let root = rng.below(4);
+    for k in 0..rng.range(2, 3) as u32 {
+        let (dx, dz) = DIRECTIONS[((root + k) % 4 * 2) as usize];
+        put(base + IVec3::new(dx, 0, dz), wood.log, Part::Log);
+    }
+    let first = rng.below(8) as usize;
+    let limbs = rng.range(3, 4) as usize;
+    for k in 0..limbs {
+        let (dx, dz) = DIRECTIONS[(first + k * 8 / limbs) % 8];
+        let mut p = top - IVec3::Y;
+        for _ in 0..2 {
+            p += IVec3::new(dx, 1, dz);
+            put(p, wood.log, Part::Log);
+        }
+    }
+    let radius = 4.0 + rng.below(4) as f32 * 0.3;
+    let n = radius.ceil() as i32;
+    let crown = top + IVec3::Y;
+    for dx in -n..=n {
+        for dz in -n..=n {
+            let flat = ((dx * dx + dz * dz) as f32).sqrt() / radius;
+            if flat > 1.0 {
+                continue;
+            }
+            // Un dôme : haut au milieu, une seule couche au bord.
+            let rise = (3.0 * (1.0 - flat * flat).sqrt()).round() as i32;
+            for dy in 0..=rise {
+                if (flat > 0.8 || (dy == rise && dy > 0)) && rng.below(5) == 0 && dy > 0 {
+                    continue;
+                }
+                put(crown + IVec3::new(dx, dy, dz), wood.leaves, Part::Leaves);
+            }
+            let rim = flat > 0.68;
+            let chance = if rim { 7 } else { 2 };
+            let hang = rng.below(10) < chance;
+            let Some(fronds) = fronds.filter(|_| hang && (dx, dz) != (0, 0)) else {
+                continue;
+            };
+            // Le rideau s'arrête un ou deux blocs au-dessus du pied ; à l'intérieur, il est court.
+            let room = crown.y - base.y - 2;
+            let length = if rim {
+                rng.range((room / 2).max(1), room.max(1))
+            } else {
+                rng.range(1, 2)
+            };
+            for k in 1..=length {
+                put(crown + IVec3::new(dx, -k, dz), fronds, Part::Leaves);
+            }
+        }
+    }
+}
+
+/// Une touffe de bambous : la canne du milieu et deux à cinq voisines, à un ou deux blocs.
+pub(super) fn bamboo_clump(
+    base: IVec3,
+    rng: &mut Rng64,
+    tall: bool,
+    wood: Wood,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    let (low, high) = if tall { (7, 14) } else { (5, 9) };
+    let middle = rng.range(low + 2, high);
+    bamboo_stalk(base, middle, rng, wood, put);
+    let first = rng.below(8) as usize;
+    for k in 0..rng.range(2, 5) as usize {
+        // Une direction sur deux ou trois, pour que les cannes ne se touchent pas toutes.
+        let (dx, dz) = DIRECTIONS[(first + k * 3) % 8];
+        let reach = rng.range(1, 2);
+        let root = base + IVec3::new(dx * reach, 0, dz * reach);
+        let height = rng.range(low, high - 1);
+        bamboo_stalk(root, height, rng, wood, put);
+        // Là où le sol est plus bas qu'au milieu, la canne descend le rejoindre.
+        for y in 1..=3 {
+            put(root - IVec3::Y * y, wood.log, Part::Foot);
+        }
+    }
+}
+
+/// Une canne de bambou : sa tige, un plumet au sommet et quelques feuilles dans sa moitié haute.
+pub(super) fn bamboo_stalk(
+    root: IVec3,
+    height: i32,
+    rng: &mut Rng64,
+    wood: Wood,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    for y in 0..height {
+        put(root + IVec3::Y * y, wood.log, Part::Log);
+    }
+    put(root + IVec3::Y * height, wood.leaves, Part::Leaves);
+    for y in height / 2..height {
+        let near_top = y >= height - 2;
+        for _ in 0..if near_top { 2 } else { 1 } {
+            if !near_top && rng.below(3) != 0 {
+                continue;
+            }
+            let (dx, dz) = DIRECTIONS[(rng.below(4) * 2) as usize];
+            put(root + IVec3::new(dx, y, dz), wood.leaves, Part::Leaves);
         }
     }
 }

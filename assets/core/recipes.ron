@@ -11,6 +11,7 @@
         (pattern: ["pp", "pp", "pp"], key: {"p": "#planks"}, result: ("wooden_door", 1)),
         (pattern: ["ii", "ic", "ii"], key: {"i": "iron_ingot", "c": "copper_ingot"}, result: ("iron_door", 1)),
         (pattern: ["#", "#"], key: {"#": "#planks"}, result: ("stick", 4)),
+        (pattern: ["b", "b"], key: {"b": "bamboo"}, result: ("stick", 2)),
         (pattern: ["##", "##"], key: {"#": "#planks"}, result: ("workbench", 1)),
         (pattern: ["###", "# #", "###"], key: {"#": "#stones"}, result: ("furnace", 1)),
         // Les circuits (phase O8).
@@ -169,6 +170,7 @@
         (ingredients: ["cherry_log"], result: ("cherry_planks", 4)),
         (ingredients: ["larch_log"], result: ("larch_planks", 4)),
         (ingredients: ["pine_log"], result: ("pine_planks", 4)),
+        (ingredients: ["willow_log"], result: ("willow_planks", 4)),
         (ingredients: ["oats", "oats", "sweet_berries"], result: ("porridge", 1)),
         (ingredients: ["oats", "oats", "blueberries"], result: ("porridge", 1)),
         (ingredients: ["jungle_log"], result: ("jungle_planks", 4)),

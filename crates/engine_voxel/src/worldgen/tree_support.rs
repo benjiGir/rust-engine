@@ -35,9 +35,9 @@ const DIRECTIONS: [IVec3; 6] = [
 ];
 
 /// Ajoute à `parts` les bûches (et les feuilles de liaison) qui garantissent que chaque feuille est
-/// à au plus [`MAX_LEAF_STEPS`] pas d'une bûche. `vine` est le bloc des lianes : elles portent
-/// `Part::Leaves` mais ne se décomposent pas, on les ignore.
-pub fn support_leaves(parts: &mut Vec<(IVec3, BlockId, Part)>, vine: BlockId) {
+/// à au plus [`MAX_LEAF_STEPS`] pas d'une bûche. Les blocs `undecaying` (lianes, rameaux de saule,
+/// feuilles de bambou) portent `Part::Leaves` mais ne se décomposent pas, on les ignore.
+pub fn support_leaves(parts: &mut Vec<(IVec3, BlockId, Part)>, undecaying: &[BlockId]) {
     let mut logs: HashSet<IVec3> = HashSet::new();
     let mut leaves: HashMap<IVec3, BlockId> = HashMap::new();
     let mut log_block = None;
@@ -47,10 +47,10 @@ pub fn support_leaves(parts: &mut Vec<(IVec3, BlockId, Part)>, vine: BlockId) {
                 logs.insert(pos);
                 log_block.get_or_insert(block);
             }
-            Part::Leaves if block != vine => {
+            Part::Leaves if !undecaying.contains(&block) => {
                 leaves.insert(pos, block);
             }
-            Part::Leaves => {}
+            Part::Leaves | Part::Foot => {}
         }
     }
     // Un tronc écrase les feuilles posées au même endroit (c'est ce que fait l'écriture du chunk).

@@ -88,6 +88,7 @@ fn leaf_kinds(registry: &BlockRegistry) -> HashMap<BlockId, LeafKind> {
                 | "core:maple_red_leaves"
                 | "core:maple_crimson_leaves" => (2.5, false),
                 "core:larch_leaves" => (2.0, false),
+                "core:willow_leaves" => (1.8, false),
                 "core:blossom_leaves" => (3.0, true),
                 "core:cherry_leaves" => (4.5, true),
                 _ => (1.0, false),

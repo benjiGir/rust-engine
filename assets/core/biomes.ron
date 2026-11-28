@@ -580,4 +580,22 @@
         plants: [("heather", 0.14, 0.7), ("dry_grass", 0.1, 0.5), ("tall_grass", 0.05, 0.5), ("dead_bush", 0.008)],
         ground_patches: [("grass", 0.28), ("podzol", 0.08), ("coarse_dirt", 0.05)],
     ),
+    (
+        id: "core:willow_grove", name: "Saulaie", kind: Land, temperature: 0.7, v3_only: true,
+        surface: "grass", subsurface: "dirt", underwater: "clay",
+        grass_color: (0.46, 0.67, 0.3), foliage_color: (0.4, 0.6, 0.24), water_color: (0.22, 0.4, 0.42),
+        trees: [(Willow, 0.8), (Birch, 0.08), (Bush, 0.12)], tree_density: 3.5,
+        v3_tree_density: 7.0, groves: 0.5, lily_pads: 0.05, seaweed: 0.04,
+        plants: [("reed", 0.4, 0.5), ("tall_grass", 0.14, 0.5), ("fern", 0.04), ("cornflower", 0.008), ("daisy", 0.006)],
+        ground_patches: [("coarse_dirt", 0.04), ("moss_block", 0.06)],
+    ),
+    (
+        id: "core:bamboo_forest", name: "Bambouseraie", kind: Land, temperature: 1.2, v3_only: true,
+        surface: "grass", subsurface: "dirt", underwater: "clay",
+        grass_color: (0.42, 0.7, 0.2), foliage_color: (0.34, 0.62, 0.14), water_color: (0.2, 0.46, 0.5),
+        trees: [(Bamboo, 0.82), (BambooStalk, 0.1), (JungleBush, 0.08)], tree_density: 14.0,
+        v3_tree_density: 30.0, groves: 0.35,
+        plants: [("reed", 0.2, 0.6), ("fern", 0.1, 0.5), ("tall_grass", 0.08, 0.5), ("brown_mushroom", 0.004)],
+        ground_patches: [("podzol", 0.22), ("moss_block", 0.08), ("coarse_dirt", 0.04)],
+    ),
 ]

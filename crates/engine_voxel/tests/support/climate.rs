@@ -33,7 +33,8 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:swamp"
         | "core:wooded_hills"
         | "core:needle_forest"
-        | "core:pine_barrens" => (2.0, "tempéré"),
+        | "core:pine_barrens"
+        | "core:willow_grove" => (2.0, "tempéré"),
         "core:savanna"
         | "core:shrubland"
         | "core:sparse_jungle"
@@ -41,7 +42,8 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:hot_springs"
         | "core:rainforest"
         | "core:bayou"
-        | "core:sandstone_gorges" => (3.0, "chaud"),
+        | "core:sandstone_gorges"
+        | "core:bamboo_forest" => (3.0, "chaud"),
         "core:jungle" => (4.0, "tropical"),
         "core:desert"
         | "core:badlands"

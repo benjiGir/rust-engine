@@ -492,6 +492,8 @@ pub enum Support {
     Water,
     /// De la terre labourée dessous (les cultures).
     Farmland,
+    /// Un bloc plein ou une autre tige dessous (le bambou).
+    Stalk,
 }
 
 /// L'axe d'une bûche couchée.

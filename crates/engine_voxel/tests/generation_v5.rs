@@ -179,8 +179,10 @@ fn v5_landforms_have_their_shape_and_no_wall_at_their_borders() {
     }
 }
 
-/// La première colonne d'un biome, au-dessus de la mer, en partant de l'origine.
+/// La première colonne d'un biome, au-dessus de la mer, en partant de l'origine : au milieu d'une
+/// plaque d'au moins 96 blocs de large, ou de 32 pour la saulaie, qui suit les rivières en bandes.
 fn find_biome(g: &TerrainGenerator, key: &str) -> (i32, i32) {
+    let margin = if key == "core:willow_grove" { 16 } else { 48 };
     let id = g.biomes().id(key).expect("le biome existe");
     // La surface approchée d'abord (bien moins chère), sur de grands carrés.
     for ring in 0..200_i32 {
@@ -189,15 +191,15 @@ fn find_biome(g: &TerrainGenerator, key: &str) -> (i32, i32) {
                 if i32::max(gx.abs(), gz.abs()) != ring {
                     continue;
                 }
-                // Un point tous les 96 blocs, au milieu d'une plaque.
-                let (x, z) = (gx * 96, gz * 96);
-                let inside =
-                    [(0, 0), (48, 0), (-48, 0), (0, 48), (0, -48)]
-                        .iter()
-                        .all(|&(dx, dz)| {
-                            let c = g.column_at_grid_point((x + dx) / 4, (z + dz) / 4);
-                            c.biome == id && c.height >= SEA_LEVEL
-                        });
+                // Un point tous les deux marges, au milieu d'une plaque.
+                let (x, z) = (gx * margin * 2, gz * margin * 2);
+                let m = margin;
+                let inside = [(0, 0), (m, 0), (-m, 0), (0, m), (0, -m)]
+                    .iter()
+                    .all(|&(dx, dz)| {
+                        let c = g.column_at_grid_point((x + dx) / 4, (z + dz) / 4);
+                        c.biome == id && c.height >= SEA_LEVEL
+                    });
                 if inside {
                     return (x, z);
                 }
@@ -290,12 +292,48 @@ fn v5_formations_stand_in_their_biome_whatever_the_chunk_order() {
     }
 }
 
+/// Les roseaux de la saulaie poussent au ras de l'eau, en pieds de deux blocs.
+#[test]
+fn v5_reeds_grow_at_the_waterside() {
+    let g = generator(42);
+    let spot = find_biome(&g, "core:willow_grove");
+    let chunks = chunks_around(&g, spot, 7);
+    let id = |key: &str| g.registry().id(key).expect("le bloc existe");
+    let (reed, top) = (id("core:reed"), id("core:reed_top"));
+    let at = |p: IVec3| {
+        let c = p.map(|v| v.div_euclid(32));
+        let l = p - c * 32;
+        chunks
+            .get(&c)
+            .map(|chunk| chunk.get(l.x as usize, l.y as usize, l.z as usize))
+    };
+    let mut feet = 0;
+    for (&pos, chunk) in &chunks {
+        for i in 0..32 * 32 * 32 {
+            if chunk.get(i % 32, i / 1024, i / 32 % 32) != reed {
+                continue;
+            }
+            let p = pos * 32 + IVec3::new((i % 32) as i32, (i / 1024) as i32, (i / 32 % 32) as i32);
+            feet += 1;
+            assert!(p.y <= SEA_LEVEL + 4, "roseau loin de l'eau en {p}");
+            // La tête, sauf si des feuilles occupent déjà la place.
+            assert!(
+                at(p + IVec3::Y).is_none_or(|b| b == top || !b.is_air()),
+                "pied nu en {p}"
+            );
+        }
+    }
+    assert!(feet >= 20, "{feet} roseaux près de {spot:?}");
+}
+
 /// Les biomes de la vague 2 montrent leur essence.
 #[test]
 fn v5_new_species_grow_in_their_biomes() {
     for (key, log) in [
         ("core:golden_larch", "core:larch_log"),
         ("core:pine_barrens", "core:pine_log"),
+        ("core:willow_grove", "core:willow_log"),
+        ("core:bamboo_forest", "core:bamboo"),
     ] {
         let g = generator(42);
         let spot = find_biome(&g, key);
