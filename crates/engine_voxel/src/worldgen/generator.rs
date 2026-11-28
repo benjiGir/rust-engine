@@ -42,6 +42,7 @@ use crate::block::BlockId;
 use crate::chunk::{CHUNK_SIZE, Chunk};
 use crate::registry::BlockRegistry;
 use crate::world::World;
+use crate::worldgen::atmosphere::Air;
 use crate::worldgen::biome::{BiomeDef, BiomeId, BiomeKind, BiomeRegistry};
 use crate::worldgen::generation::GenerationVersion;
 use crate::worldgen::trees::TreeBlocks;
@@ -566,6 +567,15 @@ impl TerrainGenerator {
     /// La version de génération de ce générateur.
     pub fn version(&self) -> GenerationVersion {
         self.version
+    }
+
+    /// L'air autour de (x, z) : la teinte du ciel et de la brume des biomes voisins, mélangées
+    /// (v5 ; le ciel habituel pour les autres versions).
+    pub fn air_at(&self, x: f32, z: f32) -> Air {
+        match self.v3.as_ref().and_then(|v3| v3.atmosphere()) {
+            Some(air) => air.sample(x, z, |x, z| self.biome_far_v3(x, z).0),
+            None => Air::CLEAR,
+        }
     }
 
     /// Les cartes de bruit au point de grille (gx, gz), soit au bloc (4 gx, 4 gz).

@@ -475,3 +475,16 @@ sautait sur deux blocs.
 - **Coût** : sur six zones des deux paysages, le chunk passe de 2,93 à 1,73 ms (le relief remplacé coûtait plus cher),
   la tuile lointaine de 62,2 à 63,1 ms.
 - **Tests** : terrain des v1, v3 et v4 inchangé. Le test des flaques de sel cherche désormais une plaque plus large.
+
+### L5 : la brume et le ciel par biome (fait)
+
+- **Ce qui change** : en v5, chaque biome listé dans `assets/core/worldgen/atmosphere_v5.ron` teinte l'horizon (donc le
+  brouillard et les reflets de l'eau), le haut du ciel, et peut raccourcir la vue (0,55 dans les tourbières, 0,62 dans
+  les marais et la mangrove, 0,68 sur les plaines volcaniques). Les autres gardent le ciel habituel.
+- **Frontières** : l'air est la moyenne des biomes à moins de 128 blocs, les plus proches comptant le plus ; il change
+  sans à-coup en marchant, et s'installe en une seconde environ.
+- **L'heure et la météo** : la teinte suit la clarté du moment (la nuit reste sombre) et s'efface en partie au lever et
+  au coucher du soleil ; la pluie grise le tout comme avant.
+- **Limites** : rien dans les dimensions à ciel fixe ni dans les mondes v1, v3 et v4. Le reflet du haut du ciel sur
+  l'eau n'est pas teinté. La liste est lue à la compilation, comme les autres fichiers de la v5.
+- **Coût** : le biome de chaque point d'une grille de 32 blocs n'est lu qu'une fois.

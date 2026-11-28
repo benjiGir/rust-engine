@@ -147,6 +147,15 @@ impl DayCycle {
         base.lerp(SUNSET_SKY, self.sunset_factor() * 0.75)
     }
 
+    /// La couleur `sky` tirée vers la brume d'un biome (`haze`, voulue à midi) à hauteur de
+    /// `amount`. La teinte garde la clarté de l'heure, et s'efface en partie au lever et au coucher
+    /// du soleil.
+    pub fn tint_air(&self, sky: Vec3, haze: Vec3, amount: f32) -> Vec3 {
+        let luma = |c: Vec3| c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+        let shaded = haze * (luma(sky) / luma(DAY_SKY));
+        sky.lerp(shaded, amount * (1.0 - 0.5 * self.sunset_factor()))
+    }
+
     /// La teinte de la lumière du ciel : orangée près de l'horizon, bleutée la nuit.
     pub fn sun_color(&self) -> Vec3 {
         if self.fixed_sky.is_some() {
@@ -200,6 +209,22 @@ mod tests {
         assert!(sunset.x > sunset.z, "plus de rouge que de bleu : {sunset}");
         let noon = DayCycle::new(0.5, 600.0).sky_color();
         assert!(noon.z > noon.x);
+    }
+
+    #[test]
+    fn a_biome_haze_follows_the_hour() {
+        let pink = Vec3::new(0.88, 0.50, 0.52);
+        let at = |time| {
+            let day = DayCycle::new(time, 600.0);
+            (day.sky_color(), day.tint_air(day.sky_color(), pink, 1.0))
+        };
+        let (_, noon) = at(0.5);
+        assert!(noon.x > noon.z, "la brume rose de midi : {noon}");
+        let (clear, night) = at(0.0);
+        assert!(night.max_element() < 0.05, "la nuit reste sombre : {night}");
+        assert!((night.dot(Vec3::ONE) - clear.dot(Vec3::ONE)).abs() < 0.03);
+        let day = DayCycle::new(0.5, 600.0);
+        assert_eq!(day.tint_air(day.sky_color(), pink, 0.0), day.sky_color());
     }
 
     #[test]

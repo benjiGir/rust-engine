@@ -15,6 +15,9 @@ pub struct Sky {
     /// Secondes de météo simulée.
     pub time: f32,
     pub seed: u32,
+    /// La teinte du haut du ciel propre au lieu : la couleur voulue à midi (rgb, linéaire) et sa
+    /// force (w, 0 : le ciel habituel).
+    pub zenith: [f32; 4],
 }
 
 #[repr(C)]
@@ -27,6 +30,7 @@ struct SkyUniform {
     eye: [f32; 4],
     sun: [f32; 4],
     horizon: [f32; 4],
+    zenith: [f32; 4],
     weather: [f32; 3],
     seed: u32,
 }
@@ -177,6 +181,7 @@ impl SkyPass {
             eye: camera.position.extend(0.0).to_array(),
             sun: sun.direction.extend(0.0).to_array(),
             horizon,
+            zenith: weather.zenith,
             weather: [weather.overcast, weather.flash, weather.time],
             seed: weather.seed,
         };

@@ -13,6 +13,7 @@ pub fn sky(weather: &Weather) -> engine_render::Sky {
         flash: weather.flash(),
         time: weather.clock(),
         seed: weather.seed(),
+        zenith: [0.0; 4],
     }
 }
 

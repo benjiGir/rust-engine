@@ -1,6 +1,7 @@
 //! La génération du monde : le générateur et ses données, les biomes, les dimensions, les arbres et
-//! les plantes, le terrain lointain et les cartes.
+//! les plantes, le terrain lointain, les cartes et l'ambiance du ciel.
 
+pub(crate) mod atmosphere;
 pub(crate) mod biome;
 pub mod density_graph;
 pub(crate) mod dimension;

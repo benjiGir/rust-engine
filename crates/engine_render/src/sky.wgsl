@@ -5,6 +5,7 @@ struct SkyUniform {
     eye: vec4<f32>,
     sun: vec4<f32>,
     horizon: vec4<f32>,
+    zenith: vec4<f32>, // teinte du lieu (rgb) et sa force
     weather: vec3<f32>, // couverture, éclair, secondes
     seed: u32,
 };
@@ -225,6 +226,10 @@ fn atmosphere(ray: vec3<f32>, sun: vec3<f32>, overcast: f32) -> vec3<f32> {
     let sky_blue = vec3(0.038, 0.19, 0.47) * (0.78 + 0.22 * rayleigh);
     let night_blue = vec3(0.0015, 0.003, 0.012);
     var zenith = mix(night_blue, sky_blue, day) + vec3(0.026, 0.036, 0.098) * twilight;
+    // La teinte du lieu garde la clarté de l'heure (rapportée à celle du bleu de midi).
+    let luma = vec3(0.2126, 0.7152, 0.0722);
+    let tinted = sky.zenith.rgb * (dot(zenith, luma) / dot(vec3(0.038, 0.19, 0.47), luma));
+    zenith = mix(zenith, tinted, sky.zenith.w * (1.0 - 0.5 * twilight));
     let gray = dot(zenith, vec3(0.2126, 0.7152, 0.0722));
     zenith = mix(zenith, gray * vec3(0.63, 0.76, 0.94), overcast * 0.87);
     let separation = smoothstep(0.0, 0.20, altitude);

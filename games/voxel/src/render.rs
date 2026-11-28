@@ -1,6 +1,7 @@
 //! Ce que la fenêtre dessine en plus des chunks : entités, créatures, objets, bras, effets, terrain
 //! lointain, et les packs de textures et de shaders.
 
+pub mod air;
 pub mod chest_lids;
 pub mod conduit_fx;
 pub mod conduits;

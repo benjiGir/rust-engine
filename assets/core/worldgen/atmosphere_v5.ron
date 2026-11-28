@@ -1,0 +1,60 @@
+// L'ambiance des biomes de la génération v5 (docs/plan-biomes-3.md, lot L5), mélangée aux frontières
+// sur environ 128 blocs (voir worldgen/atmosphere.rs). Un biome absent garde le ciel habituel.
+//
+// haze : la brume de l'horizon (rouge, vert, bleu, force de 0 à 1) ; zenith : le haut du ciel, de
+// même. Les couleurs sont linéaires, celles de midi par beau temps : l'heure et la météo les
+// assombrissent ensuite. Repère : l'horizon habituel est (0.40, 0.62, 0.78), le haut du ciel
+// (0.04, 0.19, 0.47). fog : la portée de la vue (1 : normale ; au moins 0,5).
+(
+    air: [
+        // Les eaux dormantes : une brume verdâtre, on voit moins loin.
+        (biomes: ["core:swamp", "core:bayou", "core:mangrove"],
+         haze: (0.38, 0.48, 0.30, 0.75), zenith: (0.07, 0.17, 0.24, 0.5), fog: 0.62),
+        (biomes: ["core:peat_bog"], haze: (0.50, 0.55, 0.57, 0.85), zenith: (0.14, 0.21, 0.29, 0.65), fog: 0.55),
+        (biomes: ["core:moor"], haze: (0.48, 0.53, 0.62, 0.65), zenith: (0.10, 0.17, 0.30, 0.45), fog: 0.72),
+
+        // Les tropiques humides : un air laiteux et vert.
+        (biomes: ["core:jungle", "core:rainforest", "core:bamboo_forest", "core:limestone_pinnacles"],
+         haze: (0.50, 0.72, 0.58, 0.6), zenith: (0.04, 0.20, 0.38, 0.35), fog: 0.74),
+        (biomes: ["core:sparse_jungle"], haze: (0.50, 0.72, 0.62, 0.4), fog: 0.88),
+        (biomes: ["core:hot_springs"], haze: (0.72, 0.76, 0.74, 0.65), fog: 0.7),
+
+        // Les grandes forêts : une brume bleutée entre les troncs.
+        (biomes: ["core:redwood_forest", "core:old_taiga", "core:fallen_giants", "core:needle_forest"],
+         haze: (0.46, 0.58, 0.60, 0.5), fog: 0.76),
+        (biomes: ["core:dark_forest"], haze: (0.30, 0.38, 0.40, 0.45), zenith: (0.05, 0.13, 0.27, 0.35), fog: 0.78),
+
+        // Les déserts : un horizon de poussière claire.
+        (biomes: ["core:desert", "core:arid_desert", "core:flowering_desert", "core:dune_sea", "core:palm_grove"],
+         haze: (0.82, 0.64, 0.42, 0.6), zenith: (0.05, 0.22, 0.46, 0.25), fog: 0.9),
+        (biomes: ["core:badlands", "core:sandstone_gorges", "core:petrified_forest"],
+         haze: (0.80, 0.46, 0.30, 0.6), zenith: (0.07, 0.16, 0.40, 0.3), fog: 0.9),
+        (biomes: ["core:rose_arches"], haze: (0.88, 0.50, 0.52, 0.7), zenith: (0.14, 0.15, 0.45, 0.45), fog: 0.92),
+        (biomes: ["core:salt_flats"], haze: (0.84, 0.86, 0.88, 0.75), zenith: (0.08, 0.30, 0.64, 0.45)),
+        (biomes: ["core:savanna", "core:baobab_savanna"], haze: (0.76, 0.60, 0.40, 0.4)),
+
+        // Les terres brûlées et les côtes sombres.
+        (biomes: ["core:volcanic_plains", "core:volcano"],
+         haze: (0.30, 0.19, 0.16, 0.8), zenith: (0.09, 0.07, 0.09, 0.75), fog: 0.68),
+        (biomes: ["core:basalt_columns"], haze: (0.33, 0.41, 0.49, 0.7), zenith: (0.05, 0.10, 0.19, 0.6), fog: 0.74),
+
+        // Les hauteurs fraîches : un lointain bleu.
+        (biomes: ["core:slate_ridges", "core:highland", "core:crag"],
+         haze: (0.36, 0.48, 0.74, 0.6), zenith: (0.04, 0.11, 0.36, 0.45), fog: 0.86),
+
+        // Le grand nord : un air pâle.
+        (biomes: ["core:snowy_plains", "core:snowy_taiga", "core:snowy_fir_forest", "core:snowy_tundra", "core:ice_field", "core:snowy_beach"],
+         haze: (0.68, 0.79, 0.92, 0.65), zenith: (0.07, 0.24, 0.48, 0.35), fog: 0.9),
+        (biomes: ["core:lichen_taiga", "core:tundra"], haze: (0.64, 0.67, 0.60, 0.55), zenith: (0.10, 0.22, 0.40, 0.3), fog: 0.9),
+
+        // Les couleurs qui se reflètent dans le ciel.
+        (biomes: ["core:cherry_grove"], haze: (0.82, 0.58, 0.72, 0.45)),
+        (biomes: ["core:jacaranda_grove"], haze: (0.60, 0.48, 0.88, 0.5), zenith: (0.09, 0.13, 0.52, 0.3)),
+        (biomes: ["core:lavender_field"], haze: (0.66, 0.54, 0.86, 0.4)),
+        (biomes: ["core:autumn_maples", "core:golden_larch"], haze: (0.82, 0.60, 0.36, 0.45)),
+
+        // Les côtes claires : un ciel d'un bleu profond.
+        (biomes: ["core:calanques", "core:chalk_cliffs", "core:warm_ocean"],
+         haze: (0.38, 0.74, 0.86, 0.45), zenith: (0.010, 0.17, 0.58, 0.6)),
+    ],
+)

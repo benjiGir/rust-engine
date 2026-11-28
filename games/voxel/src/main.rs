@@ -374,6 +374,7 @@ impl VoxelGame {
                 enchant_ui: crate::enchanting::ui::EnchantUi::default(),
                 music_until: None,
                 base_fog: (view_distance * 0.6, view_distance * 0.95),
+                air: Default::default(),
                 audio,
                 chest_lids: crate::render::chest_lids::ChestLids::default(),
                 step_distance: 0.0,
@@ -750,21 +751,32 @@ impl VoxelGame {
             daylight: self.client.day.daylight() * self.client.weather.daylight_factor(),
             color: self.client.day.sun_color(),
         };
-        self.client.renderer.sky = self
-            .server
-            .day
-            .has_daylight_cycle()
-            .then(|| crate::render::weather::sky(&self.client.weather));
-        let fog_scale = self.client.weather.fog_scale();
+        // L'ambiance du biome teinte la brume et le ciel, là où le jour se lève.
+        let outdoors = self.server.day.has_daylight_cycle();
+        let air = if outdoors {
+            self.client.air.follow(
+                self.server.streamer().generator(),
+                self.client.camera.position,
+            )
+        } else {
+            engine_voxel::Air::CLEAR
+        };
+        let zenith = glam::Vec3::from(air.zenith).extend(air.zenith_amount);
+        self.client.renderer.sky = outdoors.then(|| engine_render::Sky {
+            zenith: zenith.to_array(),
+            ..crate::render::weather::sky(&self.client.weather)
+        });
+        let fog_scale = self.client.weather.fog_scale() * air.fog;
         self.client.renderer.fog = Some(Fog {
             start: self.client.base_fog.0 * fog_scale,
             end: self.client.base_fog.1 * fog_scale,
         });
-        let sky = self
-            .server
-            .weather
-            .tint_sky(self.client.day.sky_color())
-            .as_dvec3();
+        let clear = self.client.day.sky_color();
+        let hazy = self
+            .client
+            .day
+            .tint_air(clear, air.haze.into(), air.haze_amount);
+        let sky = self.server.weather.tint_sky(hazy).as_dvec3();
         // Sous l'eau, le « ciel » (le fond de ce qu'on voit) est le bleu sombre de l'eau.
         let (underwater, surface) = self.client.water_fx.underwater();
         let day = f64::from(0.25 + 0.75 * self.client.day.daylight());

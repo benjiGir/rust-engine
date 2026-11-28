@@ -155,6 +155,7 @@ pub use tech::storage::{
 };
 pub use visibility::{FACE_DIRECTIONS, FaceConnections, VisibilityGraph};
 pub use world::World;
+pub use worldgen::atmosphere::Air;
 pub use worldgen::biome::{BiomeDef, BiomeId, BiomeKind, BiomeRegistry, OreDef, PlantDef, Relief};
 pub use worldgen::dimension::{DimensionDef, DimensionRegistry, OVERWORLD, SkyDef, WorldKind};
 pub use worldgen::far::{

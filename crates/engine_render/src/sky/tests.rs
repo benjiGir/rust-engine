@@ -60,6 +60,7 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
         flash: 0.0,
         time: 0.0,
         seed: 7,
+        zenith: [0.0; 4],
     };
     let mut draw = |camera: Camera, direction, weather, horizon, clear_depth| {
         sky.prepare(

@@ -24,6 +24,7 @@ use super::{CHUNK_SIZE, Chunk, Column, FREEZING, SEA_LEVEL, TerrainGenerator, Wo
 use crate::BlockId;
 use crate::GenerationVersion;
 use crate::registry::BlockRegistry;
+use crate::worldgen::atmosphere::Atmosphere;
 use crate::worldgen::biome::{BiomeId, BiomeRegistry};
 use crate::worldgen::density_graph::{CELL_HEIGHT, CELL_WIDTH, DensityGraph, Field, NodeId};
 use crate::worldgen::generator::{MAX_CHUNK_Y, MIN_CHUNK_Y};
@@ -42,6 +43,7 @@ const BIOMES_V5: &str = include_str!("../../../../../assets/core/worldgen/biomes
 const SURFACE_V5: &str = include_str!("../../../../../assets/core/worldgen/surface_v5.ron");
 const LANDFORMS_V5: &str = include_str!("../../../../../assets/core/worldgen/landforms_v5.ron");
 const FORMATIONS_V5: &str = include_str!("../../../../../assets/core/worldgen/formations_v5.ron");
+const ATMOSPHERE_V5: &str = include_str!("../../../../../assets/core/worldgen/atmosphere_v5.ron");
 
 mod basalt;
 mod bogs;
@@ -101,6 +103,8 @@ pub(super) struct V3State {
     surface: SurfaceRules,
     /// Les formations posées comme des arbres (v5).
     formations: Option<Formations>,
+    /// L'ambiance du ciel par biome (v5).
+    atmosphere: Option<Atmosphere>,
     contexts: ColumnCache<V3Column>,
 }
 
@@ -178,12 +182,19 @@ impl V3State {
             formations: (version == GenerationVersion::V5)
                 .then(|| Formations::parse(FORMATIONS_V5, blocks, biomes))
                 .transpose()?,
+            atmosphere: (version == GenerationVersion::V5)
+                .then(|| Atmosphere::parse(ATMOSPHERE_V5, biomes))
+                .transpose()?,
             contexts: ColumnCache::with_limit(CONTEXT_LIMIT),
         })
     }
 
     pub(super) fn formations(&self) -> Option<&Formations> {
         self.formations.as_ref()
+    }
+
+    pub(super) fn atmosphere(&self) -> Option<&Atmosphere> {
+        self.atmosphere.as_ref()
     }
 
     /// Les paramètres climatiques en (x, z) (pour les cartes et les tests).
