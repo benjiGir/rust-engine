@@ -34,6 +34,9 @@
         // La côte des orgues de basalte, dans le froid (voir landforms_v5.ron).
         (biome: "core:basalt_columns", continentalness: (-0.22, -0.07), temperature: (-0.45, -0.16), erosion: (-0.5, 0.3), pv: (-0.9, 2.0), variety: (-2.0, 0.05)),
 
+        // La mangrove : la côte des tropiques humides, là où le rivage est bas (voir landforms_v5.ron).
+        (biome: "core:mangrove", continentalness: (-0.19, -0.07), temperature: (0.42, 2.0), humidity: (0.03, 2.0), erosion: (-0.1, 2.0), pv: (-0.9, 2.0)),
+
         // Les mers.
         (biome: "core:deep_ocean", continentalness: (-2.0, -0.45), temperature: (-0.45, 0.55)),
         (biome: "core:ocean", continentalness: (-0.45, -0.15), temperature: (-0.45, 0.55)),
@@ -101,9 +104,9 @@
 
         // Chaud : la lisière du tempéré (0,2 à 0,32) sépare la jungle des forêts tempérées.
         (family: "doux_sec", continentalness: (-0.115, 2.0), temperature: (0.2, 0.32), humidity: (-2.0, 0.4),
-         variants: [("core:great_prairie", 2), ("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1)]),
+         variants: [("core:great_prairie", 2), ("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1), ("core:jacaranda_grove", 3)]),
         (family: "chaud_sec", continentalness: (-0.115, 2.0), temperature: (0.32, 0.55), humidity: (-2.0, 0.4),
-         variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1), ("core:sandstone_gorges", 3), ("core:baobab_savanna", 2)]),
+         variants: [("core:savanna", 4), ("core:shrubland", 2), ("core:maquis", 2), ("core:hot_springs", 1), ("core:sandstone_gorges", 3), ("core:baobab_savanna", 2), ("core:jacaranda_grove", 2)]),
         (family: "doux_humide", continentalness: (-0.115, 2.0), temperature: (0.2, 0.32), humidity: (0.4, 2.0),
          variants: [("core:rainforest", 3), ("core:sparse_jungle", 2), ("core:hot_springs", 1), ("core:bamboo_forest", 2)]),
         (family: "chaud_humide", continentalness: (-0.115, 2.0), temperature: (0.32, 0.55), humidity: (0.4, 2.0),

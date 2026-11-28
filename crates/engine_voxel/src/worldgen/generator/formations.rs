@@ -824,7 +824,7 @@ impl TerrainGenerator {
                     &mut |p, block, part| {
                         let layer = match part {
                             Part::Log => Layer::Solid,
-                            Part::Leaves | Part::Foot => Layer::Decor,
+                            Part::Leaves | Part::Foot | Part::Root => Layer::Decor,
                         };
                         put(p, block, layer);
                     },

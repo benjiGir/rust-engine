@@ -14,6 +14,8 @@
         "dune_size": (first_octave: -8, amplitudes: [1.0]),
         "coast_bend": (first_octave: -6, amplitudes: [1.0, 0.5]),
         "inlets": (first_octave: -7, amplitudes: [1.0, 0.4]),
+        "channels": (first_octave: -6, amplitudes: [1.0, 0.5]),
+        "hummocks": (first_octave: -4, amplitudes: [1.0, 0.5]),
     },
     forms: [
         // Les mesas des plateaux rouges : deux paliers à falaises et des buttes isolées.
@@ -53,6 +55,13 @@
         // Le désert de sel : le même sol plat, aux rares flaques larges et peu profondes.
         (biome: "core:salt_flats", calm: 1.0, shape: Bog(
             level: 64.0, pools: (size: 29, wet: 0.64, deep: 2.0), river: (-0.92, -0.76),
+        )),
+        // La mangrove : un sol au ras de la mer, découpé de chenaux.
+        (biome: "core:mangrove", calm: 1.0, shape: Marsh(
+            level: 60.7,
+            channel_noise: "channels", width: (0.06, 0.24), depth: 3.6,
+            bump_noise: "hummocks", bump: 1.9,
+            river: (-0.92, -0.76),
         )),
         // Les falaises d'albâtre : un plateau de craie qui tombe droit dans la mer.
         (biome: "core:chalk_cliffs", calm: 0.9, shape: Coast(

@@ -84,6 +84,10 @@ pub enum TreeKind {
     Palm,
     /// Un baobab : un tronc énorme et court, de grosses branches et de petits bouquets plats.
     Baobab,
+    /// Un jacaranda : un tronc court qui s'ouvre en charpentières, une large couronne violette.
+    Jacaranda,
+    /// Un palétuvier : un tronc perché sur des racines en arceaux, les pieds dans l'eau ou la vase.
+    Mangrove,
 }
 
 /// Ce qu'est un bloc d'arbre : il décide de ce qu'il a le droit de remplacer.
@@ -96,6 +100,9 @@ pub enum Part {
     /// Le bas d'une canne voisine, sous la base de l'arbre : il rejoint le sol là où il est plus bas.
     /// Il ne remplit que le vide, et une pousse ne le compte pas comme un obstacle.
     Foot,
+    /// Une racine aérienne : comme le tronc, elle remplace les plantes et aussi l'eau, mais jamais le
+    /// sol. Une pousse ne la compte pas comme un obstacle.
+    Root,
 }
 
 /// Une essence : sa bûche et ses feuilles.
@@ -137,6 +144,10 @@ pub struct TreeBlocks {
     pub bamboo: Option<(BlockId, BlockId)>,
     pub palm: Option<Wood>,
     pub baobab: Option<Wood>,
+    pub jacaranda: Option<Wood>,
+    pub mangrove: Option<Wood>,
+    /// Les racines ajourées du palétuvier ; sans elles, ses racines sont en bûches.
+    pub roots: Option<BlockId>,
     pub vine: BlockId,
     /// Les grands arbres de la génération v3 : les essences courantes (chêne, bouleau, épicéa, sapin,
     /// érable...) poussent plus haut et plus large, à l'échelle de son relief. Faux en v1.
@@ -147,7 +158,7 @@ pub struct TreeBlocks {
     pub cactus: BlockId,
     /// Les bûches couchées de chaque essence : (debout, couchée selon X, couchée selon Z). Un registre
     /// sans elles donne des `None` : pas d'arbres tombés.
-    pub lying: [Option<(BlockId, BlockId, BlockId)>; 12],
+    pub lying: [Option<(BlockId, BlockId, BlockId)>; 14],
 }
 
 impl TreeBlocks {
@@ -212,13 +223,28 @@ impl TreeBlocks {
                 .zip(registry.id("core:bamboo_leaves")),
             palm: wood("palm").ok(),
             baobab: wood("baobab").ok(),
+            jacaranda: wood("jacaranda").ok(),
+            mangrove: wood("mangrove").ok(),
+            roots: registry.id("core:mangrove_roots"),
             tall: false,
             supported: true,
             vine: id("core:vine")?,
             cactus: id("core:cactus")?,
             lying: [
-                "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
-                "willow", "palm", "baobab",
+                "oak",
+                "birch",
+                "spruce",
+                "acacia",
+                "jungle",
+                "redwood",
+                "cherry",
+                "larch",
+                "pine",
+                "willow",
+                "palm",
+                "baobab",
+                "jacaranda",
+                "mangrove",
             ]
             .map(|name| {
                 Some((
@@ -249,6 +275,8 @@ impl TreeBlocks {
             TreeKind::Willow => self.willow.unwrap_or(self.oak),
             TreeKind::Palm => self.palm.unwrap_or(self.jungle),
             TreeKind::Baobab => self.baobab.unwrap_or(self.acacia),
+            TreeKind::Jacaranda => self.jacaranda.unwrap_or(self.oak),
+            TreeKind::Mangrove => self.mangrove.unwrap_or(self.jungle),
             TreeKind::Bamboo | TreeKind::BambooStalk => self
                 .bamboo
                 .map_or(self.jungle, |(stalk, leaves)| Wood { log: stalk, leaves }),
@@ -327,6 +355,8 @@ impl TreeBlocks {
             "core:bamboo_shoot" => TreeKind::BambooStalk,
             "core:palm_sapling" => TreeKind::Palm,
             "core:baobab_sapling" => TreeKind::Baobab,
+            "core:jacaranda_sapling" => TreeKind::Jacaranda,
+            "core:mangrove_sapling" => TreeKind::Mangrove,
             _ => return None,
         })
     }
@@ -498,6 +528,15 @@ fn shape_tree(
         TreeKind::Baobab => {
             let height = pick(rng, (5, 7), (7, 11));
             species::baobab(base, height, rng, wood, put)
+        }
+        TreeKind::Jacaranda => {
+            let height = pick(rng, (4, 5), (5, 7));
+            species::jacaranda(base, height, rng, wood, put)
+        }
+        TreeKind::Mangrove => {
+            let height = pick(rng, (3, 4), (3, 5));
+            let roots = blocks.roots.unwrap_or(wood.log);
+            species::mangrove(base, height, rng, wood, roots, blocks.vine, put)
         }
         TreeKind::Spruce => {
             let height = pick(rng, (7, 12), (9, 15));
@@ -1351,6 +1390,8 @@ mod tests {
             TreeKind::BambooStalk,
             TreeKind::Palm,
             TreeKind::Baobab,
+            TreeKind::Jacaranda,
+            TreeKind::Mangrove,
         ];
         for tall in [false, true] {
             let blocks = TreeBlocks { tall, ..small };
@@ -1377,7 +1418,7 @@ mod tests {
                                 Part::Leaves if !blocks.undecaying().contains(&b) => {
                                     leaves.insert(p, b);
                                 }
-                                Part::Leaves | Part::Foot => {}
+                                Part::Leaves | Part::Foot | Part::Root => {}
                             }
                         },
                     );

@@ -138,7 +138,7 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
     ] {
         pack.write("core", "textures", name, &terrain::mineral(name))?;
     }
-    for name in ["sand", "red_sand", "snow", "ice", "gravel"] {
+    for name in ["sand", "red_sand", "snow", "ice", "gravel", "mud"] {
         pack.write("core", "textures", name, &terrain::loose(name))?;
     }
     for species in terrain::WOODS {

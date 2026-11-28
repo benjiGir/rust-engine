@@ -337,6 +337,8 @@ fn v5_new_species_grow_in_their_biomes() {
         ("core:palm_grove", "core:palm_log"),
         ("core:baobab_savanna", "core:baobab_log"),
         ("core:calanques", "core:pine_log"),
+        ("core:jacaranda_grove", "core:jacaranda_log"),
+        ("core:mangrove", "core:mangrove_log"),
     ] {
         let g = generator(42);
         let spot = find_biome(&g, key);
@@ -356,6 +358,45 @@ fn v5_new_species_grow_in_their_biomes() {
 
 /// Les mares des tourbières, les flaques de sel et les oasis ont toutes un bord : aucune eau au-dessus de la mer ne
 /// touche le vide.
+/// Des palétuviers ont les pieds dans l'eau, et leurs racines descendent jusqu'au fond.
+#[test]
+fn v5_mangroves_wade_with_their_roots_down_to_the_ground() {
+    let g = generator(42);
+    let spot = find_biome(&g, "core:mangrove");
+    let chunks = chunks_around(&g, spot, 7);
+    let id = |key: &str| g.registry().id(key).expect("le bloc existe");
+    let (water, roots, log) = (
+        id("core:water"),
+        id("core:mangrove_roots"),
+        id("core:mangrove_log"),
+    );
+    let mut wading = 0;
+    for (&chunk_pos, chunk) in &chunks {
+        if chunk_pos.y != SEA_LEVEL.div_euclid(32) {
+            continue;
+        }
+        for i in 0..32 * 32 {
+            let local = IVec3::new(i % 32, SEA_LEVEL.rem_euclid(32), i / 32);
+            let at = chunk_pos * 32 + local;
+            if chunk.get(local.x as usize, local.y as usize, local.z as usize) != roots
+                || ![IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
+                    .iter()
+                    .any(|&side| block_at(&chunks, at + side) == water)
+            {
+                continue;
+            }
+            let mut below = at - IVec3::Y;
+            while [roots, log].contains(&block_at(&chunks, below)) {
+                below -= IVec3::Y;
+            }
+            // Les arceaux enjambent l'eau ; leurs piliers, eux, touchent le fond.
+            let ground = block_at(&chunks, below);
+            wading += u32::from(!ground.is_air() && ground != water);
+        }
+    }
+    assert!(wading >= 20, "{wading} racines dans l'eau près de {spot:?}");
+}
+
 #[test]
 fn v5_bog_pools_hold_their_water() {
     water_holds("core:peat_bog", 50);

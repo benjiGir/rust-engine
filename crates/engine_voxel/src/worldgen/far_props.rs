@@ -102,6 +102,8 @@ fn crown(kind: TreeKind) -> Option<(f32, f32, [f32; 3])> {
         TreeKind::BambooStalk => (0.7, 9.0, [0.26, 0.45, 0.08]),
         TreeKind::Palm => (3.0, 10.5, [0.12, 0.34, 0.05]),
         TreeKind::Baobab => (4.8, 12.0, [0.20, 0.28, 0.05]),
+        TreeKind::Jacaranda => (4.8, 9.0, [0.24, 0.11, 0.48]),
+        TreeKind::Mangrove => (3.6, 8.0, [0.035, 0.155, 0.032]),
         TreeKind::Cactus
         | TreeKind::Bush
         | TreeKind::JungleBush

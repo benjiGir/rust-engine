@@ -59,7 +59,7 @@ impl Style {
                 paving: ["core:sandstone", "core:terracotta_pale"],
             },
             "savanna" | "shrubland" | "maquis" | "great_prairie" | "prairie" | "baobab_savanna"
-            | "calanques" => Self {
+            | "calanques" | "jacaranda_grove" => Self {
                 region: Region::Savanna,
                 wall: "core:acacia_planks",
                 post: "core:acacia_log",

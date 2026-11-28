@@ -273,6 +273,12 @@ impl Sapling {
             let replace = match part {
                 Part::Leaves | Part::Foot => existing.is_air(),
                 Part::Log => true,
+                Part::Root => {
+                    existing.is_air() || {
+                        let def = registry.def(existing);
+                        def.liquid || def.shape != Shape::Cube || def.cutout
+                    }
+                }
             };
             if replace {
                 ctx.set_block(GridPos::new(at.grid, p), block);

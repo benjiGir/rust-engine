@@ -383,3 +383,147 @@ fn tuft(at: IVec3, radius: f32, wood: Wood, put: &mut impl FnMut(IVec3, BlockId,
         }
     }
 }
+
+/// Le jacaranda : un tronc court qui s'ouvre en quelques charpentières montantes, chacune sous un
+/// nuage de fleurs ; ensemble, une large couronne arrondie et aérée.
+pub(super) fn jacaranda(
+    base: IVec3,
+    height: i32,
+    rng: &mut Rng64,
+    wood: Wood,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    for y in 0..height {
+        put(base + IVec3::Y * y, wood.log, Part::Log);
+    }
+    let top = base + IVec3::Y * (height - 1);
+    let first = rng.below(8) as usize;
+    let limbs = rng.range(3, 4) as usize;
+    for k in 0..limbs {
+        let (dx, dz) = DIRECTIONS[(first + k * 8 / limbs) % 8];
+        let mut p = top;
+        for _ in 0..rng.range(2, 3) {
+            // En diagonale, un bloc de coude relie les deux pas par une face.
+            if dx != 0 && dz != 0 {
+                put(p + IVec3::new(dx, 0, 0), wood.log, Part::Log);
+            }
+            p += IVec3::new(dx, 1, dz);
+            put(p, wood.log, Part::Log);
+        }
+        cloud(p, 2.5 + rng.below(3) as f32 * 0.25, rng, wood, put);
+    }
+    let head = top + IVec3::Y * rng.range(2, 3);
+    for y in top.y..head.y {
+        put(IVec3::new(top.x, y, top.z), wood.log, Part::Log);
+    }
+    cloud(head + IVec3::Y, 3.0, rng, wood, put);
+}
+
+/// Un nuage de fleurs : un dôme large et peu épais, au bord troué, d'où pendent quelques grappes.
+fn cloud(
+    at: IVec3,
+    radius: f32,
+    rng: &mut Rng64,
+    wood: Wood,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    let n = radius.ceil() as i32;
+    for (dy, r) in [(0, radius), (1, radius - 0.4), (2, radius - 1.6)] {
+        for dx in -n..=n {
+            for dz in -n..=n {
+                let d = ((dx * dx + dz * dz) as f32).sqrt();
+                if d > r || (d > r - 0.9 && rng.below(3) == 0) {
+                    continue;
+                }
+                put(at + IVec3::new(dx, dy, dz), wood.leaves, Part::Leaves);
+                if dy == 0 && d > r - 1.1 && rng.below(4) == 0 {
+                    put(at + IVec3::new(dx, -1, dz), wood.leaves, Part::Leaves);
+                }
+            }
+        }
+    }
+}
+
+/// Le palétuvier : un tronc court perché à deux ou trois blocs, des racines en arceaux qui descendent
+/// dans l'eau ou la vase, une couronne dense et basse d'où pendent des lianes. Au fond, les
+/// racines sont en bûches ; depuis la surface de l'eau, en racines ajourées (`roots`).
+pub(super) fn mangrove(
+    base: IVec3,
+    height: i32,
+    rng: &mut Rng64,
+    wood: Wood,
+    roots: BlockId,
+    vine: BlockId,
+    put: &mut impl FnMut(IVec3, BlockId, Part),
+) {
+    // Les racines plongent sous la base jusqu'au fond, même au bord d'un chenal ; dans le sol, elles
+    // ne remplacent rien.
+    const DEPTH: i32 = 8;
+    let lift = rng.range(2, 3);
+    let mut root = |p: IVec3| {
+        let block = if p.y < base.y - 1 { wood.log } else { roots };
+        put(p, block, Part::Root);
+    };
+    // Le pivot, sous le tronc.
+    for y in -DEPTH..lift {
+        root(base + IVec3::Y * y);
+    }
+    let first = rng.below(8) as usize;
+    let count = rng.range(4, 6) as usize;
+    for k in 0..count {
+        let (dx, dz) = DIRECTIONS[(first + k * 8 / count) % 8];
+        // Un arceau : il part du tronc, s'écarte d'un bloc en descendant d'un, puis tombe droit.
+        let reach = rng.range(1, if dx != 0 && dz != 0 { 2 } else { 3 });
+        let start = lift - rng.range(0, 1);
+        let mut p = base + IVec3::Y * start;
+        for _ in 0..reach {
+            if dx != 0 && dz != 0 {
+                p.x += dx;
+                root(p);
+                p.z += dz;
+            } else {
+                p += IVec3::new(dx, 0, dz);
+            }
+            root(p);
+            p.y -= 1;
+            root(p);
+        }
+        for y in base.y - DEPTH..p.y {
+            root(IVec3::new(p.x, y, p.z));
+        }
+    }
+    for y in lift..lift + height {
+        put(base + IVec3::Y * y, wood.log, Part::Log);
+    }
+    let top = base + IVec3::Y * (lift + height - 1);
+    // Des charpentières cachées au cœur de la couronne : les feuilles du bord restent près du bois.
+    for (dx, dz) in DIRECTIONS {
+        put(top + IVec3::new(dx, 1, dz), wood.log, Part::Log);
+    }
+    put(top + IVec3::Y, wood.log, Part::Log);
+    let radius = 3.0 + rng.below(4) as f32 * 0.3;
+    let n = radius.ceil() as i32;
+    for (dy, r) in [
+        (0, radius - 0.6),
+        (1, radius),
+        (2, radius - 1.0),
+        (3, radius - 2.4),
+    ] {
+        for dx in -n..=n {
+            for dz in -n..=n {
+                let d = ((dx * dx + dz * dz) as f32).sqrt();
+                // Pas de trou au-dessus du bois caché.
+                if d > r || (d > r - 0.9 && d > 1.5 && rng.below(3) == 0) {
+                    continue;
+                }
+                put(top + IVec3::new(dx, dy, dz), wood.leaves, Part::Leaves);
+                // Au bord, une liane pend parfois.
+                if dy == 0 && d > r - 0.9 && rng.below(5) == 0 {
+                    for k in 1..=rng.range(1, 3) {
+                        put(top + IVec3::new(dx, -k, dz), vine, Part::Leaves);
+                    }
+                }
+            }
+        }
+    }
+}

@@ -463,6 +463,7 @@ pub(super) fn loose(name: &str) -> Vec<Pixel> {
         "red_sand" => ([158, 94, 62], [202, 133, 83], 8641),
         "snow" => ([198, 214, 222], [240, 241, 233], 8647),
         "ice" => ([89, 143, 156], [191, 225, 228], 8651),
+        "mud" => ([52, 42, 34], [104, 86, 68], 8669),
         _ => ([102, 99, 94], [166, 157, 144], 8663),
     };
     material(
@@ -493,6 +494,11 @@ pub(super) fn loose(name: &str) -> Vec<Pixel> {
                         undulation * 0.20 + crack * 0.26,
                     )
                 }
+                // La vase : de larges flaques lisses et de rares reflets.
+                "mud" => (
+                    0.18 + clusters * 0.34 + undulation * 0.14 + grain * 0.05,
+                    clusters * 0.07,
+                ),
                 "snow" => (
                     0.49 + undulation * 0.3 + grain * 0.13,
                     clusters * 0.16 + grain * 0.11,
@@ -508,9 +514,21 @@ pub(super) fn loose(name: &str) -> Vec<Pixel> {
     )
 }
 
-pub(super) const WOODS: [&str; 12] = [
-    "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine", "willow",
-    "palm", "baobab",
+pub(super) const WOODS: [&str; 14] = [
+    "oak",
+    "birch",
+    "spruce",
+    "acacia",
+    "jungle",
+    "redwood",
+    "cherry",
+    "larch",
+    "pine",
+    "willow",
+    "palm",
+    "baobab",
+    "jacaranda",
+    "mangrove",
 ];
 
 fn timber(u: f32, v: f32, base: [u8; 3], seed: u64) -> Surface {
@@ -540,6 +558,8 @@ pub(super) fn wood(wood: &str, surface: &str) -> Vec<Pixel> {
         "willow" => ([180, 150, 90], [96, 84, 58], 8779),
         "palm" => ([190, 138, 80], [138, 104, 66], 8783),
         "baobab" => ([186, 112, 78], [140, 122, 108], 8803),
+        "jacaranda" => ([188, 142, 146], [112, 92, 78], 8807),
+        "mangrove" => ([158, 70, 56], [96, 58, 42], 8819),
         "birch" => ([182, 162, 129], [174, 166, 144], 8731),
         "spruce" => ([119, 91, 63], [90, 70, 55], 8737),
         "acacia" => ([158, 100, 72], [106, 92, 81], 8741),

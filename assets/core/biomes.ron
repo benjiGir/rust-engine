@@ -669,4 +669,21 @@
         plants: [("tall_grass", 0.16, 0.5), ("heather", 0.07, 0.8), ("fern", 0.03, 0.6), ("dandelion", 0.004)],
         ground_patches: [("coarse_dirt", 0.08), ("moss_block", 0.08)],
     ),
+    (
+        id: "core:jacaranda_grove", name: "Bois de jacarandas", kind: Land, temperature: 1.0, v3_only: true,
+        surface: "grass", subsurface: "dirt", underwater: "sand",
+        grass_color: (0.5, 0.68, 0.25), foliage_color: (0.4, 0.58, 0.2), water_color: (0.2, 0.48, 0.62),
+        trees: [(Jacaranda, 0.9), (Bush, 0.1)], tree_density: 2.2,
+        v3_tree_density: 3.4, groves: 0.7,
+        plants: [("jacaranda_petals", 0.13, 0.8), ("tall_grass", 0.16, 0.5), ("daisy", 0.008, 0.6), ("allium", 0.004)],
+    ),
+    (
+        id: "core:mangrove", name: "Mangrove", kind: Land, temperature: 1.2, v3_only: true,
+        surface: "mud", subsurface: "mud", subsurface_depth: 4, underwater: "mud",
+        grass_color: (0.36, 0.58, 0.2), foliage_color: (0.24, 0.5, 0.15), water_color: (0.25, 0.34, 0.18),
+        trees: [(Mangrove, 0.9), (JungleBush, 0.1)], tree_density: 3.0,
+        v3_tree_density: 7.5, groves: 0.35, lily_pads: 0.04, seaweed: 0.03,
+        plants: [("tall_grass", 0.1, 0.6), ("fern", 0.03, 0.5)],
+        ground_patches: [("grass", 0.22), ("moss_block", 0.08)],
+    ),
 ]

@@ -1,5 +1,5 @@
 //! Les **reliefs propres à un biome** (v5, lots L1 et L2 de `docs/plan-biomes-3.md`) : les mesas, les
-//! gorges, les dunes, les hauts plateaux, les tourbières et les côtes à falaises. Leur dessin est dans
+//! gorges, les dunes, les hauts plateaux, les tourbières, les mangroves et les côtes à falaises. Leur dessin est dans
 //! `assets/core/worldgen/landforms_v5.ron`.
 //!
 //! La densité du relief lit deux champs en (x, z) (voir `terrain_v5.ron`) :
@@ -91,6 +91,18 @@ enum Shape {
         pools: Pools,
         river: (f64, f64),
     },
+    /// Une côte noyée (la mangrove) : un sol au ras de l’eau (`level`), un peu bosselé, et un réseau
+    /// de chenaux là où `channel_noise` passe près de zéro.
+    Marsh {
+        level: f64,
+        channel_noise: String,
+        /// La demi-largeur du fond puis des bords d’un chenal, en valeur de bruit.
+        width: (f64, f64),
+        depth: f64,
+        bump_noise: String,
+        bump: f64,
+        river: (f64, f64),
+    },
     /// Une côte à falaises : là où la continentalité passe `line` (décalée par `wobble_noise`, pour
     /// un trait de côte festonné), le sol monte d'un coup jusqu'à un plateau à `top`. La mer devant
     /// ne bouge pas.
@@ -164,6 +176,11 @@ impl Shape {
                 ..
             } => vec![warp_noise, size_noise],
             Self::Bog { .. } => Vec::new(),
+            Self::Marsh {
+                channel_noise,
+                bump_noise,
+                ..
+            } => vec![channel_noise, bump_noise],
             Self::Coast {
                 wobble_noise,
                 inlets,
@@ -302,6 +319,7 @@ impl Landforms {
             Shape::Mesa { river, .. }
             | Shape::Dunes { river, .. }
             | Shape::Bog { river, .. }
+            | Shape::Marsh { river, .. }
             | Shape::Coast { river, .. } => ramp(climate.pv, river),
             Shape::Gorge { .. } => 1.0,
         };
@@ -436,6 +454,16 @@ impl Form {
                 floor + (base - floor).max(0.0) * keep + height * size * dune
             }
             Shape::Bog { level, .. } => *level,
+            Shape::Marsh {
+                level,
+                width,
+                depth,
+                bump,
+                ..
+            } => {
+                let channel = 1.0 - ramp(at(0).abs(), *width);
+                level + bump * at(1) - depth * channel
+            }
             Shape::Coast {
                 top,
                 line,

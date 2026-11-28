@@ -342,6 +342,8 @@ fn woody(p: &mut Plant, name: &str) {
         "willow" => [130, 162, 70],
         "palm" => [78, 138, 52],
         "baobab" => [112, 130, 54],
+        "jacaranda" => [150, 116, 204],
+        "mangrove" => [62, 118, 52],
         "acacia" => [99, 129, 54],
         "olive" => [112, 132, 86],
         "maple" => [159, 100, 47],
@@ -787,15 +789,21 @@ pub(super) fn draw(name: &str) -> Option<Vec<Pixel>> {
         "dead_bush" => woody(&mut p, name),
         "lily_pad" | "seaweed" | "vine" => water_plant(&mut p, name),
         "cactus_side" | "cactus_top" => cactus(&mut p, name == "cactus_top"),
-        "pink_petals" => {
-            let mut rng = Rng::new(729);
+        "pink_petals" | "jacaranda_petals" => {
+            let violet = name == "jacaranda_petals";
+            let (petal, heart) = if violet {
+                ([160, 128, 222], [104, 72, 168])
+            } else {
+                ([223, 155, 175], [176, 99, 132])
+            };
+            let mut rng = Rng::new(if violet { 733 } else { 729 });
             for i in 0..23 {
                 let (x, y) = (5.0 + 54.0 * rng.next_f32(), 5.0 + 54.0 * rng.next_f32());
                 let a = TAU * rng.next_f32();
-                let tint = shade([223, 155, 175], 0.82 + 0.26 * rng.next_f32());
+                let tint = shade(petal, 0.82 + 0.26 * rng.next_f32());
                 p.ellipse((x, y), (2.4 + 1.6 * rng.next_f32(), 1.5), a, tint);
                 if i % 6 == 0 {
-                    p.flower((x + 1.8, y + 2.2), 5, 3.9, 1.6, tint, [176, 99, 132]);
+                    p.flower((x + 1.8, y + 2.2), 5, 3.9, 1.6, tint, heart);
                 }
             }
         }

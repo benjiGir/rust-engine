@@ -93,6 +93,18 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// La profondeur d'eau au plus où un palétuvier prend pied.
+const WADING_DEPTH: i32 = 3;
+
+/// La hauteur de la base d'un arbre planté sur un sol à `ground` : juste au-dessus, ou à la surface de
+/// l'eau pour un palétuvier qui a les pieds dedans.
+fn trunk_base(kind: TreeKind, ground: i32) -> i32 {
+    match kind {
+        TreeKind::Mangrove => (ground + 1).max(SEA_LEVEL + 1),
+        _ => ground + 1,
+    }
+}
+
 /// L'écart minimal entre deux troncs, selon la forme : les grands arbres se gênent plus.
 fn spacing(kind: TreeKind) -> i32 {
     match kind {
@@ -109,7 +121,7 @@ fn spacing(kind: TreeKind) -> i32 {
         | TreeKind::Fir
         | TreeKind::Boulder
         | TreeKind::Bamboo => 3,
-        TreeKind::Palm | TreeKind::TwistedPine => 4,
+        TreeKind::Palm | TreeKind::TwistedPine | TreeKind::Mangrove => 4,
         TreeKind::Fruit | TreeKind::Cypress | TreeKind::Olive | TreeKind::Larch => 4,
         TreeKind::Swamp
         | TreeKind::Acacia
@@ -121,6 +133,7 @@ fn spacing(kind: TreeKind) -> i32 {
         | TreeKind::DarkOak
         | TreeKind::Cherry
         | TreeKind::UmbrellaPine => 5,
+        TreeKind::Jacaranda => 6,
         TreeKind::BigOak
         | TreeKind::Jungle
         | TreeKind::Redwood
@@ -227,7 +240,7 @@ impl TerrainGenerator {
             if accept >= density * grove / candidates as f32 {
                 continue;
             }
-            if column.height < SEA_LEVEL || self.formation_covers(x, z) {
+            if column.height < SEA_LEVEL - WADING_DEPTH || self.formation_covers(x, z) {
                 continue;
             }
             // La forme, tirée selon les poids du biome.
@@ -240,6 +253,10 @@ impl TerrainGenerator {
                     target < 0.0
                 })
                 .map_or(trees[0].0, |(k, _)| *k);
+            // Seul le palétuvier pousse les pieds dans l'eau.
+            if column.height < SEA_LEVEL && kind != TreeKind::Mangrove {
+                continue;
+            }
             // Pas trop près d'un arbre déjà planté dans cette colonne de chunks.
             let crowded = sites.iter().any(|s| {
                 let gap = spacing(kind).max(spacing(s.kind));
@@ -265,6 +282,12 @@ impl TerrainGenerator {
                     let def = self.registry.def(ground);
                     def.solid && def.shape == Shape::Cube
                 }
+                // Le palétuvier s'enracine dans la vase, le sable ou la terre.
+                TreeKind::Mangrove => {
+                    Some(ground) == self.plant_blocks.mud
+                        || ground == self.blocks.sand
+                        || self.plant_blocks.is_soil(ground)
+                }
                 // Le pin parasol et le palmier poussent aussi dans le sable.
                 TreeKind::UmbrellaPine | TreeKind::Palm => {
                     ground == self.blocks.sand || self.plant_blocks.is_soil(ground)
@@ -281,7 +304,7 @@ impl TerrainGenerator {
                 };
                 sites.push(TreeSite {
                     kind,
-                    base: IVec3::new(x, column.height + 1, z),
+                    base: IVec3::new(x, trunk_base(kind, column.height), z),
                     seed,
                     boost,
                 });
@@ -329,9 +352,12 @@ impl TerrainGenerator {
                             let existing = chunk.get(x, y, z);
                             let replace = match part {
                                 Part::Leaves | Part::Foot => existing.is_air(),
-                                Part::Log => {
+                                Part::Log | Part::Root => {
                                     let def = self.registry.def(existing);
-                                    existing.is_air() || def.shape != Shape::Cube || def.cutout
+                                    existing.is_air()
+                                        || (def.liquid && part == Part::Root)
+                                        || def.shape != Shape::Cube
+                                        || def.cutout
                                 }
                             };
                             if replace {
@@ -357,6 +383,13 @@ impl TerrainGenerator {
         let b = self.plant_blocks;
         let inside = |y: i32| (origin.y..origin.y + size).contains(&y);
         let v3 = self.v3.is_some();
+        // Les plantes d'eau laissent leur place aux racines des palétuviers.
+        let mangrove = self.tree_blocks.as_ref().map(|t| (t.mangrove, t.roots));
+        let rooted = |there: BlockId| {
+            mangrove.is_some_and(|(wood, roots)| {
+                wood.is_some_and(|w| there == w.log) || roots == Some(there)
+            })
+        };
         // Rien ne pousse là où se dresse une formation.
         let footprints = self.formation_footprints(chunk_pos.x, chunk_pos.z);
         for (lx, row) in columns.iter().enumerate() {
@@ -434,7 +467,10 @@ impl TerrainGenerator {
                         for k in 1..=length {
                             let y = column.height + k;
                             if inside(y) {
-                                chunk.set(lx, (y - origin.y) as usize, lz, b.seaweed);
+                                let ly = (y - origin.y) as usize;
+                                if !rooted(chunk.get(lx, ly, lz)) {
+                                    chunk.set(lx, ly, lz, b.seaweed);
+                                }
                             }
                         }
                     }
@@ -445,7 +481,10 @@ impl TerrainGenerator {
                         && roll(self.seed, x, z, 602) < biome.lily_pads
                         && inside(y)
                     {
-                        chunk.set(lx, (y - origin.y) as usize, lz, b.lily_pad);
+                        let ly = (y - origin.y) as usize;
+                        if !rooted(chunk.get(lx, ly, lz)) {
+                            chunk.set(lx, ly, lz, b.lily_pad);
+                        }
                     }
                 }
             }
@@ -501,6 +540,8 @@ pub(super) struct PlantBlocks {
     pub dead_bush: BlockId,
     pub seaweed: BlockId,
     pub lily_pad: BlockId,
+    /// La vase des mangroves, si elle est dans le registre.
+    pub mud: Option<BlockId>,
     pub red_mushroom: BlockId,
     pub brown_mushroom: BlockId,
     /// Le pied du roseau, s'il est dans le registre.
@@ -529,6 +570,7 @@ impl PlantBlocks {
             dead_bush: id("core:dead_bush")?,
             seaweed: id("core:seaweed")?,
             lily_pad: id("core:lily_pad")?,
+            mud: registry.id("core:mud"),
             red_mushroom: id("core:red_mushroom")?,
             brown_mushroom: id("core:brown_mushroom")?,
             reed: registry.id("core:reed"),

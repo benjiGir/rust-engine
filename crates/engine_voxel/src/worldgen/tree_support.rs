@@ -50,7 +50,7 @@ pub fn support_leaves(parts: &mut Vec<(IVec3, BlockId, Part)>, undecaying: &[Blo
             Part::Leaves if !undecaying.contains(&block) => {
                 leaves.insert(pos, block);
             }
-            Part::Leaves | Part::Foot => {}
+            Part::Leaves | Part::Foot | Part::Root => {}
         }
     }
     // Un tronc écrase les feuilles posées au même endroit (c'est ce que fait l'écriture du chunk).

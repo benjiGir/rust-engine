@@ -429,3 +429,22 @@ sautait sur deux blocs.
   biome avant la hauteur : les tuiles lointaines restent au niveau d'avant L4b. Terrain des v1, v3 et v4 identique.
 - **Tests** : moteur au vert (nouveau test : les flaques de sel ne fuient pas).
 
+
+### L4c : la mangrove et le bois de jacarandas (fait)
+
+- **Deux essences** : le jacaranda (bûches, planches, feuilles violettes, pousse) et le palétuvier (mêmes quatre
+  blocs), avec leurs recettes et textures dans les trois packs. Trois blocs de plus : les pétales de jacaranda, les
+  racines de palétuvier (ajourées) et la vase.
+- **Bois de jacarandas** : prairie chaude et claire, troncs courts qui s'ouvrent sous de larges couronnes violettes,
+  pétales tombés au sol. Variante des deux familles chaudes et sèches (`doux_sec`, `chaud_sec`).
+- **Mangrove** : côte basse des tropiques humides. Un relief propre (`Marsh` dans `landforms_v5.ron`) met le sol au
+  ras de la mer, avec bosses, mares et chenaux. Le palétuvier est le seul arbre qui pousse les pieds dans l'eau
+  (jusqu'à trois blocs) : tronc perché, racines en arceaux jusqu'au fond (`Part::Root`), couronne basse et lianes.
+  Eau trouble verte, sol de vase, herbe et mousse en taches.
+- **Place dans le monde** : la mangrove est une case de côte, placée avant les mers et les plages, après les autres
+  côtes (température au-dessus de 0,42, côté humide, érosion au-dessus de -0,1). Graine 42, carte : mangrove 2,0 %,
+  jacarandas 0,9 %.
+- **Coût** : +9 % par chunk sur les zones de ces deux paysages (une côte vide devient une forêt dense), +1 % pour les
+  tuiles lointaines ; les autres zones ne bougent pas.
+- **Tests** : nouveau test des palétuviers dans l'eau ; les deux essences poussent dans leur biome. Terrain des v1,
+  v3 et v4 identique.

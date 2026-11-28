@@ -47,7 +47,7 @@ pub(super) fn profile(key: &str, shape: Shape) -> Option<Plant> {
     if shape == Shape::Flat {
         return match name {
             "lily_pad" => Some(Plant::new(0.82, 0.045, 0.0, 0)),
-            "pink_petals" => Some(Plant::new(0.73, 0.023, 0.0, 0)),
+            "pink_petals" | "jacaranda_petals" => Some(Plant::new(0.73, 0.023, 0.0, 0)),
             // Le sol des sous-bois : des tapis plats, à peine au-dessus de l'herbe.
             "leaf_litter" | "leaf_litter_birch" | "leaf_litter_maple" | "needle_litter" => {
                 Some(Plant::new(0.9, 0.02, 0.0, 0))
@@ -80,9 +80,8 @@ pub(super) fn profile(key: &str, shape: Shape) -> Option<Plant> {
         "oak_sapling" | "birch_sapling" | "spruce_sapling" | "acacia_sapling"
         | "jungle_sapling" | "redwood_sapling" | "maple_sapling" | "fir_sapling"
         | "olive_sapling" | "cherry_sapling" | "larch_sapling" | "pine_sapling"
-        | "willow_sapling" | "bamboo_shoot" | "palm_sapling" | "baobab_sapling" => {
-            Plant::new(0.82, 0.91, 0.08, 3)
-        }
+        | "willow_sapling" | "bamboo_shoot" | "palm_sapling" | "baobab_sapling"
+        | "jacaranda_sapling" | "mangrove_sapling" => Plant::new(0.82, 0.91, 0.08, 3),
         "golden_grass" | "golden_grass_top" => Plant::new(0.9, 1.0, 0.15, 2),
         "willow_fronds" => Plant::new(1.0, 1.0, 0.10, 3),
         "bamboo_leaves" => Plant::new(1.35, 0.95, 0.16, 3),

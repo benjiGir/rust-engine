@@ -21,6 +21,8 @@ pub(super) struct GroundBlocks {
     birch_litter: BlockId,
     maple_litter: BlockId,
     needles: BlockId,
+    /// Les pétales tombés des jacarandas, s'ils sont dans le registre.
+    petals: Option<BlockId>,
     pebbles: BlockId,
     twigs: BlockId,
     moss_carpet: BlockId,
@@ -36,6 +38,7 @@ impl GroundBlocks {
             birch_litter: registry.id("core:leaf_litter_birch")?,
             maple_litter: registry.id("core:leaf_litter_maple")?,
             needles: registry.id("core:needle_litter")?,
+            petals: registry.id("core:jacaranda_petals"),
             pebbles: registry.id("core:pebbles")?,
             twigs: registry.id("core:twigs")?,
             moss_carpet: registry.id("core:moss_carpet")?,
@@ -70,7 +73,9 @@ fn crown(kind: TreeKind) -> Option<(Litter, i32)> {
         TwistedPine => (Litter::Needles, 2),
         // Les pétales du cerisier sont déjà posés par le biome ; pas de litière pour le reste.
         Willow => (Litter::Birch, 3),
-        Cherry | Bush | JungleBush | Boulder | Cactus | Bamboo | BambooStalk | Palm | Baobab => {
+        Jacaranda => (Litter::Petals, 5),
+        Cherry | Bush | JungleBush | Boulder | Cactus | Bamboo | BambooStalk | Palm | Baobab
+        | Mangrove => {
             return None;
         }
     })
@@ -82,6 +87,7 @@ enum Litter {
     Birch,
     Maple,
     Needles,
+    Petals,
 }
 
 /// Un nombre entre 0 et 1 pour une colonne et un sel.
@@ -213,6 +219,7 @@ impl TerrainGenerator {
             Litter::Birch => ground.birch_litter,
             Litter::Maple => ground.maple_litter,
             Litter::Needles => ground.needles,
+            Litter::Petals => ground.petals.unwrap_or(ground.oak_litter),
         };
         // Les couronnes plus hautes (bosquets) jettent plus loin leurs feuilles.
         let radius = radius + site.boost / 2;

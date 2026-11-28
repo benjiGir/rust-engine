@@ -22,6 +22,7 @@ mod savanna;
 mod shaping;
 mod storage;
 mod traps;
+mod tropics;
 mod wetland;
 mod workstations;
 use items::item_icons;
@@ -1333,8 +1334,12 @@ fn lily_pad() -> Image {
 /// Des pétales roses tombés : des petites taches de deux à quatre pixels, de trois roses, éparses sur un
 /// fond transparent (le bloc est posé à plat sur l'herbe).
 fn pink_petals() -> Image {
+    petals([[0.96, 0.7, 0.8], [0.9, 0.56, 0.7], [0.99, 0.82, 0.88]])
+}
+
+/// Un tapis de pétales tombés, en trois teintes.
+fn petals(shades: [[f32; 3]; 3]) -> Image {
     let mut image = Image::transparent();
-    let shades = [[0.96, 0.7, 0.8], [0.9, 0.56, 0.7], [0.99, 0.82, 0.88]];
     for n in 0..26u64 {
         let h = texel_hash(n as usize, 7, 4441);
         let (x, y) = ((h % 16) as usize, ((h >> 8) % 16) as usize);
@@ -1875,6 +1880,53 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             core.join("golden_grass_top.png"),
             savanna::golden_grass(true),
         ),
+        // La mangrove et le bois de jacarandas (lot L4).
+        (
+            core.join("jacaranda_log.png"),
+            nature::bark([0.45, 0.37, 0.31], 170),
+        ),
+        (
+            core.join("jacaranda_log_top.png"),
+            log_top([0.45, 0.37, 0.31], [0.78, 0.6, 0.58]),
+        ),
+        (
+            core.join("jacaranda_leaves.png"),
+            leaves([0.6, 0.44, 0.86], 171),
+        ),
+        (
+            core.join("jacaranda_planks.png"),
+            planks([0.72, 0.52, 0.56], 172),
+        ),
+        (
+            core.join("jacaranda_sapling.png"),
+            sapling([0.45, 0.37, 0.31], [0.6, 0.44, 0.86]),
+        ),
+        (
+            core.join("mangrove_log.png"),
+            nature::bark([0.36, 0.21, 0.14], 173),
+        ),
+        (
+            core.join("mangrove_log_top.png"),
+            log_top([0.36, 0.21, 0.14], [0.66, 0.24, 0.18]),
+        ),
+        (
+            core.join("mangrove_leaves.png"),
+            leaves([0.2, 0.5, 0.19], 174),
+        ),
+        (
+            core.join("mangrove_planks.png"),
+            planks([0.6, 0.22, 0.17], 175),
+        ),
+        (
+            core.join("mangrove_sapling.png"),
+            sapling([0.36, 0.21, 0.14], [0.2, 0.5, 0.19]),
+        ),
+        (
+            core.join("jacaranda_petals.png"),
+            petals(tropics::JACARANDA_PETALS),
+        ),
+        (core.join("mud.png"), tropics::mud()),
+        (core.join("mangrove_roots.png"), tropics::roots()),
         // Les roches des côtes (lot L3).
         (core.join("chalk.png"), rocks::raw("chalk")),
         (core.join("chalk_bricks.png"), rocks::bricks("chalk_bricks")),
@@ -2240,6 +2292,8 @@ fn ground_cover_textures(core: &Path, drawn: &[(PathBuf, Image)]) -> Vec<(PathBu
         "willow",
         "palm",
         "baobab",
+        "jacaranda",
+        "mangrove",
         "petrified",
     ] {
         let name = format!("{wood}_log.png");

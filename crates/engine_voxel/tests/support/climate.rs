@@ -58,7 +58,9 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:bamboo_forest"
         | "core:baobab_savanna"
         | "core:calanques"
-        | "core:limestone_pinnacles" => (3.0, "chaud"),
+        | "core:limestone_pinnacles"
+        | "core:jacaranda_grove"
+        | "core:mangrove" => (3.0, "chaud"),
         "core:jungle" => (4.0, "tropical"),
         "core:desert"
         | "core:badlands"
