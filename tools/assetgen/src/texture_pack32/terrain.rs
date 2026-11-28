@@ -191,6 +191,94 @@ fn coast(name: &str) -> Canvas {
     c
 }
 
+/// Le grès rose et l'ardoise bleue.
+fn strata(name: &str) -> Canvas {
+    let slate = name.starts_with("blue_slate");
+    let base = if slate {
+        [82, 101, 127]
+    } else {
+        [209, 141, 126]
+    };
+    let seed = seed(name);
+    let mut c = Canvas::new(base);
+    for y in 0..32 {
+        for x in 0..32 {
+            let (u, v) = ((x % 31) as f32 / 31.0, (y % 31) as f32 / 31.0);
+            let grain = noise(u, v, 13, seed + 1);
+            let speckle = (grain - 0.5) * 0.14;
+            let brick = |dark: f32| {
+                let row = y / 8;
+                let along = (x + row % 2 * 8) % 16;
+                if y % 8 == 7 || along == 15 {
+                    dark
+                } else if y % 8 == 0 || along == 0 {
+                    1.1
+                } else {
+                    0.96 + speckle
+                }
+            };
+            let factor = match name {
+                "pink_sandstone" => {
+                    let bend = i32::from((8..22).contains(&x));
+                    let row = (y + bend).rem_euclid(32);
+                    let bed = [1.07, 0.93, 1.03, 1.12, 0.9, 1.0, 0.95, 1.05][row as usize / 4];
+                    bed * if row % 4 == 3 { 0.88 } else { 1.0 } + speckle
+                }
+                "pink_sandstone_top" => 0.95 + noise(u, v, 5, seed) * 0.1 + speckle * 1.3,
+                "blue_slate" => {
+                    // Un cran tous les huit pixels : la pente se raccorde.
+                    let leaf = (y + x / 8).rem_euclid(32);
+                    let own = [0.14, -0.02, 0.1, -0.08, 0.05, 0.16, -0.05, 0.0][leaf as usize / 4];
+                    (1.0 + own) * if leaf % 4 == 3 { 0.72 } else { 1.0 } + speckle
+                }
+                "blue_slate_top" => {
+                    const CENTERS: [(i32, i32); 4] = [(4, 6), (23, 4), (12, 22), (29, 20)];
+                    let mut near = [(f32::MAX, 0), (f32::MAX, 0)];
+                    for (i, (cx, cy)) in CENTERS.into_iter().enumerate() {
+                        let wrap = |d: i32| d.rem_euclid(32).min(32 - d.rem_euclid(32));
+                        let (dx, dy) = (wrap(x - cx), wrap(y - cy));
+                        let d = ((dx * dx) as f32 * 0.7 + (dy * dy) as f32 * 1.3).sqrt();
+                        if d < near[0].0 {
+                            near = [(d, i), near[0]];
+                        } else if d < near[1].0 {
+                            near[1] = (d, i);
+                        }
+                    }
+                    if near[1].0 - near[0].0 < 1.2 {
+                        0.74
+                    } else {
+                        0.94 + (near[0].1 % 3) as f32 * 0.08 + speckle
+                    }
+                }
+                "blue_slate_tiles" => {
+                    let row = y / 8;
+                    let along = (x + row % 2 * 8) % 16;
+                    // Le bas arrondi : plus haut près des côtés.
+                    let low = 7 - match along {
+                        0 | 15 => 2,
+                        1 | 2 | 13 | 14 => 1,
+                        _ => 0,
+                    };
+                    let line = y % 8;
+                    if line > low {
+                        0.6
+                    } else if line == low {
+                        1.22
+                    } else if along == 15 || line == 0 {
+                        0.76
+                    } else {
+                        0.9 + line as f32 * 0.02 + speckle
+                    }
+                }
+                _ => brick(0.76),
+            };
+            c.put(x, y, shade(base, factor));
+        }
+    }
+    c.periodic(true);
+    c
+}
+
 /// Le basalte : des pans verticaux, le dessus en polygones, et ses briques.
 fn basalt(name: &str) -> Canvas {
     let base = [74, 79, 88];
@@ -500,6 +588,12 @@ pub(super) fn draw(source: &[Pixel], name: &str) -> Option<Canvas> {
         "stone" => stone(),
         "chalk" | "chalk_bricks" | "limestone" | "limestone_bricks" => coast(name),
         "basalt" | "basalt_top" | "basalt_bricks" => basalt(name),
+        "pink_sandstone"
+        | "pink_sandstone_top"
+        | "pink_sandstone_bricks"
+        | "blue_slate"
+        | "blue_slate_top"
+        | "blue_slate_tiles" => strata(name),
         "salt" | "granite" | "granite_bricks" | "petrified_log" | "petrified_log_top" => {
             mineral(name)
         }

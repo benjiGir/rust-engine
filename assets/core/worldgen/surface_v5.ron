@@ -22,7 +22,7 @@
         (when: [Biomes(["core:dune_sea"]), Depth(max: 3)], then: BiomeSurface),
 
         // Les parois rayées des mesas et des gorges, sur toute leur hauteur.
-        (when: [Biomes(["core:badlands", "core:sandstone_gorges", "core:high_plateau"]), Steep, Depth(max: 48)], then: Band),
+        (when: [Biomes(["core:badlands", "core:sandstone_gorges", "core:high_plateau", "core:rose_arches"]), Steep, Depth(max: 48)], then: Band),
 
         // Les côtes à falaises : la craie ou le calcaire blond sur toute la paroi et sous le sol.
         (when: [Biomes(["core:chalk_cliffs"]), Steep, Depth(max: 48)], then: Block("core:chalk")),
@@ -37,6 +37,13 @@
         // Les orgues : du basalte partout sous le dessus.
         (when: [Biomes(["core:basalt_columns"]), Steep, Depth(max: 48)], then: Block("core:basalt")),
         (when: [Biomes(["core:basalt_columns"]), Not(Subsurface), Depth(max: 24)], then: Block("core:basalt")),
+
+        // Les arches roses : sous le sable, du grès rose rayé (les parois aussi, plus haut).
+        (when: [Biomes(["core:rose_arches"]), Not(Subsurface), Depth(max: 24)], then: Band),
+
+        // Les crêtes d'ardoise : l'ardoise nue sur les versants et sous la terre.
+        (when: [Biomes(["core:slate_ridges"]), Steep, Depth(max: 48)], then: Block("core:blue_slate")),
+        (when: [Biomes(["core:slate_ridges"]), Not(Subsurface), Depth(max: 16)], then: Block("core:blue_slate")),
 
         // Les champs de glace : des parois de glace, et la glace nue qui affleure par plaques.
         (when: [Biomes(["core:ice_field"]), Steep, Depth(max: 12)], then: Block("core:ice")),

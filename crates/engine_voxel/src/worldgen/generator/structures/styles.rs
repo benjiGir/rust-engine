@@ -47,17 +47,19 @@ impl Style {
         let name = biome.rsplit(':').next().unwrap_or(biome);
         match name {
             "desert" | "arid_desert" | "flowering_desert" | "badlands" | "sandstone_gorges"
-            | "dune_sea" | "palm_grove" | "salt_flats" | "petrified_forest" => Self {
-                region: Region::Desert,
-                wall: "core:sandstone",
-                post: "core:sandstone",
-                beam: ["core:acacia_x_log", "core:acacia_z_log"],
-                planks: "core:acacia_planks",
-                roofs: ["core:terracotta", "core:terracotta_pale"],
-                base: "core:sandstone",
-                path: ["core:red_sand", "core:sandstone"],
-                paving: ["core:sandstone", "core:terracotta_pale"],
-            },
+            | "dune_sea" | "palm_grove" | "salt_flats" | "petrified_forest" | "rose_arches" => {
+                Self {
+                    region: Region::Desert,
+                    wall: "core:sandstone",
+                    post: "core:sandstone",
+                    beam: ["core:acacia_x_log", "core:acacia_z_log"],
+                    planks: "core:acacia_planks",
+                    roofs: ["core:terracotta", "core:terracotta_pale"],
+                    base: "core:sandstone",
+                    path: ["core:red_sand", "core:sandstone"],
+                    paving: ["core:sandstone", "core:terracotta_pale"],
+                }
+            }
             "savanna" | "shrubland" | "maquis" | "great_prairie" | "prairie" | "baobab_savanna"
             | "calanques" | "jacaranda_grove" => Self {
                 region: Region::Savanna,
@@ -72,17 +74,19 @@ impl Style {
             },
             "taiga" | "old_taiga" | "snowy_taiga" | "snowy_tundra" | "snowy_plains" | "tundra"
             | "steppe" | "highland" | "moor" | "ice_field" | "high_plateau" | "fallen_giants"
-            | "peat_bog" | "golden_larch" | "basalt_columns" | "lichen_taiga" => Self {
-                region: Region::Cold,
-                wall: "core:spruce_log",
-                post: "core:spruce_log",
-                beam: ["core:spruce_x_log", "core:spruce_z_log"],
-                planks: "core:spruce_planks",
-                roofs: ["core:spruce_planks", "core:deepstone"],
-                base: "core:deepstone",
-                path: ["core:gravel", "core:cobblestone"],
-                paving: ["core:cobblestone", "core:gravel"],
-            },
+            | "peat_bog" | "golden_larch" | "basalt_columns" | "lichen_taiga" | "slate_ridges" => {
+                Self {
+                    region: Region::Cold,
+                    wall: "core:spruce_log",
+                    post: "core:spruce_log",
+                    beam: ["core:spruce_x_log", "core:spruce_z_log"],
+                    planks: "core:spruce_planks",
+                    roofs: ["core:spruce_planks", "core:deepstone"],
+                    base: "core:deepstone",
+                    path: ["core:gravel", "core:cobblestone"],
+                    paving: ["core:cobblestone", "core:gravel"],
+                }
+            }
             _ => Self {
                 region: Region::Temperate,
                 wall: "core:terracotta_pale",

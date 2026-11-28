@@ -695,4 +695,21 @@
         plants: [("lichen_tuft", 0.17, 0.8), ("heather", 0.016, 0.8), ("brown_mushroom", 0.004)],
         ground_patches: [("moss_block", 0.08), ("podzol", 0.025), ("coarse_dirt", 0.015)],
     ),
+    (
+        id: "core:rose_arches", name: "Arches roses", kind: Land, temperature: 1.7, v3_only: true,
+        surface: "sand", subsurface: "pink_sandstone", subsurface_depth: 12, underwater: "sand",
+        grass_color: (0.66, 0.55, 0.3), foliage_color: (0.5, 0.48, 0.24), water_color: (0.2, 0.52, 0.6),
+        trees: [(Bush, 1.0)], tree_density: 0.08, v3_tree_density: 0.2, groves: 0.7,
+        plants: [("dry_grass", 0.045, 0.7), ("dead_bush", 0.008, 0.5)],
+        bands: ["pink_sandstone", "pink_sandstone", "terracotta_pale", "pink_sandstone", "pink_sandstone", "pink_sandstone", "terracotta", "pink_sandstone"],
+        ground_patches: [("pink_sandstone", 0.2), ("red_sand", 0.06)],
+    ),
+    (
+        id: "core:slate_ridges", name: "Crêtes d'ardoise", kind: Land, temperature: 0.35, v3_only: true,
+        surface: "grass", subsurface: "dirt", underwater: "gravel",
+        grass_color: (0.38, 0.56, 0.34), foliage_color: (0.27, 0.43, 0.27), water_color: (0.12, 0.28, 0.46),
+        trees: [(Birch, 0.3), (Spruce, 0.25), (Bush, 0.45)], tree_density: 0.4, v3_tree_density: 0.7, groves: 0.85,
+        plants: [("tall_grass", 0.13, 0.5), ("heather", 0.12, 0.8), ("fern", 0.02, 0.7), ("cornflower", 0.004)],
+        ground_patches: [("blue_slate", 0.025), ("coarse_dirt", 0.05), ("moss_block", 0.05)],
+    ),
 ]

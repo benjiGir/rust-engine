@@ -29,7 +29,8 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:high_plateau"
         | "core:peat_bog"
         | "core:golden_larch"
-        | "core:basalt_columns" => (1.0, "froid"),
+        | "core:basalt_columns"
+        | "core:slate_ridges" => (1.0, "froid"),
         "core:forest"
         | "core:dark_forest"
         | "core:plains"
@@ -71,7 +72,8 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:dune_sea"
         | "core:palm_grove"
         | "core:salt_flats"
-        | "core:petrified_forest" => (4.0, "aride"),
+        | "core:petrified_forest"
+        | "core:rose_arches" => (4.0, "aride"),
         _ => return None,
     };
     Some(rank)

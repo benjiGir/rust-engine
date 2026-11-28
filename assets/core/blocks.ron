@@ -2649,4 +2649,25 @@
         sounds: (break: "break_soft", place: "place_soft"),
         hardness: 0.0, support: Floor,
     ),
+    // ----- Le grès rose et l'ardoise bleue (génération v5, lot L4). -----
+    (
+        id: "core:pink_sandstone", name: "Grès rose", color: (0.640, 0.262, 0.205), textures: (top: "pink_sandstone_top", side: "pink_sandstone", bottom: "pink_sandstone_top"),
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 1.2, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:pink_sandstone_bricks", name: "Briques de grès rose", color: (0.625, 0.258, 0.205), texture: "pink_sandstone_bricks",
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 1.2, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:blue_slate", name: "Ardoise bleue", color: (0.088, 0.132, 0.208), textures: (top: "blue_slate_top", side: "blue_slate", bottom: "blue_slate_top"),
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 1.8, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:blue_slate_tiles", name: "Tuiles d'ardoise", color: (0.082, 0.124, 0.198), texture: "blue_slate_tiles",
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 1.8, tool: Pickaxe, tier: 1,
+    ),
 ]

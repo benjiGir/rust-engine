@@ -90,8 +90,8 @@ fn builtin_has_the_core_blocks() {
     assert!(!registry.is_solid(BlockId::AIR) && registry.is_transparent(BlockId::AIR));
     assert_eq!(
         registry.placeable().count(),
-        222,
-        "quatre portes constructibles, les moitiés hautes et états ouverts restent internes ; huit minerais v3 ; l'établi de taille (la case de formes ne se pose pas) ; le cerisier et les pétales roses ; la grande herbe, le tournesol, la tulipe et l'ail des ours ; quatre teintes d'érable d'automne (les cultures, les buissons et les têtes des plantes hautes ne se posent pas seuls) ; le tapis et le bloc de mousse ; le tonnelet de poudre (inerte) et le coffre à déclencheur ; le mélèze et le pin ; le saule, ses rameaux, le bambou et le roseau ; le palmier, le baobab et l'herbe dorée ; la craie et le calcaire, bruts et en briques ; le basalte et ses briques ; le sel, le granit, ses briques et le bois pétrifié ; le jacaranda, le palétuvier, les pétales violets, les racines et la vase ; le tapis et la touffe de lichen"
+        226,
+        "quatre portes constructibles, les moitiés hautes et états ouverts restent internes ; huit minerais v3 ; l'établi de taille (la case de formes ne se pose pas) ; le cerisier et les pétales roses ; la grande herbe, le tournesol, la tulipe et l'ail des ours ; quatre teintes d'érable d'automne (les cultures, les buissons et les têtes des plantes hautes ne se posent pas seuls) ; le tapis et le bloc de mousse ; le tonnelet de poudre (inerte) et le coffre à déclencheur ; le mélèze et le pin ; le saule, ses rameaux, le bambou et le roseau ; le palmier, le baobab et l'herbe dorée ; la craie et le calcaire, bruts et en briques ; le basalte et ses briques ; le sel, le granit, ses briques et le bois pétrifié ; le jacaranda, le palétuvier, les pétales violets, les racines et la vase ; le tapis et la touffe de lichen ; le grès rose, ses briques, l’ardoise bleue et ses tuiles"
     );
     let water = registry.id("core:water").unwrap();
     assert!(registry.def(water).liquid && registry.is_translucent(water));

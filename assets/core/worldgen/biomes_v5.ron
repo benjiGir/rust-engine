@@ -70,7 +70,7 @@
 
         // Les collines.
         (family: "collines_froides", continentalness: (-0.115, 2.0), erosion: (-0.3, 0.05), pv: (0.2, 0.7), temperature: (-0.45, -0.15),
-         variants: [("core:highland", 2), ("core:crag", 1), ("core:golden_larch", 2)]),
+         variants: [("core:highland", 2), ("core:crag", 1), ("core:golden_larch", 2), ("core:slate_ridges", 3)]),
         (family: "collines_temperees", continentalness: (-0.115, 2.0), erosion: (-0.3, 0.05), pv: (0.2, 0.7), temperature: (-0.15, 0.2),
          variants: [("core:wooded_hills", 5), ("core:cherry_grove", 3), ("core:highland", 1), ("core:granite_chaos", 1)]),
 
@@ -94,7 +94,7 @@
         (family: "froid_sec", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.15), humidity: (-2.0, 0.16),
          variants: [("core:steppe", 3), ("core:tundra", 2), ("core:birch_forest", 2), ("core:taiga", 2), ("core:autumn_maples", 1), ("core:high_plateau", 2), ("core:lichen_taiga", 3)]),
         (family: "froid_humide", continentalness: (-0.115, 2.0), temperature: (-0.45, -0.15), humidity: (0.16, 2.0),
-         variants: [("core:taiga", 3), ("core:old_taiga", 3), ("core:moor", 3), ("core:autumn_maples", 2), ("core:birch_forest", 1), ("core:fallen_giants", 4)]),
+         variants: [("core:taiga", 3), ("core:old_taiga", 3), ("core:moor", 3), ("core:autumn_maples", 2), ("core:birch_forest", 1), ("core:fallen_giants", 4), ("core:slate_ridges", 4)]),
 
         // Tempéré (le milieu, où l'on apparaît).
         (family: "tempere_sec", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (-2.0, 0.16),
@@ -118,8 +118,8 @@
         (family: "brulant_moyen", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (0.03, 0.16),
          variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 1), ("core:sparse_jungle", 1), ("core:sandstone_gorges", 2), ("core:baobab_savanna", 3)]),
         (family: "brulant_sec", continentalness: (-0.115, 2.0), temperature: (0.55, 0.8), humidity: (-2.0, 0.03),
-         variants: [("core:desert", 8), ("core:flowering_desert", 4), ("core:volcanic_plains", 5), ("core:dune_sea", 5), ("core:palm_grove", 3), ("core:salt_flats", 3), ("core:petrified_forest", 4)]),
+         variants: [("core:desert", 8), ("core:flowering_desert", 4), ("core:volcanic_plains", 7), ("core:dune_sea", 5), ("core:palm_grove", 3), ("core:salt_flats", 4), ("core:petrified_forest", 4), ("core:rose_arches", 4)]),
         (family: "ardent_sec", continentalness: (-0.115, 2.0), temperature: (0.8, 2.0), humidity: (-2.0, 0.03),
-         variants: [("core:arid_desert", 6), ("core:desert", 6), ("core:flowering_desert", 3), ("core:volcanic_plains", 2), ("core:dune_sea", 3), ("core:palm_grove", 3), ("core:salt_flats", 2), ("core:petrified_forest", 4)]),
+         variants: [("core:arid_desert", 6), ("core:desert", 6), ("core:flowering_desert", 3), ("core:volcanic_plains", 2), ("core:dune_sea", 3), ("core:palm_grove", 3), ("core:salt_flats", 2), ("core:petrified_forest", 4), ("core:rose_arches", 4)]),
     ],
 )

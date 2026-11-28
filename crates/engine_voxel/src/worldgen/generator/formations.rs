@@ -63,12 +63,17 @@ enum ShapeDef {
         cap: String,
     },
     /// Une lame de pierre mince et haute, à la crête découpée, de demi-longueur `length`, avec
-    /// jusqu'à `companions` lames plus petites à côté d'elle.
+    /// jusqu'à `companions` lames plus petites à côté d'elle. `lean` la penche (en blocs par bloc de
+    /// haut) ; `heading` borne son orientation, en degrés (par défaut, au hasard).
     Blade {
         height: (i32, i32),
         length: (f32, f32),
         thickness: (f32, f32),
         companions: u32,
+        #[serde(default)]
+        lean: f32,
+        #[serde(default)]
+        heading: Option<(f32, f32)>,
         rock: String,
         patch: String,
         patch_share: f32,
@@ -110,6 +115,17 @@ enum ShapeDef {
         bed: String,
         reed: (String, String),
         tuft: String,
+    },
+    /// Une arche : une demi-ellipse de pierre de demi-ouverture `span` et de hauteur `height`,
+    /// plus épaisse (`thickness`, le rayon à la clé) vers les pieds.
+    Arch {
+        span: (f32, f32),
+        height: (i32, i32),
+        thickness: (f32, f32),
+        rock: String,
+        patch: String,
+        patch_share: f32,
+        cap: String,
     },
 }
 
@@ -167,6 +183,9 @@ enum Kind {
         length: (f32, f32),
         thickness: (f32, f32),
         companions: u32,
+        lean: f32,
+        /// En radians.
+        heading: (f32, f32),
         rock: BlockId,
         patch: BlockId,
         patch_share: f32,
@@ -197,6 +216,15 @@ enum Kind {
         bed: BlockId,
         reed: (BlockId, BlockId),
         tuft: BlockId,
+    },
+    Arch {
+        span: (f32, f32),
+        height: (i32, i32),
+        thickness: (f32, f32),
+        rock: BlockId,
+        patch: BlockId,
+        patch_share: f32,
+        cap: Cover,
     },
 }
 
@@ -241,6 +269,14 @@ pub(super) enum Body {
         length: f32,
         thickness: f32,
         /// La direction de la lame, en radians.
+        angle: f32,
+    },
+    Arch {
+        /// La demi-ouverture, d'un pied au centre.
+        half: f32,
+        height: i32,
+        thickness: f32,
+        /// La direction d'un pied à l'autre, en radians.
         angle: f32,
     },
 }
@@ -293,17 +329,28 @@ impl Site {
             Body::Snag { radius, .. } => IVec2::splat((radius.ceil() as i32).max(1)),
             // La boîte de la lame principale : les petites, à côté, laissent pousser entre elles.
             Body::Blade {
+                height,
                 length,
                 thickness,
                 angle,
-                ..
             } => {
-                let (cos, sin) = (angle.cos().abs(), angle.sin().abs());
-                IVec2::new(
-                    (cos * length + sin * thickness).ceil() as i32,
-                    (sin * length + cos * thickness).ceil() as i32,
-                )
+                // Penchée, elle déborde de côté.
+                let lean = match kind {
+                    Kind::Blade { lean, .. } => lean * height as f32,
+                    _ => 0.0,
+                };
+                box_around(angle, length, thickness + lean)
             }
+            Body::Arch {
+                half,
+                thickness,
+                angle,
+                ..
+            } => box_around(
+                angle,
+                half + thickness * shapes::ARCH_FOOT,
+                thickness * shapes::ARCH_FOOT,
+            ),
             Body::Oasis { radius } => {
                 let rim = match kind {
                     Kind::Oasis { rim, .. } => *rim,
@@ -354,6 +401,14 @@ impl Site {
                     .map(|k| c + axis * (k * length / 4 - length / 2))
                     .collect()
             }
+            // Le centre et les deux pieds.
+            Body::Arch { half, angle, .. } => {
+                let along = IVec2::new(
+                    (angle.cos() * half).round() as i32,
+                    (angle.sin() * half).round() as i32,
+                );
+                vec![c, c + along, c - along]
+            }
             Body::Blade { length, angle, .. } => {
                 let along = IVec2::new(
                     (angle.cos() * length).round() as i32,
@@ -390,6 +445,7 @@ impl Site {
             }
             Body::Oasis { .. } => 3,
             Body::Blade { .. } => 6,
+            Body::Arch { .. } => 5,
         }
     }
 }
@@ -520,6 +576,8 @@ fn resolve(shape: ShapeDef, blocks: &BlockRegistry) -> Option<Kind> {
             length,
             thickness,
             companions,
+            lean,
+            heading,
             rock,
             patch,
             patch_share,
@@ -529,6 +587,10 @@ fn resolve(shape: ShapeDef, blocks: &BlockRegistry) -> Option<Kind> {
             length,
             thickness,
             companions,
+            lean,
+            heading: heading.map_or((0.0, std::f32::consts::PI), |(a, b)| {
+                (a.to_radians(), b.to_radians())
+            }),
             rock: id(&rock)?,
             patch: id(&patch)?,
             patch_share,
@@ -592,7 +654,34 @@ fn resolve(shape: ShapeDef, blocks: &BlockRegistry) -> Option<Kind> {
             reed: (id(&reed.0)?, id(&reed.1)?),
             tuft: id(&tuft)?,
         },
+        ShapeDef::Arch {
+            span,
+            height,
+            thickness,
+            rock,
+            patch,
+            patch_share,
+            cap,
+        } => Kind::Arch {
+            span,
+            height,
+            thickness,
+            rock: id(&rock)?,
+            patch: id(&patch)?,
+            patch_share,
+            cap: cover(&cap)?,
+        },
     })
+}
+
+/// La demi-boîte au sol d'une forme allongée, de demi-longueur `along` et de demi-largeur `across`,
+/// tournée de `angle`.
+fn box_around(angle: f32, along: f32, across: f32) -> IVec2 {
+    let (cos, sin) = (angle.cos().abs(), angle.sin().abs());
+    IVec2::new(
+        (cos * along + sin * across).ceil() as i32,
+        (sin * along + cos * across).ceil() as i32,
+    )
 }
 
 /// Les dimensions d'un site.
@@ -645,6 +734,7 @@ fn draw(kind: &Kind, rng: &mut Rng64) -> Body {
             height,
             length,
             thickness,
+            heading,
             ..
         } => {
             // Les plus hautes sont aussi les plus longues.
@@ -653,6 +743,22 @@ fn draw(kind: &Kind, rng: &mut Rng64) -> Body {
                 height: height.0 + ((height.1 - height.0) as f32 * size).round() as i32,
                 length: length.0 + (length.1 - length.0) * (0.6 * size + 0.4 * rng.next_f32()),
                 thickness: between(rng, *thickness),
+                angle: between(rng, *heading),
+            }
+        }
+        Kind::Arch {
+            span,
+            height,
+            thickness,
+            ..
+        } => {
+            // Les plus larges sont aussi les plus hautes et les plus épaisses.
+            let size = rng.next_f32();
+            Body::Arch {
+                half: span.0 + (span.1 - span.0) * (0.7 * size + 0.3 * rng.next_f32()),
+                height: height.0 + ((height.1 - height.0) as f32 * size).round() as i32,
+                thickness: thickness.0
+                    + (thickness.1 - thickness.0) * (0.6 * size + 0.4 * rng.next_f32()),
                 angle: rng.next_f32() * std::f32::consts::PI,
             }
         }
@@ -882,93 +988,124 @@ impl TerrainGenerator {
         let Some(formations) = self.formations() else {
             return Vec::new();
         };
-        self.formation_sites(cx, cz)
-            .iter()
-            .filter_map(|site| {
-                let formation = &formations.list[site.formation];
-                let (x, z) = (site.center.x as f32 + 0.5, site.center.y as f32 + 0.5);
-                let ground = self.column_far_v3(site.center.x, site.center.y).height as f32 + 1.0;
-                let color = formation.far;
-                Some(match (site.body, &formation.kind) {
-                    (Body::Spire { height, radius }, Kind::Spire { taper, .. }) => {
-                        let height = height as f32;
-                        // Une aiguille garde sa largeur, une flèche finit en pointe.
-                        let body = height * taper;
-                        Silhouette::Column {
-                            x,
-                            z,
-                            ground,
-                            half: radius * 0.75,
-                            height: body,
-                            tip: height - body,
-                            color,
-                        }
-                    }
-                    (Body::Boulder { radius }, _) => Silhouette::Block {
+        let mut found = Vec::new();
+        for site in self.formation_sites(cx, cz).iter() {
+            let formation = &formations.list[site.formation];
+            let (x, z) = (site.center.x as f32 + 0.5, site.center.y as f32 + 0.5);
+            let ground = self.column_far_v3(site.center.x, site.center.y).height as f32 + 1.0;
+            let color = formation.far;
+            found.push(match (site.body, &formation.kind) {
+                (Body::Spire { height, radius }, Kind::Spire { taper, .. }) => {
+                    let height = height as f32;
+                    // Une aiguille garde sa largeur, une flèche finit en pointe.
+                    let body = height * taper;
+                    Silhouette::Column {
                         x,
                         z,
                         ground,
-                        half_x: radius * 0.8,
-                        half_z: radius * 0.8,
-                        height: radius,
+                        half: radius * 0.75,
+                        height: body,
+                        tip: height - body,
                         color,
+                    }
+                }
+                (Body::Boulder { radius }, _) => Silhouette::Block {
+                    x,
+                    z,
+                    ground,
+                    half_x: radius * 0.8,
+                    half_z: radius * 0.8,
+                    height: radius,
+                    color,
+                },
+                (
+                    Body::Trunk {
+                        along_x,
+                        length,
+                        radius,
+                        ..
                     },
-                    (
-                        Body::Trunk {
-                            along_x,
-                            length,
-                            radius,
-                            ..
-                        },
-                        _,
-                    ) => {
-                        let (along, across) = (length as f32 / 2.0, radius * 0.85);
-                        let (half_x, half_z) = if along_x {
-                            (along, across)
-                        } else {
-                            (across, along)
-                        };
-                        Silhouette::Block {
-                            x,
-                            z,
-                            ground,
-                            half_x,
-                            half_z,
-                            height: radius * 1.6,
-                            color,
-                        }
-                    }
-                    (
-                        Body::Blade {
-                            height, thickness, ..
-                        },
-                        _,
-                    ) => {
-                        let height = height as f32;
-                        Silhouette::Column {
-                            x,
-                            z,
-                            ground,
-                            half: thickness + 0.8,
-                            height: height * 0.65,
-                            tip: height * 0.3,
-                            color,
-                        }
-                    }
-                    (Body::Snag { height, radius, .. }, _) if radius > 0.0 => Silhouette::Column {
+                    _,
+                ) => {
+                    let (along, across) = (length as f32 / 2.0, radius * 0.85);
+                    let (half_x, half_z) = if along_x {
+                        (along, across)
+                    } else {
+                        (across, along)
+                    };
+                    Silhouette::Block {
                         x,
                         z,
                         ground,
-                        half: radius,
-                        height: height as f32 - 1.0,
-                        tip: 0.0,
+                        half_x,
+                        half_z,
+                        height: radius * 1.6,
                         color,
+                    }
+                }
+                // Une arche : une suite de blocs le long de sa courbe, du vide dessous.
+                (
+                    Body::Arch {
+                        half,
+                        height,
+                        thickness,
+                        angle,
                     },
-                    // Les troncs morts sont trop fins pour se voir de loin.
-                    _ => return None,
-                })
-            })
-            .collect()
+                    _,
+                ) => {
+                    for (along, y, radius) in shapes::arch_curve(half, height, thickness, 7) {
+                        let foot = y < thickness;
+                        found.push(Silhouette::Block {
+                            x: x + angle.cos() * along,
+                            z: z + angle.sin() * along,
+                            ground: if foot { ground } else { ground + y - radius },
+                            half_x: radius,
+                            half_z: radius,
+                            height: if foot { y + radius } else { radius * 2.0 },
+                            color,
+                        });
+                    }
+                    continue;
+                }
+                (
+                    Body::Blade {
+                        height,
+                        thickness,
+                        angle,
+                        ..
+                    },
+                    kind,
+                ) => {
+                    let height = height as f32;
+                    // Penchée : posée à mi-hauteur de sa pente.
+                    let lean = match kind {
+                        Kind::Blade { lean, .. } => lean * height * 0.4,
+                        _ => 0.0,
+                    };
+                    Silhouette::Column {
+                        x: x - angle.sin() * lean,
+                        z: z + angle.cos() * lean,
+                        ground,
+                        half: thickness + 0.8,
+                        height: height * 0.65,
+                        tip: height * 0.3,
+                        color,
+                    }
+                }
+                (Body::Snag { height, radius, .. }, _) if radius > 0.0 => Silhouette::Column {
+                    x,
+                    z,
+                    ground,
+                    half: radius,
+                    height: height as f32 - 1.0,
+                    tip: 0.0,
+                    color,
+                },
+                // Les troncs morts sont trop fins pour se voir de loin.
+                _ => continue,
+            });
+        }
+        found
     }
 }
 

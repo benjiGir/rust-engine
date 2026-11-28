@@ -1953,6 +1953,21 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         ),
         (core.join("petrified_log.png"), rocks::petrified_side()),
         (core.join("petrified_log_top.png"), rocks::petrified_top()),
+        (
+            core.join("pink_sandstone.png"),
+            rocks::pink_sandstone_side(),
+        ),
+        (
+            core.join("pink_sandstone_top.png"),
+            rocks::pink_sandstone_top(),
+        ),
+        (
+            core.join("pink_sandstone_bricks.png"),
+            rocks::bricks("pink_sandstone_bricks"),
+        ),
+        (core.join("blue_slate.png"), rocks::blue_slate_side()),
+        (core.join("blue_slate_top.png"), rocks::blue_slate_top()),
+        (core.join("blue_slate_tiles.png"), rocks::blue_slate_tiles()),
         // Les prés et les champs (lot N5 du plan nature).
         (core.join("barley_0.png"), grain_crop("barley", 0)),
         (core.join("barley_1.png"), grain_crop("barley", 1)),

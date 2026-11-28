@@ -117,5 +117,28 @@
             height: (3, 7),
             logs: [("core:spruce_log", "core:spruce_x_log", "core:spruce_z_log")],
         )),
+
+        // Les arches roses : de grandes arches de grès, et des colonnes isolées entre elles.
+        (name: "arches", biomes: ["core:rose_arches"], cell: 62, chance: 0.75,
+         far: (0.62, 0.29, 0.23), shape: Arch(
+            span: (5.0, 14.0), height: (8, 20), thickness: (1.5, 2.8),
+            rock: "core:pink_sandstone", patch: "core:terracotta_pale", patch_share: 0.18,
+            cap: "core:pink_sandstone",
+        )),
+        (name: "demoiselles", biomes: ["core:rose_arches"], cell: 27, chance: 0.5,
+         far: (0.60, 0.28, 0.22), shape: Spire(
+            height: (5, 16), radius: (1.3, 3.0), taper: 0.5, lean: 0.06, companions: 2,
+            rock: "core:pink_sandstone", patch: "core:terracotta_pale", patch_share: 0.2,
+            cap: "core:pink_sandstone",
+        )),
+
+        // Les crêtes d'ardoise : des lames toutes penchées du même côté.
+        (name: "feuillets", biomes: ["core:slate_ridges"], cell: 19, chance: 0.7,
+         far: (0.15, 0.20, 0.28), shape: Blade(
+            height: (5, 15), length: (3.0, 7.5), thickness: (0.6, 1.0), companions: 3,
+            lean: 0.55, heading: Some((25.0, 40.0)),
+            rock: "core:blue_slate", patch: "core:blue_slate", patch_share: 0.0,
+            cap: "core:moss_carpet",
+        )),
     ],
 )

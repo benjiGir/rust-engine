@@ -104,6 +104,7 @@ pub(super) fn build(
         (
             &Kind::Blade {
                 companions,
+                lean,
                 rock,
                 patch,
                 patch_share,
@@ -130,6 +131,7 @@ pub(super) fn build(
                 length,
                 thickness,
                 angle,
+                lean,
                 seed,
             };
             main.add(&mut blocks, stone);
@@ -155,12 +157,37 @@ pub(super) fn build(
                     height: (height as f32 * (0.35 + 0.35 * rng.next_f32())).round() as i32,
                     length: length * (0.45 + 0.3 * rng.next_f32()),
                     thickness: thickness * 0.75,
-                    angle: angle + (rng.next_f32() - 0.5) * 0.5,
+                    // Des lames penchées restent presque parallèles.
+                    angle: angle + (rng.next_f32() - 0.5) * if lean > 0.0 { 0.15 } else { 0.5 },
+                    lean,
                     seed: seed.rotate_left(9 + k),
                 }
                 .add(&mut blocks, stone);
             }
             emit(blocks, cap, base.y + 2, 0.75, seed, put);
+        }
+        (
+            &Kind::Arch {
+                rock,
+                patch,
+                patch_share,
+                cap,
+                ..
+            },
+            Body::Arch {
+                half,
+                height,
+                thickness,
+                angle,
+            },
+        ) => {
+            let stone = Stone {
+                rock,
+                patch,
+                share: patch_share,
+            };
+            let blocks = arch(base, (half, height, thickness), angle, seed, stone);
+            emit(blocks, cap, base.y + 2, 0.5, seed, put);
         }
         (
             Kind::Trunk {
@@ -395,18 +422,21 @@ struct Blade {
     length: f32,
     thickness: f32,
     angle: f32,
+    /// Le décalage de côté, en blocs par bloc de haut.
+    lean: f32,
     seed: u64,
 }
 
 impl Blade {
     fn add(&self, blocks: &mut Blocks, stone: Stone) {
         let (cos, sin) = (self.angle.cos(), self.angle.sin());
-        let reach = (self.length + self.thickness).ceil() as i32 + 1;
+        let tilt = self.lean * self.height as f32 * 1.1;
+        let reach = (self.length + self.thickness + tilt).ceil() as i32 + 1;
         for dz in -reach..=reach {
             for dx in -reach..=reach {
                 let (fx, fz) = (dx as f32, dz as f32);
                 let along = fx * cos + fz * sin;
-                let across = (fz * cos - fx * sin).abs();
+                let across = fz * cos - fx * sin;
                 let t = along.abs() / self.length;
                 if t > 1.0 {
                     continue;
@@ -420,7 +450,7 @@ impl Blade {
                     let rough = noise(self.seed ^ 0x40C4, dx * 31 + dz, dy.div_euclid(7));
                     let half = self.thickness * (1.0 - 0.6 * up) * (0.82 + 0.36 * rough);
                     // Jamais plus fine qu'un bloc, même en biais.
-                    if across <= half.max(0.72) {
+                    if (across - self.lean * dy.max(0) as f32).abs() <= half.max(0.72) {
                         let p = self.base + IVec3::new(dx, dy, dz);
                         blocks.insert((p.x, p.y, p.z), stone.at(p, self.seed));
                     }
@@ -428,6 +458,75 @@ impl Blade {
             }
         }
     }
+}
+
+/// Au pied, une arche est cette fois plus épaisse qu'à la clé.
+pub(super) const ARCH_FOOT: f32 = 1.6;
+
+/// `count + 1` points d'une arche, d'un pied à l'autre : (distance au centre le long de l'arche,
+/// hauteur, rayon de la pierre autour).
+pub(super) fn arch_curve(
+    half: f32,
+    height: i32,
+    thickness: f32,
+    count: u32,
+) -> impl Iterator<Item = (f32, f32, f32)> {
+    (0..=count).map(move |k| {
+        let t = std::f32::consts::PI * k as f32 / count as f32;
+        let rise = t.sin();
+        (
+            half * t.cos(),
+            height as f32 * rise,
+            thickness * (ARCH_FOOT - (ARCH_FOOT - 1.0) * rise),
+        )
+    })
+}
+
+/// Une arche : la pierre à moins d'un rayon de la courbe, cabossée ; les pieds s'enfoncent de 5 blocs.
+fn arch(
+    base: IVec3,
+    (half, height, thickness): (f32, i32, f32),
+    angle: f32,
+    seed: u64,
+    stone: Stone,
+) -> Blocks {
+    let curve: Vec<_> = arch_curve(half, height, thickness, 40).collect();
+    let (cos, sin) = (angle.cos(), angle.sin());
+    let foot = thickness * ARCH_FOOT;
+    let reach = (half + foot).ceil() as i32 + 1;
+    let top = height + thickness.ceil() as i32 + 1;
+    let mut blocks = Blocks::new();
+    for dz in -reach..=reach {
+        for dx in -reach..=reach {
+            let (fx, fz) = (dx as f32, dz as f32);
+            let along = fx * cos + fz * sin;
+            let across = fz * cos - fx * sin;
+            if along.abs() > half + foot || across.abs() > foot {
+                continue;
+            }
+            for dy in -5..=top {
+                let up = dy.max(0) as f32;
+                // Des creux et des bosses de deux ou trois blocs.
+                let bump = 0.8
+                    + 0.4
+                        * noise(
+                            seed ^ 0xA2C4,
+                            dx.div_euclid(2) * 97 + dz.div_euclid(2),
+                            dy.div_euclid(3),
+                        );
+                let inside = curve.iter().any(|&(u, y, radius)| {
+                    let flat = (along - u).powi(2) + (up - y).powi(2);
+                    // Un peu aplatie d'une face à l'autre.
+                    flat + (across * 1.15).powi(2) <= radius * radius * bump
+                });
+                if inside {
+                    let p = base + IVec3::new(dx, dy, dz);
+                    blocks.insert((p.x, p.y, p.z), stone.at(p, seed));
+                }
+            }
+        }
+    }
+    blocks
 }
 
 /// Un rocher : un ellipsoïde cabossé, à demi enfoncé.

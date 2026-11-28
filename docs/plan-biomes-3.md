@@ -459,3 +459,19 @@ sautait sur deux blocs.
 - **Place dans le monde** : variante de la famille froide et sèche, sans neige. Graine 42, carte : 1,7 %.
 - **Coût** : +1 % par chunk sur les zones de ce paysage.
 - **Tests** : moteur au vert. Terrain des v1, v3 et v4 identique.
+
+### L4e : le grès rose et l'ardoise bleue (fait)
+
+- **Deux roches** : le grès rose (et ses briques) et l'ardoise bleue (et ses tuiles). 2 × 2 donne 4, et comme tout cube
+  plein elles passent à l'établi de taille. Textures dans les trois packs.
+- **Arches roses** : un désert de sable clair taché de rose, aux parois rayées. Nouvelle forme de formation `Arch`
+  (une demi-ellipse de pierre, plus épaisse aux pieds, visible au loin avec le vide dessous) et des colonnes isolées.
+  Dans les deux familles des déserts.
+- **Crêtes d'ardoise** : une lande fraîche hérissée de lames d'ardoise toutes penchées du même côté. La forme `Blade`
+  gagne `lean` (la pente) et `heading` (l'orientation) ; les pinacles, qui ne les donnent pas, ne bougent pas. Dans le
+  froid humide et les collines froides.
+- **Placement** : les poids des plaines volcaniques (5 → 7) et du sel (3 → 4) montent pour que tous les biomes restent
+  au-dessus de 0,3 % sur les trois graines. Graine 42, sur la carte : arches 0,3 %, crêtes 0,9 %.
+- **Coût** : sur six zones des deux paysages, le chunk passe de 2,93 à 1,73 ms (le relief remplacé coûtait plus cher),
+  la tuile lointaine de 62,2 à 63,1 ms.
+- **Tests** : terrain des v1, v3 et v4 inchangé. Le test des flaques de sel cherche désormais une plaque plus large.

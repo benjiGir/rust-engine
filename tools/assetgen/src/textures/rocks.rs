@@ -1,5 +1,5 @@
 //! Les roches de la génération v5, brutes et en briques : la craie et le calcaire blond des côtes
-//! (lot L3), le basalte, le granit, le sel et le bois pétrifié (lot L4).
+//! (lot L3), le basalte, le granit, le sel, le bois pétrifié, le grès rose et l'ardoise bleue (lot L4).
 use super::{Image, SIZE, scale, texel_hash};
 
 const CHALK: [f32; 3] = [0.98, 0.97, 0.93];
@@ -8,6 +8,8 @@ const BASALT: [f32; 3] = [0.28, 0.30, 0.33];
 const GRANITE: [f32; 3] = [0.63, 0.51, 0.47];
 const SALT: [f32; 3] = [0.88, 0.87, 0.85];
 const PETRIFIED: [f32; 3] = [0.50, 0.40, 0.34];
+const PINK: [f32; 3] = [0.82, 0.55, 0.49];
+const SLATE: [f32; 3] = [0.33, 0.40, 0.50];
 
 fn base_of(name: &str) -> [f32; 3] {
     if name.starts_with("chalk") {
@@ -16,6 +18,8 @@ fn base_of(name: &str) -> [f32; 3] {
         BASALT
     } else if name.starts_with("granite") {
         GRANITE
+    } else if name.starts_with("pink_sandstone") {
+        PINK
     } else {
         LIMESTONE
     }
@@ -135,6 +139,114 @@ pub(super) fn basalt_top() -> Image {
                 0.96 + (cell % 3) as f32 * 0.06 + (texel_hash(x, y, 176) % 3) as f32 * 0.02
             };
             image.set(x, y, scale(BASALT, tone));
+        }
+    }
+    image
+}
+
+/// Le grès rose vu de côté : des lits ondulés, clairs et soutenus, séparés de traits fins.
+pub(super) fn pink_sandstone_side() -> Image {
+    let mut image = Image::filled(PINK);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let bend = usize::from((4..11).contains(&x));
+            let row = (y + bend) % SIZE;
+            let bed = [
+                1.08, 1.04, 0.96, 0.84, 1.0, 1.1, 1.12, 0.98, 0.9, 0.93, 0.82, 1.02, 1.06, 0.95,
+                0.9, 0.86,
+            ][row];
+            let grain = (texel_hash(x, y, 191) % 4) as f32 * 0.022;
+            image.set(x, y, scale(PINK, bed - 0.03 + grain));
+        }
+    }
+    image
+}
+
+/// Le dessus : un grain uni, quelques grains clairs et sombres.
+pub(super) fn pink_sandstone_top() -> Image {
+    let mut image = Image::filled(PINK);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let tone = match texel_hash(x, y, 192) % 14 {
+                0 => 0.86,
+                1 => 1.12,
+                other => 0.97 + (other % 4) as f32 * 0.016,
+            };
+            let patch = 0.97 + (texel_hash(x / 4, y / 4, 193) % 3) as f32 * 0.028;
+            image.set(x, y, scale(PINK, tone * patch));
+        }
+    }
+    image
+}
+
+/// L'ardoise vue de côté : des feuillets minces et obliques, certains luisants.
+pub(super) fn blue_slate_side() -> Image {
+    let mut image = Image::filled(SLATE);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            // Un cran tous les quatre pixels : la pente se raccorde d'une tuile à l'autre.
+            let leaf = (y + x / 4) % SIZE;
+            let tone = [
+                1.16, 0.98, 0.72, 1.04, 0.94, 0.9, 0.7, 1.1, 1.0, 0.74, 1.2, 0.96, 0.92, 0.7, 1.02,
+                0.86,
+            ][leaf];
+            let grain = (texel_hash(x / 2, y, 194) % 4) as f32 * 0.025;
+            image.set(x, y, scale(SLATE, tone - 0.035 + grain));
+        }
+    }
+    image
+}
+
+/// Le dessus : de grandes plaques cassées, à plat.
+pub(super) fn blue_slate_top() -> Image {
+    const CENTERS: [(i32, i32); 4] = [(2, 3), (11, 2), (6, 11), (14, 10)];
+    let size = SIZE as i32;
+    let mut image = Image::filled(SLATE);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let wrap = |d: i32| d.rem_euclid(size).min(size - d.rem_euclid(size));
+            let mut near = [(f32::MAX, 0); 2];
+            for (i, (cx, cy)) in CENTERS.into_iter().enumerate() {
+                // Des plaques plus larges que hautes.
+                let (dx, dy) = (wrap(x as i32 - cx), wrap(y as i32 - cy));
+                let d = ((dx * dx) as f32 * 0.7 + (dy * dy) as f32 * 1.3).sqrt();
+                if d < near[0].0 {
+                    near = [(d, i), near[0]];
+                } else if d < near[1].0 {
+                    near[1] = (d, i);
+                }
+            }
+            let tone = if near[1].0 - near[0].0 < 0.8 {
+                0.74
+            } else {
+                0.93 + (near[0].1 % 3) as f32 * 0.075 + (texel_hash(x, y, 195) % 3) as f32 * 0.018
+            };
+            image.set(x, y, scale(SLATE, tone));
+        }
+    }
+    image
+}
+
+/// Les tuiles d'ardoise : quatre rangs d'écailles qui se recouvrent, au bas arrondi.
+pub(super) fn blue_slate_tiles() -> Image {
+    let mut image = Image::filled(SLATE);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let row = y / 4;
+            let along = (x + row % 2 * 4) % 8;
+            let tile = (x + row % 2 * 4) % SIZE / 8;
+            let (line, corner) = (y % 4, along == 0 || along == 7);
+            let tone = if (line == 3 && !corner) || (line == 2 && corner) {
+                // Le bord bas, qui accroche la lumière.
+                1.22
+            } else if line == 3 {
+                0.6
+            } else if along == 7 || line == 0 {
+                0.76
+            } else {
+                0.94 + (texel_hash(tile, row, 196) % 4) as f32 * 0.04
+            };
+            image.set(x, y, scale(SLATE, tone));
         }
     }
     image

@@ -182,7 +182,12 @@ fn v5_landforms_have_their_shape_and_no_wall_at_their_borders() {
 /// La première colonne d'un biome, au-dessus de la mer, en partant de l'origine : au milieu d'une
 /// plaque d'au moins 96 blocs de large, ou de 32 pour la saulaie, qui suit les rivières en bandes.
 fn find_biome(g: &TerrainGenerator, key: &str) -> (i32, i32) {
-    let margin = if key == "core:willow_grove" { 16 } else { 48 };
+    let margin = match key {
+        "core:willow_grove" => 16,
+        // Les flaques ne se creusent qu'au cœur d'une plaque, loin de ses bords.
+        "core:salt_flats" => 96,
+        _ => 48,
+    };
     let id = g.biomes().id(key).expect("le biome existe");
     // La surface approchée d'abord (bien moins chère), sur de grands carrés.
     for ring in 0..200_i32 {

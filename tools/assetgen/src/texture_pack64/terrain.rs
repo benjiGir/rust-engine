@@ -233,6 +233,94 @@ pub(super) fn basalt(name: &str) -> Vec<Pixel> {
     )
 }
 
+/// Le grès rose (lits ondulés, dessus grenu, briques) et l'ardoise bleue (feuillets, plaques,
+/// tuiles).
+pub(super) fn strata(name: &str) -> Vec<Pixel> {
+    let slate = name.starts_with("blue_slate");
+    let (base, seed) = if slate {
+        ([82, 101, 127], 8861)
+    } else {
+        ([209, 141, 126], 8851)
+    };
+    let name = name.to_string();
+    material(
+        move |u, v| {
+            let soft = noise(u, v, 5, seed);
+            let grain = noise(u, v, 29, seed + 1);
+            let fine = noise(u, v, 47, seed + 2);
+            let speckle = (grain - 0.5) * 0.12 + (fine - 0.5) * 0.08;
+            match name.as_str() {
+                "pink_sandstone" => {
+                    // Des lits d'épaisseurs inégales, un peu ondulés.
+                    let y = (v + (noise(u, v, 3, seed + 3) - 0.5) * 0.08).rem_euclid(1.0) * 7.0;
+                    let bed = [1.07, 0.93, 1.03, 1.12, 0.9, 1.0, 0.95][y as usize % 7];
+                    let line = (y.fract() / 0.14).clamp(0.0, 1.0);
+                    let tone = bed * (0.85 + line * 0.15) + speckle;
+                    Surface::new(shade(base, tone), line * 0.22 + grain * 0.12)
+                }
+                "pink_sandstone_top" => {
+                    let tone = 0.95 + soft * 0.1 + speckle * 1.4;
+                    Surface::new(shade(base, tone), grain * 0.28)
+                }
+                "blue_slate" => {
+                    // Des feuillets obliques, d'une pente qui se raccorde.
+                    let wave = (noise(u, v, 4, seed + 3) - 0.5) * 0.05;
+                    let y = (v + u * 0.25 + wave).rem_euclid(1.0) * 12.0;
+                    let leaf = y as usize % 12;
+                    let own = [
+                        0.14, -0.02, 0.05, -0.08, 0.1, 0.0, -0.05, 0.16, 0.02, -0.1, 0.07, -0.03,
+                    ][leaf];
+                    let edge = (y.fract() / 0.22).clamp(0.0, 1.0);
+                    let tone = (1.0 + own) * (0.7 + edge * 0.3) + speckle;
+                    Surface::new(shade(base, tone), edge * 0.45 + grain * 0.08)
+                }
+                "blue_slate_top" => {
+                    let bend = (soft - 0.5) * 0.05;
+                    let (first, second, cell) = polygons(u + bend, v);
+                    let ledge = ((second - first) / 0.05).clamp(0.0, 1.0);
+                    let tone = (0.94 + (cell % 3) as f32 * 0.08) * (0.74 + ledge * 0.26) + speckle;
+                    Surface::new(shade(base, tone), ledge * 0.35 + grain * 0.08)
+                }
+                "blue_slate_tiles" => {
+                    let row = (v * 4.0).floor();
+                    let along = (u * 2.0 + row * 0.5).rem_euclid(1.0);
+                    let across = (v * 4.0).fract();
+                    let tile = ((u * 2.0 + row * 0.5).floor() as i32).rem_euclid(2) as usize;
+                    // Le bas de chaque écaille est arrondi.
+                    let low = 0.97 - (along - 0.5).powi(2) * 1.1;
+                    let below = across > low;
+                    let rim = !below && across > low - 0.16;
+                    let side = along.min(1.0 - along) < 0.03;
+                    let value = (texel_hash(tile, row as usize, seed) % 5) as f32 * 0.035;
+                    let tone = if below {
+                        0.6
+                    } else if rim {
+                        1.2
+                    } else if side {
+                        0.74
+                    } else {
+                        0.78 + across * 0.2 + value
+                    };
+                    let height = if below { 0.0 } else { 0.2 + across * 0.35 };
+                    Surface::new(shade(base, tone + speckle), height)
+                }
+                _ => {
+                    let row = (v * 4.0).floor();
+                    let along = (u * 2.0 + row * 0.5).rem_euclid(1.0);
+                    let across = (v * 4.0).fract();
+                    let joint = (across.min(1.0 - across) * 0.25).min(along.min(1.0 - along) * 0.5);
+                    let ledge = (joint / 0.025).clamp(0.0, 1.0);
+                    let brick = ((u * 2.0 + row * 0.5).floor() as i32).rem_euclid(2) as usize;
+                    let value = (texel_hash(brick, row as usize, seed) % 5) as f32 * 0.025;
+                    let tone = (0.93 + value + speckle) * (0.76 + ledge * 0.24);
+                    Surface::new(shade(base, tone), ledge * 0.5 + grain * 0.1)
+                }
+            }
+        },
+        0.85,
+    )
+}
+
 /// Le sel, le granit, ses briques et le bois pétrifié.
 pub(super) fn mineral(name: &str) -> Vec<Pixel> {
     let seed = 8841;
