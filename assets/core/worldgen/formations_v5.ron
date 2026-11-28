@@ -76,5 +76,13 @@
             water: "core:water", shore: "core:grass", soil: "core:dirt", bed: "core:sand",
             reed: ("core:reed", "core:reed_top"), tuft: "core:tall_grass",
         )),
+
+        // Les pinacles calcaires : une forêt de lames de pierre sous les tropiques.
+        (name: "pinacles", biomes: ["core:limestone_pinnacles"], cell: 12, chance: 0.9,
+         far: (0.50, 0.53, 0.47), shape: Blade(
+            height: (8, 24), length: (2.5, 6.0), thickness: (0.9, 1.9), companions: 2,
+            rock: "core:calcite", patch: "core:stone", patch_share: 0.18,
+            cap: "core:moss_block",
+        )),
     ],
 )

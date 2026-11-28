@@ -98,8 +98,19 @@ enum Shape {
         wobble: f64,
         /// Les bras de mer qui entaillent le plateau (les calanques).
         inlets: Option<Inlets>,
+        /// Le sol découpé en colonnes à six pans (les orgues de basalte).
+        #[serde(default)]
+        columns: Option<Columns>,
         river: (f64, f64),
     },
+}
+
+/// Des colonnes à six pans de `radius` blocs, dont les sommets s'écartent du sol d'au plus `relief`
+/// blocs. Elles sont taillées par le générateur (voir `basalt.rs`).
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub(super) struct Columns {
+    pub radius: f64,
+    pub relief: f64,
 }
 
 /// Des bras de mer étroits : là où le bruit `noise` passe près de zéro, le sol descend à `floor`.
@@ -279,6 +290,17 @@ impl Landforms {
             Shape::Coast { .. } => river * ramp(presence, (0.0, 0.4)),
             _ => river * presence,
         }
+    }
+
+    /// La côte en colonnes : son biome et ses colonnes (`None` : aucune).
+    pub(super) fn columns(&self) -> Option<(BiomeId, Columns)> {
+        self.forms.iter().find_map(|form| match form.shape {
+            Shape::Coast {
+                columns: Some(columns),
+                ..
+            } => Some((form.biome, columns)),
+            _ => None,
+        })
     }
 
     /// La tourbière : son biome et la hauteur de son sol (`None` : aucune).

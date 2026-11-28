@@ -98,6 +98,67 @@ pub(super) fn build(
             emit(blocks, cap, base.y, share, seed, put);
         }
         (
+            &Kind::Blade {
+                companions,
+                rock,
+                patch,
+                patch_share,
+                cap,
+                ..
+            },
+            Body::Blade {
+                height,
+                length,
+                thickness,
+                angle,
+            },
+        ) => {
+            let mut rng = Rng64::new(seed ^ 0xB1AD);
+            let mut blocks = BTreeMap::new();
+            let stone = Stone {
+                rock,
+                patch,
+                share: patch_share,
+            };
+            let main = Blade {
+                base,
+                height,
+                length,
+                thickness,
+                angle,
+                seed,
+            };
+            main.add(&mut blocks, stone);
+            let count = if companions == 0 {
+                0
+            } else {
+                1 + rng.below(companions)
+            };
+            for k in 0..count {
+                // De part et d'autre, à peu près parallèle.
+                let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+                let across = side * (2.8 + rng.next_f32() * 2.0 + thickness);
+                let along = (rng.next_f32() - 0.5) * length;
+                let (cos, sin) = (angle.cos(), angle.sin());
+                let at = base
+                    + IVec3::new(
+                        (cos * along - sin * across).round() as i32,
+                        0,
+                        (sin * along + cos * across).round() as i32,
+                    );
+                Blade {
+                    base: at,
+                    height: (height as f32 * (0.35 + 0.35 * rng.next_f32())).round() as i32,
+                    length: length * (0.45 + 0.3 * rng.next_f32()),
+                    thickness: thickness * 0.75,
+                    angle: angle + (rng.next_f32() - 0.5) * 0.5,
+                    seed: seed.rotate_left(9 + k),
+                }
+                .add(&mut blocks, stone);
+            }
+            emit(blocks, cap, base.y + 2, 0.75, seed, put);
+        }
+        (
             Kind::Trunk {
                 woods,
                 moss,
@@ -304,6 +365,49 @@ fn spire(
                 if (fx * fx + fz * fz).sqrt() <= r * (0.75 + 0.5 * wave) {
                     let p = base + IVec3::new(dx, dy, dz);
                     blocks.insert((p.x, p.y, p.z), stone.at(p, seed));
+                }
+            }
+        }
+    }
+}
+
+/// Une lame de pierre : une paroi mince dans la direction `angle`, qui s'amincit vers une crête en
+/// dents. Elle s'enfonce de 6 blocs.
+struct Blade {
+    base: IVec3,
+    height: i32,
+    length: f32,
+    thickness: f32,
+    angle: f32,
+    seed: u64,
+}
+
+impl Blade {
+    fn add(&self, blocks: &mut Blocks, stone: Stone) {
+        let (cos, sin) = (self.angle.cos(), self.angle.sin());
+        let reach = (self.length + self.thickness).ceil() as i32 + 1;
+        for dz in -reach..=reach {
+            for dx in -reach..=reach {
+                let (fx, fz) = (dx as f32, dz as f32);
+                let along = fx * cos + fz * sin;
+                let across = (fz * cos - fx * sin).abs();
+                let t = along.abs() / self.length;
+                if t > 1.0 {
+                    continue;
+                }
+                // La crête baisse vers les bouts, découpée en dents de deux blocs environ.
+                let tooth = noise(self.seed, (along / 1.7).floor() as i32, 3);
+                let top = self.height as f32 * (1.0 - 0.45 * t * t) * (0.68 + 0.4 * tooth);
+                for dy in -6..top.round() as i32 {
+                    let up = dy.max(0) as f32 / self.height.max(1) as f32;
+                    // Des cannelures : l'épaisseur change surtout d'une colonne à l'autre.
+                    let rough = noise(self.seed ^ 0x40C4, dx * 31 + dz, dy.div_euclid(7));
+                    let half = self.thickness * (1.0 - 0.6 * up) * (0.82 + 0.36 * rough);
+                    // Jamais plus fine qu'un bloc, même en biais.
+                    if across <= half.max(0.72) {
+                        let p = self.base + IVec3::new(dx, dy, dz);
+                        blocks.insert((p.x, p.y, p.z), stone.at(p, self.seed));
+                    }
                 }
             }
         }

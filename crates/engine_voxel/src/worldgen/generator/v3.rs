@@ -43,6 +43,7 @@ const SURFACE_V5: &str = include_str!("../../../../../assets/core/worldgen/surfa
 const LANDFORMS_V5: &str = include_str!("../../../../../assets/core/worldgen/landforms_v5.ron");
 const FORMATIONS_V5: &str = include_str!("../../../../../assets/core/worldgen/formations_v5.ron");
 
+mod basalt;
 mod bogs;
 
 const SIZE: i32 = CHUNK_SIZE as i32;
@@ -546,6 +547,7 @@ impl TerrainGenerator {
         ctx.max_y = max_y;
         // Avant les pentes : les tourbières aplanissent leur sol.
         self.v3_bogs(&mut ctx, x0, z0);
+        self.v3_basalt(&mut ctx, x0, z0);
         // La pente : l'écart de hauteur entre les deux voisins de chaque axe (vers l'intérieur au bord
         // de la colonne de chunks).
         let height = |lx: i32, lz: i32| ctx.columns[lx as usize][lz as usize].height;

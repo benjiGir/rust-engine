@@ -31,6 +31,9 @@
         (biome: "core:chalk_cliffs", continentalness: (-0.24, -0.06), temperature: (-0.15, 0.2), erosion: (-0.35, 0.35), pv: (-0.9, 2.0), variety: (0.0, 2.0)),
         (biome: "core:calanques", continentalness: (-0.24, -0.06), temperature: (0.24, 0.55), erosion: (-0.45, 0.35), pv: (-0.9, 2.0), variety: (-0.1, 2.0)),
 
+        // La côte des orgues de basalte, dans le froid (voir landforms_v5.ron).
+        (biome: "core:basalt_columns", continentalness: (-0.22, -0.07), temperature: (-0.45, -0.16), erosion: (-0.5, 0.3), pv: (-0.9, 2.0), variety: (-2.0, 0.05)),
+
         // Les mers.
         (biome: "core:deep_ocean", continentalness: (-2.0, -0.45), temperature: (-0.45, 0.55)),
         (biome: "core:ocean", continentalness: (-0.45, -0.15), temperature: (-0.45, 0.55)),
@@ -104,11 +107,11 @@
         (family: "doux_humide", continentalness: (-0.115, 2.0), temperature: (0.2, 0.32), humidity: (0.4, 2.0),
          variants: [("core:rainforest", 3), ("core:sparse_jungle", 2), ("core:hot_springs", 1), ("core:bamboo_forest", 2)]),
         (family: "chaud_humide", continentalness: (-0.115, 2.0), temperature: (0.32, 0.55), humidity: (0.4, 2.0),
-         variants: [("core:jungle", 2), ("core:rainforest", 2), ("core:sparse_jungle", 2), ("core:hot_springs", 1), ("core:bamboo_forest", 2)]),
+         variants: [("core:jungle", 2), ("core:rainforest", 2), ("core:sparse_jungle", 2), ("core:hot_springs", 1), ("core:bamboo_forest", 2), ("core:limestone_pinnacles", 2)]),
 
         // Brûlant (le grand sud) : l'aridité monte avec la latitude.
         (family: "brulant_humide", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (0.16, 2.0),
-         variants: [("core:jungle", 3), ("core:rainforest", 2), ("core:sparse_jungle", 1)]),
+         variants: [("core:jungle", 3), ("core:rainforest", 2), ("core:sparse_jungle", 1), ("core:limestone_pinnacles", 1)]),
         (family: "brulant_moyen", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (-0.08, 0.16),
          variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 1), ("core:sparse_jungle", 1), ("core:sandstone_gorges", 2), ("core:baobab_savanna", 3)]),
         (family: "brulant_sec", continentalness: (-0.115, 2.0), temperature: (0.55, 0.8), humidity: (-2.0, -0.08),

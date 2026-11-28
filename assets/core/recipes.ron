@@ -82,6 +82,7 @@
         (pattern: ["##", "##"], key: {"#": "sand"}, result: ("sandstone", 1)),
         (pattern: ["##", "##"], key: {"#": "chalk"}, result: ("chalk_bricks", 4)),
         (pattern: ["##", "##"], key: {"#": "limestone"}, result: ("limestone_bricks", 4)),
+        (pattern: ["##", "##"], key: {"#": "basalt"}, result: ("basalt_bricks", 4)),
         (pattern: ["###", "#c#", "###"], key: {"#": "cobblestone", "c": "cinnabar_dust"}, result: ("clock", 1)),
         (pattern: [" c ", "cgc", " c "], key: {"c": "cinnabar_dust", "g": "glowstone"}, result: ("lamp", 1)),
         (pattern: [" i", "i "], key: {"i": "iron_ingot"}, result: ("shears", 1)),

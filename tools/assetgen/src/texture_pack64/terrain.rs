@@ -185,6 +185,77 @@ pub(super) fn coast(name: &str) -> Vec<Pixel> {
     )
 }
 
+/// Le basalte : des pans verticaux, le dessus en polygones, et ses briques.
+pub(super) fn basalt(name: &str) -> Vec<Pixel> {
+    let base = [74, 79, 88];
+    let seed = 8831;
+    let top = name == "basalt_top";
+    let bricks = name == "basalt_bricks";
+    material(
+        move |u, v| {
+            let soft = noise(u, v, 5, seed);
+            let grain = noise(u, v, 29, seed + 1);
+            let fine = noise(u, v, 47, seed + 2);
+            let tone = 0.93 + soft * 0.14 + grain * 0.1 + fine * 0.06 - 0.08;
+            // La distance au joint le plus proche, et un écart de teinte propre au pan.
+            let (joint, own) = if bricks {
+                let row = (v * 4.0).floor();
+                let along = (u * 2.0 + row * 0.5).rem_euclid(1.0);
+                let across = (v * 4.0).fract();
+                let brick = ((u * 2.0 + row * 0.5).floor() as i32).rem_euclid(2) as usize;
+                (
+                    (across.min(1.0 - across) * 0.25).min(along.min(1.0 - along) * 0.5),
+                    (texel_hash(brick, row as usize, seed) % 5) as f32 * 0.03,
+                )
+            } else if top {
+                let (first, second, cell) = polygons(u + (soft - 0.5) * 0.03, v);
+                ((second - first) * 0.5, (cell % 3) as f32 * 0.07)
+            } else {
+                let x = (u + (noise(u, v, 4, seed + 3) - 0.5) * 0.02).rem_euclid(1.0);
+                let (face, from, to) = if x < 0.36 {
+                    (0, 0.0, 0.36)
+                } else if x < 0.68 {
+                    (1, 0.36, 0.68)
+                } else {
+                    (2, 0.68, 1.0)
+                };
+                let side = (x - from).min(to - x);
+                let broken = (v - [0.27, 0.71, 0.9][face]).abs();
+                (side.min(broken * 1.5), [0.0, 0.12, 0.05][face])
+            };
+            let ledge = (joint / 0.025).clamp(0.0, 1.0);
+            Surface::new(
+                shade(base, (tone + own) * (0.66 + ledge * 0.34)),
+                ledge * 0.5 + grain * 0.12,
+            )
+        },
+        0.85,
+    )
+}
+
+/// Pour le dessus des colonnes : les distances aux deux centres les plus proches (la tuile se
+/// raccorde à elle-même) et le numéro du premier.
+fn polygons(u: f32, v: f32) -> (f32, f32, usize) {
+    const CENTERS: [(f32, f32); 5] = [
+        (0.14, 0.14),
+        (0.64, 0.08),
+        (0.40, 0.52),
+        (0.88, 0.58),
+        (0.08, 0.78),
+    ];
+    let mut best = (f32::MAX, f32::MAX, 0);
+    for (i, (cu, cv)) in CENTERS.into_iter().enumerate() {
+        let wrap = |d: f32| d.rem_euclid(1.0).min(1.0 - d.rem_euclid(1.0));
+        let d = wrap(u - cu).hypot(wrap(v - cv));
+        if d < best.0 {
+            best = (d, best.0, i);
+        } else if d < best.1 {
+            best.1 = d;
+        }
+    }
+    best
+}
+
 pub(super) fn dirt() -> Vec<Pixel> {
     material(
         |u, v| {

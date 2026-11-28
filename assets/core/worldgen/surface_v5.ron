@@ -30,6 +30,10 @@
         (when: [Biomes(["core:calanques"]), Steep, Depth(max: 48)], then: Block("core:limestone")),
         (when: [Biomes(["core:calanques"]), Not(Subsurface), Depth(max: 24)], then: Block("core:limestone")),
 
+        // Les orgues : du basalte partout sous le dessus.
+        (when: [Biomes(["core:basalt_columns"]), Steep, Depth(max: 48)], then: Block("core:basalt")),
+        (when: [Biomes(["core:basalt_columns"]), Not(Subsurface), Depth(max: 24)], then: Block("core:basalt")),
+
         // Les champs de glace : des parois de glace, et la glace nue qui affleure par plaques.
         (when: [Biomes(["core:ice_field"]), Steep, Depth(max: 12)], then: Block("core:ice")),
         (when: [Biomes(["core:ice_field"]), Depth(max: 0), Noise(noise: "scree", min: 0.3, max: 9.0)], then: Block("core:ice")),
@@ -37,7 +41,7 @@
         // Les falaises des autres pays chauds : du grès dans les déserts et la savane, du calcaire clair
         // sous la garrigue et le maquis.
         (when: [Biomes(["core:desert", "core:arid_desert", "core:flowering_desert", "core:savanna"]), Steep, Depth(max: 24)], then: Block("core:sandstone")),
-        (when: [Biomes(["core:shrubland", "core:maquis"]), Steep, Depth(max: 24)], then: Block("core:calcite")),
+        (when: [Biomes(["core:shrubland", "core:maquis", "core:limestone_pinnacles"]), Steep, Depth(max: 24)], then: Block("core:calcite")),
         // Les landes et les hautes terres montrent une roche sombre.
         (when: [Biomes(["core:moor", "core:highland", "core:volcanic_plains"]), Steep, Depth(max: 24)], then: Block("core:deepstone")),
 

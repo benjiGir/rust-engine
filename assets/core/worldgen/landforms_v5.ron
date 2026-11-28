@@ -62,5 +62,12 @@
             inlets: Some((noise: "inlets", width: (0.03, 0.09), floor: 55.0)),
             river: (-0.84, -0.7),
         )),
+        // Les orgues de basalte : une côte en pente, taillée en colonnes à six pans.
+        (biome: "core:basalt_columns", calm: 0.9, shape: Coast(
+            top: 74.0, line: -0.152, edge: 0.016, wobble_noise: "coast_bend", wobble: 0.012,
+            inlets: None,
+            columns: Some((radius: 2.6, relief: 5.0)),
+            river: (-0.84, -0.7),
+        )),
     ],
 )

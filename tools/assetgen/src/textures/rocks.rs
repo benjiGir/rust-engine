@@ -1,12 +1,16 @@
-//! La craie et le calcaire blond des côtes (génération v5, lot L3), bruts et en briques.
+//! Les roches de la génération v5, brutes et en briques : la craie et le calcaire blond des côtes
+//! (lot L3), le basalte des orgues (lot L4).
 use super::{Image, SIZE, scale, texel_hash};
 
 const CHALK: [f32; 3] = [0.98, 0.97, 0.93];
 const LIMESTONE: [f32; 3] = [0.83, 0.69, 0.45];
+const BASALT: [f32; 3] = [0.28, 0.30, 0.33];
 
 fn base_of(name: &str) -> [f32; 3] {
     if name.starts_with("chalk") {
         CHALK
+    } else if name.starts_with("basalt") {
+        BASALT
     } else {
         LIMESTONE
     }
@@ -65,6 +69,67 @@ pub(super) fn bricks(name: &str) -> Image {
                     + (texel_hash(x, y, 174) % 3) as f32 * 0.012
             };
             image.set(x, y, scale(base, tone));
+        }
+    }
+    image
+}
+
+/// Le flanc d'une colonne de basalte : des pans verticaux, des joints sombres, quelques cassures.
+pub(super) fn basalt_side() -> Image {
+    let mut image = Image::filled(BASALT);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            // Trois pans de largeurs inégales, le deuxième plus clair.
+            let (face, from, to) = match x {
+                0..=5 => (0, 0, 5),
+                6..=10 => (1, 6, 10),
+                _ => (2, 11, 15),
+            };
+            let mut tone =
+                [0.94, 1.08, 0.99][face] + (texel_hash(face, y / 3, 175) % 4) as f32 * 0.025;
+            if x == from {
+                tone = 0.68;
+            } else if x == to {
+                tone *= 0.9;
+            }
+            if y == [4, 11, 14][face] && x != from {
+                tone *= 0.76;
+            }
+            image.set(x, y, scale(BASALT, tone));
+        }
+    }
+    image
+}
+
+/// Le dessus : les polygones des colonnes, cernés d'un joint, la tuile se raccordant à elle-même.
+pub(super) fn basalt_top() -> Image {
+    const CENTERS: [(i32, i32); 5] = [(2, 2), (10, 1), (6, 8), (14, 9), (1, 12)];
+    let nearest = |x: usize, y: usize| {
+        let size = SIZE as i32;
+        let mut distances = CENTERS.iter().enumerate().map(|(i, &(cx, cy))| {
+            let wrap = |d: i32| d.rem_euclid(size).min(size - d.rem_euclid(size));
+            let (dx, dy) = (wrap(x as i32 - cx), wrap(y as i32 - cy));
+            (((dx * dx + dy * dy) as f32).sqrt(), i)
+        });
+        let first = distances.next().expect("des centres");
+        distances.fold((first, f32::MAX), |((best, cell), second), (d, i)| {
+            if d < best {
+                ((d, i), best)
+            } else {
+                ((best, cell), second.min(d))
+            }
+        })
+    };
+    let mut image = Image::filled(BASALT);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let ((distance, cell), second) = nearest(x, y);
+            let tone = if second - distance < 0.9 {
+                0.68
+            } else {
+                0.96 + (cell % 3) as f32 * 0.06 + (texel_hash(x, y, 176) % 3) as f32 * 0.02
+            };
+            image.set(x, y, scale(BASALT, tone));
         }
     }
     image

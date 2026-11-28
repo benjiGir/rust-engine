@@ -14,10 +14,21 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:snowy_tundra"
         | "core:ice_field"
         | "core:fjord" => (0.0, "polaire"),
-        "core:taiga" | "core:old_taiga" | "core:birch_forest" | "core:steppe" | "core:tundra"
-        | "core:moor" | "core:maple_woods" | "core:autumn_maples" | "core:highland"
-        | "core:crag" | "core:fallen_giants" | "core:high_plateau" | "core:peat_bog"
-        | "core:golden_larch" => (1.0, "froid"),
+        "core:taiga"
+        | "core:old_taiga"
+        | "core:birch_forest"
+        | "core:steppe"
+        | "core:tundra"
+        | "core:moor"
+        | "core:maple_woods"
+        | "core:autumn_maples"
+        | "core:highland"
+        | "core:crag"
+        | "core:fallen_giants"
+        | "core:high_plateau"
+        | "core:peat_bog"
+        | "core:golden_larch"
+        | "core:basalt_columns" => (1.0, "froid"),
         "core:forest"
         | "core:dark_forest"
         | "core:plains"
@@ -45,7 +56,8 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:sandstone_gorges"
         | "core:bamboo_forest"
         | "core:baobab_savanna"
-        | "core:calanques" => (3.0, "chaud"),
+        | "core:calanques"
+        | "core:limestone_pinnacles" => (3.0, "chaud"),
         "core:jungle" => (4.0, "tropical"),
         "core:desert"
         | "core:badlands"

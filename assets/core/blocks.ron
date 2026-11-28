@@ -2499,4 +2499,16 @@
         sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
         hardness: 1.5, tool: Pickaxe, tier: 1,
     ),
+    // ----- Le basalte des orgues (génération v5, lot L4). -----
+    (
+        id: "core:basalt", name: "Basalte", color: (0.062, 0.070, 0.086),
+        textures: (top: "basalt_top", side: "basalt", bottom: "basalt_top"),
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 2.0, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:basalt_bricks", name: "Briques de basalte", color: (0.060, 0.068, 0.082), texture: "basalt_bricks",
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 2.0, tool: Pickaxe, tier: 1,
+    ),
 ]

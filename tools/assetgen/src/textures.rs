@@ -1883,6 +1883,12 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             core.join("limestone_bricks.png"),
             rocks::bricks("limestone_bricks"),
         ),
+        (core.join("basalt.png"), rocks::basalt_side()),
+        (core.join("basalt_top.png"), rocks::basalt_top()),
+        (
+            core.join("basalt_bricks.png"),
+            rocks::bricks("basalt_bricks"),
+        ),
         // Les prés et les champs (lot N5 du plan nature).
         (core.join("barley_0.png"), grain_crop("barley", 0)),
         (core.join("barley_1.png"), grain_crop("barley", 1)),

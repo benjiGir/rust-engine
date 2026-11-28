@@ -395,3 +395,18 @@ sautait sur deux blocs.
   de calculer toute la verticale, les caches du graphe de densité et des nappes sont plus rapides. Tuile lointaine
   ordinaire, v5 : de 114 à 73 ms (82 ms en v4 avant ce travail) ; chunk proche : de 2,7 à 2,4 ms.
 
+### L4a : les orgues de basalte et les pinacles calcaires (fait)
+
+- **Basalte** : une roche et ses briques (2 × 2 donne 4), textures dans les trois packs.
+- **Orgues de basalte** : côtes froides. La côte descend en pente, puis le sol est découpé en colonnes à six pans de
+  2,6 blocs de rayon, à sommet plat, chacune à sa hauteur, jusque dans la mer (`generator/v3/basalt.rs`,
+  `columns` dans `landforms_v5.ron`). Taches d'herbe et de mousse sur les sommets. Au loin, la côte reste lisse.
+- **Pinacles calcaires** : sous les tropiques, une forêt de lames de calcite à crête en dents, par grappes de deux ou
+  trois (forme `Blade` dans `formations_v5.ron`), mousse sur les replats, sol de jungle basse et quelques grands
+  arbres.
+- **Place dans le monde** : le basalte prend une bande du rivage des côtes froides (11 % à plus de 200 blocs de la
+  mer, comme les calanques) ; les pinacles sont une variante des pays chauds et humides. Graine 42 : 2 % et 2,7 % de
+  la carte ; au moins 1,2 % et 0,8 % sur la zone des tests.
+- **Coût** : environ +4 % par chunk et +3 % par tuile lointaine sur les zones de ces deux paysages ; ailleurs
+  inchangé. Terrain des v1, v3 et v4 identique.
+

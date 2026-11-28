@@ -1,6 +1,6 @@
 //! Les **formations** (v5, lot L2 de `docs/plan-biomes-3.md`) : des repères trop fins pour le graphe de
 //! densité, posés comme des arbres : aiguilles de pierre, troncs géants couchés, flèches de glace,
-//! rochers, troncs morts, et les oasis (lot L3). Leur liste est dans `assets/core/worldgen/formations_v5.ron`, leurs formes
+//! rochers, troncs morts, les oasis (lot L3) et les lames de pierre (lot L4). Leur liste est dans `assets/core/worldgen/formations_v5.ron`, leurs formes
 //! dans [`shapes`].
 //!
 //! Comme les arbres, les formations d'une colonne de chunks ne dépendent que de la graine et de leur
@@ -55,6 +55,18 @@ enum ShapeDef {
     /// Un rocher arrondi à demi enfoncé.
     Boulder {
         radius: (f32, f32),
+        rock: String,
+        patch: String,
+        patch_share: f32,
+        cap: String,
+    },
+    /// Une lame de pierre mince et haute, à la crête découpée, de demi-longueur `length`, avec
+    /// jusqu'à `companions` lames plus petites à côté d'elle.
+    Blade {
+        height: (i32, i32),
+        length: (f32, f32),
+        thickness: (f32, f32),
+        companions: u32,
         rock: String,
         patch: String,
         patch_share: f32,
@@ -134,6 +146,16 @@ enum Kind {
         patch_share: f32,
         cap: Cover,
     },
+    Blade {
+        height: (i32, i32),
+        length: (f32, f32),
+        thickness: (f32, f32),
+        companions: u32,
+        rock: BlockId,
+        patch: BlockId,
+        patch_share: f32,
+        cap: Cover,
+    },
     Trunk {
         length: (i32, i32),
         radius: (f32, f32),
@@ -192,6 +214,14 @@ pub(super) enum Body {
     Oasis {
         radius: f32,
     },
+    Blade {
+        height: i32,
+        /// La demi-longueur et la demi-épaisseur au pied.
+        length: f32,
+        thickness: f32,
+        /// La direction de la lame, en radians.
+        angle: f32,
+    },
 }
 
 /// Une formation à poser.
@@ -240,6 +270,19 @@ impl Site {
                 }
             }
             Body::Snag { .. } => IVec2::ONE,
+            // La boîte de la lame principale : les petites, à côté, laissent pousser entre elles.
+            Body::Blade {
+                length,
+                thickness,
+                angle,
+                ..
+            } => {
+                let (cos, sin) = (angle.cos().abs(), angle.sin().abs());
+                IVec2::new(
+                    (cos * length + sin * thickness).ceil() as i32,
+                    (sin * length + cos * thickness).ceil() as i32,
+                )
+            }
             Body::Oasis { radius } => {
                 let rim = match kind {
                     Kind::Oasis { rim, .. } => *rim,
@@ -285,6 +328,13 @@ impl Site {
                     .map(|k| c + axis * (k * length / 4 - length / 2))
                     .collect()
             }
+            Body::Blade { length, angle, .. } => {
+                let along = IVec2::new(
+                    (angle.cos() * length).round() as i32,
+                    (angle.sin() * length).round() as i32,
+                );
+                vec![c, c + along, c - along]
+            }
             Body::Spire { radius, .. } | Body::Boulder { radius } => {
                 let r = match kind {
                     Kind::Spire { companions, .. } if *companions > 0 => radius + 3.0,
@@ -306,6 +356,7 @@ impl Site {
             Body::Trunk { .. } => 3,
             Body::Snag { .. } => 0,
             Body::Oasis { .. } => 3,
+            Body::Blade { .. } => 6,
         }
     }
 }
@@ -429,6 +480,25 @@ fn resolve(shape: ShapeDef, blocks: &BlockRegistry) -> Option<Kind> {
             patch_share,
             cap: cover(&cap)?,
         },
+        ShapeDef::Blade {
+            height,
+            length,
+            thickness,
+            companions,
+            rock,
+            patch,
+            patch_share,
+            cap,
+        } => Kind::Blade {
+            height,
+            length,
+            thickness,
+            companions,
+            rock: id(&rock)?,
+            patch: id(&patch)?,
+            patch_share,
+            cap: cover(&cap)?,
+        },
         ShapeDef::Trunk {
             length,
             radius,
@@ -517,6 +587,21 @@ fn draw(kind: &Kind, rng: &mut Rng64) -> Body {
         Kind::Oasis { radius, .. } => Body::Oasis {
             radius: between(rng, *radius),
         },
+        Kind::Blade {
+            height,
+            length,
+            thickness,
+            ..
+        } => {
+            // Les plus hautes sont aussi les plus longues.
+            let size = rng.next_f32();
+            Body::Blade {
+                height: height.0 + ((height.1 - height.0) as f32 * size).round() as i32,
+                length: length.0 + (length.1 - length.0) * (0.6 * size + 0.4 * rng.next_f32()),
+                thickness: between(rng, *thickness),
+                angle: rng.next_f32() * std::f32::consts::PI,
+            }
+        }
     }
 }
 
@@ -794,6 +879,23 @@ impl TerrainGenerator {
                             half_x,
                             half_z,
                             height: radius * 1.6,
+                            color,
+                        }
+                    }
+                    (
+                        Body::Blade {
+                            height, thickness, ..
+                        },
+                        _,
+                    ) => {
+                        let height = height as f32;
+                        Silhouette::Column {
+                            x,
+                            z,
+                            ground,
+                            half: thickness + 0.8,
+                            height: height * 0.65,
+                            tip: height * 0.3,
                             color,
                         }
                     }

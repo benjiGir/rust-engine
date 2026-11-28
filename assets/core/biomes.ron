@@ -634,4 +634,18 @@
         plants: [("dry_grass", 0.14, 0.5), ("heather", 0.04, 0.8), ("tall_grass", 0.03), ("allium", 0.004)],
         ground_patches: [("limestone", 0.45)],
     ),
+    (
+        id: "core:basalt_columns", name: "Orgues de basalte", kind: Land, temperature: 0.35, v3_only: true,
+        surface: "basalt", subsurface: "basalt", subsurface_depth: 24, underwater: "basalt",
+        grass_color: (0.36, 0.58, 0.28), foliage_color: (0.27, 0.45, 0.24), water_color: (0.08, 0.22, 0.32),
+        ground_patches: [("grass", 0.2), ("moss_block", 0.14)],
+    ),
+    (
+        id: "core:limestone_pinnacles", name: "Pinacles calcaires", kind: Land, temperature: 1.15, v3_only: true,
+        surface: "grass", subsurface: "calcite", subsurface_depth: 8, underwater: "sand",
+        grass_color: (0.3, 0.68, 0.22), foliage_color: (0.2, 0.55, 0.14), water_color: (0.1, 0.55, 0.52),
+        trees: [(JungleBush, 0.86), (Jungle, 0.14)], tree_density: 2.0, v3_tree_density: 5.0, groves: 0.45,
+        plants: [("tall_grass", 0.22, 0.3), ("fern", 0.14, 0.4)],
+        ground_patches: [("moss_block", 0.3), ("calcite", 0.08)],
+    ),
 ]

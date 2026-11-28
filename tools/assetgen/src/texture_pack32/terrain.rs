@@ -191,6 +191,69 @@ fn coast(name: &str) -> Canvas {
     c
 }
 
+/// Le basalte : des pans verticaux, le dessus en polygones, et ses briques.
+fn basalt(name: &str) -> Canvas {
+    let base = [74, 79, 88];
+    let seed = seed(name);
+    let mut c = Canvas::new(base);
+    for y in 0..32 {
+        for x in 0..32 {
+            let (u, v) = ((x % 31) as f32 / 31.0, (y % 31) as f32 / 31.0);
+            let grain = noise(u, v, 13, seed + 1);
+            let factor = match name {
+                "basalt_bricks" => {
+                    let row = y / 8;
+                    let along = (x + row % 2 * 8) % 16;
+                    if y % 8 == 7 || along == 15 {
+                        0.68
+                    } else if y % 8 == 0 || along == 0 {
+                        1.14
+                    } else {
+                        0.92 + grain * 0.18
+                    }
+                }
+                "basalt_top" => {
+                    const CENTERS: [(i32, i32); 5] = [(4, 4), (20, 2), (12, 16), (28, 18), (2, 25)];
+                    let mut near = [(f32::MAX, 0), (f32::MAX, 0)];
+                    for (i, (cx, cy)) in CENTERS.into_iter().enumerate() {
+                        let wrap = |d: i32| d.rem_euclid(32).min(32 - d.rem_euclid(32));
+                        let (dx, dy) = (wrap(x - cx), wrap(y - cy));
+                        let d = ((dx * dx + dy * dy) as f32).sqrt();
+                        if d < near[0].0 {
+                            near = [(d, i), near[0]];
+                        } else if d < near[1].0 {
+                            near[1] = (d, i);
+                        }
+                    }
+                    if near[1].0 - near[0].0 < 1.3 {
+                        0.66
+                    } else {
+                        0.94 + (near[0].1 % 3) as f32 * 0.07 + grain * 0.1
+                    }
+                }
+                _ => {
+                    let (face, from, to) = match x {
+                        0..=11 => (0, 0, 11),
+                        12..=21 => (1, 12, 21),
+                        _ => (2, 22, 31),
+                    };
+                    let tone = [0.94, 1.1, 1.0][face] + grain * 0.12 - 0.05;
+                    if x == from || y == [8, 22, 28][face] {
+                        0.66
+                    } else if x == to {
+                        tone * 0.88
+                    } else {
+                        tone
+                    }
+                }
+            };
+            c.put(x, y, shade(base, factor));
+        }
+    }
+    c.periodic(true);
+    c
+}
+
 pub(super) fn stone() -> Canvas {
     let slate = [127, 131, 135];
     let quartz = [163, 158, 146];
@@ -336,6 +399,7 @@ pub(super) fn draw(source: &[Pixel], name: &str) -> Option<Canvas> {
         }
         "stone" => stone(),
         "chalk" | "chalk_bricks" | "limestone" | "limestone_bricks" => coast(name),
+        "basalt" | "basalt_top" | "basalt_bricks" => basalt(name),
         "cobblestone" | "bedrock" | "deepstone" | "volcanic_rock" | "sandstone"
         | "sandstone_top" | "crypt_brick" => rock(name),
         "sand" | "red_sand" | "snow" | "ice" | "gravel" | "clay" | "terracotta"
