@@ -47,7 +47,7 @@ impl Style {
         let name = biome.rsplit(':').next().unwrap_or(biome);
         match name {
             "desert" | "arid_desert" | "flowering_desert" | "badlands" | "sandstone_gorges"
-            | "dune_sea" | "palm_grove" => Self {
+            | "dune_sea" | "palm_grove" | "salt_flats" | "petrified_forest" => Self {
                 region: Region::Desert,
                 wall: "core:sandstone",
                 post: "core:sandstone",

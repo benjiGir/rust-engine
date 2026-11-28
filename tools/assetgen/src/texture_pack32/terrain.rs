@@ -254,6 +254,104 @@ fn basalt(name: &str) -> Canvas {
     c
 }
 
+/// Le sel, le granit et le bois pétrifié.
+fn mineral(name: &str) -> Canvas {
+    let base = match name {
+        "salt" => [232, 229, 222],
+        "granite" | "granite_bricks" => [166, 134, 124],
+        _ => [130, 106, 92],
+    };
+    let seed = seed(name);
+    let mut c = Canvas::new(base);
+    for y in 0..32 {
+        for x in 0..32 {
+            let (u, v) = ((x % 31) as f32 / 31.0, (y % 31) as f32 / 31.0);
+            let soft = noise(u, v, 5, seed);
+            let grain = noise(u, v, 19, seed + 1);
+            let color = match name {
+                "salt" => {
+                    const CENTERS: [(i32, i32); 4] = [(6, 6), (24, 4), (14, 20), (30, 24)];
+                    let mut near = [f32::MAX; 2];
+                    for (cx, cy) in CENTERS {
+                        let wrap = |d: i32| d.rem_euclid(32).min(32 - d.rem_euclid(32));
+                        let (dx, dy) = (wrap(x - cx), wrap(y - cy));
+                        let d = ((dx * dx + dy * dy) as f32).sqrt();
+                        if d < near[0] {
+                            near = [d, near[0]];
+                        } else if d < near[1] {
+                            near[1] = d;
+                        }
+                    }
+                    let gap = near[1] - near[0];
+                    let tone = if gap < 1.1 {
+                        1.08
+                    } else if gap < 2.2 {
+                        0.91
+                    } else {
+                        0.95 + grain * 0.07
+                    };
+                    shade(base, tone)
+                }
+                "petrified_log" => {
+                    let wave = x as f32 + noise(u, v, 4, seed + 2) * 3.0;
+                    let band = (wave / 3.2) as usize % 5;
+                    let colors = [
+                        [130, 106, 92],
+                        [166, 112, 82],
+                        [120, 112, 114],
+                        [90, 74, 70],
+                        [156, 128, 106],
+                    ];
+                    let crack = (y + band as i32 * 7) % 13 == 0 && grain > 0.35;
+                    shade(colors[band], if crack { 0.7 } else { 0.9 + grain * 0.2 })
+                }
+                "petrified_log_top" => {
+                    let (dx, dy) = (x as f32 - 15.5, y as f32 - 15.5);
+                    let edge = x.min(y).min(31 - x).min(31 - y);
+                    let colors = [
+                        [204, 168, 128],
+                        [166, 92, 58],
+                        [122, 108, 110],
+                        [188, 128, 76],
+                        [104, 70, 60],
+                    ];
+                    if edge < 2 {
+                        shade([88, 66, 56], 0.9 + grain * 0.2)
+                    } else {
+                        let ring = (dx.hypot(dy) + soft * 4.0) / 2.6;
+                        shade(colors[ring as usize % 5], 0.92 + grain * 0.16)
+                    }
+                }
+                "granite_bricks" => {
+                    let row = y / 8;
+                    let along = (x + row % 2 * 8) % 16;
+                    let tone = if y % 8 == 7 || along == 15 {
+                        0.68
+                    } else if y % 8 == 0 || along == 0 {
+                        1.14
+                    } else {
+                        0.9 + grain * 0.22
+                    };
+                    shade(base, tone)
+                }
+                _ => {
+                    let speck = noise(u, v, 15, seed + 3);
+                    if speck < 0.3 {
+                        shade([88, 74, 74], 0.9 + grain * 0.2)
+                    } else if speck > 0.7 {
+                        shade([206, 190, 184], 0.92 + grain * 0.14)
+                    } else {
+                        shade(base, 0.88 + soft * 0.12 + grain * 0.14)
+                    }
+                }
+            };
+            c.put(x, y, color);
+        }
+    }
+    c.periodic(true);
+    c
+}
+
 pub(super) fn stone() -> Canvas {
     let slate = [127, 131, 135];
     let quartz = [163, 158, 146];
@@ -400,6 +498,22 @@ pub(super) fn draw(source: &[Pixel], name: &str) -> Option<Canvas> {
         "stone" => stone(),
         "chalk" | "chalk_bricks" | "limestone" | "limestone_bricks" => coast(name),
         "basalt" | "basalt_top" | "basalt_bricks" => basalt(name),
+        "salt" | "granite" | "granite_bricks" | "petrified_log" | "petrified_log_top" => {
+            mineral(name)
+        }
+        // Le fil couché : le même dessin, tourné d'un quart de tour.
+        "petrified_log_h" => {
+            let upright = mineral("petrified_log");
+            let mut c = Canvas::new([130, 106, 92]);
+            for y in 0..32 {
+                for x in 0..32 {
+                    let [r, g, b, _] = upright.at(y, x);
+                    c.put(x, y, [r, g, b]);
+                }
+            }
+            c.periodic(true);
+            c
+        }
         "cobblestone" | "bedrock" | "deepstone" | "volcanic_rock" | "sandstone"
         | "sandstone_top" | "crypt_brick" => rock(name),
         "sand" | "red_sand" | "snow" | "ice" | "gravel" | "clay" | "terracotta"

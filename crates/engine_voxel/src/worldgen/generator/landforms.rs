@@ -83,9 +83,14 @@ enum Shape {
         size_noise: String,
         river: (f64, f64),
     },
-    /// Une tourbière : un sol plat à `level`. Les mares sont creusées par le générateur (voir
-    /// `bogs.rs`).
-    Bog { level: f64, river: (f64, f64) },
+    /// Un sol plat à `level` : les tourbières et le désert de sel. Les mares sont creusées par le
+    /// générateur (voir `bogs.rs`).
+    Bog {
+        level: f64,
+        #[serde(default)]
+        pools: Pools,
+        river: (f64, f64),
+    },
     /// Une côte à falaises : là où la continentalité passe `line` (décalée par `wobble_noise`, pour
     /// un trait de côte festonné), le sol monte d'un coup jusqu'à un plateau à `top`. La mer devant
     /// ne bouge pas.
@@ -111,6 +116,26 @@ enum Shape {
 pub(super) struct Columns {
     pub radius: f64,
     pub relief: f64,
+}
+
+/// Les mares d'un sol plat : des taches d'environ `size` blocs là où leur bruit passe `wet`, deux
+/// fois plus profondes au-delà de `deep`.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub(super) struct Pools {
+    pub size: i32,
+    pub wet: f32,
+    pub deep: f32,
+}
+
+impl Default for Pools {
+    /// Les mares des tourbières.
+    fn default() -> Self {
+        Self {
+            size: 11,
+            wet: 0.58,
+            deep: 0.7,
+        }
+    }
 }
 
 /// Des bras de mer étroits : là où le bruit `noise` passe près de zéro, le sol descend à `floor`.
@@ -303,18 +328,19 @@ impl Landforms {
         })
     }
 
-    /// La tourbière : son biome et la hauteur de son sol (`None` : aucune).
-    pub(super) fn bog(&self) -> Option<(BiomeId, i32)> {
-        self.forms.iter().find_map(|form| match form.shape {
-            Shape::Bog { level, .. } => Some((form.biome, level as i32)),
+    /// Les sols plats à mares : leur biome, la hauteur de leur sol et leurs mares.
+    pub(super) fn bogs(&self) -> impl Iterator<Item = (BiomeId, i32, Pools)> + '_ {
+        self.forms.iter().filter_map(|form| match form.shape {
+            Shape::Bog { level, pools, .. } => Some((form.biome, level as i32, pools)),
             _ => None,
         })
     }
 
-    /// Le cœur d'une tourbière : là où sa forme s'applique entièrement.
-    pub(super) fn bog_core(&self, climate: Climate6, x: i32, z: i32) -> bool {
+    /// Le cœur d'un sol plat : là où la forme de ce biome s'applique entièrement.
+    pub(super) fn bog_core(&self, biome: BiomeId, climate: Climate6, x: i32, z: i32) -> bool {
         self.forms.iter().any(|form| {
-            matches!(form.shape, Shape::Bog { .. })
+            form.biome == biome
+                && matches!(form.shape, Shape::Bog { .. })
                 && self.table.may_hold(climate, form.biome)
                 && self.weight(form, climate, x, z) >= 0.98
         })

@@ -30,6 +30,10 @@
         (when: [Biomes(["core:calanques"]), Steep, Depth(max: 48)], then: Block("core:limestone")),
         (when: [Biomes(["core:calanques"]), Not(Subsurface), Depth(max: 24)], then: Block("core:limestone")),
 
+        // Le chaos de granit : le granit affleure sur les versants et sous la terre.
+        (when: [Biomes(["core:granite_chaos"]), Steep, Depth(max: 24)], then: Block("core:granite")),
+        (when: [Biomes(["core:granite_chaos"]), Not(Subsurface), Depth(max: 16)], then: Block("core:granite")),
+
         // Les orgues : du basalte partout sous le dessus.
         (when: [Biomes(["core:basalt_columns"]), Steep, Depth(max: 48)], then: Block("core:basalt")),
         (when: [Biomes(["core:basalt_columns"]), Not(Subsurface), Depth(max: 24)], then: Block("core:basalt")),

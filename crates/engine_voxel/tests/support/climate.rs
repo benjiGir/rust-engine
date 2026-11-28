@@ -45,7 +45,8 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:wooded_hills"
         | "core:needle_forest"
         | "core:pine_barrens"
-        | "core:willow_grove" => (2.0, "tempéré"),
+        | "core:willow_grove"
+        | "core:granite_chaos" => (2.0, "tempéré"),
         "core:savanna"
         | "core:shrubland"
         | "core:sparse_jungle"
@@ -65,7 +66,9 @@ fn climate_rank(key: &str) -> Option<(f32, &'static str)> {
         | "core:flowering_desert"
         | "core:volcanic_plains"
         | "core:dune_sea"
-        | "core:palm_grove" => (4.0, "aride"),
+        | "core:palm_grove"
+        | "core:salt_flats"
+        | "core:petrified_forest" => (4.0, "aride"),
         _ => return None,
     };
     Some(rank)

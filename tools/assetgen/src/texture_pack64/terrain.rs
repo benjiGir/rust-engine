@@ -233,6 +233,98 @@ pub(super) fn basalt(name: &str) -> Vec<Pixel> {
     )
 }
 
+/// Le sel, le granit, ses briques et le bois pétrifié.
+pub(super) fn mineral(name: &str) -> Vec<Pixel> {
+    let seed = 8841;
+    // La face couchée : le même dessin, tourné d'un quart de tour.
+    let lying = name == "petrified_log_h";
+    let kind = name.trim_end_matches("_h").to_string();
+    material(
+        move |u, v| {
+            let (u, v) = if lying { (v, u) } else { (u, v) };
+            let soft = noise(u, v, 5, seed);
+            let grain = noise(u, v, 29, seed + 1);
+            let fine = noise(u, v, 47, seed + 2);
+            match kind.as_str() {
+                "salt" => {
+                    let bend = (noise(u, v, 9, seed + 3) - 0.5) * 0.06;
+                    let (first, second, _) = polygons(u + bend, v);
+                    let ridge = 1.0 - ((second - first) / 0.045).clamp(0.0, 1.0);
+                    let tone = 0.93 + ridge * 0.13 + (fine - 0.5) * 0.08 + (soft - 0.5) * 0.04;
+                    Surface::new(shade([232, 229, 222], tone), ridge * 0.4 + grain * 0.1)
+                }
+                "petrified_log" => {
+                    let wave = u * 9.0 + noise(u, v, 4, seed + 4) * 1.4;
+                    let band = wave.rem_euclid(9.0) as usize % 5;
+                    let colors = [
+                        [130, 106, 92],
+                        [166, 112, 82],
+                        [120, 112, 114],
+                        [90, 74, 70],
+                        [156, 128, 106],
+                    ];
+                    let groove = (wave.fract() / 0.18).clamp(0.0, 1.0);
+                    let crack = (v * 5.0 + band as f32 * 0.37).fract() < 0.05 && soft > 0.45;
+                    let tone = (0.72 + groove * 0.28) * if crack { 0.7 } else { 1.0 };
+                    Surface::new(
+                        shade(colors[band], tone + (grain - 0.5) * 0.16),
+                        groove * 0.35 + grain * 0.1,
+                    )
+                }
+                "petrified_log_top" => {
+                    let (dx, dy) = (u - 0.5, v - 0.5);
+                    let edge = u.min(v).min(1.0 - u).min(1.0 - v);
+                    let colors = [
+                        [204, 168, 128],
+                        [166, 92, 58],
+                        [122, 108, 110],
+                        [188, 128, 76],
+                        [104, 70, 60],
+                    ];
+                    if edge < 0.05 {
+                        return Surface::new(shade([88, 66, 56], 0.9 + grain * 0.2), grain * 0.2);
+                    }
+                    let ring = (dx.hypot(dy) + (soft - 0.5) * 0.16) * 13.0;
+                    let line = (ring.fract() / 0.2).clamp(0.0, 1.0);
+                    Surface::new(
+                        shade(
+                            colors[ring.max(0.0) as usize % 5],
+                            0.78 + line * 0.2 + (fine - 0.5) * 0.14,
+                        ),
+                        0.35,
+                    )
+                }
+                _ => {
+                    // Le granit : feldspath rose, quartz clair et mica sombre.
+                    let dark = noise(u, v, 21, seed + 5);
+                    let light = noise(u, v, 17, seed + 6);
+                    let color = if dark < 0.3 {
+                        [88, 74, 74]
+                    } else if light > 0.68 {
+                        [206, 190, 184]
+                    } else {
+                        [166, 134, 124]
+                    };
+                    let tone = 0.9 + soft * 0.1 + (fine - 0.5) * 0.18;
+                    if kind != "granite_bricks" {
+                        return Surface::new(shade(color, tone), grain * 0.3);
+                    }
+                    let row = (v * 4.0).floor();
+                    let along = (u * 2.0 + row * 0.5).rem_euclid(1.0);
+                    let across = (v * 4.0).fract();
+                    let joint = (across.min(1.0 - across) * 0.25).min(along.min(1.0 - along) * 0.5);
+                    let ledge = (joint / 0.025).clamp(0.0, 1.0);
+                    Surface::new(
+                        shade(color, tone * (0.68 + ledge * 0.32)),
+                        ledge * 0.5 + grain * 0.12,
+                    )
+                }
+            }
+        },
+        0.85,
+    )
+}
+
 /// Pour le dessus des colonnes : les distances aux deux centres les plus proches (la tuile se
 /// raccorde à elle-même) et le numéro du premier.
 fn polygons(u: f32, v: f32) -> (f32, f32, usize) {

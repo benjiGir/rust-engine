@@ -128,6 +128,16 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
     for name in ["basalt", "basalt_top", "basalt_bricks"] {
         pack.write("core", "textures", name, &terrain::basalt(name))?;
     }
+    for name in [
+        "salt",
+        "granite",
+        "granite_bricks",
+        "petrified_log",
+        "petrified_log_top",
+        "petrified_log_h",
+    ] {
+        pack.write("core", "textures", name, &terrain::mineral(name))?;
+    }
     for name in ["sand", "red_sand", "snow", "ice", "gravel"] {
         pack.write("core", "textures", name, &terrain::loose(name))?;
     }

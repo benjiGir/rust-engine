@@ -1889,6 +1889,14 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             core.join("basalt_bricks.png"),
             rocks::bricks("basalt_bricks"),
         ),
+        (core.join("salt.png"), rocks::salt()),
+        (core.join("granite.png"), rocks::granite()),
+        (
+            core.join("granite_bricks.png"),
+            rocks::bricks("granite_bricks"),
+        ),
+        (core.join("petrified_log.png"), rocks::petrified_side()),
+        (core.join("petrified_log_top.png"), rocks::petrified_top()),
         // Les prés et les champs (lot N5 du plan nature).
         (core.join("barley_0.png"), grain_crop("barley", 0)),
         (core.join("barley_1.png"), grain_crop("barley", 1)),
@@ -2220,8 +2228,19 @@ fn ground_cover_textures(core: &Path, drawn: &[(PathBuf, Image)]) -> Vec<(PathBu
         ),
     ];
     for wood in [
-        "oak", "birch", "spruce", "acacia", "jungle", "redwood", "cherry", "larch", "pine",
-        "willow", "palm", "baobab",
+        "oak",
+        "birch",
+        "spruce",
+        "acacia",
+        "jungle",
+        "redwood",
+        "cherry",
+        "larch",
+        "pine",
+        "willow",
+        "palm",
+        "baobab",
+        "petrified",
     ] {
         let name = format!("{wood}_log.png");
         if let Some((_, image)) = drawn.iter().find(|(path, _)| path.ends_with(&name)) {

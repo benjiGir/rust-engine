@@ -50,6 +50,10 @@
         )),
         // Les tourbières : un sol plat à `level`, creusé de mares (voir generator/bogs.rs).
         (biome: "core:peat_bog", calm: 1.0, shape: Bog(level: 65.0, river: (-0.92, -0.76))),
+        // Le désert de sel : le même sol plat, aux rares flaques larges et peu profondes.
+        (biome: "core:salt_flats", calm: 1.0, shape: Bog(
+            level: 64.0, pools: (size: 29, wet: 0.64, deep: 2.0), river: (-0.92, -0.76),
+        )),
         // Les falaises d'albâtre : un plateau de craie qui tombe droit dans la mer.
         (biome: "core:chalk_cliffs", calm: 0.9, shape: Coast(
             top: 86.0, line: -0.158, edge: 0.004, wobble_noise: "coast_bend", wobble: 0.012,

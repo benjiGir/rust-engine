@@ -410,3 +410,22 @@ sautait sur deux blocs.
 - **Coût** : environ +4 % par chunk et +3 % par tuile lointaine sur les zones de ces deux paysages ; ailleurs
   inchangé. Terrain des v1, v3 et v4 identique.
 
+### L4b : le désert de sel, la forêt pétrifiée et le chaos de granit (fait)
+
+- **Trois matières** : le sel, le granit et ses briques (2 × 2 donne 4), le bois pétrifié (une bûche de pierre, qui se
+  pose debout ou couchée). Textures dans les trois packs.
+- **Désert de sel** : une croûte blanche parfaitement plate, aux rares flaques d'un bloc. C'est le sol plat des
+  tourbières avec d'autres mares (`pools` dans `landforms_v5.ron`).
+- **Forêt pétrifiée** : désert de sable et d'argile pâle, souches de pierre épaisses à la cassure déchiquetée et troncs
+  couchés brisés en tronçons (`girth` des troncs morts, `mossy` et `segments` des troncs couchés).
+- **Chaos de granit** : prairie tempérée aux boules de granit empilées (`stack` des rochers) et blocs épars, pins
+  tordus et bouleaux, granit sous la terre et sur les versants.
+- **Place dans le monde** : le sel et le bois pétrifié sont des variantes des deux familles sèches du grand sud, dont
+  le seuil d'humidité passe de -0,08 à 0,03 pour qu'il y ait la place (un peu moins de savane). Le granit est une
+  variante des plaines et des collines tempérées sèches. Plusieurs poids voisins ont été réajustés. Au moins 0,5 % de
+  la zone des tests (graines 7, 42 et 99) pour chacun des trois ; graine 42, carte : sel 0,5 %, forêt pétrifiée 0,9 %,
+  granit 0,6 %, désert classique 1,7 %. Les plaines volcaniques tombent à 0,1 % de cette carte.
+- **Coût** : environ +4 % par chunk sur les zones de ces paysages. Le choix des sites de formation lit maintenant le
+  biome avant la hauteur : les tuiles lointaines restent au niveau d'avant L4b. Terrain des v1, v3 et v4 identique.
+- **Tests** : moteur au vert (nouveau test : les flaques de sel ne fuient pas).
+

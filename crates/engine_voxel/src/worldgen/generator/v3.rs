@@ -649,7 +649,7 @@ impl TerrainGenerator {
 
     /// La surface en (x, z) sans les grottes : le zéro de la densité « sloped », cherché tous les 8
     /// blocs puis en ligne droite (exact aux coins des cellules, comme la densité interpolée).
-    fn v3_surface_estimate(&self, x: i32, z: i32) -> i32 {
+    pub(super) fn v3_surface_estimate(&self, x: i32, z: i32) -> i32 {
         let state = self.v3_state();
         let positions = (0..CY as i32)
             .rev()
@@ -729,8 +729,23 @@ impl TerrainGenerator {
     /// paramètres du point. Bien moins cher qu'un contexte de colonne de chunks (qui calcule aussi les
     /// grottes de 81 verticales), et sans évincer du cache les contextes dont les chunks ont besoin.
     pub(super) fn column_far_v3(&self, x: i32, z: i32) -> Column {
-        let state = self.v3_state();
         let height = self.v3_surface_estimate(x, z);
+        let (biome, climate_temperature) = self.biome_far_v3(x, z);
+        // Même règle que `plants::is_cold` (la neige que posent les ticks aléatoires) : sinon la
+        // génération et le jeu se contrediraient et l'herbe changerait sans fin.
+        let altitude = (height - (SEA_LEVEL + 40)).max(0) as f32;
+        Column {
+            height,
+            biome,
+            temperature: self.biomes.get(biome).temperature - altitude * 0.012,
+            climate_temperature,
+        }
+    }
+
+    /// Le biome et la température du climat de [`Self::column_far_v3`], sans sa hauteur (la partie
+    /// coûteuse).
+    pub(super) fn biome_far_v3(&self, x: i32, z: i32) -> (BiomeId, f32) {
+        let state = self.v3_state();
         // En v5, tout le climat du point est lu à la frange : le biome y est le même que de près, et
         // la température n'y change presque pas.
         let at = if self.version == GenerationVersion::V5 {
@@ -740,16 +755,10 @@ impl TerrainGenerator {
         };
         let p = state.parameters(at.0, at.1);
         let volcano = state.graph.sample(state.volcano, x, 0, z);
-        let biome = self.v3_biome_with_volcano(p, volcano, at);
-        // Même règle que `plants::is_cold` (la neige que posent les ticks aléatoires) : sinon la
-        // génération et le jeu se contrediraient et l'herbe changerait sans fin.
-        let altitude = (height - (SEA_LEVEL + 40)).max(0) as f32;
-        Column {
-            height,
-            biome,
-            temperature: self.biomes.get(biome).temperature - altitude * 0.012,
-            climate_temperature: p.temperature as f32,
-        }
+        (
+            self.v3_biome_with_volcano(p, volcano, at),
+            p.temperature as f32,
+        )
     }
 
     /// Un chunk de la génération v3.

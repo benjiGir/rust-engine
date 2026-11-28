@@ -1,16 +1,21 @@
 //! Les roches de la génération v5, brutes et en briques : la craie et le calcaire blond des côtes
-//! (lot L3), le basalte des orgues (lot L4).
+//! (lot L3), le basalte, le granit, le sel et le bois pétrifié (lot L4).
 use super::{Image, SIZE, scale, texel_hash};
 
 const CHALK: [f32; 3] = [0.98, 0.97, 0.93];
 const LIMESTONE: [f32; 3] = [0.83, 0.69, 0.45];
 const BASALT: [f32; 3] = [0.28, 0.30, 0.33];
+const GRANITE: [f32; 3] = [0.63, 0.51, 0.47];
+const SALT: [f32; 3] = [0.88, 0.87, 0.85];
+const PETRIFIED: [f32; 3] = [0.50, 0.40, 0.34];
 
 fn base_of(name: &str) -> [f32; 3] {
     if name.starts_with("chalk") {
         CHALK
     } else if name.starts_with("basalt") {
         BASALT
+    } else if name.starts_with("granite") {
+        GRANITE
     } else {
         LIMESTONE
     }
@@ -130,6 +135,103 @@ pub(super) fn basalt_top() -> Image {
                 0.96 + (cell % 3) as f32 * 0.06 + (texel_hash(x, y, 176) % 3) as f32 * 0.02
             };
             image.set(x, y, scale(BASALT, tone));
+        }
+    }
+    image
+}
+
+/// Le granit : un grain serré de feldspath rose, de quartz clair et de mica noir.
+pub(super) fn granite() -> Image {
+    let mut image = Image::filled(GRANITE);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let tone = match texel_hash(x, y, 181) % 16 {
+                0 | 1 => [0.50, 0.46, 0.46],
+                2..=4 => [1.22, 1.24, 1.24],
+                5..=7 => [1.08, 0.90, 0.86],
+                _ => [1.0, 1.0, 1.0],
+            };
+            let patch = 0.95 + (texel_hash(x / 3, y / 3, 182) % 3) as f32 * 0.05;
+            image.set(x, y, std::array::from_fn(|c| GRANITE[c] * tone[c] * patch));
+        }
+    }
+    image
+}
+
+/// La croûte de sel : un blanc grenu, fendu de crêtes claires en polygones qui se raccordent.
+pub(super) fn salt() -> Image {
+    const CENTERS: [(i32, i32); 4] = [(3, 3), (12, 2), (7, 10), (15, 12)];
+    let size = SIZE as i32;
+    let mut image = Image::filled(SALT);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let wrap = |d: i32| d.rem_euclid(size).min(size - d.rem_euclid(size));
+            let mut near = [f32::MAX; 2];
+            for (cx, cy) in CENTERS {
+                let (dx, dy) = (wrap(x as i32 - cx), wrap(y as i32 - cy));
+                let d = ((dx * dx + dy * dy) as f32).sqrt();
+                if d < near[0] {
+                    near = [d, near[0]];
+                } else if d < near[1] {
+                    near[1] = d;
+                }
+            }
+            let tone = if near[1] - near[0] < 0.8 {
+                1.1
+            } else {
+                0.93 + (texel_hash(x, y, 183) % 5) as f32 * 0.018
+            };
+            image.set(x, y, scale(SALT, tone));
+        }
+    }
+    image
+}
+
+/// L'écorce pétrifiée : des fibres devenues pierre, en bandes rousses, grises et brunes.
+pub(super) fn petrified_side() -> Image {
+    const BANDS: [[f32; 3]; 4] = [
+        [1.0, 1.0, 1.0],
+        [1.26, 1.02, 0.86],
+        [0.92, 1.05, 1.22],
+        [0.72, 0.70, 0.74],
+    ];
+    let mut image = Image::filled(PETRIFIED);
+    for x in 0..SIZE {
+        let band = BANDS[[0, 0, 3, 1, 1, 0, 2, 3, 0, 1, 3, 2, 2, 0, 3, 1][x]];
+        for y in 0..SIZE {
+            let broken = (texel_hash(x, y / 4, 184) % 7) as f32;
+            let tone = if broken == 0.0 {
+                0.78
+            } else {
+                0.94 + broken * 0.02
+            };
+            image.set(x, y, std::array::from_fn(|c| PETRIFIED[c] * band[c] * tone));
+        }
+    }
+    image
+}
+
+/// La coupe : des cernes colorés comme de l'agate, cernés d'écorce.
+pub(super) fn petrified_top() -> Image {
+    const RINGS: [[f32; 3]; 5] = [
+        [1.55, 1.35, 1.15],
+        [1.25, 0.90, 0.70],
+        [1.00, 1.05, 1.18],
+        [1.40, 1.10, 0.80],
+        [0.85, 0.72, 0.70],
+    ];
+    let mut image = Image::filled(PETRIFIED);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let (dx, dy) = (x as f32 - 7.5, y as f32 - 7.5);
+            let edge = x.min(y).min(SIZE - 1 - x).min(SIZE - 1 - y);
+            let tone = if edge == 0 {
+                [0.66, 0.62, 0.62]
+            } else {
+                let wobble = (texel_hash(x / 2, y / 2, 185) % 3) as f32 * 0.35;
+                RINGS[((dx.hypot(dy) + wobble) / 1.6) as usize % RINGS.len()]
+            };
+            image.set(x, y, std::array::from_fn(|c| PETRIFIED[c] * tone[c]));
         }
     }
     image

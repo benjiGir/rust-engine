@@ -52,9 +52,11 @@ enum ShapeDef {
         patch_share: f32,
         cap: String,
     },
-    /// Un rocher arrondi à demi enfoncé.
+    /// Un rocher arrondi à demi enfoncé, avec jusqu'à `stack` rochers plus petits posés dessus.
     Boulder {
         radius: (f32, f32),
+        #[serde(default)]
+        stack: u32,
         rock: String,
         patch: String,
         patch_share: f32,
@@ -81,10 +83,19 @@ enum ShapeDef {
         moss: String,
         carpet: String,
         roots: String,
+        /// La part de la mousse habituelle sur le dos (0 : aucune).
+        #[serde(default = "full")]
+        mossy: f32,
+        /// Au-dessus de zéro, le tronc est brisé en tronçons de cette longueur, un bloc entre eux.
+        #[serde(default)]
+        segments: i32,
     },
     /// Un tronc mort, debout, avec parfois un moignon de branche. `logs` : (debout, selon x, selon z).
+    /// Avec un `girth` au-dessus de zéro (le rayon), une souche épaisse à la cassure déchiquetée.
     Snag {
         height: (i32, i32),
+        #[serde(default)]
+        girth: (f32, f32),
         logs: Vec<(String, String, String)>,
     },
     /// Une oasis : un bassin au ras du sol, une couronne d'herbe large de `rim`, des roseaux au bord
@@ -100,6 +111,10 @@ enum ShapeDef {
         reed: (String, String),
         tuft: String,
     },
+}
+
+fn full() -> f32 {
+    1.0
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -141,6 +156,7 @@ enum Kind {
     },
     Boulder {
         radius: (f32, f32),
+        stack: u32,
         rock: BlockId,
         patch: BlockId,
         patch_share: f32,
@@ -163,9 +179,12 @@ enum Kind {
         moss: BlockId,
         carpet: BlockId,
         roots: BlockId,
+        mossy: f32,
+        segments: i32,
     },
     Snag {
         height: (i32, i32),
+        girth: (f32, f32),
         logs: Vec<(BlockId, BlockId, BlockId)>,
     },
     Oasis {
@@ -210,6 +229,8 @@ pub(super) enum Body {
     Snag {
         height: i32,
         log: usize,
+        /// Le rayon d'une souche épaisse (0 : un tronc d'un bloc).
+        radius: f32,
     },
     Oasis {
         radius: f32,
@@ -269,7 +290,7 @@ impl Site {
                     IVec2::new(across, along)
                 }
             }
-            Body::Snag { .. } => IVec2::ONE,
+            Body::Snag { radius, .. } => IVec2::splat((radius.ceil() as i32).max(1)),
             // La boîte de la lame principale : les petites, à côté, laissent pousser entre elles.
             Body::Blade {
                 length,
@@ -297,7 +318,12 @@ impl Site {
     fn ground_points(&self, kind: &Kind) -> Vec<IVec2> {
         let c = self.center;
         match self.body {
-            Body::Snag { .. } => vec![c],
+            Body::Snag { radius, .. } => {
+                let r = radius.round() as i32;
+                [IVec2::ZERO, IVec2::X, -IVec2::X, IVec2::Y, -IVec2::Y]
+                    .map(|d| c + d * r)
+                    .to_vec()
+            }
             // Le tour de la couronne, dans huit directions : le bassin se creuse au plus bas.
             Body::Oasis { radius } => {
                 let rim = match kind {
@@ -354,7 +380,14 @@ impl Site {
             Body::Spire { .. } => 5,
             Body::Boulder { .. } => 4,
             Body::Trunk { .. } => 3,
-            Body::Snag { .. } => 0,
+            // Un tronc fin se pose n'importe où.
+            Body::Snag { radius, .. } => {
+                if radius > 0.0 {
+                    3
+                } else {
+                    0
+                }
+            }
             Body::Oasis { .. } => 3,
             Body::Blade { .. } => 6,
         }
@@ -469,12 +502,14 @@ fn resolve(shape: ShapeDef, blocks: &BlockRegistry) -> Option<Kind> {
         },
         ShapeDef::Boulder {
             radius,
+            stack,
             rock,
             patch,
             patch_share,
             cap,
         } => Kind::Boulder {
             radius,
+            stack,
             rock: id(&rock)?,
             patch: id(&patch)?,
             patch_share,
@@ -506,6 +541,8 @@ fn resolve(shape: ShapeDef, blocks: &BlockRegistry) -> Option<Kind> {
             moss,
             carpet,
             roots,
+            mossy,
+            segments,
         } => Kind::Trunk {
             length,
             radius,
@@ -517,9 +554,16 @@ fn resolve(shape: ShapeDef, blocks: &BlockRegistry) -> Option<Kind> {
             moss: id(&moss)?,
             carpet: id(&carpet)?,
             roots: id(&roots)?,
+            mossy,
+            segments,
         },
-        ShapeDef::Snag { height, logs } => Kind::Snag {
+        ShapeDef::Snag {
             height,
+            girth,
+            logs,
+        } => Kind::Snag {
+            height,
+            girth,
             logs: logs
                 .iter()
                 .map(|(up, x, z)| Some((id(up)?, id(x)?, id(z)?)))
@@ -580,9 +624,19 @@ fn draw(kind: &Kind, rng: &mut Rng64) -> Body {
                 wood: rng.below(woods.len() as u32) as usize,
             }
         }
-        Kind::Snag { height, logs } => Body::Snag {
+        Kind::Snag {
+            height,
+            girth,
+            logs,
+        } => Body::Snag {
             height: rng.range(height.0, height.1),
             log: rng.below(logs.len() as u32) as usize,
+            // Rien n'est tiré pour un tronc fin : les troncs morts d'avant ne changent pas.
+            radius: if girth.1 > 0.0 {
+                between(rng, *girth)
+            } else {
+                0.0
+            },
         },
         Kind::Oasis { radius, .. } => Body::Oasis {
             radius: between(rng, *radius),
@@ -671,8 +725,12 @@ impl TerrainGenerator {
                     }) {
                         continue;
                     }
-                    let here = self.column_far_v3(x, z);
-                    if !formation.biomes.contains(&here.biome) || here.height < SEA_LEVEL {
+                    // Le biome d'abord : la hauteur coûte bien plus cher.
+                    if !formation.biomes.contains(&self.biome_far_v3(x, z).0) {
+                        continue;
+                    }
+                    let here = self.v3_surface_estimate(x, z);
+                    if here < SEA_LEVEL {
                         continue;
                     }
                     if site.max_slope() > 0 {
@@ -680,9 +738,7 @@ impl TerrainGenerator {
                             .ground_points(&formation.kind)
                             .iter()
                             .map(|p| self.column_far_v3(p.x, p.y).height)
-                            .fold((here.height, here.height), |(low, high), h| {
-                                (low.min(h), high.max(h))
-                            });
+                            .fold((here, here), |(low, high), h| (low.min(h), high.max(h)));
                         if high - low > site.max_slope() || low < SEA_LEVEL {
                             continue;
                         }
@@ -899,6 +955,15 @@ impl TerrainGenerator {
                             color,
                         }
                     }
+                    (Body::Snag { height, radius, .. }, _) if radius > 0.0 => Silhouette::Column {
+                        x,
+                        z,
+                        ground,
+                        half: radius,
+                        height: height as f32 - 1.0,
+                        tip: 0.0,
+                        color,
+                    },
                     // Les troncs morts sont trop fins pour se voir de loin.
                     _ => return None,
                 })

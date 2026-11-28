@@ -69,7 +69,7 @@
         (family: "collines_froides", continentalness: (-0.115, 2.0), erosion: (-0.3, 0.05), pv: (0.2, 0.7), temperature: (-0.45, -0.15),
          variants: [("core:highland", 2), ("core:crag", 1), ("core:golden_larch", 2)]),
         (family: "collines_temperees", continentalness: (-0.115, 2.0), erosion: (-0.3, 0.05), pv: (0.2, 0.7), temperature: (-0.15, 0.2),
-         variants: [("core:wooded_hills", 3), ("core:cherry_grove", 2), ("core:highland", 1)]),
+         variants: [("core:wooded_hills", 5), ("core:cherry_grove", 3), ("core:highland", 1), ("core:granite_chaos", 1)]),
 
         // Les berges tempérées, juste au-dessus des rivières ; avant les marais.
         (biome: "core:willow_grove", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.24), humidity: (0.05, 2.0), erosion: (-0.3, 2.0), pv: (-0.9, -0.6)),
@@ -95,7 +95,7 @@
 
         // Tempéré (le milieu, où l'on apparaît).
         (family: "tempere_sec", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (-2.0, 0.16),
-         variants: [("core:plains", 3), ("core:great_prairie", 3), ("core:flower_meadow", 2), ("core:sunflower_plains", 3), ("core:lavender_field", 3), ("core:orchard", 2), ("core:forest", 1), ("core:pine_barrens", 2)]),
+         variants: [("core:plains", 3), ("core:great_prairie", 3), ("core:flower_meadow", 3), ("core:sunflower_plains", 4), ("core:lavender_field", 3), ("core:orchard", 2), ("core:forest", 1), ("core:pine_barrens", 2), ("core:granite_chaos", 2)]),
         (family: "tempere_humide", continentalness: (-0.115, 2.0), temperature: (-0.15, 0.2), humidity: (0.16, 2.0),
          variants: [("core:forest", 3), ("core:mixed_forest", 2), ("core:dark_forest", 2), ("core:redwood_forest", 3), ("core:orchard", 1), ("core:plains", 1), ("core:needle_forest", 2)]),
 
@@ -112,11 +112,11 @@
         // Brûlant (le grand sud) : l'aridité monte avec la latitude.
         (family: "brulant_humide", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (0.16, 2.0),
          variants: [("core:jungle", 3), ("core:rainforest", 2), ("core:sparse_jungle", 1), ("core:limestone_pinnacles", 1)]),
-        (family: "brulant_moyen", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (-0.08, 0.16),
+        (family: "brulant_moyen", continentalness: (-0.115, 2.0), temperature: (0.55, 2.0), humidity: (0.03, 0.16),
          variants: [("core:savanna", 3), ("core:shrubland", 2), ("core:maquis", 1), ("core:sparse_jungle", 1), ("core:sandstone_gorges", 2), ("core:baobab_savanna", 3)]),
-        (family: "brulant_sec", continentalness: (-0.115, 2.0), temperature: (0.55, 0.8), humidity: (-2.0, -0.08),
-         variants: [("core:desert", 8), ("core:flowering_desert", 4), ("core:volcanic_plains", 5), ("core:dune_sea", 3), ("core:palm_grove", 3)]),
-        (family: "ardent_sec", continentalness: (-0.115, 2.0), temperature: (0.8, 2.0), humidity: (-2.0, -0.08),
-         variants: [("core:arid_desert", 4), ("core:desert", 5), ("core:flowering_desert", 3), ("core:volcanic_plains", 2), ("core:dune_sea", 3), ("core:palm_grove", 2)]),
+        (family: "brulant_sec", continentalness: (-0.115, 2.0), temperature: (0.55, 0.8), humidity: (-2.0, 0.03),
+         variants: [("core:desert", 8), ("core:flowering_desert", 4), ("core:volcanic_plains", 5), ("core:dune_sea", 5), ("core:palm_grove", 3), ("core:salt_flats", 3), ("core:petrified_forest", 4)]),
+        (family: "ardent_sec", continentalness: (-0.115, 2.0), temperature: (0.8, 2.0), humidity: (-2.0, 0.03),
+         variants: [("core:arid_desert", 6), ("core:desert", 6), ("core:flowering_desert", 3), ("core:volcanic_plains", 2), ("core:dune_sea", 3), ("core:palm_grove", 3), ("core:salt_flats", 2), ("core:petrified_forest", 4)]),
     ],
 )

@@ -2511,4 +2511,38 @@
         sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
         hardness: 2.0, tool: Pickaxe, tier: 1,
     ),
+    // ----- Le sel, le granit et le bois pétrifié (génération v5, lot L4). -----
+    (
+        id: "core:salt", name: "Sel", color: (0.745, 0.730, 0.700), texture: "salt",
+        sounds: (step: "step_sand", break: "break_soft", place: "place_soft"),
+        hardness: 0.8, tool: Shovel,
+    ),
+    (
+        id: "core:granite", name: "Granit", color: (0.355, 0.225, 0.190), texture: "granite",
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 2.0, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:granite_bricks", name: "Briques de granit", color: (0.345, 0.215, 0.180), texture: "granite_bricks",
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 2.0, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:petrified_log", name: "Bois pétrifié", color: (0.200, 0.130, 0.095),
+        textures: (top: "petrified_log_top", side: "petrified_log", bottom: "petrified_log_top"),
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 2.0, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:petrified_x_log", name: "Bois pétrifié couché", color: (0.200, 0.130, 0.095),
+        textures: (top: "petrified_log_top", side: "petrified_log_h", bottom: "petrified_log_top"), lying: X, placeable: false,
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 2.0, tool: Pickaxe, tier: 1,
+    ),
+    (
+        id: "core:petrified_z_log", name: "Bois pétrifié couché", color: (0.200, 0.130, 0.095),
+        textures: (top: "petrified_log_top", side: "petrified_log_h", bottom: "petrified_log_top"), lying: Z, placeable: false,
+        sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
+        hardness: 2.0, tool: Pickaxe, tier: 1,
+    ),
 ]

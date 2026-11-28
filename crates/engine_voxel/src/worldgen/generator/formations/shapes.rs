@@ -79,6 +79,7 @@ pub(super) fn build(
         }
         (
             &Kind::Boulder {
+                stack,
                 rock,
                 patch,
                 patch_share,
@@ -92,7 +93,10 @@ pub(super) fn build(
                 patch,
                 share: patch_share,
             };
-            let blocks = boulder(base, radius, seed, stone);
+            let mut blocks = boulder(base, radius, seed, stone);
+            if stack > 0 {
+                pile(&mut blocks, base, radius, stack, seed, stone);
+            }
             // Un tapis ne couvre pas tout le dessus ; une couverture pleine, si.
             let share = if cap.thin { 0.55 } else { 0.8 };
             emit(blocks, cap, base.y, share, seed, put);
@@ -164,6 +168,8 @@ pub(super) fn build(
                 moss,
                 carpet,
                 roots,
+                mossy,
+                segments,
                 ..
             },
             Body::Trunk {
@@ -184,10 +190,20 @@ pub(super) fn build(
                 length,
                 radius,
                 seed,
+                mossy: *mossy,
+                segments: *segments,
             };
             blocks.build(log, *moss, *carpet, *roots, put);
         }
-        (Kind::Snag { logs, .. }, Body::Snag { height, log }) => {
+        (
+            Kind::Snag { logs, .. },
+            Body::Snag {
+                height,
+                log,
+                radius,
+            },
+        ) if radius > 0.0 => stump(base, height, radius, logs[log].0, seed, put),
+        (Kind::Snag { logs, .. }, Body::Snag { height, log, .. }) => {
             let (upright, along_x, along_z) = logs[log];
             for dy in -2..height {
                 put(base + IVec3::Y * dy, upright, Layer::Solid);
@@ -445,6 +461,60 @@ fn boulder(base: IVec3, radius: f32, seed: u64, stone: Stone) -> Blocks {
     blocks
 }
 
+/// Des rochers plus petits posés sur le premier, de plus en plus petits.
+fn pile(blocks: &mut Blocks, base: IVec3, radius: f32, stack: u32, seed: u64, stone: Stone) {
+    let mut rng = Rng64::new(seed ^ 0x911E);
+    let count = rng.below(stack + 1);
+    let (mut at, mut size) = (base, radius);
+    for k in 0..count {
+        let angle = rng.next_f32() * TAU;
+        let shift = size * (0.15 + 0.25 * rng.next_f32());
+        // Posé sur le dessus du précédent, un peu enfoncé.
+        let x = at.x + (angle.cos() * shift).round() as i32;
+        let z = at.z + (angle.sin() * shift).round() as i32;
+        let top = blocks
+            .keys()
+            .filter(|&&(bx, _, bz)| bx == x && bz == z)
+            .map(|&(_, y, _)| y)
+            .max()
+            .unwrap_or(at.y);
+        size *= 0.5 + 0.16 * rng.next_f32();
+        if size < 1.2 {
+            break;
+        }
+        at = IVec3::new(x, top, z);
+        blocks.extend(boulder(at, size, seed.rotate_left(11 + k), stone));
+    }
+}
+
+/// Une souche de pierre : un fût épais, un peu évasé au pied, à la cassure déchiquetée.
+fn stump(
+    base: IVec3,
+    height: i32,
+    radius: f32,
+    log: BlockId,
+    seed: u64,
+    put: &mut impl FnMut(IVec3, BlockId, Layer),
+) {
+    let reach = radius.ceil() as i32 + 1;
+    for dz in -reach..=reach {
+        for dx in -reach..=reach {
+            let d = ((dx * dx + dz * dz) as f32).sqrt();
+            // Un côté de la cassure monte plus haut que l'autre.
+            let slant = noise(seed ^ 0x57B0, 1, 1) * TAU;
+            let lean = (dx as f32 * slant.cos() + dz as f32 * slant.sin()) / radius;
+            let jag = noise(seed ^ 0x57B1, dx, dz) * 2.5;
+            let top = (height as f32 + lean * 1.6 - jag).round() as i32;
+            for y in -4..top {
+                let flare = if y < 1 { 0.6 } else { 0.0 };
+                if d <= radius + flare + 0.2 {
+                    put(base + IVec3::new(dx, y, dz), log, Layer::Solid);
+                }
+            }
+        }
+    }
+}
+
 /// Un tronc couché : `base` est au milieu de sa longueur, au niveau du premier bloc d'air.
 struct Trunk {
     base: IVec3,
@@ -452,6 +522,8 @@ struct Trunk {
     length: i32,
     radius: f32,
     seed: u64,
+    mossy: f32,
+    segments: i32,
 }
 
 impl Trunk {
@@ -480,6 +552,10 @@ impl Trunk {
             (middle + r + 1.0).ceil() as i32,
         );
         for i in 0..self.length {
+            // La brisure entre deux tronçons.
+            if self.segments > 0 && i % (self.segments + 1) == self.segments {
+                continue;
+            }
             // Le tronc s'amincit un peu vers la cime.
             let here = r * (1.0 - 0.12 * i as f32 / self.length as f32);
             for u in -reach..=reach {
@@ -512,9 +588,9 @@ impl Trunk {
                     continue;
                 }
                 let roll = noise(self.seed ^ 0x30B, i, u);
-                if roll < 0.16 {
+                if roll < 0.16 * self.mossy {
                     put(self.at(i, u, y), moss, Layer::Solid);
-                } else if roll < 0.5 {
+                } else if roll < 0.5 * self.mossy {
                     put(self.at(i, u, y + 1), carpet, Layer::Decor);
                 }
             }

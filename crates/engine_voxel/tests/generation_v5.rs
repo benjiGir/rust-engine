@@ -354,11 +354,16 @@ fn v5_new_species_grow_in_their_biomes() {
     }
 }
 
-/// Les mares des tourbières et les oasis ont toutes un bord : aucune eau au-dessus de la mer ne
+/// Les mares des tourbières, les flaques de sel et les oasis ont toutes un bord : aucune eau au-dessus de la mer ne
 /// touche le vide.
 #[test]
 fn v5_bog_pools_hold_their_water() {
     water_holds("core:peat_bog", 50);
+}
+
+#[test]
+fn v5_salt_puddles_hold_their_water() {
+    water_holds("core:salt_flats", 50);
 }
 
 #[test]

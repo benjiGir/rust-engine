@@ -648,4 +648,25 @@
         plants: [("tall_grass", 0.22, 0.3), ("fern", 0.14, 0.4)],
         ground_patches: [("moss_block", 0.3), ("calcite", 0.08)],
     ),
+    (
+        id: "core:salt_flats", name: "Désert de sel", kind: Land, temperature: 1.6, v3_only: true,
+        surface: "salt", subsurface: "salt", subsurface_depth: 4, underwater: "salt",
+        grass_color: (0.62, 0.64, 0.38), foliage_color: (0.5, 0.55, 0.3), water_color: (0.38, 0.72, 0.72),
+    ),
+    (
+        id: "core:petrified_forest", name: "Forêt pétrifiée", kind: Land, temperature: 1.7, v3_only: true,
+        surface: "sand", subsurface: "sandstone", subsurface_depth: 5, underwater: "sand",
+        grass_color: (0.64, 0.56, 0.3), foliage_color: (0.52, 0.46, 0.24), water_color: (0.28, 0.46, 0.6),
+        plants: [("dead_bush", 0.012, 0.5), ("dry_grass", 0.02, 0.7)],
+        bands: ["sandstone", "sandstone", "terracotta_pale", "sandstone", "terracotta", "sandstone", "terracotta_pale"],
+        ground_patches: [("terracotta_pale", 0.3), ("coarse_dirt", 0.12), ("gravel", 0.08)],
+    ),
+    (
+        id: "core:granite_chaos", name: "Chaos de granit", kind: Land, temperature: 0.7, v3_only: true,
+        surface: "grass", subsurface: "dirt", underwater: "gravel",
+        grass_color: (0.46, 0.62, 0.27), foliage_color: (0.32, 0.5, 0.2), water_color: (0.16, 0.36, 0.56),
+        trees: [(TwistedPine, 0.35), (Birch, 0.2), (Bush, 0.45)], tree_density: 1.2, v3_tree_density: 1.4, groves: 0.7,
+        plants: [("tall_grass", 0.16, 0.5), ("heather", 0.07, 0.8), ("fern", 0.03, 0.6), ("dandelion", 0.004)],
+        ground_patches: [("coarse_dirt", 0.08), ("moss_block", 0.08)],
+    ),
 ]

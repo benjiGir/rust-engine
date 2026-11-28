@@ -1,13 +1,15 @@
-//! Les **tourbières** (v5, lot L2) : au cœur du biome, un sol parfaitement plat, creusé de mares d'un
-//! ou deux blocs dont l'eau affleure.
+//! Les **sols plats à mares** : les tourbières (v5, lot L2) et le désert de sel (lot L4). Au cœur du
+//! biome, un sol parfaitement plat, creusé de mares d'un ou deux blocs dont l'eau affleure.
 //!
 //! Tout se décide par cellules de 4 blocs (celles du climat des colonnes) : une cellule « au cœur » est
-//! aplanie au niveau de la tourbière, et seule une cellule entourée de cellules au cœur peut recevoir
-//! de l'eau. Une mare a donc toujours un bord, même à la limite de deux colonnes de chunks, sans que
-//! l'une ait à construire l'autre.
+//! aplanie au niveau du sol plat, et seule une cellule entourée de cellules au cœur peut recevoir de
+//! l'eau. Une mare a donc toujours un bord, même à la limite de deux colonnes de chunks, sans que l'une
+//! ait à construire l'autre.
 
 use super::{SIZE, V3Column};
 use crate::chunk::CHUNK_SIZE;
+use crate::worldgen::biome::BiomeId;
+use crate::worldgen::generator::landforms::{Landforms, Pools};
 use crate::worldgen::generator::{SEA_LEVEL, TerrainGenerator, value_noise};
 
 const CELL: i32 = 4;
@@ -18,23 +20,31 @@ const THICKNESS: i32 = 4;
 
 impl TerrainGenerator {
     pub(super) fn v3_bogs(&self, ctx: &mut V3Column, x0: i32, z0: i32) {
-        let state = self.v3_state();
-        let Some(landforms) = &state.landforms else {
+        let Some(landforms) = &self.v3_state().landforms else {
             return;
         };
-        let Some((bog, level)) = landforms.bog() else {
-            return;
-        };
-        if !ctx.columns.iter().flatten().any(|c| c.biome == bog) {
-            return;
+        for (biome, level, pools) in landforms.bogs() {
+            if ctx.columns.iter().flatten().any(|c| c.biome == biome) {
+                self.v3_flat(ctx, (x0, z0), landforms, (biome, level, pools));
+            }
         }
+    }
+
+    fn v3_flat(
+        &self,
+        ctx: &mut V3Column,
+        (x0, z0): (i32, i32),
+        landforms: &Landforms,
+        (bog, level, pools): (BiomeId, i32, Pools),
+    ) {
+        let state = self.v3_state();
         // Les cellules de la colonne et leur couronne.
         let side = CELLS + 2;
         let core: Vec<bool> = (0..side * side)
             .map(|i| {
                 let x = x0 + (i % side - 1) * CELL;
                 let z = z0 + (i / side - 1) * CELL;
-                landforms.bog_core(state.parameters(x, z).climate(), x, z)
+                landforms.bog_core(bog, state.parameters(x, z).climate(), x, z)
             })
             .collect();
         let is_core = |cx: i32, cz: i32| core[((cx + 1) + (cz + 1) * side) as usize];
@@ -62,10 +72,10 @@ impl TerrainGenerator {
                     continue;
                 }
                 let (x, z) = (x0 + lx, z0 + lz);
-                let n = 0.7 * value_noise(self.seed, x, z, 11, 770)
+                let n = 0.7 * value_noise(self.seed, x, z, pools.size, 770)
                     + 0.3 * value_noise(self.seed, x, z, 4, 771);
-                if n > 0.58 {
-                    column.height = level - if n > 0.7 { 2 } else { 1 };
+                if n > pools.wet {
+                    column.height = level - if n > pools.deep { 2 } else { 1 };
                     ctx.pool[i] = level;
                 }
             }

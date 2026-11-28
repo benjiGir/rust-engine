@@ -84,5 +84,31 @@
             rock: "core:calcite", patch: "core:stone", patch_share: 0.18,
             cap: "core:moss_block",
         )),
+
+        // La forêt pétrifiée : des souches de pierre debout et des troncs brisés à terre.
+        (name: "souches_petrifiees", biomes: ["core:petrified_forest"], cell: 17, chance: 0.6,
+         far: (0.26, 0.17, 0.12), shape: Snag(
+            height: (3, 12), girth: (0.7, 2.2),
+            logs: [("core:petrified_log", "core:petrified_x_log", "core:petrified_z_log")],
+        )),
+        (name: "troncs_petrifies", biomes: ["core:petrified_forest"], cell: 29, chance: 0.75,
+         far: (0.26, 0.17, 0.12), shape: Trunk(
+            length: (9, 26), radius: (0.9, 2.1),
+            woods: [("core:petrified_x_log", "core:petrified_z_log")],
+            moss: "core:coarse_dirt", carpet: "core:pebbles", roots: "core:coarse_dirt",
+            mossy: 0.0, segments: 5,
+        )),
+
+        // Le chaos de granit : des boules empilées, et des blocs plus petits autour.
+        (name: "chaos", biomes: ["core:granite_chaos"], cell: 17, chance: 0.8,
+         far: (0.45, 0.30, 0.26), shape: Boulder(
+            radius: (3.0, 7.5), stack: 2, rock: "core:granite", patch: "core:granite", patch_share: 0.0,
+            cap: "core:moss_carpet",
+        )),
+        (name: "blocs_de_granit", biomes: ["core:granite_chaos"], cell: 11, chance: 0.45,
+         far: (0.45, 0.30, 0.26), shape: Boulder(
+            radius: (1.0, 2.4), rock: "core:granite", patch: "core:granite", patch_share: 0.0,
+            cap: "core:moss_carpet",
+        )),
     ],
 )
