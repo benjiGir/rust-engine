@@ -39,6 +39,9 @@ const BLOCKS: &str = r#"[
     (id: "test:band", name: "Courroie", color: (1,1,1), behavior: "core:belt",
         states: [Facing4], boxes: [(from: (0, 8, 0), to: (16, 12, 16))], belt: (),
         kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25)),
+    (id: "test:climb", name: "Montée", color: (1,1,1), behavior: "core:belt",
+        states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], belt: (slope: Up),
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25)),
     (id: "test:depot", name: "Établi", color: (1,1,1), behavior: "core:depot"),
     (id: "test:assembler", name: "Assembleur", color: (1,1,1), behavior: "core:processor",
         kinetic: (links: [ShaftOn([NegY])], impact: 4.0),
@@ -632,6 +635,26 @@ fn a_belt_holds_a_stack_under_a_running_machine_and_lets_the_others_pass() {
         assert_eq!(under, None);
         assert_eq!(arrived, stack("core:iron_ingot", 2));
     }
+}
+
+#[test]
+fn a_machine_works_the_stack_stopped_half_way_up_a_slope() {
+    let mut rig = Rig::new();
+    let slope = AT + IVec3::new(1, 1, 0);
+    let end = AT + IVec3::new(2, 1, 0);
+    rig.place(AT, "test:band[facing=east]");
+    rig.place(slope, "test:climb[facing=east]");
+    rig.place(end, "test:band[facing=east]");
+    let press = slope + IVec3::Y * 2;
+    rig.place(press, "test:stamp");
+    power(&mut rig, press, 16.0);
+    power(&mut rig, AT, 16.0);
+    rig.tick(2);
+    put_on_belt(&mut rig, "core:iron_ingot");
+    rig.tick(36);
+    assert_eq!(rig.slot(slope, 0), stack("core:iron_ingot", 2));
+    rig.tick(100);
+    assert_eq!(rig.slot(end, 0), stack("core:gold_ingot", 2));
 }
 
 #[test]

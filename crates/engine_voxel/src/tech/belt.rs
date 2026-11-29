@@ -27,6 +27,8 @@ use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext};
 use crate::tech::processor::carrier::Workers;
 
+pub mod band;
+
 /// Les noms des comportements dans `blocks.ron`.
 pub const BELT: &str = "core:belt";
 /// L'**établi de pose** : une pile immobile sur son dessus, à portée des machines et des clics.
@@ -55,6 +57,13 @@ pub struct BeltDef {
     /// Boîtes dont le dessus est le tapis mobile, du bas vers le haut pour une pente.
     #[serde(default)]
     pub surface: Vec<usize>,
+    /// Le plus de segments qu'on tend d'un coup avec cette courroie.
+    #[serde(default = "reference_reach")]
+    pub reach: u32,
+    /// Les blocs des segments montants et descendants. Une courroie à plat qui les nomme se
+    /// tend entre deux cases, pentes comprises (voir [`band`]).
+    #[serde(default)]
+    pub ramps: Option<(String, String)>,
 }
 
 /// La pente d'un segment : à plat, ou une case de dénivelé vers son avant.
@@ -114,17 +123,28 @@ impl BeltPath {
     }
 
     /// Le segment `next`, posé en `to`, prend-il ce que celui-ci, posé en `at`, apporte ? Jamais
-    /// de face ; par le côté, seulement s'il est à plat.
+    /// de face. Dans le prolongement, leurs bouts doivent être à la même hauteur ; par le côté,
+    /// la case voisine à la hauteur de sortie reçoit au milieu, même en pente.
     pub(crate) fn feeds(self, at: IVec3, next: Self, to: IVec3) -> bool {
-        let rise = self.slope.exit() - next.slope.entry();
-        to == at + self.forward + IVec3::Y * rise
-            && next.forward != -self.forward
-            && (next.forward == self.forward || next.slope == BeltSlope::Flat)
+        let straight = next.forward == self.forward;
+        let entry = if straight { next.slope.entry() } else { 0 };
+        let rise = self.slope.exit() - entry;
+        to == at + self.forward + IVec3::Y * rise && next.forward != -self.forward
+    }
+
+    /// La case, devant le bout de sortie, où se tient ce qui prend la pile sans être une
+    /// courroie (une trémie).
+    pub(crate) fn mouth(self, at: IVec3) -> IVec3 {
+        at + self.forward + IVec3::Y * self.slope.exit()
     }
 }
 
 fn reference_speed() -> f32 {
     16.0
+}
+
+fn reference_reach() -> u32 {
+    24
 }
 
 impl BeltDef {
@@ -151,6 +171,12 @@ impl BeltDef {
         }
         if !(self.speed.is_finite() && self.speed > 0.0) {
             return Err("`speed` doit être positive");
+        }
+        if self.reach < 2 {
+            return Err("`reach` : au moins deux segments");
+        }
+        if self.ramps.is_some() && self.slope != BeltSlope::Flat {
+            return Err("`ramps` va sur la courroie à plat");
         }
         if self.surface.iter().any(|&i| i >= boxes) {
             return Err("`surface` doit désigner des boîtes du modèle");
@@ -351,12 +377,11 @@ impl Belt {
     }
 
     /// Jusqu'où va la pile : le bout si une courroie continue (même occupée) ou si une trémie
-    /// l'attend au bout d'un segment plat, sinon le milieu.
+    /// l'attend au bout, sinon le milieu.
     fn goal(&self, ctx: &MachineContext, at: GridPos, segment: Segment) -> f32 {
-        let BeltPath { forward, slope } = segment.path;
+        let mouth = GridPos::new(at.grid, segment.path.mouth(at.pos));
         let leads_on = self.next(ctx, at, segment).is_some()
-            || slope == BeltSlope::Flat
-                && self.mouths.get(&ctx.block(at.offset(forward))) == Some(&-forward);
+            || self.mouths.get(&ctx.block(mouth)) == Some(&-segment.path.forward);
         if leads_on { 1.0 } else { END_OF_LINE }
     }
 

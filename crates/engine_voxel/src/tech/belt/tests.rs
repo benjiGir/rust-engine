@@ -380,6 +380,26 @@ fn a_slope_added_later_takes_the_waiting_stack_and_refuses_one_from_the_side() {
 }
 
 #[test]
+fn a_belt_at_the_same_floor_feeds_a_slope_from_the_side() {
+    let mut rig = Rig::new();
+    rig.line(1);
+    let slope = AT + IVec3::X + IVec3::Y;
+    rig.place(slope, "test:up[facing=east]");
+    let landing = AT + IVec3::new(2, 1, 0);
+    rig.belt(landing, "east");
+    let side = slope + IVec3::Z;
+    rig.belt(side, "north");
+    rig.tick(3);
+    rig.turn(16.0);
+    rig.put(side, "core:coal", 2);
+    // Un demi-segment pour sortir, un demi pour finir la pente.
+    rig.tick(30);
+    assert_eq!(rig.load_at(side), None);
+    rig.tick(40);
+    assert_eq!(rig.load_at(landing), coal(2));
+}
+
+#[test]
 fn the_motion_survives_its_bytes() {
     let mut entity = BlockEntity::default();
     let motion = BeltMotion {

@@ -50,7 +50,7 @@
                 ),
                 (
                     title: "Porter les objets",
-                    text: "Les tubes font passer les objets d'un coup entre machines et coffres. Les courroies les portent à la vue ; un établi de pose en garde une pile. La trémie relie un coffre à une courroie, la goulotte fait descendre : toutes deux se filtrent d'un clic avec l'objet voulu.",
+                    text: "Les tubes font passer les objets d'un coup entre machines et coffres. Les courroies les portent à la vue : accroupi, clique le départ puis l'arrivée pour en tendre une, à plat ou en pente. Un établi de pose en garde une pile. La trémie relie un coffre à une courroie, la goulotte fait descendre : toutes deux se filtrent d'un clic avec l'objet voulu.",
                     items: ["tube", "belt", "depot", "funnel", "chute"],
                 ),
                 (

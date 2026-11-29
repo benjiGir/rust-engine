@@ -450,11 +450,27 @@ son avant (`Flat` par défaut). Il est posé **à la hauteur de son bout le plus
   au même niveau ou en montée une case au-dessus ;
 - une descente reçoit de derrière elle, au même niveau, et donne devant une case plus bas.
 
-La rotation suit les mêmes liens, diagonales comprises. Une pente ne reçoit rien par le côté, et
-ni les trémies, ni les machines, ni la soufflerie ne travaillent sur elle. Sa forme est libre : le
-mod Mécanique dessine quatre marches, du bas du tapis voisin au haut de l'autre, et la pile les suit.
-Mécanique n'a qu'un objet `courroie` : la clé à molette change une courroie vide en montée
-(`mecanique:belt_up`), puis en descente (`mecanique:belt_down`).
+La rotation suit les mêmes liens, diagonales comprises. Une pente reçoit aussi par le côté, au
+milieu, d'une courroie posée à la même hauteur qu'elle. Les machines, la soufflerie et les
+goulottes la servent comme un segment à plat ; une trémie la sert à ses bouts, **à la hauteur du
+tapis** : au pied d'une pente, la bouche est donc une case plus bas que le segment. Sa forme est
+libre : le mod Mécanique dessine quatre marches, du bas du tapis voisin au haut de l'autre, et la
+pile les suit.
+
+### Tendre une courroie d'un coup
+
+```ron
+belt: (speed: 16.0, reach: 24, ramps: ("mon_mod:tapis_up", "mon_mod:tapis_down")),
+```
+
+Une courroie à plat qui nomme ses `ramps` se tend entre deux cases : accroupi, un clic droit note
+le départ, un second l'arrivée. Les deux cases doivent être alignées, avec au plus une case de
+dénivelé par case parcourue ; la pente se place du côté bas. `reach` (24 par défaut) borne le
+nombre de segments, et chaque segment prend un objet dans l'inventaire.
+
+Mécanique n'a qu'un objet `courroie` : on la tend ainsi, ou on la pose segment par segment ; la clé
+à molette change aussi une courroie vide en montée (`mecanique:belt_up`), puis en descente
+(`mecanique:belt_down`).
 
 ## La chaudière à piston : `core:boiler`
 

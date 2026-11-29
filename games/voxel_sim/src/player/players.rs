@@ -76,6 +76,8 @@ pub struct PlayerState {
     pub eating: bool,
     /// Mort, en attente de réapparaître : sa mort a déjà été traitée (objets lâchés, message).
     pub dead: bool,
+    /// Le départ d'une courroie en cours de tracé (non sauvegardé).
+    pub belt_start: Option<IVec3>,
     /// L'écran que le serveur a ouvert pour ce joueur (ses gestes ne valent que pour lui).
     pub screen: Option<crate::server::screens::Screen>,
     /// Le dernier regard connu du joueur (direction, d'après ses messages `Move`).
@@ -162,6 +164,7 @@ impl PlayerState {
             eat_progress: None,
             eating: false,
             dead: false,
+            belt_start: None,
             screen: None,
             mod_menu: None,
             look: glam::Vec3::NEG_Z,

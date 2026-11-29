@@ -110,6 +110,7 @@ pub use streaming::transfer::{TransferBudget, TransferStats};
 pub use streaming::{
     ChunkChange, ChunkStreamer, ChunkUpdate, StreamEvent, StreamStats, StreamingConfig, View,
 };
+pub use tech::belt::band::{BandError, BandSegment, belt_band};
 pub use tech::belt::{
     BELT, BeltDef, BeltMotion, BeltSlope, belt_load, belt_motion, belt_put, belt_take,
 };

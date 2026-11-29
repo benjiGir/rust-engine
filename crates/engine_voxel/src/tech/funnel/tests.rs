@@ -16,6 +16,12 @@ const BLOCKS: &str = r#"[
     (id: "test:belt", name: "Courroie", color: (1,1,1), behavior: "core:belt",
         states: [Facing4], boxes: [(from: (0, 8, 0), to: (16, 12, 16))], belt: (),
         kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25)),
+    (id: "test:up", name: "Montée", color: (1,1,1), behavior: "core:belt",
+        states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], belt: (slope: Up),
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25)),
+    (id: "test:down", name: "Descente", color: (1,1,1), behavior: "core:belt",
+        states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], belt: (slope: Down),
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25)),
     (id: "test:funnel", name: "Trémie", color: (1,1,1), behavior: "core:funnel",
         states: [Facing4], boxes: [(from: (0, 8, 0), to: (16, 12, 16))], mover: (batch: 5)),
     (id: "test:chute", name: "Goulotte", color: (1,1,1), behavior: "core:chute"),
@@ -141,6 +147,64 @@ fn a_chain_goes_from_a_chest_to_another_by_two_funnels_and_a_belt() {
     for x in 0..=3 {
         assert_eq!(rig.held(AT + IVec3::X * x), vec![]);
     }
+}
+
+#[test]
+fn funnels_serve_both_ends_of_a_belt_that_climbs() {
+    let mut rig = Rig::new();
+    // La ligne : à plat en AT, puis deux montées ; la dernière finit en pente.
+    rig.line(0, 0);
+    rig.place(AT + IVec3::new(1, 1, 0), "test:up[facing=east]");
+    rig.place(AT + IVec3::new(2, 2, 0), "test:up[facing=east]");
+    let source = AT + IVec3::Z * 2;
+    rig.chest(source, Some(("core:coal", 8)));
+    rig.place(AT + IVec3::Z, "test:funnel[facing=north]");
+    // Au bout haut : la trémie au niveau de la sortie.
+    let end = AT + IVec3::new(4, 2, 0);
+    rig.place(AT + IVec3::new(3, 2, 0), "test:funnel[facing=west]");
+    rig.chest(end, None);
+    rig.tick(400);
+    assert_eq!(rig.held(end), some("core:coal", 8));
+}
+
+#[test]
+fn a_funnel_at_the_foot_of_a_slope_takes_what_comes_down() {
+    let mut rig = Rig::new();
+    rig.line(0, 0);
+    // La ligne descend : le dernier segment est posé à la hauteur du départ de sa descente.
+    rig.place(AT + IVec3::X, "test:down[facing=east]");
+    // La bouche est une case plus bas que ce segment.
+    let funnel = AT + IVec3::new(2, -1, 0);
+    rig.place(funnel, "test:funnel[facing=west]");
+    let end = funnel + IVec3::X;
+    rig.chest(end, None);
+    Grids::new(&rig.s)
+        .write(GridPos::world(AT), |e| {
+            let stack = ItemStack {
+                item: "core:coal".to_string(),
+                count: 3,
+                damage: 0,
+            };
+            belt_put(e, stack).expect("libre");
+        })
+        .expect("état");
+    rig.machines.wake(GridPos::world(AT));
+    rig.tick(100);
+    assert_eq!(rig.held(end), some("core:coal", 3));
+}
+
+#[test]
+fn a_funnel_loads_the_foot_of_a_climbing_belt() {
+    let mut rig = Rig::new();
+    // La montée dont le bas est à la hauteur de la trémie : sa bouche vise sous elle.
+    let slope = AT + IVec3::new(1, 1, 0);
+    rig.place(slope, "test:up[facing=east]");
+    rig.place(AT, "test:funnel[facing=east]");
+    let source = AT - IVec3::X;
+    rig.chest(source, Some(("core:coal", 4)));
+    rig.tick(40);
+    assert_eq!(rig.held(slope), some("core:coal", 4));
+    assert_eq!(rig.held(source), vec![]);
 }
 
 #[test]

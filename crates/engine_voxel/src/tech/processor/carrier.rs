@@ -130,7 +130,7 @@ impl Workers {
     /// La machine (au-dessus, ou une soufflerie à côté) qui tourne et sait travailler la pile du
     /// support `at`.
     pub(crate) fn wanting(&self, ctx: &MachineContext, at: GridPos) -> Option<GridPos> {
-        if !self.blocks.def(ctx.block(at)).is_work_surface() {
+        if !self.blocks.def(ctx.block(at)).is_carrier() {
             return None;
         }
         self.above(ctx, at).or_else(|| self.blowing_on(ctx, at))
@@ -230,7 +230,7 @@ impl Processor {
         }
         HEIGHTS.into_iter().find_map(|height| {
             let below = at.offset(IVec3::NEG_Y * height);
-            let carrier = self.blocks.def(ctx.block(below)).is_work_surface();
+            let carrier = self.blocks.def(ctx.block(below)).is_carrier();
             (carrier && clear(ctx, below, height)).then_some(below)
         })
     }

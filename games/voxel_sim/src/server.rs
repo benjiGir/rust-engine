@@ -13,6 +13,7 @@ pub mod hot_reload;
 pub mod intents;
 pub mod interact;
 pub mod json_text;
+pub mod mechanics;
 pub mod screen_actions;
 pub mod screens;
 pub mod sends;

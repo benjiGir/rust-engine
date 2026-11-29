@@ -99,7 +99,7 @@ impl MachineFx {
                 continue;
             }
             let def = registry.def(world.world().block(below));
-            if !def.is_work_surface() {
+            if !def.is_carrier() {
                 continue;
             }
             let top = def.boxes.iter().map(|b| b.max.y).fold(0., f32::max);

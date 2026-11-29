@@ -169,7 +169,7 @@
         kinetic: (links: [ShaftOn([PosX, NegX, PosZ, NegZ])], impact: 0.25, spin: [
             (face: PosX, boxes: [5]),
         ]),
-        belt: (surface: [0]),
+        belt: (surface: [0], ramps: ("mecanique:belt_up", "mecanique:belt_down")),
         hardness: 0.8, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),

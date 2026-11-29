@@ -2,7 +2,8 @@
 //!
 //! - La **trémie** (`behavior: "core:funnel"`) a une bouche (son avant) contre une courroie, et
 //!   son dos contre un inventaire. Si la courroie vient vers elle, elle range ce qu'elle apporte ;
-//!   sinon elle prend dans l'inventaire et pose sur la courroie.
+//!   sinon elle prend dans l'inventaire et pose sur la courroie. Au bout d'une pente, la bouche
+//!   est à la hauteur du tapis : une case plus bas que le segment qui y descend (ou en monte).
 //! - La **goulotte** (`behavior: "core:chute"`) fait descendre une pile : elle prend dans ce qui
 //!   est au-dessus et rend à ce qui est dessous (inventaire, courroie, autre goulotte).
 //!
@@ -103,8 +104,8 @@ enum Shape {
 /// Le comportement commun aux trémies et aux goulottes.
 pub(crate) struct Movers {
     movers: HashMap<BlockId, (Shape, MoverDef)>,
-    /// Le sens de chaque variante de courroie à plat (une trémie ne sert pas une pente).
-    belts: HashMap<BlockId, IVec3>,
+    /// Le sens et la pente de chaque variante de courroie.
+    belts: HashMap<BlockId, (IVec3, BeltSlope)>,
 }
 
 impl Movers {
@@ -116,10 +117,8 @@ impl Movers {
                 Some(FUNNEL) => Shape::Funnel(front_of(def.facing_turns())),
                 Some(CHUTE) => Shape::Chute,
                 _ => {
-                    if let (Some(belt), Some(forward)) = (&def.belt, def.flow)
-                        && belt.slope == BeltSlope::Flat
-                    {
-                        belts.insert(id, forward);
+                    if let (Some(belt), Some(forward)) = (&def.belt, def.flow) {
+                        belts.insert(id, (forward, belt.slope));
                     }
                     continue;
                 }
@@ -167,10 +166,25 @@ impl Movers {
             .unwrap_or(true)
     }
 
+    /// La courroie que sert la bouche d'une trémie, et son sens : devant elle, ou une case
+    /// au-dessus quand c'est le bout bas d'une pente qui arrive à sa hauteur.
+    fn served(&self, ctx: &MachineContext, at: GridPos, front: IVec3) -> Option<(GridPos, IVec3)> {
+        let mouth = at.offset(front);
+        if let Some(&(forward, _)) = self.belts.get(&ctx.block(mouth)) {
+            return Some((mouth, forward));
+        }
+        let above = mouth.offset(IVec3::Y);
+        let &(forward, slope) = self.belts.get(&ctx.block(above))?;
+        // Une descente qui arrive sur la bouche, ou une montée qui en part.
+        let toward = forward == -front && slope == BeltSlope::Down;
+        let away = forward == front && slope == BeltSlope::Up;
+        (toward || away).then_some((above, forward))
+    }
+
     /// Un passage d'une trémie ; vrai s'il faut revenir.
     fn funnel(&self, ctx: &mut MachineContext, at: GridPos, front: IVec3, batch: u32) -> bool {
-        let (mouth, back) = (at.offset(front), at.offset(-front));
-        let Some(&forward) = self.belts.get(&ctx.block(mouth)) else {
+        let back = at.offset(-front);
+        let Some((mouth, forward)) = self.served(ctx, at, front) else {
             return false;
         };
         let filter = Self::filter(ctx, at);
