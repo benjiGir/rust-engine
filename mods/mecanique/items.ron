@@ -11,6 +11,8 @@
         (id: "mecanique:route", name: "Feuille de route", category: Tool, color: (0.5271, 0.4508, 0.3050), icon: "route", max_stack: 1, route: true),
         // Le colis : fait par une emballeuse ; sa fiche porte l'adresse et le contenu.
         (id: "mecanique:parcel", name: "Colis", category: Material, color: (0.3600, 0.2300, 0.1100), icon: "parcel", max_stack: 1, parcel: true),
+        // Le gabarit : vierge, il copie ce qui est entre deux coins ; le bâtisseur le rebâtit.
+        (id: "mecanique:template", name: "Gabarit", category: Tool, color: (0.2200, 0.3400, 0.4600), icon: "template", max_stack: 1, template: true),
         (id: "mecanique:iron_plate", name: "Plaque de fer", category: Material, color: (0.1783, 0.2063, 0.1928), icon: "iron_plate"),
         (id: "mecanique:copper_plate", name: "Plaque de cuivre", category: Material, color: (0.3, 0.1061, 0.0348), icon: "copper_plate"),
         // La meule broie le minerai brut en grenaille, que la cuve chauffée fond en lingot.

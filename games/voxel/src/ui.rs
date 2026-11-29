@@ -94,6 +94,8 @@ pub struct GameUi {
     pub station_name: Option<(glam::IVec3, String)>,
     /// Les saisies de l'écran de logistique ouvert.
     pub(crate) depot_fields: Option<crate::logistics::Fields>,
+    /// Le nom en cours de saisie à la table à dessin, avec le gabarit montré.
+    pub(crate) template_name: Option<(voxel_sim::templates::TemplateCard, String)>,
 }
 
 /// Une pile qu'on s'apprête à diviser, et combien d'objets prendre.
@@ -155,6 +157,7 @@ impl GameUi {
             chisel_family: None,
             station_name: None,
             depot_fields: None,
+            template_name: None,
         }
     }
 
@@ -415,6 +418,9 @@ impl VoxelGame {
                     stack.damage,
                     &self.client.content.items,
                 ));
+            }
+            if def.template {
+                card.lines.extend(crate::ui::info::template(stack.damage));
             }
             // Un assemblage en cours dit où il en est.
             let sequences = self.client.content.machine_recipes.sequences();
@@ -921,6 +927,8 @@ impl VoxelGame {
             Screen::Route => "Feuille de route".to_string(),
             Screen::Packing(_) | Screen::Depot(_) => self.depot_title(),
             Screen::AddressFilter(_) => "Filtre d'adresse".to_string(),
+            Screen::Builder(_) => "Bâtisseur".to_string(),
+            Screen::DrawingTable(_) => "Table à dessin".to_string(),
             Screen::Tiers => "Paliers du monde".to_string(),
             Screen::Guide => "Guide du voyageur".to_string(),
             Screen::Console | Screen::Quests => String::new(),
@@ -981,6 +989,8 @@ impl VoxelGame {
                     Screen::Packing(pos) => self.packing_panel(ui, pos),
                     Screen::Depot(pos) => self.desk_panel(ui, pos),
                     Screen::AddressFilter(pos) => self.address_filter_panel(ui, pos),
+                    Screen::Builder(_) => self.builder_panel(ui),
+                    Screen::DrawingTable(_) => self.drawing_table_panel(ui),
                     Screen::Tiers => self.tiers_panel(ui),
                     Screen::Guide => self.guide_panel(ui),
                     Screen::Mod(_) => self.mod_panel(ui),

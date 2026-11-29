@@ -1,7 +1,7 @@
 # Plan : Mécanique, seconde partie (trains, colis, gabarits)
 
 Rédigé le 29 novembre 2026. benji l'a accepté le même jour avec les recommandations (la première
-option de chaque ligne de « Les choix à faire »). **Lots A et C faits** ; D suit. benji attend
+option de chaque ligne de « Les choix à faire »). **Lots A, C et D faits.** benji attend
 cependant de **vrais trains à bogies** : cette approche, proposée le même jour, remplacera le lot B.
 
 Les trois gros éléments laissés hors périmètre du premier plan (`plan-mecanique.md`) sont repris
@@ -94,6 +94,19 @@ Ce qui a été fait, et ses limites :
   l'emplacement avant de lancer.
 - Pas de canon : le bâtisseur pose à distance avec un jet de poussière.
 - **Fin** : une maison de 200 blocs est rebâtie à l'identique, sans créer un seul objet.
+
+Ce qui a été fait, et ses limites :
+
+- le code est dans `engine_voxel/src/tech/blueprint.rs` et `voxel_sim/src/templates/` ; les
+  gabarits sont dans les fiches d'objets, `items.bin` (version 4) ;
+- la table à dessin n'a pas d'enregistrement à part : la copie se fait avec le gabarit en main, la
+  table nomme, duplique et efface ;
+- les cultures, les liquides et les têtes de piston ne sont pas copiés ; les rails reprennent la
+  forme que leur donnent leurs voisins ;
+- les machines sont rebâties neuves, sans réglages ni contenu ;
+- le bâtisseur ne pose que dans des chunks chargés, et ne casse rien pour faire de la place ;
+- l'aperçu montre un bloc taillé comme un cube plein ;
+- la fiche d'un gabarit détruit sans être effacé reste dans le monde.
 
 ## Les choix à faire
 

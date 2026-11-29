@@ -305,6 +305,7 @@ impl crate::server::VoxelServer {
                 | MachineAction::ConsumeHeld { .. }
                 | MachineAction::HudBar { .. }
                 | MachineAction::HudClear { .. }) => self.apply_player_action(action),
+                MachineAction::Build { pos } => self.build_step(pos),
                 MachineAction::PlaySound { key, position } => self.sound_at(&key, position),
                 MachineAction::Explode {
                     center,

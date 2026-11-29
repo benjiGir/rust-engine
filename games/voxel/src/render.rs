@@ -2,6 +2,7 @@
 //! lointain, et les packs de textures et de shaders.
 
 pub mod air;
+pub mod build_fx;
 pub mod chest_lids;
 pub mod conduit_fx;
 pub mod conduits;

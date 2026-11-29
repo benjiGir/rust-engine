@@ -195,6 +195,7 @@ impl VoxelGame {
             Screen::Packing(_) | Screen::Depot(_) | Screen::AddressFilter(_) => {
                 self.client.ui.depot_fields = None;
             }
+            Screen::DrawingTable(_) => self.client.ui.template_name = None,
             _ => {}
         }
         self.client.ui.screen = screen;

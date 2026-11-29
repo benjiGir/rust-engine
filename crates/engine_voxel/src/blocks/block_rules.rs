@@ -68,7 +68,7 @@ pub fn is_supported(
 }
 
 /// Un bloc qui tombe peut-il traverser celui-ci ? L'air, les liquides et les plantes.
-fn can_fall_through(registry: &BlockRegistry, block: BlockId) -> bool {
+pub(crate) fn can_fall_through(registry: &BlockRegistry, block: BlockId) -> bool {
     let def = registry.def(block);
     block.is_air() || def.liquid || (!def.solid && def.shape != Shape::Cube)
 }

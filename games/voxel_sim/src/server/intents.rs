@@ -254,7 +254,8 @@ impl crate::server::VoxelServer {
             | Screen::Brewing(pos)
             | Screen::Mod(pos)
             | Screen::Processor(pos)
-            | Screen::Packing(pos) => Some(OpenContainer::Machine(pos)),
+            | Screen::Packing(pos)
+            | Screen::Builder(pos) => Some(OpenContainer::Machine(pos)),
             Screen::Controller(pos) => Some(OpenContainer::Controller(pos)),
             Screen::Cart(cart) => self.server_entity(cart).map(OpenContainer::Cart),
             Screen::Bag(number) => Some(OpenContainer::Bag(number)),
@@ -350,8 +351,9 @@ impl crate::server::VoxelServer {
             || self.use_assembler()
             || block_pos.is_some_and(|pos| self.use_door(pos) || self.use_bed(pos))
             || (sneaking && self.use_mod_item())
-            || (!sneaking && (self.use_station() || self.use_depot()))
+            || (!sneaking && (self.use_station() || self.use_depot() || self.use_template_block()))
             || (sneaking && self.use_address_filter())
+            || self.use_template(sneaking)
             || self.open_container()
             || self.use_machine()
             || self.trade_with_villager()

@@ -28,6 +28,7 @@ pub mod settings;
 pub mod shaping;
 pub mod shared;
 pub mod storage;
+pub mod templates;
 pub mod vehicles;
 pub mod world;
 

@@ -52,6 +52,7 @@ mod world;
 pub use block::BlockId;
 pub use blocks::block_rules::{Settled, is_supported, settle};
 pub use blocks::connections::ConnectedShape;
+pub use blocks::double_chest::storage_pos as chest_storage_pos;
 pub use blocks::farming::{
     FarmBlocks, IRRIGATION_REACH, fertilized, is_farmland, is_irrigated, is_ripe, next_stage,
     picked_bush, regrown, tilled,
@@ -121,6 +122,10 @@ pub use streaming::{
 pub use tech::belt::band::{BandError, BandSegment, belt_band};
 pub use tech::belt::{
     BELT, BeltDef, BeltMotion, BeltSlope, belt_load, belt_motion, belt_put, belt_take,
+};
+pub use tech::blueprint::{
+    BUILDER, CaptureError, Captured, DRAWING_TABLE, Planned, TEMPLATE_SIDE, Template,
+    TemplateBlock, build_delay, copy_of, would_stay,
 };
 pub use tech::capabilities::{
     Capabilities, EnergyStorage, Face, FluidTank, Inventory, Io, ItemStack, Kinetic, MAX_STACK,

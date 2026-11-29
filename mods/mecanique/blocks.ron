@@ -1059,4 +1059,30 @@
         hardness: 1.5, tool: Pickaxe,
         sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
     ),
+    // La table à dessin : on y nomme, copie et efface les gabarits.
+    (
+        id: "mecanique:drawing_table", name: "Table à dessin", color: (0.2600, 0.1900, 0.1100), textures: (top: "drawing_table_top", side: "drawing_table", bottom: "drawing_table_top"),
+        boxes: [
+            (from: (1, 0, 1), to: (4, 10, 4)),
+            (from: (12, 0, 1), to: (15, 10, 4)),
+            (from: (1, 0, 12), to: (4, 10, 15)),
+            (from: (12, 0, 12), to: (15, 10, 15)),
+            (from: (0, 10, 0), to: (16, 13, 16)),
+        ],
+        behavior: "core:drawing_table",
+        solid: false, transparent: true, light_opacity: 0,
+        hardness: 1.5, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    // Le bâtisseur : un arbre par-dessous, des coffres sur ses côtés, et il pose le gabarit de sa
+    // case derrière sa façade.
+    (
+        id: "mecanique:builder", name: "Bâtisseur", color: (0.1900, 0.1700, 0.1200), textures: (top: "builder_top", side: "builder", bottom: "builder_top", front: "builder_panel"),
+        boxes: [(from: (0, 0, 0), to: (16, 16, 16))],
+        states: [Facing4],
+        behavior: "core:builder",
+        kinetic: (links: [ShaftOn([NegY])], impact: 4.0),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

@@ -9,7 +9,7 @@ pub const FOOT: &str = "core:bed_foot";
 pub const HEAD: &str = "core:bed_head";
 const DIRECTIONS: [IVec3; 4] = [IVec3::NEG_Z, IVec3::X, IVec3::Z, IVec3::NEG_X];
 
-fn part(registry: &BlockRegistry, block: BlockId) -> Option<bool> {
+pub(crate) fn part(registry: &BlockRegistry, block: BlockId) -> Option<bool> {
     match registry.def(registry.base(block)).key.as_str() {
         FOOT => Some(false),
         HEAD => Some(true),

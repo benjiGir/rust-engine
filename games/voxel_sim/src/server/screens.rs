@@ -53,6 +53,10 @@ pub enum Screen {
     Depot(IVec3),
     /// Le filtre d'adresse d'une trémie, d'une goulotte ou d'un tunnel.
     AddressFilter(IVec3),
+    /// Un bâtisseur : sa case de gabarit et son chantier (voir `templates/play.rs`).
+    Builder(IVec3),
+    /// Une table à dessin.
+    DrawingTable(IVec3),
     /// Le menu d'une machine de mod (voir `modding/menu.rs`).
     Mod(IVec3),
     /// La console de commandes (voir `ui/console.rs`).

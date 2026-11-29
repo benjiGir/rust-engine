@@ -78,6 +78,8 @@ pub(crate) struct ClientSide {
     pub(crate) leaves_fx: crate::render::leaves_fx::LeavesFx,
     pub(crate) conduit_fx: conduit_fx::ConduitFx,
     pub(crate) machine_fx: crate::render::machine_fx::MachineFx,
+    /// L'aperçu des bâtisseurs et leur poussière (voir `render/build_fx.rs`).
+    pub(crate) build_fx: crate::render::build_fx::BuildFx,
     /// Le terrain lointain simplifié (voir `render/far_terrain.rs`), s'il est activé.
     pub(crate) far: Option<far_terrain::FarTerrain>,
     /// Le budget d'envoi au GPU et ses compteurs (voir `client/stream_upload.rs`).

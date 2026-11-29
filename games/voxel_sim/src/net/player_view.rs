@@ -146,6 +146,9 @@ impl Default for InventoryView {
     }
 }
 
+/// Jusqu'où se voient un aperçu de chantier et la poussière d'un bâtisseur.
+const PREVIEW_REACH: f32 = 96.0;
+
 /// Jusqu'où s'entend un son joué à un bloc par un mod.
 const SOUND_REACH: f32 = 24.0;
 
@@ -171,6 +174,11 @@ pub enum Feedback {
     Toast(String),
     /// Le bras du joueur frappe (un geste réussi : poser, utiliser, frapper).
     Punch,
+    /// Un jet de poussière d'un bâtisseur vers le bloc qu'il pose.
+    Dust {
+        from: [i32; 3],
+        to: [i32; 3],
+    },
     /// Un palier du monde vient d'être débloqué (son nom) : la fenêtre l'annonce avec sa touche.
     TierUnlocked(String),
 }
@@ -227,6 +235,8 @@ pub struct PlayerViews {
     screens: HashMap<PlayerId, Option<crate::server::screen_actions::ScreenView>>,
     quests: HashMap<PlayerId, Option<crate::quests::progress::Progress>>,
     parcels: HashMap<PlayerId, Vec<(u32, crate::logistics::Parcel)>>,
+    templates: HashMap<PlayerId, Vec<(u32, crate::templates::TemplateCard)>>,
+    previews: HashMap<PlayerId, Vec<crate::templates::Preview>>,
 }
 
 /// Les vues d'un joueur à une fin d'image, avant de voir ce qui a changé.
@@ -236,6 +246,8 @@ pub struct PlayerUpdate<'a> {
     pub container: Option<ContainerView>,
     pub screen: Option<crate::server::screen_actions::ScreenView>,
     pub quests: Option<&'a crate::quests::progress::Progress>,
+    /// Les chantiers à portée de vue dont l'aperçu est demandé.
+    pub previews: Vec<crate::templates::Preview>,
 }
 
 #[cfg(test)]
@@ -248,6 +260,7 @@ impl PlayerUpdate<'_> {
             container: None,
             screen: None,
             quests: None,
+            previews: Vec::new(),
         }
     }
 }
@@ -261,7 +274,12 @@ impl PlayerViews {
             container,
             screen,
             quests,
+            previews,
         } = update;
+        if self.previews.get(&id).map_or(&[][..], Vec::as_slice) != previews.as_slice() {
+            self.previews.insert(id, previews.clone());
+            out.push(ServerMsg::Previews(previews));
+        }
         let known = self.quests.get(&id).and_then(Option::as_ref);
         if known != quests {
             let quests = quests.cloned();
@@ -278,6 +296,11 @@ impl PlayerViews {
         if self.parcels.get(&id).map_or(&[][..], Vec::as_slice) != parcels.as_slice() {
             self.parcels.insert(id, parcels.clone());
             out.push(ServerMsg::Parcels(parcels));
+        }
+        let templates = templates_in(&inventory, container.as_ref());
+        if self.templates.get(&id).map_or(&[][..], Vec::as_slice) != templates.as_slice() {
+            self.templates.insert(id, templates.clone());
+            out.push(ServerMsg::Templates(templates));
         }
         if self.vitals.get(&id) != Some(&vitals) {
             self.vitals.insert(id, vitals.clone());
@@ -302,14 +325,13 @@ impl PlayerViews {
         self.screens.remove(&id);
         self.quests.remove(&id);
         self.parcels.remove(&id);
+        self.templates.remove(&id);
+        self.previews.remove(&id);
     }
 }
 
-/// Les colis parmi les piles de l'inventaire et du conteneur ouvert, avec leur contenu.
-fn parcels_in(
-    inventory: &InventoryView,
-    container: Option<&ContainerView>,
-) -> Vec<(u32, crate::logistics::Parcel)> {
+/// Les numéros d'usure ou de fiche des piles de l'inventaire et du conteneur ouvert.
+fn damages_in(inventory: &InventoryView, container: Option<&ContainerView>) -> Vec<u32> {
     let held = inventory
         .slots
         .iter()
@@ -321,8 +343,16 @@ fn parcels_in(
         .iter()
         .flat_map(|c| c.raw.iter().flatten())
         .map(|s| s.damage);
-    let mut parcels: Vec<(u32, crate::logistics::Parcel)> = held
-        .chain(open)
+    held.chain(open).collect()
+}
+
+/// Les colis parmi ces piles, avec leur contenu.
+fn parcels_in(
+    inventory: &InventoryView,
+    container: Option<&ContainerView>,
+) -> Vec<(u32, crate::logistics::Parcel)> {
+    let mut parcels: Vec<(u32, crate::logistics::Parcel)> = damages_in(inventory, container)
+        .into_iter()
         .filter_map(|damage| {
             let parcel = crate::logistics::parcel_of(damage)?;
             Some((crate::player::item_data::number(damage), parcel))
@@ -331,6 +361,23 @@ fn parcels_in(
     parcels.sort_by_key(|(number, _)| *number);
     parcels.dedup_by_key(|(number, _)| *number);
     parcels
+}
+
+/// Les gabarits parmi ces piles, résumés.
+fn templates_in(
+    inventory: &InventoryView,
+    container: Option<&ContainerView>,
+) -> Vec<(u32, crate::templates::TemplateCard)> {
+    let mut cards: Vec<(u32, crate::templates::TemplateCard)> = damages_in(inventory, container)
+        .into_iter()
+        .filter_map(|damage| {
+            let card = crate::templates::card_of(damage)?;
+            Some((crate::player::item_data::number(damage), card))
+        })
+        .collect();
+    cards.sort_by_key(|(number, _)| *number);
+    cards.dedup_by_key(|(number, _)| *number);
+    cards
 }
 
 /// Les jauges d'un joueur. `health` vient de l'ECS (le composant `Health` de son entité).
@@ -397,15 +444,50 @@ impl crate::server::VoxelServer {
                 &self.hunger_rules,
             );
             let inventory = InventoryView::of(&player.inventory);
+            let previews = self.previews_near(player.entity);
             let update = PlayerUpdate {
                 vitals,
                 inventory,
                 container,
                 screen,
                 quests: player.quest_book.progress(),
+                previews,
             };
             self.sends.player_views.step(id, update, &mut out);
             self.replies.extend(out.drain(..).map(|msg| (id, msg)));
+        }
+    }
+
+    /// Les aperçus des chantiers assez proches du joueur `entity` pour être vus.
+    fn previews_near(&self, entity: engine_ecs::Entity) -> Vec<crate::templates::Preview> {
+        let Some(builders) = self.ecs.get_resource::<crate::templates::Builders>() else {
+            return Vec::new();
+        };
+        let eye = crate::player::eye(&self.ecs, entity, 1.0);
+        builders
+            .previews
+            .iter()
+            .filter(|p| glam::IVec3::from_array(p.builder).as_vec3().distance(eye) <= PREVIEW_REACH)
+            .cloned()
+            .collect()
+    }
+
+    /// Un jet de poussière du bâtisseur `from` vers le bloc `to`, pour les joueurs proches.
+    pub(crate) fn dust(&mut self, from: glam::IVec3, to: glam::IVec3) {
+        let near: Vec<PlayerId> = self
+            .players
+            .iter()
+            .filter(|p| {
+                crate::player::eye(&self.ecs, p.entity, 1.0).distance(to.as_vec3()) <= PREVIEW_REACH
+            })
+            .map(|p| p.id)
+            .collect();
+        for id in near {
+            let dust = Feedback::Dust {
+                from: from.to_array(),
+                to: to.to_array(),
+            };
+            self.replies.push((id, ServerMsg::Feedback(dust)));
         }
     }
 

@@ -1322,6 +1322,11 @@ impl BlockRegistry {
                     .or_else(|| entry.belt.as_ref().map(|_| InventoryPorts::default()))
                     .or_else(|| crate::tech::funnel::ports(entry.behavior.as_deref()))
                     .or_else(|| crate::tech::parcels::ports(entry.behavior.as_deref()))
+                    // Le gabarit d'un bâtisseur ne part pas par un tube.
+                    .or_else(|| {
+                        crate::tech::blueprint::slots_of(entry.behavior.as_deref()?)
+                            .map(|_| InventoryPorts::default())
+                    })
                     .or_else(|| crate::tech::belt::depot_ports(entry.behavior.as_deref()))
                     .or_else(|| {
                         entry.ports.clone().map(|mut p| {

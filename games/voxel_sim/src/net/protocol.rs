@@ -109,6 +109,8 @@ pub enum ScreenAction {
     Train(crate::vehicles::trains::play::TrainAction),
     /// Les écrans des colis et des commandes (voir `logistics/play.rs`).
     Parcel(crate::logistics::play::ParcelAction),
+    /// Les écrans du bâtisseur et de la table à dessin (voir `templates/play.rs`).
+    Template(crate::templates::play::TemplateAction),
     /// Paliers du monde : choisir ce palier (débloqué).
     Tier(u8),
     /// Livre de quêtes (les quêtes, tâches et récompenses par leur rang).
@@ -349,6 +351,10 @@ pub enum ServerMsg {
     Container(Option<ContainerView>),
     /// L'adresse et le contenu des colis que le joueur voit (voir `logistics.rs`).
     Parcels(Vec<(u32, crate::logistics::Parcel)>),
+    /// Le résumé des gabarits que le joueur voit (voir `templates.rs`).
+    Templates(Vec<(u32, crate::templates::TemplateCard)>),
+    /// Les aperçus des chantiers proches du joueur.
+    Previews(Vec<crate::templates::Preview>),
     /// Un son, un message à l'écran, le bras qui frappe (voir `net/player_view.rs`).
     Feedback(Feedback),
     /// Le joueur est mort : l'écran de mort, avec sa cause.

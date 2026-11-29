@@ -142,6 +142,9 @@ pub struct ItemDef {
     /// Un **colis** (`parcel: true`) : sa fiche porte une adresse et un contenu, il ne s'empile
     /// pas.
     pub parcel: bool,
+    /// Un **gabarit** (`template: true`) : vierge, il copie une construction dans sa fiche ; il
+    /// ne s'empile pas.
+    pub template: bool,
     /// Sa couleur, pour l'objet posé au sol.
     pub color: [f32; 3],
     pub icon: Icon,
@@ -177,6 +180,8 @@ struct ItemEntry {
     route: bool,
     #[serde(default)]
     parcel: bool,
+    #[serde(default)]
+    template: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -269,6 +274,7 @@ impl ItemRegistry {
                 chisel: None,
                 route: false,
                 parcel: false,
+                template: false,
                 color: def.color,
                 icon: Icon::Block(id),
             };
@@ -318,7 +324,7 @@ impl ItemRegistry {
                 bail!("trop d'objets");
             }
             let (r, g, b) = e.color;
-            let stackable = e.durability.is_none() && !e.parcel;
+            let stackable = e.durability.is_none() && !e.parcel && !e.template;
             self.push(ItemDef {
                 name: e.name,
                 category: e.category,
@@ -334,6 +340,7 @@ impl ItemRegistry {
                 chisel: e.chisel,
                 route: e.route,
                 parcel: e.parcel,
+                template: e.template,
                 color: [r, g, b],
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,

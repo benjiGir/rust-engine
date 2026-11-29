@@ -15,6 +15,7 @@
 //! | Ventilateur | rotation | consomme 128 de contrainte ; tourne quand il reçoit de la vitesse |
 
 pub(crate) mod belt;
+pub(crate) mod blueprint;
 pub(crate) mod capabilities;
 pub(crate) mod circuits;
 pub(crate) mod conduit_shell;

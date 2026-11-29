@@ -831,6 +831,31 @@ premiers trains gardent chargés les chunks autour d'eux ; les autres attendent 
 (id: "mon_mod:paquet", name: "Paquet", category: Material, color: (0.5, 0.4, 0.3), parcel: true),
 ```
 
+## Les gabarits : `core:builder`, `core:drawing_table`
+
+- Un objet `template: true` est un **gabarit** : il ne s'empile pas. Vierge, il désigne deux coins
+  (clic droit sur un bloc, puis sur le coin opposé ; accroupi pour oublier le premier). La boîte
+  (32 blocs au plus par côté) passe dans sa fiche : les blocs, l'orientation des pistons,
+  inverseurs, répéteurs et hélices, et les pièces des blocs taillés. **Aucun contenu** de coffre
+  ou de machine n'est copié.
+- Un bloc n'est copié que s'il peut être payé : il faut un objet qui le pose. Les liquides, l'air,
+  la roche-mère, les cultures et les têtes de piston sont laissés de côté et comptés. Une porte ou
+  un lit compte pour un bloc ; une porte ouverte, une lampe allumée ou un coffre double reprennent
+  leur forme de base.
+- `behavior: "core:builder"` (**bâtisseur**) : une machine à une case (le gabarit), avec
+  `states: [Facing4]` et une `kinetic`. Entraîné, il pose un bloc à la fois derrière sa façade, de
+  bas en haut, plus vite quand il tourne vite (20 blocs par seconde à 64 tours). Il paie chaque
+  bloc dans les coffres qui le touchent, saute les places prises, attend ce qui manque et s'arrête
+  quand il ne reste rien à faire. Décaler ou tourner le chantier l'arrête.
+- Il garde un aperçu translucide à la demande (rouge sur les places prises), envoyé aux joueurs à
+  moins de 96 blocs (4 096 blocs au plus).
+- `behavior: "core:drawing_table"` (**table à dessin**) : nomme, duplique (sur un gabarit vierge
+  de l'inventaire) et efface le gabarit tenu en main.
+
+```ron
+(id: "mon_mod:plan", name: "Gabarit", category: Material, color: (0.3, 0.4, 0.7), template: true),
+```
+
 ## Les blocs taillables
 
 Le jeu sait **tailler** les cubes en pièces (couches, dalles, pentes, microblocs) à l'établi de taille : aucun bloc

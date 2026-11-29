@@ -55,6 +55,7 @@ mod quests;
 mod render;
 mod shaping;
 mod storage;
+mod templates;
 mod ui;
 mod vehicles;
 mod world;
@@ -380,6 +381,7 @@ impl VoxelGame {
                 exposure: Default::default(),
                 audio,
                 chest_lids: crate::render::chest_lids::ChestLids::default(),
+                build_fx: crate::render::build_fx::BuildFx::default(),
                 step_distance: 0.0,
                 was_in_liquid: false,
                 quit_at: env_parse::<u64>("VOXEL_QUIT_AFTER")
@@ -719,6 +721,7 @@ impl VoxelGame {
         );
         self.draw_conduit_contents(&mut mob_boxes);
         self.draw_machine_parts(&mut mob_boxes);
+        self.draw_building(&mut mob_boxes);
         self.direction_hint(&mut mob_boxes);
         self.client
             .renderer

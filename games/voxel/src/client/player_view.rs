@@ -24,6 +24,10 @@ impl VoxelGame {
                 self.client.ui.toast = Some((text, Instant::now()));
             }
             Feedback::Punch => self.client.hand.punch(),
+            Feedback::Dust { from, to } => {
+                let now = self.client.renderer.time;
+                self.client.build_fx.dust(from.into(), to.into(), now);
+            }
             Feedback::TierUnlocked(name) => {
                 let key = self
                     .settings

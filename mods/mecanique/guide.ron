@@ -141,5 +141,22 @@
                 ),
             ],
         ),
+        (
+            id: "mecanique:templates",
+            title: "Gabarits et bâtisseur",
+            icon: "builder",
+            pages: [
+                (
+                    title: "Copier",
+                    text: "Un gabarit vierge en main : clic droit sur un coin, puis sur le coin opposé, 32 blocs au plus par côté. Les coffres sont copiés vides, les liquides et les cultures laissés de côté. À la table à dessin : nommer, copier sur un gabarit vierge, effacer.",
+                    items: ["template", "drawing_table"],
+                ),
+                (
+                    title: "Rebâtir",
+                    text: "Le bâtisseur reçoit la rotation par-dessous et prend les matériaux dans les coffres qui le touchent. Il bâtit derrière sa façade : l'écran montre un aperçu, tourne et décale le chantier, et liste ce qui manque. Ce qui est déjà occupé est sauté.",
+                    items: ["builder", "shaft", "template"],
+                ),
+            ],
+        ),
     ],
 )

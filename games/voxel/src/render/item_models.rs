@@ -60,7 +60,7 @@ pub fn tall_plant_sprite(blocks: &BlockRegistry, block: BlockId) -> Option<Vec<u
     Some(pixels)
 }
 
-fn block_parts(
+pub(crate) fn block_parts(
     block: &engine_voxel::BlockDef,
     offset: Vec3,
     blocks: &BlockRegistry,

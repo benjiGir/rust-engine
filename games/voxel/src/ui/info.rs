@@ -276,6 +276,42 @@ pub fn parcel(damage: u32, items: &ItemRegistry) -> Vec<(String, Color32)> {
     lines
 }
 
+/// Le nom d'un gabarit, tel que l'interface le montre.
+pub fn template_title(card: &voxel_sim::templates::TemplateCard) -> &str {
+    if card.name.is_empty() {
+        "Sans nom"
+    } else {
+        &card.name
+    }
+}
+
+/// « 213 blocs · 8 × 5 × 8 ».
+pub fn template_size(card: &voxel_sim::templates::TemplateCard) -> String {
+    let [x, y, z] = card.size;
+    format!("{} blocs · {x} × {y} × {z}", card.blocks)
+}
+
+/// Ce que porte un gabarit, pour sa bulle.
+pub fn template(damage: u32) -> Vec<(String, Color32)> {
+    let Some(card) = voxel_sim::templates::shown_card(damage) else {
+        return vec![
+            ("Vierge".into(), skin::MUTED),
+            (
+                "Clic droit sur un coin, puis sur le coin opposé".into(),
+                skin::MUTED,
+            ),
+        ];
+    };
+    vec![
+        (template_title(&card).into(), skin::GOLD),
+        (template_size(&card), skin::TEXT),
+        (
+            "Clic droit sur un bâtisseur : l'y ranger".into(),
+            skin::MUTED,
+        ),
+    ]
+}
+
 /// Le filtre d'une trémie, d'une goulotte ou d'un tunnel, noté sur le bloc.
 pub fn filter(entity: Option<&BlockEntity>, items: &ItemRegistry) -> (String, Color32) {
     let Some(key) = entity.and_then(engine_voxel::mover_filter) else {

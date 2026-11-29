@@ -119,6 +119,10 @@ pub enum MachineAction {
     Watched {
         pos: IVec3,
     },
+    /// Un bâtisseur qui tourne est prêt à poser son bloc suivant.
+    Build {
+        pos: IVec3,
+    },
     /// Ouvrir (ou mettre à jour) le menu d'une machine de mod : `data` est le menu encodé par
     /// le SDK, lu et vérifié par le jeu.
     ShowMenu {
@@ -632,6 +636,7 @@ impl Machines {
         let rail_side: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailSide);
         let parcels: Rc<dyn BlockBehavior> = Rc::new(crate::tech::parcels::Depots::new(registry));
         let actuator: Rc<dyn BlockBehavior> = Rc::new(crate::motion::drive::Actuator);
+        let builder: Rc<dyn BlockBehavior> = Rc::new(crate::tech::blueprint::Builder);
         // Un moulin essaie de partir chaque seconde ; un chariot de portique, deux fois.
         let starter = |every, stopped_by_power| -> Rc<dyn BlockBehavior> {
             Rc::new(crate::motion::drive::Starter {
@@ -690,6 +695,7 @@ impl Machines {
                     | crate::tech::parcels::STOCKKEEPER
                     | crate::tech::parcels::ORDER_DESK,
                 ) => machines.register(id, parcels.clone()),
+                Some(crate::tech::blueprint::BUILDER) => machines.register(id, builder.clone()),
                 Some("core:crop") => machines.register_random(id, crop.clone()),
                 Some(crate::blocks::farming::BERRY_BUSH) => {
                     machines.register_random(id, berry_bush.clone())

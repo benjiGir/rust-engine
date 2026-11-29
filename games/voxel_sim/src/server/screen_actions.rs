@@ -36,6 +36,10 @@ pub enum ScreenView {
     Depot(crate::logistics::play::DepotView),
     /// Le filtre d'une trémie ou d'un tunnel.
     AddressFilter(Option<String>),
+    /// Le chantier d'un bâtisseur.
+    Builder(crate::templates::play::BuilderView),
+    /// La table à dessin.
+    Table(crate::templates::play::TableView),
     /// Le menu d'une machine de mod, tel que son script l'a décrit (les octets de
     /// `engine_mods::menu`).
     Mod {
@@ -86,6 +90,8 @@ impl crate::server::VoxelServer {
                 self.depot_view(pos).map(ScreenView::Depot)
             }
             Screen::AddressFilter(pos) => self.filter_view(pos).map(ScreenView::AddressFilter),
+            Screen::Builder(pos) => self.builder_view(pos).map(ScreenView::Builder),
+            Screen::DrawingTable(_) => Some(ScreenView::Table(self.table_view())),
             Screen::Cart(id) => self
                 .server_entity(id)
                 .and_then(|cart| self.train_view(cart))
@@ -218,6 +224,7 @@ impl crate::server::VoxelServer {
             (ScreenAction::Quest(act), _) => self.quest_act(act),
             (ScreenAction::Train(action), _) => self.train_action(action),
             (ScreenAction::Parcel(action), _) => self.parcel_action(action),
+            (ScreenAction::Template(action), _) => self.template_action(action),
             (ScreenAction::ModEvent { kind, id, value }, Some(Screen::Mod(_))) => {
                 self.send_mod_ui(kind, id, value);
             }

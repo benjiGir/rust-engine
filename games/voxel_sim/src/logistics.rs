@@ -74,7 +74,10 @@ pub fn shown_parcel(damage: u32) -> Option<Parcel> {
 
 /// Le colis d'une pile, si elle en est un.
 pub fn parcel_of(damage: u32) -> Option<Parcel> {
-    item_data::sheet(damage).and_then(|s| s.parcel)
+    if !item_data::is_extended(damage) {
+        return None;
+    }
+    item_data::read(|s| s.get(item_data::number(damage))?.parcel.clone())
 }
 
 /// L'adresse du colis d'une pile (sans copier son contenu : les filtres la lisent à chaque tick).

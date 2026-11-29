@@ -552,7 +552,7 @@ pub fn rotate_facing(facing: u8, k: u8) -> u8 {
 }
 
 /// Les orientations rangées dans l'état (`data[0]`) : les comportements orientés.
-fn is_oriented(registry: &BlockRegistry, block: BlockId) -> bool {
+pub(crate) fn is_oriented(registry: &BlockRegistry, block: BlockId) -> bool {
     matches!(
         registry.def(block).behavior.as_deref(),
         Some(

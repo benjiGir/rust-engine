@@ -34,6 +34,7 @@ impl VoxelServer {
         let loaded = std::mem::take(&mut self.mods.loaded);
         self.tend_rails(&loaded);
         self.tend_parcels(&loaded);
+        self.tend_builders();
         self.apply_machine_actions(actions);
         let snapshot = self.player_snapshot();
         self.mods.set_player(snapshot);

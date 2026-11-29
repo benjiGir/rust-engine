@@ -41,6 +41,8 @@ pub struct ClientWorld {
     pub spinning: spinning::Spinning,
     /// Les piles en route sur les courroies.
     pub belts: belts::Belts,
+    /// Les aperçus des chantiers proches (`ServerMsg::Previews`).
+    pub previews: Vec<voxel_sim::templates::Preview>,
 }
 
 impl ClientWorld {
@@ -55,6 +57,7 @@ impl ClientWorld {
             me: ClientPlayer::default(),
             spinning: spinning::Spinning::default(),
             belts: belts::Belts::default(),
+            previews: Vec::new(),
         }
     }
 
@@ -96,6 +99,8 @@ impl ClientWorld {
             ServerMsg::ScreenView(screen) => self.me.screen = screen,
             ServerMsg::Quests(quests) => self.me.quests = quests,
             ServerMsg::Parcels(parcels) => voxel_sim::logistics::show_parcels(parcels),
+            ServerMsg::Templates(cards) => voxel_sim::templates::show_cards(cards),
+            ServerMsg::Previews(previews) => self.previews = previews,
             ServerMsg::QuestBook(book) => self.me.quest_book = Some(book),
             // Les retours (son, message, bras) et `Correct` sont appliqués par le jeu.
             ServerMsg::Correct { .. }

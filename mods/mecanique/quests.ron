@@ -376,6 +376,16 @@
                 rewards: [Xp(60)],
             ),
             (
+                id: "mecanique:rotation/templates",
+                title: "Copier et rebâtir",
+                subtitle: "Un gabarit et un bâtisseur",
+                text: "Un gabarit en main : clic droit sur deux coins d'une construction. Rangez-le dans un bâtisseur entraîné par un arbre sous lui, avec des coffres de matériaux contre ses côtés. Regardez l'aperçu, lancez : il rebâtit, bloc par bloc, sans rien créer.",
+                x: 49.0, y: 0.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/parcels"],
+                tasks: [Item(item: "template"), Item(item: "builder"), Item(item: "drawing_table")],
+                rewards: [Xp(80)],
+            ),
+            (
                 id: "mecanique:rotation/nickel_silver",
                 title: "Le maillechort",
                 subtitle: "Un alliage de précision",

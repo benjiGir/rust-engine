@@ -255,7 +255,12 @@ impl crate::VoxelGame {
 }
 
 /// Une ligne « nom, saisie, bouton » ; renvoie le texte quand il est validé.
-fn named_field(ui: &mut egui::Ui, name: &str, text: &mut String, button: &str) -> Option<String> {
+pub(crate) fn named_field(
+    ui: &mut egui::Ui,
+    name: &str,
+    text: &mut String,
+    button: &str,
+) -> Option<String> {
     let mut done = false;
     ui.horizontal(|ui| {
         ui.label(name);

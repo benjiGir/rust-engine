@@ -372,6 +372,9 @@ pub fn container_slots(blocks: &BlockRegistry, block: BlockId) -> Option<usize> 
         Some("core:cart_loader" | "core:cart_unloader") => Some(LOADER_SLOTS),
         Some("core:furnace" | "core:brewing_stand") => Some(3),
         Some(b) if crate::tech::parcels::slots_of(b).is_some() => crate::tech::parcels::slots_of(b),
+        Some(b) if crate::tech::blueprint::slots_of(b).is_some() => {
+            crate::tech::blueprint::slots_of(b)
+        }
         Some(
             crate::tech::processor::burner::BURNER
             | crate::tech::belt::BELT

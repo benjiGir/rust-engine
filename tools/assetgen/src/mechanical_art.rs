@@ -51,6 +51,9 @@ pub const BLOCKS: &[&str] = &[
     "unpacker",
     "stockkeeper",
     "order_desk",
+    "drawing_table",
+    "builder",
+    "builder_panel",
     "applicator",
     "speed_controller",
     "programmer",
@@ -90,6 +93,7 @@ pub const ITEMS: &[&str] = &[
     "precision_mechanism",
     "route",
     "parcel",
+    "template",
 ];
 pub fn texture_names() -> Vec<String> {
     BLOCKS
@@ -326,7 +330,8 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
         "millstone" => Stone,
         "basin" | "chute" | "shaft" | "saw" => Iron,
         "funnel" | "tube" => Copper,
-        "depot" | "piston_head" | "packer" | "unpacker" | "stockkeeper" | "order_desk" => Wood,
+        "depot" | "piston_head" | "packer" | "unpacker" | "stockkeeper" | "order_desk"
+        | "drawing_table" => Wood,
         "sail" => Linen,
         "piston_rod" | "gantry_beam" => Iron,
         "steam_engine" | "pump" => Copper,
@@ -750,6 +755,53 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 }
             }
         }
+        "drawing_table" => {
+            if top {
+                // Le plan tendu : un papier bleu et ses traits.
+                c.panel([1., 1., 14., 14.], Wood);
+                c.panel([2., 2., 12., 12.], Steel);
+                c.rect([2.5, 2.5, 11., 11.], Alloy, 0.7);
+                for v in [5., 8., 11.] {
+                    c.line((v, 3.), (v, 13.), 0.25, Linen, 1.2);
+                    c.line((3., v), (13., v), 0.25, Linen, 1.2);
+                }
+                c.line((4., 12.), (12., 4.), 0.6, Copper, 1.2);
+            } else {
+                c.panel([0., 0., 16., 5.], Wood);
+                c.panel([3., 1.2, 10., 2.4], Linen);
+                for x in [1.5, 12.5] {
+                    c.panel([x, 5., 2., 11.], Wood);
+                }
+            }
+        }
+        "builder" | "builder_panel" => {
+            c.frame(Copper);
+            if top {
+                // La tourelle : un anneau et sa buse.
+                c.disk(8., 8., 4.8, Black, 1.);
+                c.disk(8., 8., 4., Iron, 1.1);
+                c.disk(8., 8., 1.6, Hot, 1.);
+                for (x, y) in [(3.2, 3.2), (12.8, 3.2), (3.2, 12.8), (12.8, 12.8)] {
+                    c.bolt(x, y);
+                }
+            } else if kind == "builder_panel" {
+                // Le pupitre : l'écran quadrillé et ses boutons.
+                c.panel([3., 2.5, 10., 7.5], Black);
+                for x in [5.5, 8., 10.5] {
+                    c.line((x, 3.5), (x, 9.), 0.25, Signal, 1.);
+                }
+                for y in [5., 7.5] {
+                    c.line((4., y), (12., y), 0.25, Signal, 1.);
+                }
+                c.disk(5.5, 12.5, 1.2, Signal, 1.);
+                c.disk(10.5, 12.5, 1.2, Hot, 1.);
+            } else {
+                // Trois blocs empilés.
+                c.panel([3., 9., 4.5, 4.5], Linen);
+                c.panel([8.5, 9., 4.5, 4.5], Iron);
+                c.panel([5.75, 4., 4.5, 4.5], Wood);
+            }
+        }
         "depot" => {
             if top {
                 c.panel([1., 1., 14., 14.], Copper);
@@ -875,6 +927,21 @@ fn item(name: &str, side: usize) -> Vec<Pixel> {
                 c.disk(6., y, 1.3, Copper, 1.1);
                 c.line((8.2, y), (11., y), 0.6, Black, 1.);
             }
+        }
+        "template" => {
+            // Un rouleau de plan bleu, à demi déroulé.
+            c.polygon(&[(2., 3.), (13., 3.), (13., 13.), (2., 13.)], Black, 1.);
+            c.polygon(
+                &[(2.6, 3.6), (12.4, 3.6), (12.4, 12.4), (2.6, 12.4)],
+                Alloy,
+                0.75,
+            );
+            c.line((4.5, 10.5), (10.5, 10.5), 0.6, Linen, 1.3);
+            c.line((4.5, 10.5), (4.5, 6.5), 0.6, Linen, 1.3);
+            c.line((4.5, 6.5), (7.5, 5.), 0.6, Linen, 1.3);
+            c.line((7.5, 5.), (10.5, 6.5), 0.6, Linen, 1.3);
+            c.line((10.5, 6.5), (10.5, 10.5), 0.6, Linen, 1.3);
+            c.line((13.4, 2.4), (13.4, 13.6), 2.6, Copper, 1.15);
         }
         "parcel" => {
             // Une caisse de carton ficelée, avec son étiquette.
