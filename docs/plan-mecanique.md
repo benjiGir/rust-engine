@@ -316,6 +316,7 @@ rotation, maillechort, chapitre de quêtes et pages de guide complets.
 
 Trains (le jeu a déjà ses rails et wagons), colis et commandes de la 6.0, schémas et canon à
 construire, tutoriels animés (le guide et les quêtes les remplacent), compatibilité avec des addons.
+Les trains, les colis et les gabarits sont repris dans `plan-mecanique-2.md`, à valider.
 
 ## Valeurs de départ proposées
 
