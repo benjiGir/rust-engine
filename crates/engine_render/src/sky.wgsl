@@ -8,6 +8,7 @@ struct SkyUniform {
     zenith: vec4<f32>, // teinte du lieu (rgb) et sa force
     weather: vec3<f32>, // couverture, éclair, secondes
     seed: u32,
+    drift: vec4<f32>, // xy : le chemin des nuages, en blocs
 };
 
 @group(0) @binding(0) var<uniform> sky: SkyUniform;
@@ -157,7 +158,7 @@ fn fs_clouds(in: SkyVertex) -> @location(0) vec4<f32> {
         return vec4(0.0);
     }
 
-    let drift = sky.weather.z * vec2(1.45, 0.36);
+    let drift = sky.drift.xy;
     let distance = end - start;
     let step_size = mix(7.0, 16.0, smoothstep(55.0, 240.0, distance));
     let jitter = hash(vec2<i32>(in.position.xy), 199u);

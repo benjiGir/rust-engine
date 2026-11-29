@@ -16,6 +16,7 @@ use glam::{IVec3, Vec3};
 use wgpu::util::DeviceExt;
 use winit::window::Window;
 
+use crate::Wind;
 use crate::arena::{GeometryArena, OriginEntry, OriginTable, Slice};
 use crate::camera::Camera;
 use crate::frustum::{Aabb, Frustum};
@@ -57,12 +58,17 @@ pub(crate) const HAND_SHADER_SOURCE: &str = concat!(
     include_str!("torch_flame.wgsl")
 );
 
+/// Le shader des chunks complet : `source` (rechargeable à chaud, avec l'effet d'un pack) suivi
+/// des morceaux intégrés.
 pub(crate) fn terrain_with_flame(source: &str) -> String {
-    format!(
-        "{source}\n{}\n{}",
+    [
+        source,
         include_str!("torch_flame.wgsl"),
-        include_str!("lava.wgsl")
-    )
+        include_str!("lava.wgsl"),
+        include_str!("wind.wgsl"),
+        include_str!("sway.wgsl"),
+    ]
+    .join("\n")
 }
 pub const CHUNK_SHADER_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/chunk_shader.wgsl");
 
@@ -286,26 +292,6 @@ pub struct RenderStats {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MeshId(u64);
 
-/// Le vent qui agite le feuillage et couche les plantes (le shader des chunks en fait des rafales qui
-/// traversent le paysage).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Wind {
-    /// D'où il pousse, dans le plan horizontal : un angle (0 vers +x, π/2 vers +z).
-    pub direction: f32,
-    /// De 0 (calme plat) à 1 (tempête).
-    pub strength: f32,
-}
-
-impl Default for Wind {
-    /// Une petite brise.
-    fn default() -> Self {
-        Self {
-            direction: 0.0,
-            strength: 0.25,
-        }
-    }
-}
-
 /// Un brouillard linéaire : invisible avant `start`, couleur du ciel après `end`.
 /// Il cache la limite du monde chargé.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -380,11 +366,14 @@ struct CameraUniform {
     water_rings: [[f32; 4]; 8],
     cloud_weather: [u32; 4],
     shadow_projection_next: [[f32; 4]; 4],
-    /// Direction du vent (xy, un vecteur unitaire dans le plan horizontal) et sa force (z).
+    /// Direction du vent (xy, un vecteur unitaire dans le plan horizontal), sa force (z) et
+    /// l'horloge de ses oscillations (w).
     wind: [f32; 4],
     /// Position monde du bloc (xyz) et progression du minage (w, 0 : désactivé).
     mining_block: [f32; 4],
     mining_impact: [f32; 4],
+    /// Le chemin parcouru par l'air (xy), en blocs.
+    wind_flow: [f32; 4],
 }
 
 pub struct Renderer {
@@ -1301,9 +1290,9 @@ impl Renderer {
             shadow_projection: projections[0].to_cols_array_2d(),
             shadow_projection_next: projections[1].to_cols_array_2d(),
             water_rings: self.water_rings,
-            cloud_weather: self
-                .sky
-                .map_or([0; 4], |sky| [sky.seed, sky.time.to_bits(), 0, 0]),
+            cloud_weather: self.sky.map_or([0; 4], |sky| {
+                [sky.seed, sky.drift[0].to_bits(), sky.drift[1].to_bits(), 0]
+            }),
             shadow_strength: [
                 shadow_strength,
                 moon,
@@ -1314,8 +1303,9 @@ impl Renderer {
                 self.wind.direction.cos(),
                 self.wind.direction.sin(),
                 self.wind.strength.clamp(0.0, 1.0),
-                0.0,
+                self.wind.clock,
             ],
+            wind_flow: self.wind.travel.extend(0.0).extend(0.0).to_array(),
             mining_block,
             mining_impact,
         };

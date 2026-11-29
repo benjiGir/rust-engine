@@ -17,10 +17,17 @@ impl crate::VoxelGame {
         self.client.day.update(dt);
         self.client.weather.update_sky(dt);
         let feet = self.client.body.feet();
-        let thunder = self
-            .client
-            .weather
-            .update_visuals(dt, self.client.view.world(), feet);
+        let eye = self.client.camera.position;
+        self.client
+            .exposure
+            .follow(dt, self.server.streamer().generator(), eye);
+        let wind = self.wind();
+        let thunder =
+            self.client
+                .weather
+                .update_visuals(dt, self.client.view.world(), feet, |at| {
+                    wind.velocity(glam::Vec2::new(at.x, at.z))
+                });
         if let Some(audio) = &mut self.client.audio {
             if thunder {
                 audio.play(crate::audio::THUNDER);

@@ -105,6 +105,13 @@ struct BiomeEntry {
     v3_only: bool,
     #[serde(default)]
     underground: bool,
+    #[serde(default = "full_wind")]
+    wind: f32,
+}
+
+/// Le vent d'un biome qui ne dit rien : celui du temps qu'il fait.
+fn full_wind() -> f32 {
+    1.0
 }
 
 fn three() -> i32 {
@@ -231,6 +238,9 @@ pub struct BiomeDef {
     /// Un biome souterrain (vague 4 du lot 5) : choisi en trois dimensions dans les grottes profondes,
     /// jamais pour une colonne de surface.
     pub underground: bool,
+    /// La prise du vent sur ce biome : 1 (normale), moins sous les arbres, plus à découvert. Ne
+    /// change que le rendu.
+    pub wind: f32,
 }
 
 impl BiomeDef {
@@ -437,6 +447,7 @@ impl BiomeRegistry {
                 lily_pads: e.lily_pads,
                 v3_only: e.v3_only,
                 underground: e.underground,
+                wind: e.wind.clamp(0.0, 2.0),
             };
             add_short_grasses(&mut def, blocks);
             // Les plantes les plus rares d'abord : la végétation les tire dans cet ordre.
@@ -562,5 +573,20 @@ impl BiomeRegistry {
 
     pub fn ores(&self) -> &[OreDef] {
         &self.ores
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forests_shelter_from_the_wind_and_open_places_catch_it() {
+        let blocks = BlockRegistry::builtin();
+        let biomes = BiomeRegistry::builtin(&blocks).unwrap();
+        let wind = |key| biomes.get(biomes.id(key).unwrap()).wind;
+        assert!(wind("core:forest") < 1.0);
+        assert!(wind("core:plains") > 1.0);
+        assert!(wind("core:ocean") > wind("core:forest"));
     }
 }

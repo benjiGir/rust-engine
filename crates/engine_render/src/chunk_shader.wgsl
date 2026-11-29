@@ -21,11 +21,14 @@ struct Camera {
     water_rings: array<vec4<f32>, 8>,
     cloud_weather: vec4<u32>,
     shadow_projection_next: mat4x4<f32>,
-    // xy : direction du vent (unitaire, dans le plan horizontal), z : sa force (0 à 1).
+    // xy : direction du vent (unitaire, dans le plan horizontal), z : sa force (0 à 1), w :
+    // l'horloge de ses oscillations.
     wind: vec4<f32>,
     // xyz : cellule minée, w : avancement (0 : aucune fissure).
     mining_block: vec4<f32>,
     mining_impact: vec4<f32>,
+    // xy : le chemin parcouru par l'air, en blocs (les rafales le suivent).
+    wind_flow: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -78,8 +81,10 @@ const FLAG_DOOR_OPEN: u32 = 1u << 26u;
 const FLAG_CHEST_LID: u32 = 1u << 27u;
 const FLAG_TORCH_FLAME: u32 = 1u << 28u;
 const FLAG_TORCH_WOOD: u32 = 1u << 29u;
-const FLAG_PLANT: u32 = 1u << 30u;     // le haut d'une plante : il plie plus qu'une feuille
+const FLAG_PLANT: u32 = 1u << 30u;     // un sommet souple d'une plante : il plie, pas comme une feuille
 const FLAG_PLANT_UV: u32 = 1u << 31u;
+// Une plante sous l'eau : le bit de la porte ouverte, qui n'a de sens qu'avec `FLAG_MODEL_UV`.
+const FLAG_AQUATIC: u32 = FLAG_DOOR_OPEN;
 const TEXTURE_MASK: u32 = 65535u;
 
 struct VertexOut {
@@ -185,14 +190,20 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
         world = vertex.origin.xyz + local;
     }
     var position = world;
-    // Le vent : un petit déplacement horizontal qui ne dépend que de la position dans le
-    // monde et du temps. Deux sommets au même endroit bougent pareil : les feuilles
-    // voisines restent jointes. Un sommet trop éclairé par le ciel (dehors) bouge plus.
+    // Le vent (voir `sway.wgsl`) : une plante, un feuillage ou une algue. Un endroit coupé du
+    // ciel est à l'abri.
     if foliage_wind && (vertex.texture & FLAG_SWAY) != 0u {
         let plant = (vertex.texture & FLAG_PLANT) != 0u;
-        // Les deux moitiés d'une grande plante utilisent la même souplesse à leur jonction.
-        let flexibility = select(0.4 + 0.6 * vertex.light.x, vertex.light.w, detailed_plant);
-        position += wind_offset(world, camera.sun_color.w, plant) * flexibility;
+        let aquatic = (vertex.texture & (FLAG_AQUATIC | FLAG_MODEL_UV)) == FLAG_AQUATIC;
+        // Une plante donne sa souplesse par sommet : les deux moitiés d'une grande plante la
+        // partagent à leur jonction.
+        if aquatic {
+            position += water_sway(world, camera.sun_color.w, vertex.light.w);
+        } else if plant || detailed_plant {
+            position += plant_sway(world, vertex.light.w * wind_reach(vertex.light.x));
+        } else {
+            position += leaf_sway(world) * wind_reach(vertex.light.x);
+        }
     }
     out.clip_position = projection * vec4<f32>(position, 1.0);
     out.color = vertex.color;
@@ -207,27 +218,6 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
     out.flags = vertex.texture & ~TEXTURE_MASK;
     out.side_tint = vertex.position.w;
     return out;
-}
-
-// Le déplacement que le vent donne à un sommet qui se balance. Il ne dépend que de sa position dans
-// le monde et du temps : deux sommets au même endroit bougent pareil, les feuilles voisines restent
-// jointes. Le vent couche tout dans sa direction ; des rafales le traversent en bandes qui avancent
-// avec lui (un champ se couche par vagues), et un frémissement s'y ajoute, plus vif quand il souffle
-// fort. Le haut d'une plante plie bien plus qu'une feuille, et s'abaisse un peu en se couchant.
-fn wind_offset(p: vec3<f32>, t: f32, plant: bool) -> vec3<f32> {
-    let dir = camera.wind.xy;
-    let strength = camera.wind.z;
-    let side = vec2<f32>(-dir.y, dir.x);
-    let along = dot(p.xz, dir);
-    let across = dot(p.xz, side);
-    let wave = sin(along * 0.11 - t * (1.1 + 1.8 * strength) + sin(across * 0.07 + t * 0.21) * 1.6);
-    let gust = smoothstep(-0.3, 1.0, wave);
-    let flutter = sin(t * (1.7 + 2.6 * strength) + p.x * 0.6 + p.z * 0.35 + p.y * 0.4);
-    let sway = cos(t * (1.3 + 2.0 * strength) + p.z * 0.55 + p.x * 0.25);
-    let lean = strength * (0.3 + 0.7 * gust) * select(0.1, 0.3, plant);
-    let shake = (0.25 + strength) * select(0.035, 0.065, plant);
-    let flat = dir * (lean + flutter * shake) + side * sway * shake * 0.6;
-    return vec3<f32>(flat.x, select(0.0, -lean * 0.3, plant), flat.y);
 }
 
 @vertex
@@ -273,6 +263,39 @@ fn wave_gradient(p: vec2<f32>, t: f32, fine: f32) -> vec2<f32> {
         + 0.023 * b * cos(dot(p, b) - t * 1.23)
         + fine * (0.010 * c * cos(dot(p, c) - t * 2.56 + warp)
             + 0.006 * d * cos(dot(p, d) - t * 3.12 - warp));
+}
+
+// La force du vent qui touche l'eau en `p` : x, la rafale du lieu (0 à 1) ; y, la prise qu'elle
+// a sur la surface (nulle sous un toit ou au fond d'une grotte).
+fn water_wind(p: vec2<f32>, sky_visible: f32) -> vec2<f32> {
+    let gust = wind_gust(p, camera.wind_flow.xy);
+    return vec2<f32>(gust, camera.wind.z * (0.35 + 0.95 * gust) * sky_visible);
+}
+
+// La pente des rides que le vent lève : deux tailles de bruit qui glissent avec lui. `fine` efface
+// les plus petites avec la distance.
+fn wind_ripples(p: vec2<f32>, fine: f32) -> vec2<f32> {
+    let travel = camera.wind_flow.xy;
+    let broad = wind_noise(p - travel + vec2<f32>(5.0, 11.0), 2.0).yz;
+    let small = wind_noise(p - travel * 2.0 + vec2<f32>(31.0, 3.0), 1.0).yz;
+    return broad * 0.036 + small * (0.028 * fine);
+}
+
+// Un bruit étiré dans la direction `side` : la moyenne de trois points alignés.
+fn stretched_noise(p: vec2<f32>, side: vec2<f32>) -> f32 {
+    return (wind_noise(p - side, 2.0).x + wind_noise(p, 2.0).x + wind_noise(p + side, 2.0).x) / 3.0;
+}
+
+// Les moutons d'écume : de courts traits en travers du vent, au front des vaguelettes (là où le
+// bruit chute en allant sous le vent), effilochés par un bruit fin. Ils filent avec l'air.
+fn whitecaps(p: vec2<f32>) -> f32 {
+    let dir = camera.wind.xy;
+    let side = vec2<f32>(-dir.y, dir.x) * 1.1;
+    let q = p - camera.wind_flow.xy * 2.0;
+    let here = stretched_noise(q, side);
+    let front = here - stretched_noise(q + dir * 0.7, side);
+    let frayed = front + (wind_noise(q, 0.5).x - 0.5) * 0.12;
+    return smoothstep(0.10, 0.20, frayed) * smoothstep(0.38, 0.55, here);
 }
 
 // Les reflets de lumière qui dansent au fond de l'eau : des lignes fines là où des ondulations
@@ -354,13 +377,19 @@ fn water_surface(in: VertexOut, albedo: vec4<f32>, light: vec3<f32>, sun: vec3<f
     let flow = normal.xz / max(slope, 0.001);
     let fall = select(1.0, smoothstep(0.48, 0.80, slope), top);
     let calm = smoothstep(28.0, 105.0, distance);
+    let sky_visible = smoothstep(0.34, 0.89, in.light.x);
+    let air = water_wind(in.world_position.xz, sky_visible);
     if top && calm < 1.0 {
         let fine = 1.0 - smoothstep(7.0, 33.0, distance / max(abs(view.y) * 1.6, 0.33));
         let drift = flow * smoothstep(0.012, 0.24, slope) * time * 0.48;
         let p = in.world_position.xz - drift;
         let swell_dir = vec2<f32>(0.29, -0.19);
         let swell = cos(dot(p, swell_dir) - time * 0.57);
-        let gradient = wave_gradient(p, time, fine) + swell_dir * (0.10 * swell);
+        // Presque lisse par temps calme à l'abri, agitée sous les rafales.
+        let chop = 0.45 + 0.85 * air.y;
+        let gradient = wave_gradient(p, time, fine) * chop
+            + wind_ripples(p, fine) * smoothstep(0.02, 0.9, air.y)
+            + swell_dir * (0.10 * swell);
         var impact = vec2<f32>(0.0);
         for (var i = 0u; i < 8u; i++) {
             let ring = camera.water_rings[i];
@@ -381,15 +410,14 @@ fn water_surface(in: VertexOut, albedo: vec4<f32>, light: vec3<f32>, sun: vec3<f
     let edge = reflecting * reflecting;
     var fresnel = (0.0204 + 0.9796 * edge * edge * reflecting) * mix(0.13, 1.0, f32(top));
     let reflection = reflect(-view, normal);
-    let sky_visible = smoothstep(0.34, 0.89, in.light.x);
     let immersed = camera.water.x;
     let inside = albedo.rgb * light * vec3<f32>(0.44, 0.91, 1.1);
     // Projection sur une couche nuageuse au-dessus du monde. Les rides
     // déplacent le reflet et les nuages se fondent dans la brume à l’horizon.
     let cloud_plane = max(234.0 - in.world_position.y, 0.0);
-    let drift_time = bitcast<f32>(camera.cloud_weather.y);
+    // Les nuages reflétés dérivent comme ceux du ciel.
     let cloud_pos = in.world_position.xz + reflection.xz * cloud_plane / max(reflection.y, 0.06)
-        - drift_time * vec2<f32>(1.45, 0.36);
+        - bitcast<vec2<f32>>(camera.cloud_weather.yz);
     let seed = camera.cloud_weather.x;
     let weather = cloud_noise(cloud_pos * 0.0048, seed) * 0.72
         + cloud_noise(cloud_pos * 0.011 + 41.3, seed + 5u) * 0.28;
@@ -398,7 +426,9 @@ fn water_surface(in: VertexOut, albedo: vec4<f32>, light: vec3<f32>, sun: vec3<f
     let environment = mix(reflected_sky(reflection, sun), camera.fog_color_end.rgb,
         cloud * (0.32 + 0.30 * camera.water.z) * camera.water.w);
     let sky = mix(inside * 0.55, environment, sky_visible);
-    let reflected = mix(sky, inside, immersed);
+    // Une rafale hérisse la surface : de loin, elle y dessine une plaque plus sombre qui avance.
+    let ruffled = smoothstep(0.4, 1.1, air.y) * f32(top) * (1.0 - immersed);
+    let reflected = mix(sky, inside, immersed) * mix(vec3<f32>(1.0), vec3<f32>(0.70, 0.78, 0.86), ruffled);
     // Sous l'eau, la surface devient un miroir au-delà de l'angle critique.
     fresnel = mix(fresnel, max(fresnel, 1.0 - smoothstep(0.62, 0.70, angle)), immersed * f32(top));
 
@@ -443,13 +473,21 @@ fn water_surface(in: VertexOut, albedo: vec4<f32>, light: vec3<f32>, sun: vec3<f
         let spray = mix(albedo.rgb * light, vec3<f32>(0.67, 0.83, 0.88) * light, smoothstep(0.18, 0.84, streak) * 0.82);
         return mix(vec4<f32>(surface_color, surface_alpha), vec4<f32>(spray, 0.19 + streak * 0.46), fall);
     }
+    // Sous la tempête, des moutons d'écume naissent au sommet des rafales, au large.
+    let storm = smoothstep(0.6, 0.95, camera.wind.z) * sky_visible;
+    var crests = 0.0;
+    if top && storm > 0.0 && calm < 1.0 {
+        crests = whitecaps(in.world_position.xz) * smoothstep(0.35, 0.85, air.x) * storm
+            * smoothstep(0.5, 1.6, depth) * (1.0 - calm) * (1.0 - immersed);
+    }
     // Le gradient de bathymétrie réserve le ressac aux rives en pente.
     let bank = (1.0 - smoothstep(0.45, 1.35, depth)) * smoothstep(0.02, 0.22, shore_slope);
     // Le front d'écume avance vers les profondeurs décroissantes.
     let surge = sin(depth * 13.0 + time * 2.3 + sin(dot(in.world_position.xz, vec2<f32>(1.3, 0.8))));
     let foam = bank * smoothstep(0.64, 0.98, surge) * 0.56 * (1.0 - immersed);
-    return vec4<f32>(mix(surface_color, vec3<f32>(0.70, 0.83, 0.81) * light, foam),
-        mix(surface_alpha, 0.92, foam));
+    let white = max(foam, crests * 0.75);
+    return vec4<f32>(mix(surface_color, vec3<f32>(0.70, 0.83, 0.81) * light, white),
+        mix(surface_alpha, 0.92, white));
 }
 
 // Entrées de l'effet de terrain V1. Couleurs RGB linéaires, distances en blocs.

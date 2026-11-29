@@ -19,6 +19,7 @@ mod sky;
 mod spinners;
 mod sun_rays;
 mod sun_shadows;
+mod wind;
 
 pub use arena::ArenaStats;
 pub use camera::Camera;
@@ -26,11 +27,12 @@ pub use frustum::{Aabb, Frustum};
 pub use mesh::ColorVertex;
 pub use renderer::{
     CHUNK_SHADER_PATH, CHUNK_SHADER_SOURCE, Capture, CubeInstance, Fog, HandInstance, MeshId,
-    MiningCrack, RenderStats, Renderer, Sun, TEXTURE_SIZE, UiFrame, Wind, texture_side,
+    MiningCrack, RenderStats, Renderer, Sun, TEXTURE_SIZE, UiFrame, texture_side,
 };
 pub use shader_pack::{ShaderEffects, ShaderSources};
 pub use sky::{SKY_SHADER_PATH, SKY_SHADER_SOURCE, Sky};
 pub use spinners::{SpinInstance, SpinMesh, SpinVertex};
+pub use wind::{WIND_PERIOD, Wind};
 // Le jeu construit son interface avec la même version d'egui que le renderer.
 pub use egui;
 

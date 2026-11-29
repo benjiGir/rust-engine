@@ -93,6 +93,8 @@ pub(crate) struct ClientSide {
     pub(crate) base_fog: (f32, f32),
     /// La teinte du ciel et de la brume du biome (voir `render/air.rs`).
     pub(crate) air: crate::render::air::AirFollower,
+    /// L'exposition du lieu au vent (biome, altitude).
+    pub(crate) exposure: crate::render::weather::Exposure,
     /// `VOXEL_QUIT_AFTER=secondes` : quitter proprement (avec sauvegarde) après ce délai.
     pub(crate) quit_at: Option<Instant>,
     /// `None` si le son est coupé ou sans carte son.

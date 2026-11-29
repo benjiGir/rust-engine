@@ -5,7 +5,7 @@
 //! un petit cube. Ils tombent jusqu'au premier bloc plein sous eux : sous un toit, on est au sec.
 
 use engine_voxel::{Precipitation, World, precipitation_at};
-use glam::{IVec3, Vec3};
+use glam::{IVec3, Vec2, Vec3};
 
 /// Les gouttes et les flocons gardés en vie, au plus.
 const MAX_DROPS: usize = 700;
@@ -13,8 +13,16 @@ const MAX_DROPS: usize = 700;
 const RADIUS: f32 = 14.0;
 /// Hauteur d'où tombent les gouttes, au-dessus de la tête du joueur.
 const SKY_OFFSET: f32 = 14.0;
+/// La vitesse de chute d'une goutte et d'un flocon, en blocs par seconde.
+pub const RAIN_SPEED: f32 = 22.0;
+pub const SNOW_SPEED: f32 = 2.5;
 /// Le ciel se couvre (ou se dégage) en une dizaine de secondes.
 const FADE_SPEED: f32 = 0.1;
+/// Le chemin de l'air revient à zéro à cette distance : les bruits du vent s'y répètent (voir
+/// `engine_render::WIND_PERIOD`).
+pub const TRAVEL_PERIOD: f32 = 4096.0;
+/// L'horloge des oscillations boucle sur 200 π (les fréquences du shader ont deux décimales).
+pub const CLOCK_PERIOD: f32 = 200.0 * std::f32::consts::PI;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Sky {
@@ -67,6 +75,10 @@ pub struct Wind {
     /// De 0 (calme plat) à 1 (tempête) : une brise par beau temps, fort sous la pluie, très fort sous
     /// l'orage.
     pub strength: f32,
+    /// Le chemin parcouru par l'air (x, z), en blocs, modulo [`TRAVEL_PERIOD`].
+    pub travel: Vec2,
+    /// L'horloge des oscillations, plus rapide quand il souffle fort, modulo [`CLOCK_PERIOD`].
+    pub clock: f32,
 }
 
 pub struct Weather {
@@ -84,8 +96,14 @@ pub struct Weather {
     precipitation: Precipitation,
     check_in: f32,
     drops: Vec<Drop>,
-    /// Temps écoulé, pour la dérive des nuages et le vent.
+    /// Temps écoulé, pour la lente rotation du vent.
     time: f32,
+    /// Cumulés image après image : le chemin de l'air, l'horloge des oscillations et le chemin
+    /// des nuages. Les calculer comme « temps × vitesse du moment » les ferait sauter dès que le
+    /// vent change.
+    travel: Vec2,
+    wind_clock: f32,
+    cloud_drift: Vec2,
     rng: u64,
     /// Répartition des nuages propre au monde.
     seed: u32,
@@ -107,6 +125,9 @@ impl Weather {
             check_in: 0.0,
             drops: Vec::new(),
             time: 0.0,
+            travel: Vec2::ZERO,
+            wind_clock: 0.0,
+            cloud_drift: Vec2::ZERO,
             rng: 0x9E37_79B9_7F4A_7C15 ^ seed as u64,
             seed,
             follower: false,
@@ -166,9 +187,14 @@ impl Weather {
         self.flash
     }
 
-    /// Le temps écoulé, pour la dérive des nuages et le vent.
+    /// Le temps écoulé de la météo.
     pub fn clock(&self) -> f32 {
         self.time
+    }
+
+    /// Le chemin parcouru par les nuages (x, z), en blocs.
+    pub fn cloud_drift(&self) -> Vec2 {
+        self.cloud_drift
     }
 
     /// Le vent du moment. Sa direction, propre au monde, tourne lentement de part et d'autre de sa
@@ -183,7 +209,24 @@ impl Weather {
         Wind {
             direction,
             strength: strength.clamp(0.0, 1.0),
+            travel: self.travel,
+            clock: self.wind_clock,
         }
+    }
+
+    /// Fait avancer l'air de `dt` secondes au vent du moment.
+    fn blow(&mut self, dt: f32) {
+        let wind = self.wind();
+        let step = Vec2::from_angle(wind.direction) * dt;
+        let travel = self.travel + step * (3.0 + 11.0 * wind.strength);
+        self.travel = Vec2::new(
+            travel.x.rem_euclid(TRAVEL_PERIOD),
+            travel.y.rem_euclid(TRAVEL_PERIOD),
+        );
+        self.wind_clock =
+            (self.wind_clock + (1.0 + 1.2 * wind.strength) * dt).rem_euclid(CLOCK_PERIOD);
+        // Les nuages ne bouclent pas : leur bruit ne se répète pas.
+        self.cloud_drift += step * (0.8 + 3.0 * wind.strength);
     }
 
     /// La graine de la répartition des nuages.
@@ -207,7 +250,7 @@ impl Weather {
     #[cfg(test)]
     pub fn update(&mut self, dt: f32, world: &World, player: Vec3) -> bool {
         self.update_sky(dt);
-        self.update_visuals(dt, world, player)
+        self.update_visuals(dt, world, player, |_| Vec2::ZERO)
     }
 
     /// La copie de la fenêtre : elle suit le temps du serveur, et n'en change jamais d'elle-même.
@@ -233,10 +276,19 @@ impl Weather {
         }
         let target = self.sky.overcast();
         self.overcast += (target - self.overcast).clamp(-FADE_SPEED * dt, FADE_SPEED * dt);
+        self.blow(dt);
     }
 
     /// La fenêtre : ce qui tombe autour du joueur, les éclairs et le tonnerre (vrai quand il gronde).
-    pub fn update_visuals(&mut self, dt: f32, world: &World, player: Vec3) -> bool {
+    /// `air` : la vitesse horizontale (x, z) de l'air en un point, qui incline et emporte ce qui
+    /// tombe.
+    pub fn update_visuals(
+        &mut self,
+        dt: f32,
+        world: &World,
+        player: Vec3,
+        air: impl Fn(Vec3) -> Vec2,
+    ) -> bool {
         self.check_in -= dt;
         if self.check_in <= 0.0 {
             self.check_in = 1.0;
@@ -262,7 +314,7 @@ impl Weather {
             }
         }
 
-        self.move_drops(dt, world, player);
+        self.move_drops(dt, world, player, air);
         thunder
     }
 
@@ -281,30 +333,41 @@ impl Weather {
         };
     }
 
-    fn move_drops(&mut self, dt: f32, world: &World, player: Vec3) {
+    fn move_drops(&mut self, dt: f32, world: &World, player: Vec3, air: impl Fn(Vec3) -> Vec2) {
         let wanted = (MAX_DROPS as f32 * self.amount()) as usize;
         let snow = self.precipitation == Precipitation::Snow;
-        let speed = if snow { 2.5 } else { 22.0 };
+        let speed = if snow { SNOW_SPEED } else { RAIN_SPEED };
+        // Un flocon, léger, ne prend qu'une partie de la vitesse de l'air.
+        let grip = if snow { 0.6 } else { 1.0 };
         // Trop de gouttes (la pluie faiblit) : on en retire quelques-unes à chaque pas.
         self.drops
             .truncate(wanted.max(self.drops.len().saturating_sub(40)));
+        // Elles naissent au vent du joueur, pour tomber autour de lui.
+        let upwind =
+            (air(player) * grip * (SKY_OFFSET / speed * 0.5)).clamp_length_max(RADIUS * 0.8);
         while self.drops.len() < wanted {
-            let drop = self.new_drop(world, player, true);
+            let drop = self.new_drop(world, player, upwind, true);
             self.drops.push(drop);
         }
-        let wind = Vec3::new(1.5, 0.0, 0.5);
         for i in 0..self.drops.len() {
             let mut drop = self.drops[i];
-            drop.position.y -= speed * dt;
+            let before = column(drop.position);
+            let mut push = air(drop.position) * grip;
             if snow {
-                drop.position.x += (self.time * 1.3 + i as f32).sin() * 0.6 * dt;
-                drop.position.z += (self.time * 0.9 + i as f32 * 0.7).cos() * 0.6 * dt;
-            } else {
-                drop.position += wind * dt;
+                push.x += (self.time * 1.3 + i as f32).sin() * 0.6;
+                push.y += (self.time * 0.9 + i as f32 * 0.7).cos() * 0.6;
             }
-            let far = (drop.position - player).length() > RADIUS * 2.0;
+            drop.position += Vec3::new(push.x, -speed, push.y) * dt;
+            // Emportée dans une autre colonne : son sol n'est plus le même. Sous un toit ou contre
+            // un mur, il est au-dessus d'elle et elle disparaît.
+            if column(drop.position) != before {
+                let top = player.y + SKY_OFFSET;
+                drop.ground = ground_below(world, drop.position.x, drop.position.z, top);
+            }
+            let aside = Vec2::new(drop.position.x - player.x, drop.position.z - player.z);
+            let far = aside.length() > RADIUS * 2.0;
             if drop.position.y <= drop.ground || far || drop.position.y < player.y - 20.0 {
-                drop = self.new_drop(world, player, false);
+                drop = self.new_drop(world, player, upwind, false);
             }
             self.drops[i] = drop;
         }
@@ -314,13 +377,13 @@ impl Weather {
         }
     }
 
-    /// Une nouvelle goutte au-dessus du joueur ; `spread` : à n'importe quelle hauteur
-    /// (pour remplir le ciel d'un coup).
-    fn new_drop(&mut self, world: &World, player: Vec3, spread: bool) -> Drop {
+    /// Une nouvelle goutte au-dessus du joueur, décalée contre le vent de `upwind` ; `spread` : à
+    /// n'importe quelle hauteur (pour remplir le ciel d'un coup).
+    fn new_drop(&mut self, world: &World, player: Vec3, upwind: Vec2, spread: bool) -> Drop {
         let angle = self.random() * std::f32::consts::TAU;
         let distance = self.random().sqrt() * RADIUS;
-        let x = player.x + angle.cos() * distance;
-        let z = player.z + angle.sin() * distance;
+        let x = player.x + angle.cos() * distance - upwind.x;
+        let z = player.z + angle.sin() * distance - upwind.y;
         let top = player.y + SKY_OFFSET;
         let ground = ground_below(world, x, z, top);
         let y = if spread {
@@ -343,6 +406,11 @@ impl Weather {
     pub fn drops(&self) -> impl Iterator<Item = Vec3> + '_ {
         self.drops.iter().map(|d| d.position)
     }
+}
+
+/// La colonne de blocs d'un point.
+fn column(p: Vec3) -> (i32, i32) {
+    (p.x.floor() as i32, p.z.floor() as i32)
 }
 
 /// Le dessus du premier bloc plein sous `(x, top, z)`, ou très bas s'il n'y en a pas.
@@ -378,6 +446,63 @@ mod tests {
         assert!((weather.wind().direction - storm.direction).abs() < 0.02);
         // Deux mondes n'ont pas le même vent dominant.
         assert_ne!(Weather::new(8).wind().direction, calm.direction);
+    }
+
+    #[test]
+    fn the_air_moves_smoothly_even_after_hours_and_during_a_weather_change() {
+        let mut weather = Weather::new(7);
+        weather.follower = true;
+        let dt = 1.0 / 60.0;
+        // Trois heures de jeu, puis un orage qui se lève.
+        for _ in 0..(3 * 3600) {
+            weather.update_sky(1.0);
+        }
+        weather.follow(Sky::Storm);
+        let mut before = weather.wind();
+        let mut drift = weather.cloud_drift();
+        for _ in 0..(20 * 60) {
+            weather.update_sky(dt);
+            let now = weather.wind();
+            // Ni l'horloge ni l'air ne vont plus vite que leur maximum (aux rebouclages près).
+            let tick = (now.clock - before.clock).rem_euclid(CLOCK_PERIOD);
+            assert!(tick > 0.0 && tick < 2.3 * dt, "horloge : {tick}");
+            let step = now.travel - before.travel;
+            let wrap =
+                |d: f32| (d + TRAVEL_PERIOD * 0.5).rem_euclid(TRAVEL_PERIOD) - TRAVEL_PERIOD * 0.5;
+            let step = Vec2::new(wrap(step.x), wrap(step.y)).length();
+            assert!(step < 14.1 * dt + 1e-3, "air : {step}");
+            assert!(weather.cloud_drift().distance(drift) < 4.0 * dt);
+            before = now;
+            drift = weather.cloud_drift();
+        }
+        assert!(before.strength > 0.95);
+    }
+
+    #[test]
+    fn rain_slants_with_the_wind_and_stays_out_from_under_a_roof() {
+        let mut world = empty_world();
+        let stone = world.registry().id("core:stone").unwrap();
+        // Un toit côté +x, que la pluie poussée vers +x ne doit pas traverser par en dessous.
+        for x in 2..24 {
+            for z in -24..24 {
+                world.set_block(IVec3::new(x, 12, z), stone);
+            }
+        }
+        let mut weather = Weather::new(3);
+        weather.sky = Sky::Storm;
+        weather.overcast = 1.0;
+        let player = Vec3::new(0.5, 8.0, 0.5);
+        let gale = |_| Vec2::new(10.0, 0.0);
+        for _ in 0..200 {
+            weather.update_visuals(0.05, &world, player, gale);
+        }
+        let drops: Vec<Vec3> = weather.drops().collect();
+        assert!(drops.len() > 100);
+        let sheltered = drops
+            .iter()
+            .filter(|p| (2.0..24.0).contains(&p.x) && p.y < 12.0)
+            .count();
+        assert_eq!(sheltered, 0, "il pleut sous le toit");
     }
 
     #[test]

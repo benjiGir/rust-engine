@@ -1,5 +1,5 @@
 //! Les feuilles qui tombent (lot N2 de `docs/plan-nature.md`) : des feuilles se détachent du dessous du
-//! feuillage proche du joueur, tombent en tournoyant, poussées par le vent (`Weather::wind`), se posent
+//! feuillage proche du joueur, tombent en tournoyant, poussées par le vent du lieu et ses rafales, se posent
 //! à plat sur le sol et s'effacent. Les cerisiers et les arbres en fleurs lâchent des **pétales** (lot
 //! N4) : plus petits, plus nombreux, plus lents.
 //!
@@ -8,12 +8,11 @@
 
 use std::collections::HashMap;
 
-use engine_render::CubeInstance;
+use engine_render::{CubeInstance, Wind};
 use engine_voxel::{BlockId, BlockRegistry, CHUNK_SIZE, Tint, World};
 use glam::{IVec3, Vec2, Vec3};
 
 use crate::VoxelGame;
-use voxel_sim::world::weather::Wind;
 
 /// Au plus ce nombre de feuilles à la fois.
 const MAX_LEAVES: usize = 320;
@@ -28,9 +27,9 @@ const SAMPLES_PER_SECOND: f32 = 200.0;
 /// La chance qu'une feuille se détache du dessous du feuillage d'une colonne examinée, à vent
 /// faible ; le vent la multiplie (jusqu'à × 5,7 sous l'orage).
 const DETACH_CHANCE: f32 = 0.16;
-/// La vitesse de chute d'une feuille, et la part du vent qu'elle prend.
+/// La vitesse de chute d'une feuille, et la part de la vitesse de l'air qu'elle prend.
 const FALL_SPEED: f32 = 0.75;
-const WIND_CARRY: f32 = 3.2;
+const WIND_GRIP: f32 = 0.4;
 /// Une feuille vit au plus ce temps en l'air, puis ce temps posée.
 const MAX_FLIGHT: f32 = 16.0;
 const REST_TIME: f32 = 4.0;
@@ -196,7 +195,9 @@ impl LeavesFx {
             let Some((cell, kind)) = found else {
                 continue;
             };
-            if self.random() >= DETACH_CHANCE * gusty * kind.shedding {
+            // Une rafale en arrache davantage.
+            let gust = 0.4 + 1.2 * wind.gust(Vec2::new(cell.x as f32, cell.z as f32));
+            if self.random() >= DETACH_CHANCE * gusty * gust * kind.shedding {
                 continue;
             }
             let tint = if kind.tint == Tint::Foliage {
@@ -233,7 +234,6 @@ impl LeavesFx {
 
     fn fly(&mut self, dt: f32, world: &World, camera: Vec3, wind: Wind) {
         let dir = Vec2::from_angle(wind.direction);
-        let strength = wind.strength.clamp(0.0, 1.0);
         let time = self.time;
         self.leaves.retain_mut(|leaf| {
             leaf.age += dt;
@@ -244,9 +244,9 @@ impl LeavesFx {
             if leaf.age > MAX_FLIGHT || leaf.position.distance(camera) > KEEP_RADIUS {
                 return false;
             }
-            // Le vent la porte (par bouffées), elle se balance d'un côté à l'autre en tombant.
-            let gust = 0.6 + 0.4 * (time * 1.3 + leaf.phase).sin();
-            let carry = dir * strength * WIND_CARRY * gust;
+            // Le vent la porte (au rythme de ses rafales), elle se balance d'un côté à l'autre en
+            // tombant.
+            let carry = wind.velocity(Vec2::new(leaf.position.x, leaf.position.z)) * WIND_GRIP;
             let flutter = (time * 2.3 + leaf.phase).sin();
             let side = Vec2::new(-dir.y, dir.x) * flutter * 0.6;
             let fall = if leaf.petal { 0.6 } else { 1.0 } * FALL_SPEED;
@@ -294,7 +294,7 @@ impl LeavesFx {
 impl VoxelGame {
     /// Fait tomber les feuilles autour de la caméra, au vent du moment.
     pub(crate) fn update_leaves_fx(&mut self, dt: f32) {
-        let wind = self.client.weather.wind();
+        let wind = self.wind();
         let camera = self.client.camera.position;
         self.client
             .leaves_fx
@@ -322,8 +322,8 @@ mod tests {
 
     fn wind(strength: f32) -> Wind {
         Wind {
-            direction: 0.0,
             strength,
+            ..Wind::default()
         }
     }
 

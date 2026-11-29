@@ -145,6 +145,9 @@ pub const FLAG_FILLED: u32 = 1 << 18;
 pub const FLAG_PLANT: u32 = 1 << 30;
 /// UV explicites et prise au vent par sommet pour la végétation détaillée.
 const FLAG_PLANT_UV: u32 = 1 << 31;
+/// Une plante sous l'eau (algue) : un courant la fait onduler, pas le vent. C'est le bit de la
+/// porte ouverte, que le shader ne lit qu'avec [`FLAG_MODEL_UV`] : une plante n'a jamais les deux.
+pub const FLAG_AQUATIC: u32 = FLAG_DOOR_OPEN;
 /// Rotation d'une boîte autour du centre de son bloc (métadonnées dans les w inutilisés).
 pub const FLAG_ROTATE: u32 = 1 << 19;
 /// Flammes dans la bouche du four, seulement pendant la combustion.
@@ -883,7 +886,12 @@ fn plants(hood: &Neighbourhood, mesh: &mut ChunkMesh) {
                 let color = [rgb[0] * tint[0], rgb[1] * tint[1], rgb[2] * tint[2], 1.0];
                 let vertex_light = [sky as f32 / 15.0, light as f32 / 15.0, 1.0];
                 let base = (origin + p).as_vec3();
-                let flags = block_flags(def) | FLAG_CUTOUT;
+                let aquatic = if def.liquid && def.sway {
+                    FLAG_AQUATIC
+                } else {
+                    0
+                };
+                let flags = block_flags(def) | FLAG_CUTOUT | aquatic;
                 if visual_size >= 32 {
                     if def.shape == Shape::Cross
                         && let Some(crop) = vegetation::cereal_profile(&def.key)
@@ -938,13 +946,8 @@ fn plants(hood: &Neighbourhood, mesh: &mut ChunkMesh) {
                     texture = layer | (flags & !FLAG_SWAY) | (turns << FLAG_TURN_SHIFT);
                     rail_corners = Some(corners);
                 }
-                // Les sommets du haut se balancent, ceux du bas restent plantés.
-                let sway_top = flags & FLAG_SWAY;
-                let sway_top = if sway_top != 0 {
-                    sway_top | FLAG_PLANT
-                } else {
-                    0
-                };
+                // La prise au vent du bas et du haut du panneau : le pied reste planté.
+                let [low, high] = plant_flexibility(def);
                 if def.shape == Shape::Model {
                     let mut flags = block_flags(def);
                     if crate::blocks::door::is_door(def) {
@@ -1006,14 +1009,18 @@ fn plants(hood: &Neighbourhood, mesh: &mut ChunkMesh) {
                 for (corners, normal) in quads {
                     let start = mesh.vertices.len() as u32;
                     for corner in corners {
-                        let top = corner.y > 0.5;
+                        let flexibility = if corner.y > 0.5 { high } else { low };
+                        let swaying = flags & FLAG_SWAY != 0 && flexibility > 0.0;
                         mesh.push_vertex(
                             base + corner,
                             normal,
                             color,
                             vertex_light,
-                            texture | if top { sway_top } else { 0 },
+                            texture | if swaying { FLAG_SWAY | FLAG_PLANT } else { 0 },
                         );
+                        if swaying && let Some(vertex) = mesh.vertices.last_mut() {
+                            vertex.light[3] = (flexibility * 255.0).round() as u8;
+                        }
                     }
                     // Les deux faces : sens direct et sens inverse.
                     mesh.indices
@@ -1021,6 +1028,22 @@ fn plants(hood: &Neighbourhood, mesh: &mut ChunkMesh) {
                 }
             }
         }
+    }
+}
+
+/// La prise au vent (0 à 1) du bas et du haut d'un panneau de plante simple. Les deux moitiés
+/// d'une grande plante se rejoignent avec la même valeur ; une liane, suspendue, bouge d'un bloc
+/// à l'autre sans s'ouvrir.
+fn plant_flexibility(def: &BlockDef) -> [f32; 2] {
+    if def.shape != Shape::Cross {
+        return [0.0, 0.0];
+    }
+    let tall = def.behavior.as_deref() == Some("core:tall_plant");
+    match def.key.as_str() {
+        "core:vine" | "core:willow_fronds" => [0.25, 0.25],
+        key if tall && key.ends_with("_top") => [0.35, 0.85],
+        _ if tall => [0.0, 0.35],
+        _ => [0.0, 0.75],
     }
 }
 
@@ -2186,5 +2209,32 @@ mod tests {
             5 + 6,
             "la dalle perd sa face contre le cube (5), le cube garde les siennes (6)"
         );
+    }
+
+    #[test]
+    fn plants_bend_from_their_foot_and_seaweed_follows_the_current() {
+        let mut world = World::new();
+        let foot = IVec3::new(4, 4, 4);
+        world.set_block(foot, id("core:tall_grass_double"));
+        world.set_block(foot + IVec3::Y, id("core:tall_grass_double_top"));
+        world.set_block(IVec3::new(12, 4, 12), id("core:seaweed"));
+        let hood = Neighbourhood::from_world(&world, IVec3::ZERO).unwrap();
+        let mesh = Mesher::Greedy.mesh(&hood);
+        let (mut grass, mut weed) = (Vec::new(), 0);
+        for v in mesh.vertices.iter().filter(|v| v.texture & FLAG_PLANT != 0) {
+            let p = mesh.world_position(v);
+            if v.texture & FLAG_AQUATIC != 0 {
+                assert!(p.x > 8.0, "seule l'algue suit le courant");
+                weed += 1;
+            } else {
+                grass.push((p.y.round() as i32, v.light[3]));
+            }
+        }
+        assert!(weed > 0);
+        grass.sort_unstable();
+        grass.dedup();
+        // Le pied (y = 4) ne bouge pas ; les deux moitiés se rejoignent à y = 5 avec la même
+        // prise au vent, et la pointe en a bien davantage.
+        assert_eq!(grass, [(5, 89), (6, 217)]);
     }
 }

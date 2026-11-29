@@ -39,56 +39,58 @@
 //   (bloc, probabilité, taches) : de 0 (partout pareil) à 1 (seulement en taches) ;
 //   0,85 par défaut (les fleurs poussent en taches) ;
 // - seaweed : algues au fond de l'eau, lily_pads : nénuphars en surface (probabilités).
+// - wind : la prise du vent (1 par défaut, de 0 à 2) : moins sous les arbres, plus à découvert. Ne
+//   change que le rendu, jamais le monde.
 [
     (
-        id: "core:ocean", name: "Océan", kind: Ocean, temperature: 0.5,
+        id: "core:ocean", name: "Océan", kind: Ocean, wind: 1.3, temperature: 0.5,
         surface: "sand", subsurface: "sand", underwater: "sand",
         grass_color: (0.45, 0.7, 0.3), foliage_color: (0.35, 0.6, 0.25), water_color: (0.2, 0.4, 0.8),
         seaweed: 0.08,
     ),
     (
-        id: "core:warm_ocean", name: "Océan chaud", kind: Ocean, climate: (0.7, 0.0), temperature: 1.0,
+        id: "core:warm_ocean", name: "Océan chaud", kind: Ocean, wind: 1.25, climate: (0.7, 0.0), temperature: 1.0,
         surface: "sand", subsurface: "sand", underwater: "sand",
         grass_color: (0.45, 0.7, 0.3), foliage_color: (0.35, 0.6, 0.25), water_color: (0.15, 0.6, 0.8),
         seaweed: 0.16,
     ),
     (
-        id: "core:cold_ocean", name: "Océan froid", kind: Ocean, climate: (-0.6, 0.0), temperature: 0.3,
+        id: "core:cold_ocean", name: "Océan froid", kind: Ocean, wind: 1.35, climate: (-0.6, 0.0), temperature: 0.3,
         surface: "gravel", subsurface: "gravel", underwater: "gravel",
         grass_color: (0.45, 0.7, 0.3), foliage_color: (0.35, 0.6, 0.25), water_color: (0.18, 0.3, 0.65),
         seaweed: 0.03,
     ),
     (
-        id: "core:deep_ocean", name: "Océan profond", kind: DeepOcean, temperature: 0.5,
+        id: "core:deep_ocean", name: "Océan profond", kind: DeepOcean, wind: 1.4, temperature: 0.5,
         surface: "gravel", subsurface: "gravel", underwater: "gravel",
         grass_color: (0.45, 0.7, 0.3), foliage_color: (0.35, 0.6, 0.25), water_color: (0.15, 0.3, 0.7),
         seaweed: 0.05,
     ),
     (
-        id: "core:beach", name: "Plage", kind: Beach, temperature: 0.8,
+        id: "core:beach", name: "Plage", kind: Beach, wind: 1.2, temperature: 0.8,
         surface: "sand", subsurface: "sand", subsurface_depth: 4, underwater: "sand",
         grass_color: (0.55, 0.75, 0.3), foliage_color: (0.45, 0.65, 0.25), water_color: (0.25, 0.5, 0.85),
         ground_patches: [("gravel", 0.05)],
     ),
     (
-        id: "core:snowy_beach", name: "Plage enneigée", kind: Beach, climate: (-0.65, 0.0), temperature: 0.05,
+        id: "core:snowy_beach", name: "Plage enneigée", kind: Beach, wind: 1.25, climate: (-0.65, 0.0), temperature: 0.05,
         surface: "sand", subsurface: "sand", subsurface_depth: 3, underwater: "gravel",
         grass_color: (0.5, 0.65, 0.5), foliage_color: (0.45, 0.6, 0.45), water_color: (0.2, 0.3, 0.6),
     ),
     (
-        id: "core:stony_shore", name: "Côte rocheuse", kind: Beach, climate: (0.0, 0.0), variety: 0.8, temperature: 0.5,
+        id: "core:stony_shore", name: "Côte rocheuse", kind: Beach, wind: 1.35, climate: (0.0, 0.0), variety: 0.8, temperature: 0.5,
         surface: "stone", subsurface: "stone", underwater: "gravel",
         grass_color: (0.45, 0.65, 0.35), foliage_color: (0.35, 0.58, 0.28), water_color: (0.2, 0.4, 0.75),
         ground_patches: [("gravel", 0.35)],
     ),
     (
-        id: "core:river", name: "Rivière", kind: River, temperature: 0.5,
+        id: "core:river", name: "Rivière", kind: River, wind: 0.95, temperature: 0.5,
         surface: "sand", subsurface: "dirt", underwater: "clay",
         grass_color: (0.45, 0.7, 0.3), foliage_color: (0.35, 0.6, 0.25), water_color: (0.25, 0.45, 0.85),
         seaweed: 0.05,
     ),
     (
-        id: "core:plains", name: "Plaine", kind: Land, climate: (0.0, -0.3), temperature: 0.8,
+        id: "core:plains", name: "Plaine", kind: Land, wind: 1.15, climate: (0.0, -0.3), temperature: 0.8,
         surface: "grass", subsurface: "dirt", underwater: "sand", relief: (offset: 2.0, scale: 0.5),
         grass_color: (0.5, 0.75, 0.3), foliage_color: (0.4, 0.65, 0.25), water_color: (0.25, 0.45, 0.85),
         trees: [(Oak, 0.6), (Bush, 0.4)], tree_density: 0.7, groves: 0.9,
@@ -96,7 +98,7 @@
         v3_plants: [("tall_grass", 0.22, 0.4), ("tall_grass_double", 0.03, 0.6), ("wild_wheat", 0.012, 0.92), ("poppy", 0.008), ("dandelion", 0.012), ("daisy", 0.008), ("cornflower", 0.005)],
     ),
     (
-        id: "core:forest", name: "Forêt", kind: Land, climate: (0.1, 0.25), temperature: 0.7,
+        id: "core:forest", name: "Forêt", kind: Land, wind: 0.7, climate: (0.1, 0.25), temperature: 0.7,
         surface: "grass", subsurface: "dirt", underwater: "sand", relief: (offset: 4.0, scale: 0.9),
         grass_color: (0.36, 0.63, 0.22), foliage_color: (0.25, 0.53, 0.15), water_color: (0.25, 0.45, 0.85),
         trees: [(Oak, 0.75), (BigOak, 0.07), (Birch, 0.18)], tree_density: 10.0,
@@ -105,7 +107,7 @@
         v3_plants: [("tall_grass", 0.08, 0.4), ("tall_grass_double", 0.015, 0.6), ("fern", 0.02), ("brown_mushroom", 0.006), ("red_mushroom", 0.003), ("poppy", 0.004)],
     ),
     (
-        id: "core:birch_forest", name: "Forêt de bouleaux", kind: Land, climate: (-0.2, 0.05), temperature: 0.6,
+        id: "core:birch_forest", name: "Forêt de bouleaux", kind: Land, wind: 0.75, climate: (-0.2, 0.05), temperature: 0.6,
         surface: "grass", subsurface: "dirt", underwater: "sand", relief: (offset: 4.0, scale: 0.8),
         grass_color: (0.5, 0.72, 0.3), foliage_color: (0.4, 0.63, 0.22), water_color: (0.25, 0.45, 0.85),
         trees: [(Birch, 1.0)], tree_density: 10.0,
@@ -113,7 +115,7 @@
         plants: [("tall_grass", 0.1, 0.4), ("lavender", 0.01), ("daisy", 0.01)],
     ),
     (
-        id: "core:taiga", name: "Taïga", kind: Land, climate: (-0.45, 0.3), temperature: 0.25,
+        id: "core:taiga", name: "Taïga", kind: Land, wind: 0.75, climate: (-0.45, 0.3), temperature: 0.25,
         surface: "grass", subsurface: "dirt", underwater: "gravel", relief: (offset: 6.0, scale: 1.0),
         grass_color: (0.36, 0.54, 0.4), foliage_color: (0.22, 0.4, 0.3), water_color: (0.2, 0.35, 0.65),
         trees: [(Spruce, 1.0)], tree_density: 9.0,
@@ -123,13 +125,13 @@
         ground_patches: [("podzol", 0.45), ("coarse_dirt", 0.08)],
     ),
     (
-        id: "core:snowy_tundra", name: "Toundra enneigée", kind: Land, climate: (-0.75, -0.2), temperature: 0.0,
+        id: "core:snowy_tundra", name: "Toundra enneigée", kind: Land, wind: 1.3, climate: (-0.75, -0.2), temperature: 0.0,
         surface: "grass", subsurface: "dirt", underwater: "gravel", relief: (offset: 2.0, scale: 0.4),
         grass_color: (0.5, 0.65, 0.5), foliage_color: (0.45, 0.6, 0.45), water_color: (0.2, 0.3, 0.6),
         trees: [(Spruce, 1.0)], tree_density: 0.3,
     ),
     (
-        id: "core:jungle", name: "Jungle", kind: Land, climate: (0.6, 0.6), temperature: 0.95,
+        id: "core:jungle", name: "Jungle", kind: Land, wind: 0.55, climate: (0.6, 0.6), temperature: 0.95,
         surface: "grass", subsurface: "dirt", underwater: "sand", relief: (offset: 6.0, scale: 1.2),
         grass_color: (0.26, 0.75, 0.08), foliage_color: (0.18, 0.65, 0.05), water_color: (0.2, 0.5, 0.7),
         trees: [(Jungle, 0.22), (JungleBush, 0.45), (Oak, 0.33)], tree_density: 14.0, groves: 0.3,
@@ -138,7 +140,7 @@
         ground_patches: [("podzol", 0.15)],
     ),
     (
-        id: "core:savanna", name: "Savane", kind: Land, climate: (0.55, -0.35), temperature: 1.2,
+        id: "core:savanna", name: "Savane", kind: Land, wind: 1.15, climate: (0.55, -0.35), temperature: 1.2,
         surface: "grass", subsurface: "dirt", underwater: "sand", relief: (offset: 3.0, scale: 0.6),
         grass_color: (0.5, 0.56, 0.18), foliage_color: (0.4, 0.5, 0.15), water_color: (0.25, 0.5, 0.75),
         trees: [(Acacia, 0.7), (Bush, 0.3)], tree_density: 1.1, groves: 0.8,
@@ -146,14 +148,14 @@
         ground_patches: [("coarse_dirt", 0.3)],
     ),
     (
-        id: "core:desert", name: "Désert", kind: Land, climate: (0.7, -0.6), temperature: 2.0,
+        id: "core:desert", name: "Désert", kind: Land, wind: 1.15, climate: (0.7, -0.6), temperature: 2.0,
         surface: "sand", subsurface: "sandstone", subsurface_depth: 5, underwater: "sand", relief: (offset: 3.0, scale: 0.7),
         grass_color: (0.5, 0.55, 0.2), foliage_color: (0.4, 0.48, 0.16), water_color: (0.3, 0.55, 0.75),
         trees: [(Cactus, 1.0)], tree_density: 2.0, groves: 0.3,
         plants: [("dead_bush", 0.004)],
     ),
     (
-        id: "core:swamp", name: "Marais", kind: Land, climate: (0.25, 0.75), temperature: 0.8,
+        id: "core:swamp", name: "Marais", kind: Land, wind: 0.65, climate: (0.25, 0.75), temperature: 0.8,
         surface: "grass", subsurface: "dirt", underwater: "clay", relief: (offset: -1.0, scale: 0.12),
         grass_color: (0.34, 0.44, 0.2), foliage_color: (0.3, 0.4, 0.17), water_color: (0.3, 0.38, 0.3),
         trees: [(Swamp, 1.0)], tree_density: 3.0, lily_pads: 0.08, seaweed: 0.02,
@@ -169,7 +171,7 @@
         v3_plants: [("tall_grass", 0.15, 0.5), ("tall_grass_double", 0.02, 0.6), ("poppy", 0.035), ("dandelion", 0.035), ("daisy", 0.04), ("cornflower", 0.03), ("lavender", 0.025), ("tulip", 0.035), ("allium", 0.025)],
     ),
     (
-        id: "core:dark_forest", name: "Forêt sombre", kind: Land, climate: (0.1, 0.25), variety: -0.8, temperature: 0.7,
+        id: "core:dark_forest", name: "Forêt sombre", kind: Land, wind: 0.5, climate: (0.1, 0.25), variety: -0.8, temperature: 0.7,
         surface: "grass", subsurface: "dirt", underwater: "sand", relief: (offset: 5.0, scale: 1.0),
         grass_color: (0.24, 0.45, 0.15), foliage_color: (0.15, 0.34, 0.1), water_color: (0.22, 0.4, 0.7),
         trees: [(BigOak, 0.4), (Oak, 0.45), (Bush, 0.15)], tree_density: 18.0, groves: 0.15,
@@ -178,7 +180,7 @@
         ground_patches: [("podzol", 0.25), ("coarse_dirt", 0.1)],
     ),
     (
-        id: "core:wooded_hills", name: "Collines boisées", kind: Land, climate: (-0.2, 0.05), variety: -0.8, temperature: 0.6,
+        id: "core:wooded_hills", name: "Collines boisées", kind: Land, wind: 0.85, climate: (-0.2, 0.05), variety: -0.8, temperature: 0.6,
         surface: "grass", subsurface: "dirt", underwater: "gravel", relief: (offset: 14.0, scale: 2.4),
         grass_color: (0.42, 0.66, 0.3), foliage_color: (0.32, 0.56, 0.22), water_color: (0.25, 0.45, 0.85),
         trees: [(Oak, 0.5), (Birch, 0.25), (Spruce, 0.25)], tree_density: 7.0, groves: 0.7,
@@ -187,7 +189,7 @@
         ground_patches: [("coarse_dirt", 0.12)],
     ),
     (
-        id: "core:mixed_forest", name: "Forêt mixte", kind: Land, climate: (-0.2, 0.5), temperature: 0.45,
+        id: "core:mixed_forest", name: "Forêt mixte", kind: Land, wind: 0.7, climate: (-0.2, 0.5), temperature: 0.45,
         surface: "grass", subsurface: "dirt", underwater: "gravel", relief: (offset: 5.0, scale: 1.0),
         grass_color: (0.42, 0.62, 0.34), foliage_color: (0.33, 0.53, 0.27), water_color: (0.22, 0.4, 0.75),
         trees: [(Spruce, 0.45), (Birch, 0.3), (Oak, 0.25)], tree_density: 9.0,
@@ -197,7 +199,7 @@
         ground_patches: [("podzol", 0.3)],
     ),
     (
-        id: "core:old_taiga", name: "Vieille taïga", kind: Land, climate: (-0.45, 0.3), variety: 0.8, temperature: 0.25,
+        id: "core:old_taiga", name: "Vieille taïga", kind: Land, wind: 0.6, climate: (-0.45, 0.3), variety: 0.8, temperature: 0.25,
         surface: "podzol", subsurface: "dirt", underwater: "gravel", relief: (offset: 7.0, scale: 1.1),
         grass_color: (0.34, 0.5, 0.36), foliage_color: (0.2, 0.36, 0.27), water_color: (0.2, 0.35, 0.65),
         trees: [(TallSpruce, 0.55), (Spruce, 0.45)], tree_density: 10.0, groves: 0.4,
@@ -207,7 +209,7 @@
         ground_patches: [("grass", 0.3), ("coarse_dirt", 0.12)],
     ),
     (
-        id: "core:snowy_taiga", name: "Taïga enneigée", kind: Land, climate: (-0.75, 0.35), temperature: 0.05,
+        id: "core:snowy_taiga", name: "Taïga enneigée", kind: Land, wind: 0.8, climate: (-0.75, 0.35), temperature: 0.05,
         surface: "grass", subsurface: "dirt", underwater: "gravel", relief: (offset: 6.0, scale: 1.0),
         grass_color: (0.45, 0.6, 0.48), foliage_color: (0.33, 0.48, 0.36), water_color: (0.2, 0.3, 0.6),
         trees: [(Spruce, 0.85), (TallSpruce, 0.15)], tree_density: 6.0,
@@ -216,7 +218,7 @@
         ground_patches: [("podzol", 0.3)],
     ),
     (
-        id: "core:steppe", name: "Steppe", kind: Land, climate: (-0.35, -0.55), temperature: 0.45,
+        id: "core:steppe", name: "Steppe", kind: Land, wind: 1.3, climate: (-0.35, -0.55), temperature: 0.45,
         surface: "grass", subsurface: "dirt", underwater: "gravel", relief: (offset: 3.0, scale: 0.5),
         grass_color: (0.48, 0.62, 0.26), foliage_color: (0.36, 0.52, 0.2), water_color: (0.22, 0.4, 0.7),
         trees: [(Bush, 0.7), (Spruce, 0.3)], tree_density: 0.4, groves: 0.9,
@@ -241,14 +243,14 @@
         bands: ["terracotta", "terracotta_pale", "terracotta", "terracotta_dark", "terracotta_pale", "terracotta"], ground_patches: [("terracotta", 0.15)],
     ),
     (
-        id: "core:sparse_jungle", name: "Lisière de jungle", kind: Land, climate: (0.55, 0.25), temperature: 0.9,
+        id: "core:sparse_jungle", name: "Lisière de jungle", kind: Land, wind: 0.75, climate: (0.55, 0.25), temperature: 0.9,
         surface: "grass", subsurface: "dirt", underwater: "sand", relief: (offset: 4.0, scale: 0.9),
         grass_color: (0.34, 0.75, 0.13), foliage_color: (0.25, 0.65, 0.09), water_color: (0.2, 0.5, 0.72),
         trees: [(JungleBush, 0.45), (Oak, 0.35), (Jungle, 0.2)], tree_density: 4.0, groves: 0.9,
         plants: [("tall_grass", 0.25, 0.4), ("fern", 0.06), ("poppy", 0.005)],
     ),
     (
-        id: "core:mountains", name: "Montagnes", kind: Mountains, temperature: 0.3,
+        id: "core:mountains", name: "Montagnes", kind: Mountains, wind: 1.25, temperature: 0.3,
         surface: "grass", subsurface: "dirt", underwater: "gravel", rock_above: 120,
         grass_color: (0.45, 0.62, 0.4), foliage_color: (0.35, 0.55, 0.32), water_color: (0.2, 0.4, 0.75),
         trees: [(Spruce, 0.6), (Oak, 0.4)], tree_density: 1.2,
@@ -256,7 +258,7 @@
         ground_patches: [("gravel", 0.15), ("coarse_dirt", 0.12)],
     ),
     (
-        id: "core:alpine_meadow", name: "Alpages", kind: Mountains, climate: (0.2, 0.0), variety: 0.7, temperature: 0.45,
+        id: "core:alpine_meadow", name: "Alpages", kind: Mountains, wind: 1.3, climate: (0.2, 0.0), variety: 0.7, temperature: 0.45,
         surface: "grass", subsurface: "dirt", underwater: "gravel", rock_above: 135,
         grass_color: (0.42, 0.7, 0.32), foliage_color: (0.33, 0.6, 0.27), water_color: (0.2, 0.42, 0.8),
         trees: [(Spruce, 1.0)], tree_density: 0.4, groves: 1.0,
@@ -264,7 +266,7 @@
         ground_patches: [("gravel", 0.06)],
     ),
     (
-        id: "core:wooded_mountains", name: "Montagnes boisées", kind: Mountains, climate: (-0.2, 0.45), temperature: 0.25,
+        id: "core:wooded_mountains", name: "Montagnes boisées", kind: Mountains, wind: 0.95, climate: (-0.2, 0.45), temperature: 0.25,
         surface: "grass", subsurface: "dirt", underwater: "gravel", rock_above: 125,
         grass_color: (0.4, 0.58, 0.38), foliage_color: (0.3, 0.48, 0.32), water_color: (0.2, 0.38, 0.72),
         trees: [(Spruce, 0.75), (TallSpruce, 0.25)], tree_density: 6.0,
@@ -273,12 +275,12 @@
         ground_patches: [("podzol", 0.35), ("gravel", 0.06)],
     ),
     (
-        id: "core:snowy_peaks", name: "Pics enneigés", kind: Peaks, temperature: -0.5,
+        id: "core:snowy_peaks", name: "Pics enneigés", kind: Peaks, wind: 1.4, temperature: -0.5,
         surface: "snow", subsurface: "stone", underwater: "gravel",
         grass_color: (0.5, 0.65, 0.5), foliage_color: (0.45, 0.6, 0.45), water_color: (0.2, 0.3, 0.6),
     ),
     (
-        id: "core:stony_peaks", name: "Pics rocheux", kind: Peaks, climate: (0.6, -0.3), temperature: 1.0,
+        id: "core:stony_peaks", name: "Pics rocheux", kind: Peaks, wind: 1.4, climate: (0.6, -0.3), temperature: 1.0,
         surface: "stone", subsurface: "stone", underwater: "gravel", rock_above: 0,
         grass_color: (0.5, 0.62, 0.42), foliage_color: (0.42, 0.55, 0.36), water_color: (0.2, 0.4, 0.75),
     ),
@@ -286,7 +288,7 @@
     // `v3_only` : les générations v1 et v2 ne les choisissent jamais. Leur place dans le climat est dans
     // `worldgen/biomes_v3.ron`.
     (
-        id: "core:redwood_forest", name: "Forêt de séquoias", kind: Land, temperature: 0.55, v3_only: true,
+        id: "core:redwood_forest", name: "Forêt de séquoias", kind: Land, wind: 0.55, temperature: 0.55, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.38, 0.56, 0.3), foliage_color: (0.24, 0.42, 0.22), water_color: (0.22, 0.42, 0.72),
         trees: [(Redwood, 0.65), (Spruce, 0.35)], tree_density: 6.0, groves: 0.5,
@@ -295,7 +297,7 @@
         ground_patches: [("podzol", 0.4), ("coarse_dirt", 0.08)],
     ),
     (
-        id: "core:bayou", name: "Bayou", kind: Land, temperature: 0.95, v3_only: true,
+        id: "core:bayou", name: "Bayou", kind: Land, wind: 0.65, temperature: 0.95, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "clay",
         grass_color: (0.4, 0.5, 0.2), foliage_color: (0.35, 0.45, 0.16), water_color: (0.28, 0.36, 0.24),
         trees: [(Cypress, 0.8), (Swamp, 0.2)], tree_density: 5.0, lily_pads: 0.14, seaweed: 0.04,
@@ -310,7 +312,7 @@
         plants: [("lavender", 0.32, 0.7), ("tall_grass", 0.06, 0.4), ("daisy", 0.01)],
     ),
     (
-        id: "core:prairie", name: "Prairie", kind: Land, temperature: 1.0, v3_only: true,
+        id: "core:prairie", name: "Prairie", kind: Land, wind: 1.2, temperature: 1.0, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "sand",
         grass_color: (0.72, 0.72, 0.34), foliage_color: (0.6, 0.62, 0.3), water_color: (0.25, 0.45, 0.8),
         trees: [(Bush, 0.7), (Oak, 0.3)], tree_density: 0.4, groves: 1.0,
@@ -319,14 +321,14 @@
         ground_patches: [("coarse_dirt", 0.04)],
     ),
     (
-        id: "core:orchard", name: "Verger", kind: Land, temperature: 0.7, v3_only: true,
+        id: "core:orchard", name: "Verger", kind: Land, wind: 0.9, temperature: 0.7, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "sand",
         grass_color: (0.45, 0.7, 0.28), foliage_color: (0.36, 0.6, 0.2), water_color: (0.25, 0.45, 0.85),
         trees: [(Fruit, 0.85), (Oak, 0.15)], tree_density: 3.5, groves: 0.2,
         plants: [("tall_grass", 0.16, 0.4), ("poppy", 0.01), ("daisy", 0.01), ("dandelion", 0.01)],
     ),
     (
-        id: "core:maple_woods", name: "Forêt d'érables", kind: Land, temperature: 0.4, v3_only: true,
+        id: "core:maple_woods", name: "Forêt d'érables", kind: Land, wind: 0.75, temperature: 0.4, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.45, 0.58, 0.3), foliage_color: (0.36, 0.5, 0.25), water_color: (0.22, 0.4, 0.75),
         trees: [(Maple, 0.8), (Birch, 0.2)], tree_density: 8.0,
@@ -336,7 +338,7 @@
     ),
     // ----- La vague 2 (froid et altitude). -----
     (
-        id: "core:tundra", name: "Toundra", kind: Land, temperature: 0.2, v3_only: true,
+        id: "core:tundra", name: "Toundra", kind: Land, wind: 1.3, temperature: 0.2, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.76, 0.52, 0.28), foliage_color: (0.64, 0.4, 0.22), water_color: (0.2, 0.32, 0.55),
         trees: [(Bush, 0.45), (Boulder, 0.45), (Spruce, 0.1)], tree_density: 0.6, groves: 1.0,
@@ -344,7 +346,7 @@
         ground_patches: [("coarse_dirt", 0.18), ("podzol", 0.1), ("gravel", 0.06)],
     ),
     (
-        id: "core:snowy_fir_forest", name: "Sapinière enneigée", kind: Land, temperature: 0.0, v3_only: true,
+        id: "core:snowy_fir_forest", name: "Sapinière enneigée", kind: Land, wind: 0.75, temperature: 0.0, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.42, 0.56, 0.48), foliage_color: (0.3, 0.44, 0.4), water_color: (0.2, 0.3, 0.6),
         trees: [(Fir, 0.85), (Spruce, 0.15)], tree_density: 6.0, groves: 0.3,
@@ -353,7 +355,7 @@
         ground_patches: [("podzol", 0.3)],
     ),
     (
-        id: "core:highland", name: "Hautes terres", kind: Land, temperature: 0.45, v3_only: true,
+        id: "core:highland", name: "Hautes terres", kind: Land, wind: 1.3, temperature: 0.45, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.5, 0.64, 0.34), foliage_color: (0.4, 0.54, 0.28), water_color: (0.2, 0.38, 0.7),
         trees: [(Boulder, 0.55), (Bush, 0.25), (Spruce, 0.2)], tree_density: 0.5, groves: 1.0,
@@ -361,7 +363,7 @@
         ground_patches: [("coarse_dirt", 0.05), ("gravel", 0.03)],
     ),
     (
-        id: "core:moor", name: "Landes", kind: Land, temperature: 0.35, v3_only: true,
+        id: "core:moor", name: "Landes", kind: Land, wind: 1.35, temperature: 0.35, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "clay",
         grass_color: (0.44, 0.5, 0.3), foliage_color: (0.36, 0.42, 0.24), water_color: (0.18, 0.26, 0.3),
         trees: [(Boulder, 0.6), (Bush, 0.4)], tree_density: 0.5, groves: 1.0, lily_pads: 0.04,
@@ -369,7 +371,7 @@
         ground_patches: [("podzol", 0.18), ("coarse_dirt", 0.08), ("gravel", 0.04)],
     ),
     (
-        id: "core:crag", name: "Escarpements", kind: Mountains, temperature: 1.1, v3_only: true,
+        id: "core:crag", name: "Escarpements", kind: Mountains, wind: 1.35, temperature: 1.1, v3_only: true,
         surface: "stone", subsurface: "stone", underwater: "gravel",
         grass_color: (0.42, 0.56, 0.36), foliage_color: (0.3, 0.46, 0.3), water_color: (0.2, 0.36, 0.7),
         trees: [(Boulder, 0.5), (Spruce, 0.4), (Fir, 0.1)], tree_density: 0.8, groves: 1.0,
@@ -377,7 +379,7 @@
     ),    // ----- La vague 3 (chaud et volcanique). -----
     // Le volcan n'a pas de case dans `biomes_v3.ron` : c'est le biome des cônes (voir terrain_v3.ron).
     (
-        id: "core:volcano", name: "Volcan", kind: Peaks, temperature: 1.5, v3_only: true,
+        id: "core:volcano", name: "Volcan", kind: Peaks, wind: 1.25, temperature: 1.5, v3_only: true,
         surface: "volcanic_rock", subsurface: "volcanic_rock", subsurface_depth: 4, underwater: "volcanic_rock",
         grass_color: (0.42, 0.44, 0.28), foliage_color: (0.36, 0.38, 0.22), water_color: (0.24, 0.36, 0.5),
         plants: [("dead_bush", 0.01)],
@@ -434,7 +436,7 @@
     // ----- La cerisaie (lot N4 de docs/plan-nature.md) : des cerisiers en bosquets clairs sur les pentes
     // tempérées, un sol couvert de pétales roses à la place des fleurs. -----
     (
-        id: "core:cherry_grove", name: "Cerisaie", kind: Land, temperature: 0.5, v3_only: true,
+        id: "core:cherry_grove", name: "Cerisaie", kind: Land, wind: 0.85, temperature: 0.5, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.52, 0.68, 0.32), foliage_color: (0.42, 0.6, 0.28), water_color: (0.25, 0.45, 0.82),
         trees: [(Cherry, 1.0)], tree_density: 7.0, groves: 0.7,
@@ -443,7 +445,7 @@
     // ----- Les champs de tournesols (lot N5 de docs/plan-nature.md) : une plaine tempérée et sèche,
     // semée de tournesols et de grande herbe. -----
     (
-        id: "core:sunflower_plains", name: "Champ de tournesols", kind: Land, temperature: 0.8, v3_only: true,
+        id: "core:sunflower_plains", name: "Champ de tournesols", kind: Land, wind: 1.1, temperature: 0.8, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "sand",
         grass_color: (0.55, 0.7, 0.3), foliage_color: (0.45, 0.62, 0.26), water_color: (0.25, 0.45, 0.82),
         trees: [(Oak, 0.5), (Bush, 0.5)], tree_density: 0.3, groves: 1.0,
@@ -451,7 +453,7 @@
     ),
     // ----- La génération v4 (docs/plan-biomes.md) : le nord glacial, le sud humide et les déserts hostiles. -----
     (
-        id: "core:snowy_plains", name: "Plaines enneigées", kind: Land, temperature: 0.0, v3_only: true,
+        id: "core:snowy_plains", name: "Plaines enneigées", kind: Land, wind: 1.3, temperature: 0.0, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel", relief: (offset: 1.0, scale: 0.5),
         grass_color: (0.55, 0.7, 0.58), foliage_color: (0.45, 0.6, 0.5), water_color: (0.2, 0.3, 0.6),
         trees: [(Spruce, 0.5), (Bush, 0.5)], tree_density: 0.4, groves: 1.0,
@@ -459,7 +461,7 @@
         ground_patches: [("coarse_dirt", 0.03)],
     ),
     (
-        id: "core:fjord", name: "Fjords", kind: Land, temperature: 0.02, v3_only: true,
+        id: "core:fjord", name: "Fjords", kind: Land, wind: 1.15, temperature: 0.02, v3_only: true,
         surface: "gravel", subsurface: "stone", subsurface_depth: 6, underwater: "gravel",
         relief: (offset: 12.0, scale: 2.6),
         grass_color: (0.45, 0.6, 0.5), foliage_color: (0.33, 0.48, 0.38), water_color: (0.12, 0.26, 0.5),
@@ -468,7 +470,7 @@
         ground_patches: [("coarse_dirt", 0.12), ("podzol", 0.1)],
     ),
     (
-        id: "core:rainforest", name: "Forêt humide", kind: Land, temperature: 0.98, v3_only: true,
+        id: "core:rainforest", name: "Forêt humide", kind: Land, wind: 0.5, temperature: 0.98, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "sand", relief: (offset: 5.0, scale: 1.2),
         grass_color: (0.16, 0.6, 0.1), foliage_color: (0.1, 0.52, 0.08), water_color: (0.15, 0.45, 0.62),
         trees: [(Jungle, 0.3), (JungleBush, 0.3), (BigOak, 0.2), (Oak, 0.2)], tree_density: 18.0, groves: 0.15,
@@ -478,14 +480,14 @@
         ground_patches: [("podzol", 0.2), ("coarse_dirt", 0.05)],
     ),
     (
-        id: "core:arid_desert", name: "Désert aride", kind: Land, temperature: 2.4, v3_only: true,
+        id: "core:arid_desert", name: "Désert aride", kind: Land, wind: 1.2, temperature: 2.4, v3_only: true,
         surface: "sand", subsurface: "sandstone", subsurface_depth: 8, underwater: "sand", relief: (offset: 4.0, scale: 1.1),
         grass_color: (0.55, 0.52, 0.2), foliage_color: (0.45, 0.44, 0.16), water_color: (0.32, 0.52, 0.7),
         trees: [(Cactus, 1.0)], tree_density: 0.15, groves: 1.0,
         plants: [("dead_bush", 0.0007, 0.6)],
     ),
     (
-        id: "core:great_prairie", name: "Grande prairie", kind: Land, temperature: 0.9, v3_only: true,
+        id: "core:great_prairie", name: "Grande prairie", kind: Land, wind: 1.25, temperature: 0.9, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "sand", relief: (offset: 1.5, scale: 0.55),
         grass_color: (0.66, 0.7, 0.32), foliage_color: (0.56, 0.62, 0.3), water_color: (0.25, 0.45, 0.8),
         trees: [(Bush, 0.6), (Oak, 0.4)], tree_density: 0.25, groves: 1.0,
@@ -494,7 +496,7 @@
         ground_patches: [("coarse_dirt", 0.03)],
     ),
     (
-        id: "core:autumn_maples", name: "Érablière d'automne", kind: Land, temperature: 0.4, v3_only: true,
+        id: "core:autumn_maples", name: "Érablière d'automne", kind: Land, wind: 0.75, temperature: 0.4, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.6, 0.55, 0.24), foliage_color: (0.5, 0.45, 0.2), water_color: (0.22, 0.4, 0.75),
         trees: [(MapleYellow, 0.2), (MapleGold, 0.25), (Maple, 0.25), (MapleRed, 0.2), (MapleCrimson, 0.1)], tree_density: 8.0,
@@ -505,7 +507,7 @@
     // ----- La génération v5 (docs/plan-biomes-3.md) : des biomes à relief propre (voir
     // worldgen/landforms_v5.ron), que les tables v3 et v4 ne nomment pas.
     (
-        id: "core:sandstone_gorges", name: "Gorges de grès", kind: Land, temperature: 1.4, v3_only: true,
+        id: "core:sandstone_gorges", name: "Gorges de grès", kind: Land, wind: 0.7, temperature: 1.4, v3_only: true,
         surface: "coarse_dirt", subsurface: "sandstone", subsurface_depth: 6, underwater: "sand",
         grass_color: (0.54, 0.55, 0.22), foliage_color: (0.42, 0.48, 0.18), water_color: (0.2, 0.52, 0.62),
         trees: [(Acacia, 0.35), (Bush, 0.65)], tree_density: 1.4, groves: 0.8,
@@ -514,7 +516,7 @@
         ground_patches: [("grass", 0.4), ("red_sand", 0.1)],
     ),
     (
-        id: "core:dune_sea", name: "Mer de dunes", kind: Land, temperature: 2.4, v3_only: true,
+        id: "core:dune_sea", name: "Mer de dunes", kind: Land, wind: 1.3, temperature: 2.4, v3_only: true,
         surface: "sand", subsurface: "sandstone", subsurface_depth: 8, underwater: "sand",
         grass_color: (0.55, 0.52, 0.2), foliage_color: (0.45, 0.44, 0.16), water_color: (0.32, 0.52, 0.7),
         trees: [(Cactus, 1.0)], tree_density: 0.03, groves: 1.0,
@@ -522,7 +524,7 @@
     ),
     // Le lot L2 : des paysages marqués par leurs formations (formations_v5.ron) ou leur relief.
     (
-        id: "core:needle_forest", name: "Forêt aux aiguilles", kind: Land, temperature: 0.8, v3_only: true,
+        id: "core:needle_forest", name: "Forêt aux aiguilles", kind: Land, wind: 0.65, temperature: 0.8, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.36, 0.58, 0.3), foliage_color: (0.24, 0.46, 0.22), water_color: (0.18, 0.4, 0.55),
         trees: [(Oak, 0.45), (Birch, 0.2), (BigOak, 0.2), (DarkOak, 0.15)], tree_density: 5.0,
@@ -531,7 +533,7 @@
         ground_patches: [("podzol", 0.12), ("mossy_cobblestone", 0.05)],
     ),
     (
-        id: "core:fallen_giants", name: "Forêt des géants couchés", kind: Land, temperature: 0.4, v3_only: true,
+        id: "core:fallen_giants", name: "Forêt des géants couchés", kind: Land, wind: 0.65, temperature: 0.4, v3_only: true,
         surface: "podzol", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.34, 0.48, 0.28), foliage_color: (0.2, 0.36, 0.22), water_color: (0.18, 0.3, 0.45),
         trees: [(Spruce, 0.4), (TallSpruce, 0.25), (GiantSpruce, 0.2), (Redwood, 0.15)], tree_density: 2.0,
@@ -540,12 +542,12 @@
         ground_patches: [("grass", 0.28), ("coarse_dirt", 0.1)],
     ),
     (
-        id: "core:ice_field", name: "Champs de glace", kind: Land, temperature: -0.3, v3_only: true,
+        id: "core:ice_field", name: "Champs de glace", kind: Land, wind: 1.4, temperature: -0.3, v3_only: true,
         surface: "snow", subsurface: "ice", subsurface_depth: 5, underwater: "gravel",
         grass_color: (0.5, 0.64, 0.58), foliage_color: (0.42, 0.56, 0.5), water_color: (0.24, 0.42, 0.7),
     ),
     (
-        id: "core:high_plateau", name: "Hauts plateaux", kind: Land, temperature: 0.5, v3_only: true,
+        id: "core:high_plateau", name: "Hauts plateaux", kind: Land, wind: 1.35, temperature: 0.5, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.54, 0.63, 0.31), foliage_color: (0.42, 0.52, 0.25), water_color: (0.2, 0.38, 0.65),
         trees: [(Boulder, 0.3), (Bush, 0.4), (Birch, 0.3)], tree_density: 0.5, groves: 1.0,
@@ -554,7 +556,7 @@
         ground_patches: [("coarse_dirt", 0.05)],
     ),
     (
-        id: "core:peat_bog", name: "Tourbières", kind: Land, temperature: 0.35, v3_only: true,
+        id: "core:peat_bog", name: "Tourbières", kind: Land, wind: 0.9, temperature: 0.35, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "clay",
         grass_color: (0.47, 0.45, 0.22), foliage_color: (0.4, 0.38, 0.18), water_color: (0.16, 0.2, 0.12),
         trees: [(Bush, 0.7), (Spruce, 0.3)], tree_density: 0.6, groves: 1.0, lily_pads: 0.08,
@@ -563,7 +565,7 @@
     ),
     // La vague 2 (lot L3) : de nouvelles essences.
     (
-        id: "core:golden_larch", name: "Mélézin doré", kind: Mountains, temperature: 0.4, v3_only: true,
+        id: "core:golden_larch", name: "Mélézin doré", kind: Mountains, wind: 0.95, temperature: 0.4, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.55, 0.55, 0.3), foliage_color: (0.5, 0.46, 0.2), water_color: (0.2, 0.36, 0.66),
         trees: [(Larch, 0.84), (Fir, 0.1), (Boulder, 0.06)], tree_density: 5.0,
@@ -572,7 +574,7 @@
         ground_patches: [("podzol", 0.14), ("coarse_dirt", 0.08), ("stone", 0.05), ("gravel", 0.04)],
     ),
     (
-        id: "core:pine_barrens", name: "Pinède des sables", kind: Land, temperature: 0.9, v3_only: true,
+        id: "core:pine_barrens", name: "Pinède des sables", kind: Land, wind: 0.85, temperature: 0.9, v3_only: true,
         surface: "sand", subsurface: "sand", subsurface_depth: 4, underwater: "sand",
         grass_color: (0.6, 0.62, 0.32), foliage_color: (0.46, 0.5, 0.26), water_color: (0.22, 0.46, 0.68),
         trees: [(UmbrellaPine, 0.84), (Bush, 0.16)], tree_density: 4.0,
@@ -581,7 +583,7 @@
         ground_patches: [("grass", 0.28), ("podzol", 0.08), ("coarse_dirt", 0.05)],
     ),
     (
-        id: "core:willow_grove", name: "Saulaie", kind: Land, temperature: 0.7, v3_only: true,
+        id: "core:willow_grove", name: "Saulaie", kind: Land, wind: 0.8, temperature: 0.7, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "clay",
         grass_color: (0.46, 0.67, 0.3), foliage_color: (0.4, 0.6, 0.24), water_color: (0.22, 0.4, 0.42),
         trees: [(Willow, 0.8), (Birch, 0.08), (Bush, 0.12)], tree_density: 3.5,
@@ -590,7 +592,7 @@
         ground_patches: [("coarse_dirt", 0.04), ("moss_block", 0.06)],
     ),
     (
-        id: "core:bamboo_forest", name: "Bambouseraie", kind: Land, temperature: 1.2, v3_only: true,
+        id: "core:bamboo_forest", name: "Bambouseraie", kind: Land, wind: 0.65, temperature: 1.2, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "clay",
         grass_color: (0.42, 0.7, 0.2), foliage_color: (0.34, 0.62, 0.14), water_color: (0.2, 0.46, 0.5),
         trees: [(Bamboo, 0.82), (BambooStalk, 0.1), (JungleBush, 0.08)], tree_density: 14.0,
@@ -599,7 +601,7 @@
         ground_patches: [("podzol", 0.22), ("moss_block", 0.08), ("coarse_dirt", 0.04)],
     ),
     (
-        id: "core:palm_grove", name: "Palmeraie", kind: Land, temperature: 1.8, v3_only: true,
+        id: "core:palm_grove", name: "Palmeraie", kind: Land, wind: 0.9, temperature: 1.8, v3_only: true,
         surface: "sand", subsurface: "sand", subsurface_depth: 4, underwater: "sand",
         grass_color: (0.52, 0.68, 0.24), foliage_color: (0.34, 0.6, 0.18), water_color: (0.16, 0.52, 0.56),
         trees: [(Palm, 0.94), (Bush, 0.06)], tree_density: 2.0,
@@ -608,7 +610,7 @@
         ground_patches: [("grass", 0.24), ("coarse_dirt", 0.03)],
     ),
     (
-        id: "core:baobab_savanna", name: "Savane aux baobabs", kind: Land, temperature: 1.5, v3_only: true,
+        id: "core:baobab_savanna", name: "Savane aux baobabs", kind: Land, wind: 1.15, temperature: 1.5, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "sand",
         grass_color: (0.72, 0.64, 0.27), foliage_color: (0.54, 0.52, 0.18), water_color: (0.24, 0.42, 0.55),
         trees: [(Baobab, 0.5), (Acacia, 0.2), (Bush, 0.3)], tree_density: 0.6,
@@ -617,7 +619,7 @@
         ground_patches: [("coarse_dirt", 0.09)],
     ),
     (
-        id: "core:chalk_cliffs", name: "Falaises d'albâtre", kind: Land, temperature: 0.65, v3_only: true,
+        id: "core:chalk_cliffs", name: "Falaises d'albâtre", kind: Land, wind: 1.35, temperature: 0.65, v3_only: true,
         surface: "grass", subsurface: "chalk", subsurface_depth: 24, underwater: "gravel",
         grass_color: (0.46, 0.7, 0.3), foliage_color: (0.36, 0.6, 0.24), water_color: (0.22, 0.52, 0.66),
         trees: [(Bush, 1.0)], tree_density: 0.05,
@@ -626,7 +628,7 @@
         seaweed: 0.04,
     ),
     (
-        id: "core:calanques", name: "Calanques", kind: Land, temperature: 1.1, v3_only: true,
+        id: "core:calanques", name: "Calanques", kind: Land, wind: 1.2, temperature: 1.1, v3_only: true,
         surface: "grass", subsurface: "limestone", subsurface_depth: 24, underwater: "sand",
         grass_color: (0.56, 0.66, 0.28), foliage_color: (0.4, 0.55, 0.2), water_color: (0.04, 0.7, 0.72),
         trees: [(TwistedPine, 0.55), (Bush, 0.35), (Olive, 0.1)], tree_density: 0.8,
@@ -641,7 +643,7 @@
         ground_patches: [("grass", 0.2), ("moss_block", 0.14)],
     ),
     (
-        id: "core:limestone_pinnacles", name: "Pinacles calcaires", kind: Land, temperature: 1.15, v3_only: true,
+        id: "core:limestone_pinnacles", name: "Pinacles calcaires", kind: Land, wind: 0.75, temperature: 1.15, v3_only: true,
         surface: "grass", subsurface: "calcite", subsurface_depth: 8, underwater: "sand",
         grass_color: (0.3, 0.68, 0.22), foliage_color: (0.2, 0.55, 0.14), water_color: (0.1, 0.55, 0.52),
         trees: [(JungleBush, 0.86), (Jungle, 0.14)], tree_density: 2.0, v3_tree_density: 5.0, groves: 0.45,
@@ -649,12 +651,12 @@
         ground_patches: [("moss_block", 0.3), ("calcite", 0.08)],
     ),
     (
-        id: "core:salt_flats", name: "Désert de sel", kind: Land, temperature: 1.6, v3_only: true,
+        id: "core:salt_flats", name: "Désert de sel", kind: Land, wind: 1.35, temperature: 1.6, v3_only: true,
         surface: "salt", subsurface: "salt", subsurface_depth: 4, underwater: "salt",
         grass_color: (0.62, 0.64, 0.38), foliage_color: (0.5, 0.55, 0.3), water_color: (0.38, 0.72, 0.72),
     ),
     (
-        id: "core:petrified_forest", name: "Forêt pétrifiée", kind: Land, temperature: 1.7, v3_only: true,
+        id: "core:petrified_forest", name: "Forêt pétrifiée", kind: Land, wind: 1.05, temperature: 1.7, v3_only: true,
         surface: "sand", subsurface: "sandstone", subsurface_depth: 5, underwater: "sand",
         grass_color: (0.64, 0.56, 0.3), foliage_color: (0.52, 0.46, 0.24), water_color: (0.28, 0.46, 0.6),
         plants: [("dead_bush", 0.012, 0.5), ("dry_grass", 0.02, 0.7)],
@@ -670,7 +672,7 @@
         ground_patches: [("coarse_dirt", 0.08), ("moss_block", 0.08)],
     ),
     (
-        id: "core:jacaranda_grove", name: "Bois de jacarandas", kind: Land, temperature: 1.0, v3_only: true,
+        id: "core:jacaranda_grove", name: "Bois de jacarandas", kind: Land, wind: 0.8, temperature: 1.0, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "sand",
         grass_color: (0.5, 0.68, 0.25), foliage_color: (0.4, 0.58, 0.2), water_color: (0.2, 0.48, 0.62),
         trees: [(Jacaranda, 0.9), (Bush, 0.1)], tree_density: 2.2,
@@ -678,7 +680,7 @@
         plants: [("jacaranda_petals", 0.13, 0.8), ("tall_grass", 0.16, 0.5), ("daisy", 0.008, 0.6), ("allium", 0.004)],
     ),
     (
-        id: "core:mangrove", name: "Mangrove", kind: Land, temperature: 1.2, v3_only: true,
+        id: "core:mangrove", name: "Mangrove", kind: Land, wind: 0.65, temperature: 1.2, v3_only: true,
         surface: "mud", subsurface: "mud", subsurface_depth: 4, underwater: "mud",
         grass_color: (0.36, 0.58, 0.2), foliage_color: (0.24, 0.5, 0.15), water_color: (0.25, 0.34, 0.18),
         trees: [(Mangrove, 0.9), (JungleBush, 0.1)], tree_density: 3.0,
@@ -687,7 +689,7 @@
         ground_patches: [("grass", 0.22), ("moss_block", 0.08)],
     ),
     (
-        id: "core:lichen_taiga", name: "Taïga à lichen", kind: Land, temperature: 0.2, v3_only: true,
+        id: "core:lichen_taiga", name: "Taïga à lichen", kind: Land, wind: 0.9, temperature: 0.2, v3_only: true,
         surface: "lichen", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.56, 0.62, 0.44), foliage_color: (0.28, 0.42, 0.3), water_color: (0.14, 0.3, 0.44),
         trees: [(BlackSpruce, 0.78), (Spruce, 0.1), (Boulder, 0.12)], tree_density: 1.4,
@@ -705,7 +707,7 @@
         ground_patches: [("pink_sandstone", 0.2), ("red_sand", 0.06)],
     ),
     (
-        id: "core:slate_ridges", name: "Crêtes d'ardoise", kind: Land, temperature: 0.35, v3_only: true,
+        id: "core:slate_ridges", name: "Crêtes d'ardoise", kind: Land, wind: 1.35, temperature: 0.35, v3_only: true,
         surface: "grass", subsurface: "dirt", underwater: "gravel",
         grass_color: (0.38, 0.56, 0.34), foliage_color: (0.27, 0.43, 0.27), water_color: (0.12, 0.28, 0.46),
         trees: [(Birch, 0.3), (Spruce, 0.25), (Bush, 0.45)], tree_density: 0.4, v3_tree_density: 0.7, groves: 0.85,

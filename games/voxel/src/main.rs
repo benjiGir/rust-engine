@@ -375,6 +375,7 @@ impl VoxelGame {
                 music_until: None,
                 base_fog: (view_distance * 0.6, view_distance * 0.95),
                 air: Default::default(),
+                exposure: Default::default(),
                 audio,
                 chest_lids: crate::render::chest_lids::ChestLids::default(),
                 step_distance: 0.0,
@@ -679,11 +680,7 @@ impl VoxelGame {
         self.client.camera.position = self.client.body.eye(alpha);
         // Le vent dans les feuilles suit le temps réel depuis le lancement.
         self.client.renderer.time = self.started.elapsed().as_secs_f32();
-        let wind = self.client.weather.wind();
-        self.client.renderer.wind = engine_render::Wind {
-            direction: wind.direction,
-            strength: wind.strength,
-        };
+        self.client.renderer.wind = self.wind();
         // Les entités viennent de la réplique du client : créatures, autres joueurs, projectiles,
         // wagons et objets au sol (voir `render/entities.rs`).
         self.client.view.entities.begin_frame(alpha);
@@ -701,7 +698,12 @@ impl VoxelGame {
             },
             &mut mob_boxes,
         );
-        crate::render::weather::instances(&self.client.weather, &mut mob_boxes);
+        crate::render::weather::instances(
+            &self.client.weather,
+            self.wind(),
+            self.client.camera.position,
+            &mut mob_boxes,
+        );
         self.client
             .water_fx
             .instances(self.client.camera.position, &mut mob_boxes);

@@ -67,8 +67,8 @@ pub use items::{
 };
 pub use light::{ColumnLight, LightRegion, MAX_LIGHT, apply_column_light, update_light};
 pub use mesh::{
-    ChunkMesh, FLAG_CUTOUT, FLAG_FILLED, FLAG_SWAY, FLAG_TURN_SHIFT, MeshVertex, Mesher,
-    Neighbourhood, TEXTURE_MASK, mesh_binary, mesh_culled, mesh_greedy,
+    ChunkMesh, FLAG_AQUATIC, FLAG_CUTOUT, FLAG_FILLED, FLAG_SWAY, FLAG_TURN_SHIFT, MeshVertex,
+    Mesher, Neighbourhood, TEXTURE_MASK, mesh_binary, mesh_culled, mesh_greedy,
 };
 pub use motion::drive::{
     DrivenCell, MotionDef, StructureDrive, detach, obstacles, passable, rest_cells, settle_drive,

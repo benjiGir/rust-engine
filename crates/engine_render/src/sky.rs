@@ -14,6 +14,8 @@ pub struct Sky {
     pub flash: f32,
     /// Secondes de météo simulée.
     pub time: f32,
+    /// Le chemin parcouru par les nuages (x, z), en blocs : le jeu le cumule au fil du vent.
+    pub drift: [f32; 2],
     pub seed: u32,
     /// La teinte du haut du ciel propre au lieu : la couleur voulue à midi (rgb, linéaire) et sa
     /// force (w, 0 : le ciel habituel).
@@ -33,6 +35,8 @@ struct SkyUniform {
     zenith: [f32; 4],
     weather: [f32; 3],
     seed: u32,
+    /// Le chemin des nuages (xy).
+    drift: [f32; 4],
 }
 
 pub const SKY_SHADER_SOURCE: &str = include_str!("sky.wgsl");
@@ -184,6 +188,7 @@ impl SkyPass {
             zenith: weather.zenith,
             weather: [weather.overcast, weather.flash, weather.time],
             seed: weather.seed,
+            drift: [weather.drift[0], weather.drift[1], 0.0, 0.0],
         };
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
     }

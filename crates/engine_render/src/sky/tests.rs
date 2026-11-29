@@ -61,6 +61,7 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
         time: 0.0,
         seed: 7,
         zenith: [0.0; 4],
+        drift: [0.0; 2],
     };
     let mut draw = |camera: Camera, direction, weather, horizon, clear_depth| {
         sky.prepare(
@@ -140,7 +141,7 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
         camera,
         camera.forward(),
         Sky {
-            time: 37.0,
+            drift: [53.0, 13.0],
             ..clear
         },
         day_horizon,
