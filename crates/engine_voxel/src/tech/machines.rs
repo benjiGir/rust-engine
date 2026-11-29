@@ -846,6 +846,11 @@ impl Machines {
         &self.kinetics
     }
 
+    /// Les chariots de portique partis avec leur charge : la poutre sous chacun et sa demande.
+    pub fn set_moving_carriages(&mut self, moving: Vec<(GridPos, f32)>) {
+        self.kinetics.set_moving_carriages(moving);
+    }
+
     /// Les réseaux de conduits (pour les mesures, l'inspecteur et les tests).
     pub fn networks(&self) -> &crate::tech::networks::Networks {
         &self.networks

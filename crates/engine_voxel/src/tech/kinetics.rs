@@ -9,10 +9,11 @@
 //! [`MAX_SPEED`] ou quand les machines demandent plus que les sources ne fournissent.
 //!
 //! Un **régulateur d'allure** sépare deux réseaux : celui de sa sortie tourne à la vitesse
-//! choisie (voir [`regulate`]).
+//! choisie (voir [`regulate`]). Un chariot de portique charge sa poutre (voir `riders`).
 
 pub mod def;
 mod regulate;
+mod riders;
 pub mod shape;
 pub mod stroke;
 
@@ -30,6 +31,7 @@ use crate::tech::capabilities::{Face, Kinetic, Sides};
 use crate::tech::networks::NetworkKind;
 use def::{Ports, Teeth, normal};
 use regulate::{Feed, Linked};
+use riders::{Riders, Role};
 
 /// La vitesse qu'aucune pièce ne peut dépasser, en tours par minute.
 pub const MAX_SPEED: f32 = 192.0;
@@ -118,6 +120,9 @@ pub struct KineticNetwork {
     pub members: Vec<(IVec3, f32)>,
     drivers: Vec<Driver>,
     regulators: Vec<Regulator>,
+    /// Les chariots posés contre ses poutres : leur place, leur demande par tr/min et le rapport
+    /// de la poutre.
+    carriages: Vec<(IVec3, f32, f32)>,
     /// Le graphe lui-même est impossible (une boucle à deux vitesses).
     incoherent: bool,
     max_ratio: f32,
@@ -131,8 +136,9 @@ pub struct Kinetics {
     networks: BTreeMap<u32, KineticNetwork>,
     /// Pour chaque pièce : son réseau et sa place dans `members`.
     index: HashMap<GridPos, (u32, u32)>,
-    /// Les anciennes machines branchées : les retirer change leur réseau.
+    /// Les anciennes machines et les chariots branchés : les retirer change leur réseau.
     endpoints: HashSet<GridPos>,
+    riders: Riders,
     next_id: u32,
 }
 
@@ -140,7 +146,12 @@ impl Kinetics {
     pub fn new(registry: &BlockRegistry) -> Self {
         let mut parts: Vec<Option<Part>> = Vec::new();
         let mut channels: Vec<&str> = Vec::new();
+        let mut riders = Riders::default();
         for (id, block) in registry.iter() {
+            let role = Role::of(block);
+            if let Some(role) = role {
+                riders.set_role(id, role);
+            }
             let kind = block
                 .conduit
                 .or_else(|| block.behavior.as_deref().and_then(NetworkKind::of_behavior));
@@ -152,6 +163,8 @@ impl Kinetics {
                 index as u16 + 1
             });
             let part = match &block.kinetic {
+                // Un chariot ne transmet rien : sa demande passe à sa poutre.
+                Some(_) if matches!(role, Some(Role::Carriage { .. })) => None,
                 Some(def) => Some(Part {
                     ports: Ports::of(def, block),
                     channel,
@@ -177,8 +190,22 @@ impl Kinetics {
         }
         Self {
             parts,
+            riders,
             ..Self::default()
         }
+    }
+
+    /// La demande, par tr/min, du chariot de portique qu'est ce bloc ; 0 pour tout autre.
+    pub fn carriage_impact(&self, block: BlockId) -> f32 {
+        match self.riders.role(block) {
+            Some(Role::Carriage { impact, .. }) => impact,
+            _ => 0.0,
+        }
+    }
+
+    /// Les chariots partis avec leur charge : la poutre sous chacun et sa demande.
+    pub fn set_moving_carriages(&mut self, moving: Vec<(GridPos, f32)>) {
+        self.riders.moving = moving;
     }
 
     fn part(&self, block: BlockId) -> Option<&Part> {
@@ -264,7 +291,9 @@ impl Kinetics {
         }
         grids.get(at.grid).is_some_and(|cell| {
             let grid = cell.borrow();
-            self.part(grid.block(at.pos)).is_some()
+            let block = grid.block(at.pos);
+            self.part(block).is_some()
+                || self.riders.is_carriage(block)
                 || grid
                     .block_entity(at.pos)
                     .is_some_and(|e| e.caps.as_ref().is_some_and(|c| c.kinetic.is_some()))
@@ -273,8 +302,9 @@ impl Kinetics {
 
     fn drop_network(&mut self, id: u32, seeds: &mut Vec<GridPos>) {
         if let Some(net) = self.networks.remove(&id) {
-            for d in net.drivers.iter().filter(|d| !d.per_rpm) {
-                self.endpoints.remove(&GridPos::new(net.grid, d.pos));
+            let machines = net.drivers.iter().filter(|d| !d.per_rpm).map(|d| d.pos);
+            for pos in machines.chain(net.carriages.iter().map(|c| c.0)) {
+                self.endpoints.remove(&GridPos::new(net.grid, pos));
             }
             for (pos, _) in net.members {
                 let at = GridPos::new(net.grid, pos);
@@ -418,6 +448,7 @@ impl Kinetics {
         let scale = ratios[&root];
         let members: Vec<(IVec3, f32)> = members.iter().map(|&p| (p, ratios[&p] / scale)).collect();
         let (drivers, missing) = self.drivers(&*grid, &members);
+        let carriages = self.carriages(&*grid, &members);
         let regulators = members
             .iter()
             .filter_map(|&(pos, ratio)| {
@@ -459,6 +490,8 @@ impl Kinetics {
                 .filter(|d| !d.per_rpm)
                 .map(|d| GridPos::new(seed.grid, d.pos)),
         );
+        self.endpoints
+            .extend(carriages.iter().map(|c| GridPos::new(seed.grid, c.0)));
         let id = self.next_id;
         self.next_id += 1;
         for (i, &(pos, _)) in members.iter().enumerate() {
@@ -474,6 +507,7 @@ impl Kinetics {
                 members,
                 drivers,
                 regulators,
+                carriages,
                 incoherent,
                 max_ratio,
                 state: KineticState::default(),
@@ -534,14 +568,50 @@ impl Kinetics {
         (drivers, missing)
     }
 
+    /// Les chariots posés contre les poutres d'un réseau, le dos vers elles.
+    fn carriages(
+        &self,
+        grid: &(impl BlockAccess + ?Sized),
+        members: &[(IVec3, f32)],
+    ) -> Vec<(IVec3, f32, f32)> {
+        let mut found = Vec::new();
+        for &(pos, ratio) in members {
+            let Some(Role::Beam(along)) = self.riders.role(grid.block(pos)) else {
+                continue;
+            };
+            for face in Face::ALL {
+                let way = normal(face);
+                let next = pos + way;
+                if let Some(Role::Carriage { facing, impact }) = self.riders.role(grid.block(next))
+                    && facing == way
+                    && along.dot(way) == 0
+                {
+                    found.push((next, impact, ratio));
+                }
+            }
+        }
+        found
+    }
+
     /// Un tick : le bilan de chaque réseau, et la vitesse reçue par ses machines. Renvoie les
     /// machines dont la vitesse a changé.
     pub fn tick(&mut self, grids: Grids) -> Vec<GridPos> {
         let mut changed = Vec::new();
+        // La demande des chariots partis, par réseau.
+        let mut moving: HashMap<u32, Vec<(f32, f32, bool)>> = HashMap::default();
+        for &(at, impact) in &self.riders.moving {
+            if let Some(&(id, member)) = self.index.get(&at)
+                && let Some(net) = self.networks.get(&id)
+                && let Some(&(_, ratio)) = net.members.get(member as usize)
+            {
+                moving.entry(id).or_default().push((impact, ratio, true));
+            }
+        }
         match regulate::plan(self, grids) {
             None => {
-                for net in self.networks.values_mut() {
-                    apply(grids, net, Linked::default(), None, &mut changed);
+                for (id, net) in &mut self.networks {
+                    let riding = moving.get(id).map_or(&[][..], Vec::as_slice);
+                    apply(grids, net, riding, Linked::default(), None, &mut changed);
                 }
             }
             Some((order, links)) => {
@@ -553,7 +623,8 @@ impl Kinetics {
                         speed.map_or(0.0, |n| n.state.speed * feed.input_ratio)
                     });
                     if let Some(net) = self.networks.get_mut(&id) {
-                        apply(grids, net, linked, input, &mut changed);
+                        let riding = moving.get(&id).map_or(&[][..], Vec::as_slice);
+                        apply(grids, net, riding, linked, input, &mut changed);
                     }
                 }
             }
@@ -567,6 +638,7 @@ impl Kinetics {
 fn apply(
     grids: Grids,
     net: &mut KineticNetwork,
+    riding: &[(f32, f32, bool)],
     linked: Linked,
     input: Option<f32>,
     changed: &mut Vec<GridPos>,
@@ -575,7 +647,8 @@ fn apply(
         return;
     };
     let mut grid = cell.borrow_mut();
-    let survey = survey(&*grid, net);
+    let mut survey = survey(&*grid, net);
+    survey.loads.extend_from_slice(riding);
     let state = match (linked.feed, input) {
         _ if linked.stuck => survey.stopped(KineticStatus::Conflict, linked.load),
         (Some(feed), Some(input)) => survey.regulated(net, feed, input, linked.load),
@@ -721,6 +794,10 @@ fn survey(grid: &(impl BlockAccess + ?Sized), net: &KineticNetwork) -> Survey {
             found.consumers.push((d.pos, d.ratio));
         }
     }
+    let carriages = net.carriages.iter();
+    found
+        .loads
+        .extend(carriages.map(|&(_, impact, ratio)| (impact, ratio, true)));
     found
 }
 

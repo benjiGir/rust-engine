@@ -1,13 +1,19 @@
 //! Les wagonnets porteurs : la structure d'un wagonnet le suit sur la voie, tourne avec lui dans
 //! les virages et l'arrête quand elle bute contre un bloc. Le jeu la détache et la repose sur les
 //! rails d'assemblage (`server/contraptions/carrier.rs`).
+//!
+//! Si seuls des forets ou des scies butent, tournés vers ce qu'ils savent dégager, le wagon
+//! attend sans perdre son élan pendant qu'ils travaillent ([`CartWork`]).
 
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use engine_ecs::{Entity, World};
-use engine_voxel::{GridId, RAIL_HEIGHT, SubGrid, passable, rotate_y};
-use glam::Vec3;
+use engine_voxel::{
+    BlockAccess, BlockId, GridId, MotionDef, RAIL_HEIGHT, SubGrid, block_facing, passable,
+    rotate_y, tool_clears,
+};
+use glam::{IVec3, Vec3};
 
 use crate::components::{OnGrid, Transform};
 use crate::mobs::{FixedDt, PlayerEntities};
@@ -18,6 +24,17 @@ use crate::vehicles::ships::ShipEvents;
 /// Le dernier endroit libre de chaque wagonnet chargé, où il revient s'il bute.
 #[derive(Debug, Default)]
 pub struct CarrierMemory(HashMap<u32, (Ride, Vec3)>);
+
+/// Ce que les outils portés ont à faire après ce pas.
+#[derive(Debug, Default)]
+pub struct CartWork {
+    /// Les cases où passent des faucheuses.
+    pub harvest: Vec<(GridId, IVec3)>,
+    /// Les structures retenues : leurs outils et le bloc que chacun a devant lui.
+    pub dig: HashMap<GridId, Vec<(BlockId, IVec3)>>,
+    /// Le travail déjà fait sur ce qui retient chaque structure, en secondes.
+    pub effort: HashMap<GridId, f32>,
+}
 
 /// La structure que porte le wagon de numéro `cart`.
 pub fn carried_by(world: &World, cart: u32) -> Option<GridId> {
@@ -49,28 +66,56 @@ fn turn_between(from: f32, to: f32) -> f32 {
 /// La distance devant le centre d'un bloc porté à laquelle il sent un obstacle.
 const FEELER: f32 = 0.45;
 
-/// Un bloc de la structure buterait-il dans un bloc plein en amenant son pivot en `position` ? Seuls
-/// comptent ceux qui bougent : leur centre et un point juste devant eux.
-fn blocked(
+/// L'écart au sens de la marche qu'un outil tolère : au-delà, il regarde ailleurs.
+const AIM: f32 = 0.7;
+
+/// Un bloc de la structure qui bute.
+struct Bump {
+    /// La case du monde pleine.
+    at: IVec3,
+    /// Le bloc qui bute, s'il sait la dégager.
+    tool: Option<BlockId>,
+}
+
+/// Les blocs de la structure qui buteraient dans un bloc plein en amenant son pivot en `position`.
+/// Seuls comptent ceux qui bougent : leur centre et un point juste devant eux.
+fn bumps(
     streamer: &engine_voxel::ChunkStreamer,
     grid: &SubGrid,
     position: Vec3,
     yaw: f32,
-) -> bool {
+) -> Vec<Bump> {
     let world = streamer.world();
+    let registry = world.registry();
     let solid = |point: Vec3| {
-        let block = world.block(point.floor().as_ivec3());
-        let def = world.registry().def(block);
-        def.rail.is_none() && !passable(def, block)
+        let at = point.floor().as_ivec3();
+        let block = world.block(at);
+        let def = registry.def(block);
+        (def.rail.is_none() && !passable(def, block)).then_some(at)
     };
-    grid.cells().any(|cell| {
-        let offset = cell.as_vec3() + Vec3::splat(0.5) - grid.pivot;
-        let from = grid.position + rotate_y(offset, grid.yaw);
-        let to = position + rotate_y(offset, yaw);
-        // La marge ignore les cahots verticaux d'une voie en pente.
-        let ahead = (to - from) * Vec3::new(1.0, 0.0, 1.0);
-        ahead.length_squared() > 1e-10 && (solid(to) || solid(to + ahead.normalize() * FEELER))
-    })
+    grid.cells()
+        .filter_map(|cell| {
+            let offset = cell.as_vec3() + Vec3::splat(0.5) - grid.pivot;
+            let from = grid.position + rotate_y(offset, grid.yaw);
+            let to = position + rotate_y(offset, yaw);
+            // La marge ignore les cahots verticaux d'une voie en pente.
+            let ahead = (to - from) * Vec3::new(1.0, 0.0, 1.0);
+            if ahead.length_squared() <= 1e-10 {
+                return None;
+            }
+            let ahead = ahead.normalize();
+            let at = solid(to).or_else(|| solid(to + ahead * FEELER))?;
+            let block = grid.block(cell);
+            let def = registry.def(block);
+            let aimed =
+                block_facing(def).is_some_and(|f| rotate_y(f.as_vec3(), grid.yaw).dot(ahead) > AIM);
+            let clears = aimed && tool_clears(def, registry.def(world.block(at)));
+            Some(Bump {
+                at,
+                tool: clears.then_some(block),
+            })
+        })
+        .collect()
 }
 
 /// Après les wagons (pas fixe) : chaque structure portée rejoint le sien.
@@ -89,6 +134,9 @@ pub fn update(world: &mut World) {
     }
     if world.get_resource::<CarrierMemory>().is_none() {
         world.insert_resource(CarrierMemory::default());
+    }
+    if world.get_resource::<CartWork>().is_none() {
+        world.insert_resource(CartWork::default());
     }
     let dt = world.resource::<FixedDt>().0;
     let player = world.resource::<PlayerEntities>().local();
@@ -120,12 +168,36 @@ pub fn update(world: &mut World) {
             let grid = cell.borrow();
             position.distance_squared(grid.position) > 1e-8 || turn != 0.0
         };
-        if moved && blocked(&streamer.borrow(), &cell.borrow(), position, yaw) {
-            // Il revient là où la voie était libre, et s'arrête.
+        let bumps = if moved {
+            bumps(&streamer.borrow(), &cell.borrow(), position, yaw)
+        } else {
+            Vec::new()
+        };
+        // Que des outils face à ce qu'ils dégagent : le wagon attend, avec son élan.
+        let digging = !bumps.is_empty() && bumps.iter().all(|b| b.tool.is_some());
+        {
+            let mut work = world.resource_mut::<CartWork>();
+            if digging {
+                let mut targets: Vec<(BlockId, IVec3)> = Vec::new();
+                for bump in &bumps {
+                    if let Some(tool) = bump.tool
+                        && targets.iter().all(|t| t.1 != bump.at)
+                    {
+                        targets.push((tool, bump.at));
+                    }
+                }
+                work.dig.insert(id, targets);
+            } else {
+                work.effort.remove(&id);
+            }
+        }
+        if !bumps.is_empty() {
+            // Il revient là où la voie était libre ; s'il ne peut rien dégager, il s'arrête.
             let back = world.resource::<CarrierMemory>().0.get(&number).copied();
             if let Some((ride, wheels)) = back {
                 if let Some(mut cart) = world.get_mut::<Cart>(entity) {
                     cart.ride = match ride {
+                        ride if digging => ride,
                         Ride::Rail(motion) => Ride::Rail(engine_voxel::RailMotion {
                             speed: 0.0,
                             ..motion
@@ -149,6 +221,20 @@ pub fn update(world: &mut World) {
             .resource_mut::<CarrierMemory>()
             .0
             .insert(number, (ride, wheels));
+        {
+            let grid = cell.borrow();
+            let registry = streamer.borrow().world().registry().clone();
+            let harvesters = grid.cells().filter(|&c| {
+                let def = registry.def(grid.block(c));
+                def.motion.as_deref() == Some(&MotionDef::Harvester)
+            });
+            let mut work = world.resource_mut::<CartWork>();
+            for cell in harvesters {
+                let offset = cell.as_vec3() + Vec3::splat(0.5) - grid.pivot;
+                let at = (position + rotate_y(offset, yaw)).floor().as_ivec3();
+                work.harvest.push((id, at));
+            }
+        }
         // Les passagers du pont, repérés avant que la structure ne bouge.
         let mut riders: Vec<(Entity, Vec3)> = Vec::new();
         {

@@ -109,6 +109,16 @@ impl MotionDef {
     }
 }
 
+/// Le bloc `tool`, emporté contre `target` et tourné vers lui, sait-il le dégager ?
+pub fn tool_clears(tool: &BlockDef, target: &BlockDef) -> bool {
+    target.hardness >= 0.0
+        && match tool.motion.as_deref() {
+            Some(MotionDef::Drill { tier }) => target.tier <= *tier,
+            Some(MotionDef::Saw) => target.key.ends_with("_log"),
+            _ => false,
+        }
+}
+
 /// L'avancée d'un échantillon de la trajectoire d'une case qui tourne, en blocs.
 const SWEEP_STEP: f32 = 0.35;
 

@@ -163,6 +163,54 @@ fn a_wall_stops_a_loaded_cart() {
     assert_eq!(key_at(&server, lintel), "core:stone");
 }
 
+/// Le contenu du coffre de la structure portée.
+fn aboard(server: &VoxelServer) -> Vec<String> {
+    let (id, _) = driven(server).expect("une charge");
+    let subs = server.mods.subgrids.borrow();
+    let grid = subs.get(id).unwrap().borrow();
+    grid.cells()
+        .filter_map(|c| {
+            let inventory = grid.block_entity(c)?.caps.as_ref()?.inventory.as_ref()?;
+            Some(inventory.slots.iter().flatten().map(|s| s.item.clone()))
+        })
+        .flatten()
+        .collect()
+}
+
+#[test]
+fn tools_on_a_cart_dig_their_way_and_reap_what_they_pass() {
+    let mut server = headless();
+    let (base, cart) = line(&mut server);
+    let from = cell(base, -2, 0);
+    // Sur le verre : un foret tourné vers l'est, un coffre au-dessus, une faucheuse au flanc.
+    put(&mut server, from + IVec3::Y, "mecanique:drill[facing=east]");
+    put(&mut server, from + IVec3::Y * 2, "core:chest");
+    put(
+        &mut server,
+        from + IVec3::new(0, 1, 1),
+        "mecanique:harvester[facing=south]",
+    );
+    server.peg_box(from + IVec3::Y, from + IVec3::Y * 2);
+    server.peg_box(from + IVec3::Y, from + IVec3::new(0, 1, 1));
+    let wall = cell(base, 0, 0) + IVec3::Y;
+    put(&mut server, wall, "core:stone");
+    let soil = cell(base, 0, 1);
+    put(&mut server, soil, "core:farmland");
+    put(&mut server, soil + IVec3::Y, "core:wheat_3");
+    lever(&mut server, from, IVec3::NEG_Z, true);
+    assert!(driven(&server).is_some());
+
+    let past = wall.x as f32 + 1.2;
+    assert!(push_until(&mut server, cart, Vec3::X, |s| {
+        position(s, cart).x > past
+    }));
+    assert_eq!(key_at(&server, wall), "core:air");
+    assert_ne!(key_at(&server, soil + IVec3::Y), "core:wheat_3");
+    let loot = aboard(&server);
+    assert!(loot.iter().any(|i| i == "core:cobblestone"), "{loot:?}");
+    assert!(loot.iter().any(|i| i == "core:wheat"), "{loot:?}");
+}
+
 #[test]
 fn a_cart_keeps_its_load_when_there_is_no_room() {
     let mut server = headless();

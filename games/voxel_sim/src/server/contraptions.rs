@@ -5,8 +5,9 @@
 //! portique part avec elle le long de ses poutres (`contraptions/gantry.rs`) ; la poulie la
 //! descend et la remonte au bout d'une corde (`contraptions/pulley.rs`) ; un wagonnet la prend
 //! sur un rail d'assemblage (`contraptions/carrier.rs`). Les forets, scies et
-//! faucheuses emportés en ligne droite travaillent le monde au passage et rangent leur butin dans
-//! les coffres de la structure ; sur un pivot, seules les faucheuses travaillent.
+//! faucheuses emportés en ligne droite ou par un wagonnet travaillent le monde au passage et
+//! rangent leur butin dans les coffres de la structure ; sur un pivot, seules les faucheuses
+//! travaillent.
 //!
 //! La géométrie et les vérifications sont dans `engine_voxel` (`motion/drive.rs`,
 //! `motion/piston.rs`) ; le mouvement lui-même est avancé avec les autres structures
@@ -337,18 +338,12 @@ impl VoxelServer {
     ) -> bool {
         let def = self.registry.def(tool);
         let target = self.registry.def(streamer.world().block(at));
-        if target.hardness < 0.0 || block_facing(def) != Some(way) {
-            return false;
-        }
-        match def.motion.as_deref() {
-            Some(MotionDef::Drill { tier }) => target.tier <= *tier,
-            Some(MotionDef::Saw) => target.key.ends_with("_log"),
-            _ => false,
-        }
+        block_facing(def) == Some(way) && engine_voxel::tool_clears(def, target)
     }
 
     /// Chaque pas, après le mouvement : ce que fait chaque structure arrivée sur une case.
     pub(crate) fn update_contraptions(&mut self, dt: f32) {
+        self.work_cart_tools(dt);
         let driven: Vec<(GridId, StructureDrive)> = {
             let subs = self.mods.subgrids.borrow();
             subs.ids()
@@ -363,6 +358,7 @@ impl VoxelServer {
         for (id, drive) in driven {
             self.update_contraption(id, drive, dt);
         }
+        self.load_beams();
     }
 
     fn update_contraption(&mut self, id: GridId, drive: StructureDrive, dt: f32) {
@@ -510,11 +506,7 @@ impl VoxelServer {
         if working.effort >= needed {
             working.effort = 0.0;
             for (tool, at, _) in work {
-                if self.registry.def(tool).motion.as_deref() == Some(&MotionDef::Saw) {
-                    self.contraption_fell(id, at);
-                } else {
-                    self.contraption_mine(id, at);
-                }
+                self.contraption_clear(id, tool, at);
             }
         }
         self.contraptions.insert(id, working);
@@ -738,6 +730,15 @@ impl VoxelServer {
             self.store_aboard(id, stack, at);
         }
         self.grant_machine_xp(at, xp);
+    }
+
+    /// L'outil emporté `tool` (un foret ou une scie) dégage le bloc en `at`.
+    fn contraption_clear(&mut self, id: GridId, tool: BlockId, at: IVec3) {
+        if self.registry.def(tool).motion.as_deref() == Some(&MotionDef::Saw) {
+            self.contraption_fell(id, at);
+        } else {
+            self.contraption_mine(id, at);
+        }
     }
 
     /// Une scie emportée abat l'arbre dont le tronc est en `at`.

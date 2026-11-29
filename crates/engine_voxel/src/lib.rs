@@ -75,7 +75,7 @@ pub use mesh::{
 };
 pub use motion::drive::{
     DrivenCell, MotionDef, StructureDrive, detach, obstacles, passable, rest_cells, settle_drive,
-    step_drive,
+    step_drive, tool_clears,
 };
 pub use motion::gantry::{Gantry, beam_along};
 pub use motion::pathfind::{Path, PathRules, find_path};

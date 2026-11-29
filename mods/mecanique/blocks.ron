@@ -816,6 +816,7 @@
         ],
         states: [Facing6],
         motion: Gantry,
+        kinetic: (impact: 4.0),
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),

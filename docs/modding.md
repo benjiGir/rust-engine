@@ -692,7 +692,8 @@ d'assemblage**. Aucun script n'est nécessaire.
 ```ron
 (id: "poutre", name: "Poutre", color: (0.2, 0.2, 0.2), states: [Axis], motion: Beam,
  boxes: [(from: (5, 0, 5), to: (11, 16, 11))], kinetic: (links: [ShaftEnds])),
-(id: "chariot", name: "Chariot", color: (0.2, 0.2, 0.1), states: [Facing6], motion: Gantry),
+(id: "chariot", name: "Chariot", color: (0.2, 0.2, 0.1), states: [Facing6], motion: Gantry,
+ kinetic: (impact: 4.0)),
 ```
 
 - La **poutre** (`Beam`) demande l'état `Axis` et un `kinetic:` : elle transmet la rotation, comme un
@@ -703,7 +704,8 @@ d'assemblage**. Aucun script n'est nécessaire.
 - Il part **avec** tout ce qui lui est chevillé ; les poutres restent, même chevillées. Il se repose
   en blocs quand la rotation cesse, au bout de la file, si la poutre sous lui est cassée ou devant
   un obstacle, et repart dès qu'il le peut. Les outils emportés travaillent comme sur un vérin.
-- Un chariot ne charge pas le réseau de rotation.
+- Un `kinetic: (impact: …)` sans liaison charge le réseau de la poutre qu'il longe, posé ou en
+  route : comme les autres machines, la demande est comptée par tour. Sans lui, il ne demande rien.
 
 ### La poulie à corde
 
@@ -737,7 +739,10 @@ d'assemblage**. Aucun script n'est nécessaire.
   repart en arrière. Elle l'arrête quand elle bute contre un bloc plein.
 - Sans la place de la reposer, le wagonnet la garde.
 - Un wagonnet chargé ne se casse pas et ne prend pas de passager ; les wagons à coffre, à trémie et
-  les locomotives ne portent rien. Les foreuses, scies et faucheuses portées ne travaillent pas.
+  les locomotives ne portent rien.
+- Les outils portés travaillent (voir plus bas) : quand seuls des forets ou des scies butent,
+  tournés vers l'avant, le wagonnet attend sans perdre son élan qu'ils aient dégagé la voie. Il faut
+  qu'il roule : un wagonnet arrêté ne creuse pas.
 
 ### Les outils emportés
 

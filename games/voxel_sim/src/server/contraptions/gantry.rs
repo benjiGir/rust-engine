@@ -3,8 +3,8 @@
 //! obstacle, et repart de là.
 
 use engine_voxel::{
-    BlockAccess, BlockRegistry, DrivenCell, Gantry, GridId, GridPos, MotionDef, StructureDrive,
-    SubGrid, beam_along, block_facing,
+    BlockAccess, BlockId, BlockRegistry, DrivenCell, Gantry, GridId, GridPos, MotionDef,
+    StructureDrive, SubGrid, beam_along, block_facing,
 };
 use glam::IVec3;
 
@@ -21,12 +21,24 @@ pub(super) fn carriage_in(
     grid: &SubGrid,
     drive: &StructureDrive,
 ) -> bool {
-    !drive.rotary()
-        && grid.block(IVec3::ZERO).is_air()
-        && engine_voxel::FACINGS.iter().any(|&facing| {
-            let def = registry.def(grid.block(facing));
-            def.motion.as_deref() == Some(&MotionDef::Gantry) && block_facing(def) == Some(facing)
-        })
+    carriage_of(registry, grid, drive).is_some()
+}
+
+/// Le bloc du chariot d'une structure partie le long de ses poutres.
+fn carriage_of(
+    registry: &BlockRegistry,
+    grid: &SubGrid,
+    drive: &StructureDrive,
+) -> Option<BlockId> {
+    if drive.rotary() || !grid.block(IVec3::ZERO).is_air() {
+        return None;
+    }
+    engine_voxel::FACINGS.iter().find_map(|&facing| {
+        let block = grid.block(facing);
+        let def = registry.def(block);
+        (def.motion.as_deref() == Some(&MotionDef::Gantry) && block_facing(def) == Some(facing))
+            .then_some(block)
+    })
 }
 
 impl VoxelServer {
@@ -38,6 +50,29 @@ impl VoxelServer {
                 .as_ref()
                 .is_some_and(|drive| carriage_in(&self.registry, &grid, drive))
         })
+    }
+
+    /// Dit aux réseaux de rotation quelles poutres portent un chariot parti avec sa charge.
+    pub(super) fn load_beams(&mut self) {
+        let mut moving = Vec::new();
+        {
+            let subs = self.mods.subgrids.borrow();
+            for id in subs.ids() {
+                let Some(grid) = subs.get(id).map(|g| g.borrow()) else {
+                    continue;
+                };
+                let Some(drive) = grid.drive.as_ref() else {
+                    continue;
+                };
+                let Some(carriage) = carriage_of(&self.registry, &grid, drive) else {
+                    continue;
+                };
+                let impact = self.mods.machines.kinetics().carriage_impact(carriage);
+                let beam = drive.anchor + drive.dir * drive.travel.round() as i32;
+                moving.push((GridPos::world(beam), impact));
+            }
+        }
+        self.mods.machines.set_moving_carriages(moving);
     }
 
     /// La case locale qui reste dans l'actionneur à la course `travel`.

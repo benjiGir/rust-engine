@@ -1,5 +1,7 @@
 //! Le portique : le chariot, sa charge et ses poutres.
 
+use engine_voxel::GridPos;
+
 use super::lying::clearing;
 use super::*;
 
@@ -76,6 +78,35 @@ fn a_gantry_carries_its_load_to_the_end_of_its_beams_and_back() {
     });
     assert_eq!(server.mods.pegs.len(), 2);
     assert!(server.ground_items().is_empty());
+}
+
+/// La demande du réseau de la poutre en `at`, rapportée à sa vitesse.
+fn load_per_turn(server: &VoxelServer, at: IVec3) -> f32 {
+    let kinetics = server.mods.machines.kinetics();
+    let net = kinetics.network_at(GridPos::world(at)).expect("un réseau");
+    net.state.demand / net.state.speed.abs()
+}
+
+#[test]
+fn a_carriage_loads_its_beams_parked_and_under_way() {
+    let mut server = headless();
+    let first = portico(&mut server);
+    run(&mut server, first, 1);
+    until(&mut server, 900, |s| {
+        driven(s).is_some_and(|(_, d)| d.travel > 0.5)
+    });
+    steps(&mut server, 6);
+    assert!(driven(&server).is_some());
+    assert!((load_per_turn(&server, first) - 4.0).abs() < 1e-3);
+    until(&mut server, 900, |s| {
+        driven(s).is_none() && parked(s, first) == Some(5)
+    });
+    steps(&mut server, 30);
+    assert!((load_per_turn(&server, first) - 4.0).abs() < 1e-3);
+    // Cassé, il ne demande plus rien.
+    put(&mut server, first + IVec3::new(5, 1, 0), "core:air");
+    steps(&mut server, 30);
+    assert_eq!(load_per_turn(&server, first), 0.0);
 }
 
 #[test]

@@ -92,7 +92,7 @@
                 ),
                 (
                     title: "Vérin et portique",
-                    text: "Le vérin pousse le bloc devant sa tête, aussi loin qu'il a de rallonges derrière lui ; la rotation inverse le fait rentrer. Le chariot de portique avance contre une file de poutres entraînée par un bout, avec ce qui lui est chevillé.",
+                    text: "Le vérin pousse le bloc devant sa tête, aussi loin qu'il a de rallonges derrière lui ; la rotation inverse le fait rentrer. Le chariot de portique avance contre une file de poutres entraînée par un bout, avec ce qui lui est chevillé, et demande de la force à ces poutres.",
                     items: ["piston", "piston_rod", "gantry_carriage", "gantry_beam"],
                 ),
                 (

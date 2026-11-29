@@ -1,6 +1,7 @@
 //! Les rails d'assemblage : alimenté, un tel rail fait prendre à un wagonnet la structure posée
 //! au-dessus de lui, ou reposer celle qu'il porte. Il agit quand le wagon arrive en son milieu, ou
-//! quand le courant arrive sous un wagon déjà là.
+//! quand le courant arrive sous un wagon déjà là. Les outils portés travaillent aussi : le wagon
+//! dit ce qui les occupe (`vehicles/carrier.rs`), le jeu casse et récolte.
 
 use std::collections::HashMap;
 
@@ -11,7 +12,7 @@ use engine_voxel::{
 use glam::IVec3;
 
 use crate::server::VoxelServer;
-use crate::vehicles::carrier::carried_by;
+use crate::vehicles::carrier::{CartWork, carried_by};
 use crate::vehicles::carts::{self, Cart, CartKind, Ride};
 
 /// La distance au milieu du rail en deçà de laquelle un wagon y est arrivé.
@@ -21,6 +22,39 @@ const CENTRE: f32 = 0.3;
 pub type CartStops = HashMap<u32, Option<IVec3>>;
 
 impl VoxelServer {
+    /// Après les wagons : les faucheuses portées récoltent, les foreuses et les scies dégagent ce
+    /// qui retient leur wagonnet, aussi vite qu'un outil entraîné à `TOOL_RPM`.
+    pub(super) fn work_cart_tools(&mut self, dt: f32) {
+        let Some(mut work) = self
+            .ecs
+            .get_resource_mut::<CartWork>()
+            .map(|mut work| std::mem::take(&mut *work))
+        else {
+            return;
+        };
+        for (id, at) in std::mem::take(&mut work.harvest) {
+            self.contraption_harvest(id, at);
+        }
+        for (id, targets) in std::mem::take(&mut work.dig) {
+            let hardest = targets.iter().fold(0.3f32, |most, &(_, at)| {
+                let block = self.streamer().world().block(at);
+                most.max(self.registry.def(block).hardness)
+            });
+            let effort = work.effort.entry(id).or_default();
+            *effort += dt;
+            if *effort < hardest * super::TOOL_SECONDS {
+                continue;
+            }
+            *effort = 0.0;
+            for (tool, at) in targets {
+                self.contraption_clear(id, tool, at);
+            }
+        }
+        if let Some(mut kept) = self.ecs.get_resource_mut::<CartWork>() {
+            kept.effort = work.effort;
+        }
+    }
+
     /// Chaque pas : les wagonnets qui arrivent sur un rail d'assemblage alimenté.
     pub(crate) fn update_cart_stops(&mut self) {
         for entity in carts::all(&self.ecs) {
