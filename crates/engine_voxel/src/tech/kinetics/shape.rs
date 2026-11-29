@@ -5,6 +5,7 @@
 
 use glam::{IVec3, Vec3};
 
+use super::band_shape::band_shape;
 use super::def::{Ports, Spin, Teeth, face_toward, main_axis, normal};
 use crate::block::BlockId;
 use crate::registry::BlockDef;
@@ -17,6 +18,8 @@ pub struct Spinner {
     pub block: BlockId,
     /// La lumière du ciel et des blocs autour d'elle, de 0 à 15.
     pub light: [u8; 2],
+    /// La forme à dessiner, d'après ses voisins (0 sauf pour une courroie tendue).
+    pub variant: u8,
 }
 
 /// Un sommet d'une pièce tournante, au repos, dans le repère de la grille.
@@ -35,6 +38,10 @@ pub struct SpinVertex {
     pub axis: u8,
     /// La vitesse de ce groupe pour une unité de vitesse du bloc : +1 ou -1. 0 pour le tapis.
     pub factor: i8,
+    /// Le point de l'axe, relatif au centre de la case (nul pour un arbre).
+    pub pivot: Vec3,
+    /// Une poulie : elle tourne avec la bande qui avance, quel que soit le sens de l'arbre.
+    pub rolling: bool,
 }
 
 /// Ce qu'un type de bloc dessine en tournant : quatre sommets et six indices par face.
@@ -45,10 +52,10 @@ pub struct SpinShape {
 }
 
 /// Un groupe qui tourne, dans le repère de la grille.
-struct Group<'a> {
-    spin: &'a Spin,
-    axis: usize,
-    factor: i8,
+pub(super) struct Group<'a> {
+    pub spin: &'a Spin,
+    pub axis: usize,
+    pub factor: i8,
 }
 
 /// Les groupes qui tournent vraiment pour cette variante (un bout d'arbre coupé ne tourne pas).
@@ -73,7 +80,7 @@ fn groups(def: &BlockDef) -> Vec<Group<'_>> {
 }
 
 /// Un point ou une direction du repère du modèle (centré sur le bloc), dans celui de la variante.
-fn oriented(def: &BlockDef, model: Vec3) -> Vec3 {
+pub(super) fn oriented(def: &BlockDef, model: Vec3) -> Vec3 {
     def.states
         .iter()
         .zip(&def.state_values)
@@ -83,6 +90,11 @@ fn oriented(def: &BlockDef, model: Vec3) -> Vec3 {
 /// Les boîtes du bloc que le maillage du chunk doit laisser de côté : un bit par boîte (au-delà de
 /// 64 boîtes, elles restent fixes).
 pub(crate) fn spinning_boxes(def: &BlockDef) -> u64 {
+    // Une courroie tendue est entièrement dessinée par le jeu : ses boîtes ne servent qu'aux
+    // collisions, à l'icône et aux structures mobiles.
+    if def.belt.as_ref().is_some_and(|belt| belt.band) {
+        return u64::MAX;
+    }
     let rotating = groups(def).iter().fold(0, |mask, group| {
         group
             .spin
@@ -102,8 +114,12 @@ pub(crate) fn spinning_boxes(def: &BlockDef) -> u64 {
     })
 }
 
-/// La forme tournante de ce type de bloc, `None` s'il ne tourne pas.
-pub fn spin_shape(def: &BlockDef) -> Option<SpinShape> {
+/// La forme tournante de ce type de bloc, `None` s'il ne tourne pas. `variant` compte pour une
+/// courroie tendue (voir [`super::band_shape`]).
+pub fn spin_shape(def: &BlockDef, variant: u8) -> Option<SpinShape> {
+    if def.belt.as_ref().is_some_and(|belt| belt.band) {
+        return Some(band_shape(def, variant));
+    }
     let groups = groups(def);
     let mut shape = SpinShape::default();
     for group in groups {
@@ -149,6 +165,8 @@ pub fn spin_shape(def: &BlockDef) -> Option<SpinShape> {
                         texture: def.face_texture(1, true),
                         axis: 1,
                         factor: 0,
+                        pivot: Vec3::ZERO,
+                        rolling: false,
                     }
                 }),
             );
@@ -160,7 +178,7 @@ pub fn spin_shape(def: &BlockDef) -> Option<SpinShape> {
 
 /// Les six faces d'une boîte (coins relatifs au centre du bloc), tournées de `angle` autour de
 /// l'axe du groupe.
-fn push_box(
+pub(super) fn push_box(
     shape: &mut SpinShape,
     def: &BlockDef,
     group: &Group<'_>,
@@ -214,6 +232,8 @@ fn push_box(
                 texture: def.face_texture(uv_axis, uv_normal[uv_axis] > 0.0),
                 axis: group.axis as u8,
                 factor: group.factor,
+                pivot: Vec3::ZERO,
+                rolling: false,
             }
         }));
         shape.indices.extend([0, 1, 2, 0, 2, 3].map(|i| start + i));
@@ -281,7 +301,7 @@ mod tests {
     fn a_shape_turns_with_its_block_and_hides_what_it_replaces() {
         let registry = registry();
         // L'arbre et huit dents, six faces de quatre sommets chacun.
-        let upright = spin_shape(def(&registry, "test:gear")).unwrap();
+        let upright = spin_shape(def(&registry, "test:gear"), 0).unwrap();
         assert_eq!(upright.vertices.len(), 9 * 6 * 4);
         assert_eq!(upright.indices.len(), 9 * 6 * 6);
         assert!(
@@ -291,7 +311,7 @@ mod tests {
                 .all(|v| v.axis == 1 && v.factor == 1)
         );
         assert_eq!(spinning_boxes(def(&registry, "test:gear")), 0b11);
-        let lying = spin_shape(def(&registry, "test:gear[axis=x]")).unwrap();
+        let lying = spin_shape(def(&registry, "test:gear[axis=x]"), 0).unwrap();
         assert!(lying.vertices.iter().all(|v| v.axis == 0));
         // L'arbre couché va d'un bout à l'autre de X.
         let reach = lying.vertices[..24]
@@ -306,11 +326,11 @@ mod tests {
     fn a_reversed_end_turns_backwards_and_a_cut_shaft_does_not_turn() {
         let registry = registry();
         for key in ["test:reverser", "test:reverser[axis=z]"] {
-            let shape = spin_shape(def(&registry, key)).unwrap();
+            let shape = spin_shape(def(&registry, key), 0).unwrap();
             let factors: Vec<i8> = shape.vertices.chunks(24).map(|b| b[0].factor).collect();
             assert_eq!(factors, [-1, 1], "{key}");
         }
-        assert!(spin_shape(def(&registry, "test:open")).is_none());
+        assert!(spin_shape(def(&registry, "test:open"), 0).is_none());
         assert_eq!(spinning_boxes(def(&registry, "test:open")), 0);
     }
 
@@ -324,7 +344,7 @@ mod tests {
             "test:slope[facing=west]",
         ] {
             let def = def(&registry, key);
-            let shape = spin_shape(def).unwrap();
+            let shape = spin_shape(def, 0).unwrap();
             assert_eq!(shape.vertices.len(), 8);
             let forward = def.flow.unwrap().as_vec3();
             for v in shape.vertices {

@@ -469,6 +469,26 @@ la courroie de devant. Un bloc est un segment :
 
 La fenêtre dessine la pile aux 13/16 de la hauteur de la case : placez-y le dessus du tapis.
 
+### La bande tendue
+
+`belt: (band: true)` fait dessiner par le jeu un **tapis sans support** à la place des boîtes : un
+brin qui porte (son dessus aux 13/16), un brin qui revient (à partir des 3/16), de 14 pixels de
+large. La forme de chaque segment suit ses voisins :
+
+- la bande se prolonge sans couture d'un segment au suivant, pentes comprises ;
+- là où rien ne la continue (ni courroie qui l'alimente en ligne ou qu'elle alimente, ni trémie),
+  elle **s'enroule sur une poulie**, qui roule avec elle ;
+- un bout d'arbre dépasse des poulies, et d'un côté à plat dès qu'un arbre ou une machine s'y
+  raccorde.
+
+N'ajoutez pas de `spin:` : le jeu dessine aussi les arbres. Les textures ont un rôle précis :
+`top` est la toile, vue avec l'avant en haut et répétée sur la longueur ; `side` porte la tranche
+de la bande (ses deux premières colonnes de pixels) et, au centre, le flanc d'une poulie (un disque
+de 6 pixels de diamètre, au motif identique à chaque quart de tour).
+
+Les `boxes` restent nécessaires : elles servent aux collisions, à l'icône de l'inventaire et au
+dessin sur une structure mobile.
+
 ### Les pentes
 
 `belt: (slope: Up)` ou `belt: (slope: Down)` fait un segment qui monte ou descend d'une case vers
@@ -481,9 +501,9 @@ son avant (`Flat` par défaut). Il est posé **à la hauteur de son bout le plus
 La rotation suit les mêmes liens, diagonales comprises. Une pente reçoit aussi par le côté, au
 milieu, d'une courroie posée à la même hauteur qu'elle. Les machines, la soufflerie et les
 goulottes la servent comme un segment à plat ; une trémie la sert à ses bouts, **à la hauteur du
-tapis** : au pied d'une pente, la bouche est donc une case plus bas que le segment. Sa forme est
-libre : le mod Mécanique dessine quatre marches, du bas du tapis voisin au haut de l'autre, et la
-pile les suit.
+tapis** : au pied d'une pente, la bouche est donc une case plus bas que le segment. Avec une bande
+tendue, la pente est lisse (Mécanique garde quatre marches pour les collisions) ; sans elle, sa
+forme est libre. La pile suit la ligne droite d'un bout à l'autre, un peu au-dessus au milieu.
 
 ### Tendre une courroie d'un coup
 

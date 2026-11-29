@@ -133,6 +133,7 @@ pub use tech::crafting::{
 };
 pub use tech::explosives::{FUSE_TICKS, KEG_KEY, TRIGGER_CHEST_KEY};
 pub use tech::funnel::{CHUTE, FUNNEL, MoverDef, mover_filter, set_mover_filter};
+pub use tech::kinetics::band_shape::spin_variants;
 pub use tech::kinetics::def::{KineticDef, Link as KineticLink, Spin, SpinBox, Stroke};
 pub use tech::kinetics::shape::{SpinShape, SpinVertex, Spinner, spin_shape, tooth_offset};
 pub use tech::kinetics::stroke::{direction as stroke_direction, posed_boxes as stroke_boxes};

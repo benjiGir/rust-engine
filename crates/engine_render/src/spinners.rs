@@ -24,18 +24,20 @@ pub struct SpinVertex {
     uv_position: [f32; 3],
     uv_normal: [i8; 4],
     axis: [i8; 4],
+    pivot: [f32; 3],
 }
 
 impl SpinVertex {
-    /// `uv` : le point et la face d'où viennent les coordonnées de texture ; `spin` : l'axe et le
-    /// sens (+1 ou -1).
+    /// `uv` : le point et la face d'où viennent les coordonnées de texture ; `spin` : l'axe, le
+    /// sens (+1 ou -1 ; 0 pour un tapis qui défile, ±0,5 pour une poulie qui roule avec lui) et le
+    /// point de l'axe, relatif au centre de la case.
     pub fn new(
         position: Vec3,
         normal: Vec3,
         color: [f32; 4],
         texture: u32,
         uv: (Vec3, Vec3),
-        spin: (Vec3, f32),
+        spin: (Vec3, f32, Vec3),
     ) -> Self {
         let snorm = |v: Vec3, w: f32| {
             [v.x, v.y, v.z, w].map(|x| (x.clamp(-1.0, 1.0) * 127.0).round() as i8)
@@ -48,6 +50,7 @@ impl SpinVertex {
             uv_position: uv.0.to_array(),
             uv_normal: snorm(uv.1, 0.0),
             axis: snorm(spin.0, spin.1),
+            pivot: spin.2.to_array(),
         }
     }
 }
@@ -103,7 +106,7 @@ pub(crate) fn pipelines(
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &wgpu::vertex_attr_array![
                 0 => Float32x3, 1 => Snorm8x4, 2 => Unorm8x4, 3 => Uint32, 4 => Float32x3,
-                5 => Snorm8x4, 6 => Snorm8x4
+                5 => Snorm8x4, 6 => Snorm8x4, 11 => Float32x3
             ],
         }),
         Some(wgpu::VertexBufferLayout {
@@ -171,14 +174,14 @@ pub(crate) struct Spinners {
     /// Sommets et indices de toutes les formes.
     geometry: Option<(wgpu::Buffer, wgpu::Buffer)>,
     /// Par type : ses indices et son premier sommet.
-    shapes: HashMap<u16, (Range<u32>, i32)>,
+    shapes: HashMap<u32, (Range<u32>, i32)>,
     instances: Option<wgpu::Buffer>,
     /// Les dessins : un type et ses instances.
-    draws: Vec<(u16, Range<u32>)>,
+    draws: Vec<(u32, Range<u32>)>,
 }
 
 impl Spinners {
-    pub(crate) fn set_shapes(&mut self, device: &wgpu::Device, shapes: &[(u16, SpinMesh)]) {
+    pub(crate) fn set_shapes(&mut self, device: &wgpu::Device, shapes: &[(u32, SpinMesh)]) {
         let mut vertices: Vec<SpinVertex> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
         self.shapes.clear();
@@ -210,7 +213,7 @@ impl Spinners {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        groups: impl Iterator<Item = (u16, &'a [SpinInstance])>,
+        groups: impl Iterator<Item = (u32, &'a [SpinInstance])>,
     ) {
         let mut all: Vec<SpinInstance> = Vec::new();
         self.draws.clear();

@@ -10,8 +10,10 @@ struct SpinIn {
     // Le point et la face d'où viennent les coordonnées de texture, depuis le coin de la case.
     @location(4) uv_position: vec3<f32>,
     @location(5) uv_normal: vec4<f32>,
-    // xyz : l'axe de rotation ; w : le sens de rotation (0 pour le tapis).
+    // xyz : l'axe de rotation ; w : le sens de rotation (0 pour le tapis, ±0,5 pour une poulie).
     @location(6) axis: vec4<f32>,
+    // Un point de l'axe, relatif au centre de la case.
+    @location(11) pivot: vec3<f32>,
     // Instance. xyz : centre de la case ; w : décalage des dents.
     @location(7) centre_tooth: vec4<f32>,
     // Angle à l'instant z (radians), vitesse (radians par seconde), cet instant (secondes).
@@ -25,9 +27,15 @@ fn project_spin(vertex: SpinIn, projection: mat4x4<f32>) -> VertexOut {
     let elapsed = camera.sun_color.w - vertex.motion.z;
     let turned = vertex.motion.x + vertex.motion.y * elapsed;
     let is_belt = vertex.axis.w == 0.0;
-    let angle = select(vertex.axis.w * turned + vertex.centre_tooth.w, 0.0, is_belt);
+    var angle = select(vertex.axis.w * turned + vertex.centre_tooth.w, 0.0, is_belt);
+    // Une poulie roule avec le tapis : un demi-tour par bloc parcouru, que son disque à quatre
+    // rayons répète sans saut quand la distance repart de zéro.
+    if !is_belt && abs(vertex.axis.w) < 0.75 {
+        angle = sign(vertex.axis.w) * 3.14159265 * (vertex.belt.x + vertex.belt.y * elapsed);
+    }
     let axis = round(vertex.axis.xyz);
-    let world = vertex.centre_tooth.xyz + rotate_axis(vertex.position, axis, angle);
+    let offset = rotate_axis(vertex.position - vertex.pivot, axis, angle);
+    let world = vertex.centre_tooth.xyz + vertex.pivot + offset;
     var out: VertexOut;
     out.clip_position = projection * vec4<f32>(world, 1.0);
     out.color = vertex.color;

@@ -160,8 +160,8 @@ impl Spinning {
     }
 
     /// Une instance par pièce, rangées par type de bloc.
-    fn instances(&self, registry: &BlockRegistry, now: f64) -> BTreeMap<u16, Vec<SpinInstance>> {
-        let mut groups: BTreeMap<u16, Vec<SpinInstance>> = BTreeMap::new();
+    fn instances(&self, registry: &BlockRegistry, now: f64) -> BTreeMap<u32, Vec<SpinInstance>> {
+        let mut groups: BTreeMap<u32, Vec<SpinInstance>> = BTreeMap::new();
         for spinner in self.chunks.values().flatten() {
             let (angle, speed, travel) = self
                 .parts
@@ -185,7 +185,7 @@ impl Spinning {
             });
             let [sky, block] = spinner.light.map(|l| f32::from(l) / 15.0);
             groups
-                .entry(spinner.block.0)
+                .entry(shape_key(spinner.block, spinner.variant))
                 .or_default()
                 .push(SpinInstance {
                     centre: (spinner.cell.as_vec3() + Vec3::splat(0.5)).to_array(),
@@ -221,12 +221,20 @@ impl Spinning {
     }
 }
 
+/// Le numéro d'une forme chez le rendu : le bloc, puis sa variante.
+fn shape_key(block: BlockId, variant: u8) -> u32 {
+    u32::from(block.0) | u32::from(variant) << 16
+}
+
 /// Les formes de tous les blocs qui tournent, au format du rendu.
-fn shapes(registry: &BlockRegistry) -> Vec<(u16, SpinMesh)> {
+fn shapes(registry: &BlockRegistry) -> Vec<(u32, SpinMesh)> {
     registry
         .iter()
-        .filter_map(|(BlockId(id), def)| {
-            let shape = engine_voxel::spin_shape(def)?;
+        .flat_map(|(id, def)| {
+            (0..engine_voxel::spin_variants(def)).map(move |variant| (id, def, variant))
+        })
+        .filter_map(|(id, def, variant)| {
+            let shape = engine_voxel::spin_shape(def, variant)?;
             // Comme dans le maillage des chunks : un bloc texturé garde ses couleurs.
             let rgb = if def.face_textures[1] == 0 {
                 def.color
@@ -246,12 +254,16 @@ fn shapes(registry: &BlockRegistry) -> Vec<(u16, SpinMesh)> {
                         color,
                         v.texture,
                         (v.uv_position, v.uv_normal),
-                        (axis, f32::from(v.factor)),
+                        (
+                            axis,
+                            f32::from(v.factor) * if v.rolling { 0.5 } else { 1.0 },
+                            v.pivot,
+                        ),
                     )
                 })
                 .collect();
             Some((
-                id,
+                shape_key(id, variant),
                 SpinMesh {
                     vertices,
                     indices: shape.indices,

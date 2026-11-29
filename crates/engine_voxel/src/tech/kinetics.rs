@@ -11,6 +11,7 @@
 //! Un **régulateur d'allure** sépare deux réseaux : celui de sa sortie tourne à la vitesse
 //! choisie (voir [`regulate`]). Un chariot de portique charge sa poutre (voir `riders`).
 
+pub mod band_shape;
 pub mod def;
 mod regulate;
 mod riders;

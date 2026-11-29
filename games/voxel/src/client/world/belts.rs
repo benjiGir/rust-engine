@@ -15,9 +15,9 @@ use glam::{IVec3, Vec3};
 
 /// La hauteur du dessus d'un tapis dans sa case.
 const SURFACE: f32 = 13.0 / 16.0;
-/// Une pente est faite de marches : la pile y passe un peu au-dessus de la ligne droite, sauf aux
-/// deux bouts, pour ne pas s'y enfoncer.
-const STEP_LIFT: f32 = 2.0 / 16.0;
+/// Une pile reste à plat sur une pente : elle passe un peu au-dessus du tapis, sauf aux deux
+/// bouts, pour ne pas s'y enfoncer.
+const SLOPE_LIFT: f32 = 3.0 / 16.0;
 
 struct Carried {
     cell: IVec3,
@@ -55,7 +55,7 @@ fn climb(slope: BeltSlope, progress: f32) -> f32 {
         return 0.0;
     }
     let from_an_end = progress.min(1.0 - progress);
-    slope.height(progress) + STEP_LIFT * (4.0 * from_an_end).min(1.0)
+    slope.height(progress) + SLOPE_LIFT * (4.0 * from_an_end).min(1.0)
 }
 
 /// Pose sur le tapis un modèle d'objet centré sur l'origine : un modèle plat (une icône en
@@ -158,7 +158,7 @@ mod tests {
         assert_eq!(climb(BeltSlope::Up, 1.0), 0.0);
         assert_eq!(climb(BeltSlope::Down, 0.0), 0.0);
         assert_eq!(climb(BeltSlope::Down, 1.0), -1.0);
-        assert_eq!(climb(BeltSlope::Up, 0.5), -0.5 + STEP_LIFT);
+        assert_eq!(climb(BeltSlope::Up, 0.5), -0.5 + SLOPE_LIFT);
         assert_eq!(climb(BeltSlope::Flat, 0.5), 0.0);
     }
 

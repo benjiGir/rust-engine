@@ -420,27 +420,44 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 );
             }
         }
+        // La bande tendue (voir `band_shape` dans le moteur) : le dessus est la toile, vue
+        // avec l'avant en haut et répétée sur sa longueur ; la paroi porte sa tranche (les deux
+        // premières colonnes) et, au milieu, le flanc d'une poulie.
         "belt" => {
             if top {
-                for x in [0., 14.8] {
-                    c.panel([x, 0., 1.2, 16.], Steel);
-                }
-                for y in [1., 5., 9., 13.] {
-                    c.rect([2., y, 12., 1.], Belt, 1.9);
-                    c.rect([2., y + 1., 12., 1.], Belt, 0.65);
-                    for x in [2., 13.] {
-                        c.rect([x, y, 1., 1.], Iron, 0.64);
+                c.rect([0., 0., 16., 16.], Belt, 1.25);
+                for x in [1., 13.5] {
+                    c.rect([x, 0., 1.5, 16.], Belt, 0.7);
+                    for y in [0.5, 4.5, 8.5, 12.5] {
+                        c.rect([x + 0.5, y, 0.5, 2.], Linen, 0.7);
                     }
                 }
-                c.line((2.5, 0.), (2.5, 16.), 0.2, Copper, 0.9);
-                c.line((13.5, 0.), (13.5, 16.), 0.2, Copper, 0.9);
-            } else {
-                c.rect([0., 0., 16., 5.], Belt, 1.);
-                c.panel([0., 4., 16., 2.], Steel);
-                c.rect([0., 6., 16., 10.], Steel, 0.8);
-                for x in [1., 14.] {
-                    c.bolt(x, 5.);
+                // Des chevrons qui montrent le sens, même à l'arrêt.
+                for y in [2., 10.] {
+                    for (edge, light) in [(4.5, 1.9), (11.5, 1.9)] {
+                        c.line((8., y + 1.2), (edge, y + 4.2), 1., Black, 1.5);
+                        c.line((8., y), (edge, y + 3.), 1., Belt, light);
+                    }
                 }
+            } else {
+                c.rect([0., 0., 16., 16.], Belt, 1.);
+                for y in [4., 12.] {
+                    for x in [2.5, 6.5, 10.5, 14.5] {
+                        c.rect([x, y - 0.25, 1.5, 0.5], Linen, 0.6);
+                    }
+                }
+                c.rect([0., 0., 1., 16.], Belt, 0.8);
+                c.rect([1., 0., 1., 16.], Belt, 1.35);
+                for y in [0.5, 4.5, 8.5, 12.5] {
+                    c.rect([1., y, 0.5, 2.], Linen, 0.7);
+                }
+                c.disk(8., 8., 3.4, Black, 1.);
+                c.disk(8., 8., 3.0, Iron, 1.15);
+                for (x, y) in [(8., 5.6), (10.4, 8.), (8., 10.4), (5.6, 8.)] {
+                    c.disk(x, y, 0.65, Copper, 1.35);
+                }
+                c.disk(8., 8., 1.9, Steel, 1.);
+                c.disk(8., 8., 0.8, Iron, 1.3);
             }
         }
         "crank" => {

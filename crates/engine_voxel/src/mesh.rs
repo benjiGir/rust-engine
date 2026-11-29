@@ -1132,10 +1132,15 @@ fn model_boxes(
             let (_, sky, light) = hood.cell(p + face.normal());
             [best[0].max(sky), best[1].max(light)]
         });
+        let variant =
+            crate::tech::kinetics::band_shape::band_variant(&hood.registry, def, p, |q| {
+                hood.get(q)
+            });
         mesh.spinners.push(crate::Spinner {
             cell: World::chunk_origin(hood.position) + p,
             block,
             light,
+            variant,
         });
     }
     let boxes = crate::blocks::connections::boxes_at(

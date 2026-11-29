@@ -259,7 +259,7 @@ fn the_wheels_keep_their_distinct_diameters_on_every_axis() {
         let diameters = ["gear", "large_gear", "water_wheel"].map(|name| {
             let id = h.block_id(&format!("mecanique:{name}{suffix}"));
             let def = h.registry.def(id);
-            let model = engine_voxel::spin_shape(def).unwrap();
+            let model = engine_voxel::spin_shape(def, 0).unwrap();
             let radius = model.vertices.iter().fold(0.0f32, |radius, v| {
                 let mut radial = v.position;
                 radial[axis] = 0.;

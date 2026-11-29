@@ -766,12 +766,12 @@ impl Renderer {
     }
 
     /// Les formes des pièces tournantes, par type de bloc (les instances sont à renvoyer).
-    pub fn set_spin_shapes(&mut self, shapes: &[(u16, SpinMesh)]) {
+    pub fn set_spin_shapes(&mut self, shapes: &[(u32, SpinMesh)]) {
         self.spinners.set_shapes(&self.device, shapes);
     }
 
     /// Toutes les pièces tournantes à dessiner, groupées par type (voir [`SpinInstance`]).
-    pub fn set_spinners<'a>(&mut self, groups: impl Iterator<Item = (u16, &'a [SpinInstance])>) {
+    pub fn set_spinners<'a>(&mut self, groups: impl Iterator<Item = (u32, &'a [SpinInstance])>) {
         self.spinners
             .set_instances(&self.device, &self.queue, groups);
     }

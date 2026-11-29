@@ -60,6 +60,11 @@ pub struct BeltDef {
     /// Boîtes dont le dessus est le tapis mobile, du bas vers le haut pour une pente.
     #[serde(default)]
     pub surface: Vec<usize>,
+    /// Le jeu dessine une bande tendue à la place des boîtes (voir
+    /// [`crate::tech::kinetics::band_shape`]) : elles ne servent plus qu'aux collisions et à
+    /// l'icône.
+    #[serde(default)]
+    pub band: bool,
     /// Le plus de segments qu'on tend d'un coup avec cette courroie.
     #[serde(default = "reference_reach")]
     pub reach: u32,
