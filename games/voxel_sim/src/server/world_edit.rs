@@ -354,6 +354,13 @@ impl crate::server::VoxelServer {
                     drops_at,
                 } => self.harvest_by_machine(pos, block, drops_at),
                 MachineAction::TakeDrop { drop, count } => self.take_drop(drop, count),
+                MachineAction::UseFrom {
+                    machine,
+                    slot,
+                    pos,
+                    look,
+                } => self.use_by_machine(machine, slot, pos, look),
+                MachineAction::ExchangeHeld { pos, slot } => self.exchange_held(pos, slot),
                 MachineAction::Actuate { pos } => self.actuate(pos),
                 MachineAction::PegBox { a, b } => self.peg_box(a, b),
                 MachineAction::PlaceFrom {

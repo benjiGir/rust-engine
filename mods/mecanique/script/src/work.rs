@@ -14,7 +14,7 @@ const DRILL_TIER: u8 = 2;
 /// cède en une seconde à 24 tr/min.
 const DRILL_WORK: f32 = 320.0;
 /// La profondeur d'un puits : posée vers le bas, la foreuse descend jusque-là.
-const DRILL_DEPTH: i32 = 24;
+const DRILL_DEPTH: i32 = 128;
 /// Le travail de la scie par point de dureté de chaque tronc.
 const SAW_WORK: f32 = 120.0;
 /// Au plus ce nombre de troncs par arbre, à cette distance du pied.
@@ -23,8 +23,11 @@ const TREE_SPREAD: i32 = 6;
 /// Le travail d'une récolte, et la portée de la faucheuse en blocs.
 const HARVEST_WORK: f32 = 160.0;
 const HARVEST_REACH: i32 = 4;
-/// Le travail d'une pose de la main mécanique.
+/// Le travail d'un geste de la main mécanique.
 const HAND_WORK: f32 = 240.0;
+/// Le travail que vaut à la main une seconde d'un joueur (casser avec un outil) : à 24 tr/min,
+/// elle va aussi vite que lui.
+const HAND_SECOND: f32 = 480.0;
 
 /// Ce que fait la machine.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -154,9 +157,21 @@ pub fn run(kind: Kind, pos: Pos, step: Pos, speed: f32, work: &mut Work) {
             }
         }
         Kind::Hand => {
-            // Prête, la main attend que la case se libère.
-            work.done = (work.done + gained).min(HAND_WORK);
-            if work.done >= HAND_WORK && mod_sdk::place_block(pos, 0, pos.offset(step)) {
+            let at = pos.offset(step);
+            // Un autre bloc devant elle : le travail entamé est perdu.
+            let block = mod_sdk::get_block(at);
+            if work.target != block {
+                *work = Work {
+                    target: block,
+                    done: work.done.min(HAND_WORK),
+                    need: HAND_WORK,
+                };
+            }
+            let seconds = mod_sdk::use_seconds(pos, 0, at);
+            let need = seconds.map_or(HAND_WORK, |s| (s * HAND_SECOND).max(HAND_WORK));
+            // Prête, la main attend d'avoir quelque chose à faire.
+            work.done = (work.done + gained).min(need);
+            if seconds.is_some() && work.done >= need && mod_sdk::use_item(pos, 0, at) {
                 work.done = 0.0;
             }
         }

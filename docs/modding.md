@@ -1117,9 +1117,9 @@ Une machine à script travaille sur le monde sans joueur :
 - `block_hardness(bloc)` donne la dureté, pour régler le temps de travail (`None` : incassable) ;
 - `break_block(pos, palier, sortie)` casse un bloc comme le ferait le bon outil de ce palier : le
   butin sort dans la case `sortie`, le contenu d'un coffre tombe à sa place. La casse n'est au nom
-  d'aucun joueur : ni expérience, ni usure, ni enchantements, et une quête qui compte les blocs d'un
-  joueur ne la compte pas. La casse a lieu à la fin de l'appel ; un bloc ne se casse qu'une fois,
-  même demandé deux fois ;
+  d'aucun joueur : ni usure ni enchantements, mais les quêtes qui comptent les blocs cassés la
+  comptent pour tous, et l'expérience d'un minerai va au joueur le plus proche (16 blocs). La casse
+  a lieu à la fin de l'appel ; un bloc ne se casse qu'une fois, même demandé deux fois ;
 - `harvest_block(pos, sortie)` récolte une plante mûre : une culture est replantée avec une des
   graines récoltées, un buisson à baies est cueilli. `false` si rien n'est à récolter ;
 - ce qui sort va droit sur la courroie ou l'établi de la case `sortie` (libre, ou chargé du même
@@ -1129,6 +1129,13 @@ Une machine à script travaille sur le monde sans joueur :
   l'inventaire de la machine, comme un joueur qui regarde dans ce sens : la case visée doit être
   libre (air ou liquide) avec le support voulu, sans personne dedans. Les portes et les lits ne se
   posent pas ainsi ;
+- `use_item(pos, case, cible)` se sert de l'objet d'une case **comme un joueur** : une pioche, une
+  hache ou une pelle casse sa sorte de bloc (palier de l'outil, butin et usure), une houe laboure,
+  l'engrais fait pousser, un seau puise et verse, les cisailles tondent, une épée frappe, une
+  nourriture nourrit, un bloc se pose. `use_seconds` dit d'abord s'il y a quelque chose à faire, et
+  le temps qu'y mettrait un joueur ;
+- `exchange_held(pos, case)`, au clic d'un joueur, échange ce qu'il tient avec une case du bloc :
+  la pile passe entière, usure et contenu compris ;
 - `drop_item(pos, objet, nombre)` lâche des objets ;
 - `ground_items(pos, rayon)` liste les objets neufs (non usés) posés au sol, et
   `take_ground_items(pos, rayon, objet, nombre)` en ramasse.
@@ -1278,6 +1285,9 @@ test vérifie que le jeu définit exactement ces fonctions.
 | `break_block(g: i32, x: i32, y: i32, z: i32, tier: i32, tx: i32, ty: i32, tz: i32) -> i32` | Casse le bloc du monde avec le bon outil du palier `tier` : son butin tombe au milieu de la case `tx, ty, tz`, ce qu'il contenait à sa place. 1 si ce sera fait à la fin de l'appel ; 0 pour de l'air, un liquide, un bloc incassable, taillé ou d'un palier supérieur, ou déjà demandé. |
 | `harvest_block(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32` | Récolte une plante mûre du monde : une culture est replantée avec une des graines récoltées, un buisson est cueilli ; le butin tombe au milieu de la case `tx, ty, tz`. 1 si ce sera fait à la fin de l'appel ; 0 si rien n'est à récolter, ou déjà demandé. |
 | `place_block(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32) -> i32` | Pose en `tx, ty, tz` le bloc, ou plante la graine, de la case `slot` de la machine, comme le ferait un joueur qui regarde dans ce sens ; un exemplaire est retiré de la case. 1 si ce sera fait à la fin de l'appel ; 0 si l'objet ne se pose pas là. |
+| `use_seconds(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32) -> f32` | Ce que prendrait à un joueur le geste de la case `slot` de la machine sur la case `tx, ty, tz` (voir `use_item`), en secondes : 0 pour un geste immédiat, plus pour casser un bloc avec un outil ; −1 s'il n'y a rien à faire. |
+| `use_item(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32) -> i32` | La machine se sert de l'objet de sa case `slot` comme un joueur qui regarde la case `tx, ty, tz` : casser avec une pioche, une hache ou une pelle (butin derrière elle, usure, expérience aux joueurs proches), labourer (devant elle, ou dessous), fertiliser, remplir ou vider un seau, poser un bloc ou une graine, tondre, nourrir ou frapper une créature. 1 si ce sera tenté à la fin de l'appel ; 0 s'il n'y a rien à faire. |
+| `exchange_held(g: i32, x: i32, y: i32, z: i32, slot: i32) -> i32` | Pendant le clic d'un joueur : échange la pile qu'il tient avec la case `slot` de ce bloc du monde (l'une ou l'autre peut être vide). Contrairement à `set_slot`, la pile passe entière, usure et contenu compris. 1 si ce sera fait à la fin de l'appel. |
 | `peg_blocks(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32` | Cheville tous les blocs voisins de la boîte du monde dont les coins sont `x, y, z` et `tx, ty, tz`, pour qu'un vérin les emporte ensemble ; s'ils l'étaient tous, retire les chevilles. Le jeu dit au joueur ce qui a été fait. 1 si ce sera fait à la fin de l'appel ; 0 si la boîte dépasse 4 096 cases. |
 
 *Objets au sol*
@@ -1423,7 +1433,7 @@ document. Il contient :
   avant, en arrière ou en pause, mesurées en secondes, en quarts de tour ou en cases de vérin ;
 - une **foreuse**, une **scie à arbres**, une **faucheuse** et une **main mécanique**
   (`script/src/work.rs`) : des machines à script entraînées par la rotation, avec
-  `block_hardness`, `break_block`, `harvest_block` et `place_block` ;
+  `block_hardness`, `break_block`, `harvest_block`, `use_seconds` et `use_item` ;
 - une **pompe entraînée** : le comportement `core:pump` du jeu avec un `kinetic:`, qui règle son
   débit sur la vitesse de l'arbre ;
 - une **machine à piston** (`core:boiler`) : un foyer et de l'eau donnent la plus forte rotation ;

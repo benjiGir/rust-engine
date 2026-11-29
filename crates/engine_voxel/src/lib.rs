@@ -57,6 +57,7 @@ pub use blocks::farming::{
     picked_bush, regrown, tilled,
 };
 pub use blocks::machine_placement::machine_placement;
+pub use blocks::machine_use::{BUCKET, FERTILIZER, MachineUse, machine_use};
 pub use chisel::{ChiselGroup, ChiselGroups, ChiselMode};
 pub use chunk::{BlockEntity, CHUNK_SIZE, Chunk, DEFAULT_LIGHT, WireError};
 pub use edited_surface::{ChunkSurface, EditedSurfaces};

@@ -542,7 +542,7 @@
     ),
     // La récolte : trois machines à script, entraînées par les côtés. Elles travaillent devant
     // elles et lâchent ce qu'elles obtiennent derrière elles, sur une courroie. La foreuse posée
-    // vers le bas creuse un puits de 24 blocs.
+    // vers le bas creuse un puits de 128 blocs.
     (
         id: "mecanique:drill", name: "Foreuse", color: (0.0823, 0.0834, 0.0761), textures: (top: "drill_top", side: "drill", bottom: "drill_top"),
         boxes: [
@@ -606,8 +606,8 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
-    // La main mécanique : un clic lui confie un objet (une trémie aussi), et elle le pose dans la
-    // case devant elle dès qu'elle est libre : un bloc, ou la plante d'une graine.
+    // La main mécanique : un clic lui confie un objet (une trémie aussi), et elle s'en sert devant
+    // elle comme un joueur : poser, casser avec un outil, labourer, puiser, nourrir, tondre.
     (
         id: "mecanique:hand", name: "Main mécanique", color: (0.1007, 0.0900, 0.0773), textures: (top: "hand_top", side: "hand", bottom: "hand_top"),
         boxes: [

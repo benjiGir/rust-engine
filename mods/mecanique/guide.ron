@@ -55,7 +55,7 @@
                 ),
                 (
                     title: "Travailler le monde",
-                    text: "La foreuse casse le bloc devant elle, la scie à arbres abat un tronc entier, la faucheuse moissonne et replante, la main mécanique pose blocs et graines. Elles rendent leur butin derrière elles. La pompe entraînée tire l'eau d'autant plus vite que son arbre tourne.",
+                    text: "La foreuse casse le bloc devant elle, la scie à arbres abat un tronc entier, la faucheuse moissonne et replante, la main mécanique se sert comme vous de ce que vous lui confiez : elle pose, casse, laboure, puise, nourrit, tond ou frappe. Elles rendent leur butin derrière elles. La pompe entraînée tire l'eau d'autant plus vite que son arbre tourne.",
                     items: ["drill", "tree_saw", "harvester", "hand", "pump"],
                 ),
                 (

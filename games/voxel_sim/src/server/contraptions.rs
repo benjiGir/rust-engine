@@ -696,13 +696,15 @@ impl VoxelServer {
     /// Un foret emporté casse le bloc en `at`.
     fn contraption_mine(&mut self, id: GridId, at: IVec3) {
         let block = self.streamer().world().block(at);
-        let tool: Option<ToolKind> = self.registry.def(block).tool;
+        let (tool, xp): (Option<ToolKind>, _) =
+            (self.registry.def(block).tool, self.registry.def(block).xp);
         if block.is_air() || !self.edit_by(at, BlockId::AIR, None) {
             return;
         }
         for stack in self.machine_loot(block, tool) {
             self.store_aboard(id, stack, at);
         }
+        self.grant_machine_xp(at, xp);
     }
 
     /// Une scie emportée abat l'arbre dont le tronc est en `at`.

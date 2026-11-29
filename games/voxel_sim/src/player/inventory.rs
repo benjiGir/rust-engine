@@ -131,6 +131,27 @@ fn spared(damage: u32, roll: f32) -> bool {
     level > 0 && roll < f32::from(level) / f32::from(level + 1)
 }
 
+/// Use d'un point l'outil de cette case (celle d'un joueur ou d'une machine) ; renvoie `true`
+/// s'il vient de casser.
+pub fn wear_stack(slot: &mut Option<ItemStack>, items: &ItemRegistry, roll: f32) -> bool {
+    let Some(stack) = slot.as_mut() else {
+        return false;
+    };
+    let Some(durability) = items.get(stack.item).durability else {
+        return false;
+    };
+    if spared(stack.damage, roll) {
+        return false;
+    }
+    enchanting::add_wear(&mut stack.damage, 1);
+    if enchanting::wear(stack.damage) >= durability {
+        enchanting::release(stack.damage);
+        *slot = None;
+        return true;
+    }
+    false
+}
+
 /// Deux piles qui peuvent n'en faire qu'une : même objet, neuves. Des pièces taillées s'empilent
 /// aussi quand leur matériau (le `damage`) est le même.
 pub fn stackable(items: &ItemRegistry, a: &ItemStack, b: &ItemStack) -> bool {
@@ -309,23 +330,7 @@ impl Inventory {
     /// Use l'outil en main ; renvoie `true` s'il vient de casser.
     /// `roll` (0 à 1) : le tirage de l'enchantement Solidité, qui épargne parfois l'objet.
     pub fn wear_selected(&mut self, items: &ItemRegistry, roll: f32) -> bool {
-        let slot = &mut self.slots[self.selected];
-        let Some(stack) = slot.as_mut() else {
-            return false;
-        };
-        let Some(durability) = items.get(stack.item).durability else {
-            return false;
-        };
-        if spared(stack.damage, roll) {
-            return false;
-        }
-        enchanting::add_wear(&mut stack.damage, 1);
-        if enchanting::wear(stack.damage) >= durability {
-            enchanting::release(stack.damage);
-            *slot = None;
-            return true;
-        }
-        false
+        wear_stack(&mut self.slots[self.selected], items, roll)
     }
 
     /// L'armure encaisse un coup : chaque pièce portée s'use d'un point. Renvoie les

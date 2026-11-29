@@ -330,6 +330,81 @@ fn define_mining(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
     )?;
     linker.func_wrap(
         "voxel",
+        "use_seconds",
+        |caller: Caller<'_, HostState>,
+         g: i32,
+         x: i32,
+         y: i32,
+         z: i32,
+         slot: i32,
+         tx: i32,
+         ty: i32,
+         tz: i32|
+         -> f32 {
+            let target = IVec3::new(tx, ty, tz);
+            usage(caller.data(), at(g, x, y, z), slot, target)
+                .map_or(-1.0, |(_, found)| found.seconds())
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
+        "use_item",
+        |mut caller: Caller<'_, HostState>,
+         g: i32,
+         x: i32,
+         y: i32,
+         z: i32,
+         slot: i32,
+         tx: i32,
+         ty: i32,
+         tz: i32|
+         -> i32 {
+            let state = caller.data_mut();
+            let (machine, front) = (at(g, x, y, z), IVec3::new(tx, ty, tz));
+            let Some((slot, found)) = usage(state, machine, slot, front) else {
+                return 0;
+            };
+            let target = found.target(front);
+            // Deux machines ne travaillent pas la même case dans le même appel.
+            let taken = state.requests.actions.iter().any(|a| match a {
+                MachineAction::UseFrom { pos, .. } => *pos == target || *pos == front,
+                MachineAction::PlaceFrom { pos, .. } | MachineAction::MineBlock { pos, .. } => {
+                    *pos == target
+                }
+                _ => false,
+            });
+            if taken {
+                return 0;
+            }
+            state.requests.actions.push(MachineAction::UseFrom {
+                machine: machine.pos,
+                slot,
+                pos: front,
+                look: (front - machine.pos).signum(),
+            });
+            1
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
+        "exchange_held",
+        |mut caller: Caller<'_, HostState>, g: i32, x: i32, y: i32, z: i32, slot: i32| -> i32 {
+            let state = caller.data_mut();
+            let (at, Ok(slot)) = (at(g, x, y, z), usize::try_from(slot)) else {
+                return 0;
+            };
+            if at.grid != GridId::WORLD {
+                return 0;
+            }
+            state
+                .requests
+                .actions
+                .push(MachineAction::ExchangeHeld { pos: at.pos, slot });
+            1
+        },
+    )?;
+    linker.func_wrap(
+        "voxel",
         "peg_blocks",
         |mut caller: Caller<'_, HostState>,
          g: i32,
@@ -354,6 +429,33 @@ fn define_mining(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
         },
     )?;
     Ok(())
+}
+
+/// Ce que la machine ferait de l'objet de sa case `slot` sur la case `front`.
+fn usage(
+    state: &HostState,
+    machine: GridPos,
+    slot: i32,
+    front: IVec3,
+) -> Option<(usize, engine_voxel::MachineUse)> {
+    let slot = usize::try_from(slot).ok()?;
+    if machine.grid != GridId::WORLD {
+        return None;
+    }
+    let streamer = grid(state, machine.grid)?.borrow();
+    let item = BlockAccess::block_entity(&*streamer, machine.pos)?
+        .caps
+        .as_ref()?
+        .inventory
+        .as_ref()?
+        .slots
+        .get(slot)?
+        .as_ref()
+        .and_then(|stack| state.content.items.id(&stack.item))?;
+    let item = state.content.items.get(item);
+    let look = (front - machine.pos).signum();
+    let found = engine_voxel::machine_use(&streamer, &state.registry, item, front, look)?;
+    Some((slot, found))
 }
 
 /// L'objet de cette case se poserait-il en `pos`, et la case visée n'est-elle pas déjà prise

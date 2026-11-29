@@ -8,5 +8,6 @@ pub mod door;
 pub mod double_chest;
 pub(crate) mod farming;
 pub(crate) mod machine_placement;
+pub(crate) mod machine_use;
 pub mod paired_block;
 pub mod tall_plant;

@@ -456,6 +456,32 @@ pub fn place_block(pos: Pos, slot: usize, target: Pos) -> bool {
     unsafe { ffi::place_block(pos.grid.0 as i32, pos.x, pos.y, pos.z, slot as i32, x, y, z) != 0 }
 }
 
+/// Ce que prendrait à un joueur le geste de la case `slot` de la machine en `pos` sur la case
+/// `target` (voir [`use_item`]), en secondes : 0 pour un geste immédiat. `None` : rien à faire.
+pub fn use_seconds(pos: Pos, slot: usize, target: Pos) -> Option<f32> {
+    let Pos { x, y, z, .. } = target;
+    // SAFETY: des nombres seulement.
+    let seconds =
+        unsafe { ffi::use_seconds(pos.grid.0 as i32, pos.x, pos.y, pos.z, slot as i32, x, y, z) };
+    (seconds >= 0.0).then_some(seconds)
+}
+
+/// La machine en `pos` se sert de l'objet de sa case `slot` comme un joueur qui regarde la case
+/// `target` : casser avec un outil, labourer, fertiliser, puiser ou verser, poser, s'occuper
+/// d'une créature. `false` s'il n'y a rien à faire. Le geste a lieu à la fin de l'appel.
+pub fn use_item(pos: Pos, slot: usize, target: Pos) -> bool {
+    let Pos { x, y, z, .. } = target;
+    // SAFETY: des nombres seulement.
+    unsafe { ffi::use_item(pos.grid.0 as i32, pos.x, pos.y, pos.z, slot as i32, x, y, z) != 0 }
+}
+
+/// Pendant le clic d'un joueur : échange la pile qu'il tient avec la case `slot` du bloc en
+/// `pos`, usure et contenu compris. L'échange a lieu à la fin de l'appel.
+pub fn exchange_held(pos: Pos, slot: usize) -> bool {
+    // SAFETY: des nombres seulement.
+    unsafe { ffi::exchange_held(pos.grid.0 as i32, pos.x, pos.y, pos.z, slot as i32) != 0 }
+}
+
 /// Cheville tous les blocs voisins de la boîte de coins `a` et `b` du monde, pour qu'un vérin
 /// les emporte ensemble ; s'ils l'étaient tous, retire les chevilles. `false` : boîte trop grande.
 pub fn peg_blocks(a: Pos, b: Pos) -> bool {

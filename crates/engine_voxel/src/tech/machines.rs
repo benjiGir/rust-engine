@@ -86,6 +86,20 @@ pub enum MachineAction {
         pos: IVec3,
         look: IVec3,
     },
+    /// Une machine se sert de l'objet de la case `slot` de son inventaire comme un joueur
+    /// (`use_item`), en regardant la case `pos` dans la direction `look`.
+    UseFrom {
+        machine: IVec3,
+        slot: usize,
+        pos: IVec3,
+        look: IVec3,
+    },
+    /// Le joueur du clic échange ce qu'il tient avec la case `slot` de ce bloc
+    /// (`exchange_held`) : les piles passent entières, usure comprise.
+    ExchangeHeld {
+        pos: IVec3,
+        slot: usize,
+    },
     /// Un actionneur tourne : le jeu met en marche sa structure, si elle peut bouger.
     Actuate {
         pos: IVec3,

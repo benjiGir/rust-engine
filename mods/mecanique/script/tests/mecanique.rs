@@ -131,7 +131,7 @@ fn the_wrench_slopes_an_empty_belt_up_then_down_then_flat() {
 }
 
 #[test]
-fn the_slopes_are_belts_that_machines_leave_alone() {
+fn the_slopes_are_belts_that_machines_serve_too() {
     let h = Harness::for_mod("mecanique").unwrap();
     for (key, slope) in [
         ("mecanique:belt_up", engine_voxel::BeltSlope::Up),
@@ -139,7 +139,7 @@ fn the_slopes_are_belts_that_machines_leave_alone() {
     ] {
         let def = h.registry.def(h.block_id(key));
         assert_eq!(def.belt.as_ref().map(|b| b.slope), Some(slope));
-        assert!(def.is_carrier() && !def.is_work_surface() && !def.placeable);
+        assert!(def.is_carrier() && !def.placeable);
         assert_eq!(def.variants.len(), 4);
     }
 }
@@ -491,7 +491,7 @@ fn the_drill_takes_one_second_per_stone_and_drops_behind() {
 fn a_drill_facing_down_digs_its_shaft_to_the_bottom() {
     let mut h = placed("mecanique:drill[facing=down]");
     spin(&mut h, AT, 96.0);
-    for y in 1..=30 {
+    for y in 1..=130 {
         h.place(AT - IVec3::Y * y, "core:air");
     }
     h.place(AT - IVec3::Y * 7, "core:stone");
@@ -499,7 +499,7 @@ fn a_drill_facing_down_digs_its_shaft_to_the_bottom() {
     // Le butin sort par l'arrière : au-dessus.
     assert_eq!(found.first(), Some(&(AT - IVec3::Y * 7, AT + IVec3::Y)));
     h.place(AT - IVec3::Y * 7, "core:air");
-    h.place(AT - IVec3::Y * 25, "core:stone");
+    h.place(AT - IVec3::Y * 129, "core:stone");
     assert!(work(&mut h, 10).is_empty(), "trop profond");
 }
 
@@ -556,11 +556,11 @@ fn the_wrench_aims_the_gathering_machines() {
     assert_eq!(h.block(AT), "mecanique:harvester[facing=east]");
 }
 
-fn placed_by(actions: &[MachineAction]) -> Vec<(usize, IVec3, IVec3)> {
+fn used_by(actions: &[MachineAction]) -> Vec<(usize, IVec3, IVec3)> {
     actions
         .iter()
         .filter_map(|a| match a {
-            MachineAction::PlaceFrom {
+            MachineAction::UseFrom {
                 slot, pos, look, ..
             } => Some((*slot, *pos, *look)),
             _ => None,
@@ -578,7 +578,23 @@ fn the_hand_plants_what_it_holds_once_the_place_is_free() {
     spin(&mut h, AT, 24.0);
     assert!(work(&mut h, 10).is_empty(), "la case est prise");
     h.place(front, "core:air");
-    assert_eq!(placed_by(&work(&mut h, 1)), [(0, front, IVec3::NEG_Z)]);
+    assert_eq!(used_by(&work(&mut h, 1)), [(0, front, IVec3::NEG_Z)]);
+}
+
+#[test]
+fn the_hand_takes_a_players_time_to_break_with_a_tool() {
+    let mut h = placed("mecanique:hand");
+    let front = AT + IVec3::NEG_Z;
+    h.place(front, "core:stone");
+    h.put(AT, 0, "core:iron_pickaxe", 1);
+    spin(&mut h, AT, 24.0);
+    // La pierre à la pioche en fer : moins d'une demi-seconde, donc le geste le plus court (240,
+    // soit trois coups).
+    assert!(used_by(&work(&mut h, 2)).is_empty());
+    assert_eq!(used_by(&work(&mut h, 1)), [(0, front, IVec3::NEG_Z)]);
+    // Le socle ne cède à rien : la main attend.
+    h.place(front, "core:bedrock");
+    assert!(used_by(&work(&mut h, 40)).is_empty());
 }
 
 #[test]
@@ -596,12 +612,18 @@ fn a_click_hands_over_one_item_and_an_empty_hand_takes_all_back() {
     assert_eq!(requests.actions, [MachineAction::ConsumeHeld { count: 1 }]);
     h.set_player(holding(None));
     let (_, requests) = h.use_block(AT).unwrap();
+    // La pile entière passe au joueur.
     assert_eq!(
         requests.actions,
-        [MachineAction::GiveStack {
-            item: sapling,
-            count: 2,
-        }]
+        [MachineAction::ExchangeHeld { pos: AT, slot: 0 }]
+    );
+    // Un outil entre en entier, avec son usure.
+    h.set_player(holding(Some(h.item_id("core:iron_pickaxe"))));
+    let (taken, requests) = h.use_block(AT).unwrap();
+    assert!(taken);
+    assert_eq!(
+        requests.actions,
+        [MachineAction::ExchangeHeld { pos: AT, slot: 0 }]
     );
     // Au rechargement, la main garde ce qu'elle tient.
     h.put(AT, 0, "core:stone", 5);

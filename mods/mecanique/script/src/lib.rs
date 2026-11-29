@@ -183,22 +183,20 @@ impl Mecanique {
     }
 
     /// Un clic sur la main mécanique : l'objet tenu y entre, un exemplaire à la fois ; à main
-    /// vide, on reprend ce qu'elle tient.
+    /// vide, on reprend ce qu'elle tient. Un outil ou un seau passe en entier, avec son usure ou
+    /// son contenu.
     fn handle(&self, pos: Pos) -> bool {
         let carried = mod_sdk::slot(pos, 0);
         let Some(held) = mod_sdk::held_item() else {
-            let Some((item, count)) = carried else {
-                return false;
-            };
-            let Some(id) = mod_sdk::item_id(&item) else {
-                return false;
-            };
-            mod_sdk::set_slot(pos, 0, None);
-            mod_sdk::give_stack(id, count);
-            return true;
+            return carried.is_some() && mod_sdk::exchange_held(pos, 0);
         };
-        // Un outil y perdrait son usure.
-        if mod_sdk::item_durability(&held) > 0 {
+        let whole =
+            |item: &str| mod_sdk::item_durability(item) > 0 || mod_sdk::item_max_stack(item) <= 1;
+        if whole(&held) {
+            return mod_sdk::exchange_held(pos, 0);
+        }
+        // Un objet empilé ne remplace pas un outil sans le rendre.
+        if carried.as_ref().is_some_and(|(item, _)| whole(item)) {
             return false;
         }
         let count = match carried {

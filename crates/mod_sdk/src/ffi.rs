@@ -80,6 +80,13 @@ unsafe extern "C" {
     /// Pose en `tx, ty, tz` le bloc, ou plante la graine, de la case `slot` de la machine, comme le ferait un joueur qui regarde dans ce sens ; un exemplaire est retiré de la case. 1 si ce sera fait à la fin de l'appel ; 0 si l'objet ne se pose pas là.
     pub fn place_block(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32)
     -> i32;
+    /// Ce que prendrait à un joueur le geste de la case `slot` de la machine sur la case `tx, ty, tz` (voir `use_item`), en secondes : 0 pour un geste immédiat, plus pour casser un bloc avec un outil ; −1 s'il n'y a rien à faire.
+    pub fn use_seconds(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32)
+    -> f32;
+    /// La machine se sert de l'objet de sa case `slot` comme un joueur qui regarde la case `tx, ty, tz` : casser avec une pioche, une hache ou une pelle (butin derrière elle, usure, expérience aux joueurs proches), labourer (devant elle, ou dessous), fertiliser, remplir ou vider un seau, poser un bloc ou une graine, tondre, nourrir ou frapper une créature. 1 si ce sera tenté à la fin de l'appel ; 0 s'il n'y a rien à faire.
+    pub fn use_item(g: i32, x: i32, y: i32, z: i32, slot: i32, tx: i32, ty: i32, tz: i32) -> i32;
+    /// Pendant le clic d'un joueur : échange la pile qu'il tient avec la case `slot` de ce bloc du monde (l'une ou l'autre peut être vide). Contrairement à `set_slot`, la pile passe entière, usure et contenu compris. 1 si ce sera fait à la fin de l'appel.
+    pub fn exchange_held(g: i32, x: i32, y: i32, z: i32, slot: i32) -> i32;
     /// Cheville tous les blocs voisins de la boîte du monde dont les coins sont `x, y, z` et `tx, ty, tz`, pour qu'un vérin les emporte ensemble ; s'ils l'étaient tous, retire les chevilles. Le jeu dit au joueur ce qui a été fait. 1 si ce sera fait à la fin de l'appel ; 0 si la boîte dépasse 4 096 cases.
     pub fn peg_blocks(g: i32, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> i32;
     /// Lâche des objets au milieu de ce bloc du monde (au plus 16 piles). Renvoie le nombre lâché ; 0 pour un objet inconnu.
@@ -390,6 +397,27 @@ mod inert {
         _: i32,
         _: i32,
     ) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn use_seconds(
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+    ) -> f32 {
+        -1.0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn use_item(_: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
+        0
+    }
+    #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
+    pub unsafe fn exchange_held(_: i32, _: i32, _: i32, _: i32, _: i32) -> i32 {
         0
     }
     #[allow(clippy::missing_safety_doc, clippy::too_many_arguments)]

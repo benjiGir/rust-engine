@@ -216,7 +216,7 @@
             (
                 id: "mecanique:rotation/drill",
                 title: "Une foreuse",
-                text: "Une plaque de fer, un fer-blanc et un engrenage en colonne. Un arbre la prend par les côtés : elle casse le bloc devant elle et rend le butin derrière, sur une courroie. Posée vers le bas, elle creuse un puits de 24 blocs.",
+                text: "Une plaque de fer, un fer-blanc et un engrenage en colonne. Un arbre la prend par les côtés : elle casse le bloc devant elle et rend le butin derrière, sur une courroie. Posée vers le bas, elle creuse un puits de 128 blocs.",
                 x: 25.0, y: 1.25,
                 after: ["mecanique:rotation/tinplate"],
                 tasks: [Item(item: "drill")],
@@ -243,7 +243,7 @@
             (
                 id: "mecanique:rotation/hand",
                 title: "Une main mécanique",
-                text: "Un engrenage, un fer-blanc et une plaque de fer en colonne. Confiez-lui des blocs ou des graines, d'un clic ou par une trémie : entraînée par les côtés, elle les pose devant elle dès que la place est libre. Face à la scie à arbres, elle replante les pousses.",
+                text: "Un engrenage, un fer-blanc et une plaque de fer en colonne. Confiez-lui un objet, d'un clic ou par une trémie : entraînée par les côtés, elle s'en sert devant elle. Blocs et graines se posent, pioche, hache et pelle cassent, la houe laboure, le seau puise et verse, les cisailles tondent, l'épée frappe.",
                 x: 28.0, y: 3.75,
                 after: ["mecanique:rotation/tree_saw"],
                 tasks: [Item(item: "hand")],

@@ -7,6 +7,7 @@ use engine_voxel::{BlockId, GridPos, ToolKind};
 use glam::{IVec3, Vec3};
 
 use crate::components::Transform;
+use crate::events::{self, BlockBroken};
 use crate::player::drops::DroppedItem;
 use crate::player::inventory::ItemStack;
 use crate::storage::ui::to_engine;
@@ -30,16 +31,18 @@ fn ground_entity(id: u64) -> Entity {
 
 impl crate::server::VoxelServer {
     /// Une machine casse ce bloc, s'il est toujours là : le butin d'un joueur qui aurait le bon
-    /// outil, sans expérience ni usure, et au nom de personne.
+    /// outil, au nom de personne (les quêtes le comptent pour tous). L'expérience d'un minerai va
+    /// au joueur le plus proche.
     pub(crate) fn mine_by_machine(&mut self, pos: IVec3, block: BlockId, drops_at: IVec3) {
         if self.streamer().world().block(pos) != block {
             return;
         }
-        let tool = self.registry.def(block).tool;
+        let (tool, xp) = (self.registry.def(block).tool, self.registry.def(block).xp);
         if self.edit_by(pos, BlockId::AIR, None) {
             for stack in self.machine_loot(block, tool) {
                 self.drop_at_rest(drops_at, stack);
             }
+            self.grant_machine_xp(pos, xp);
         }
     }
 
@@ -62,6 +65,17 @@ impl crate::server::VoxelServer {
         let mut seeds = u32::from(engine_voxel::picked_bush(&self.registry, block).is_none());
         if !self.edit_by(pos, left, None) {
             return None;
+        }
+        // Une culture moissonnée compte comme cassée, comme sous la main d'un joueur.
+        if engine_voxel::picked_bush(&self.registry, block).is_none() {
+            events::send(
+                &self.ecs,
+                BlockBroken {
+                    pos,
+                    block,
+                    player: None,
+                },
+            );
         }
         let sprout = self.registry.def(left).key.clone();
         let mut kept = Vec::new();
