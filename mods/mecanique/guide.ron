@@ -107,5 +107,22 @@
                 ),
             ],
         ),
+        (
+            id: "mecanique:trains",
+            title: "Les trains en horaire",
+            icon: "station",
+            pages: [
+                (
+                    title: "Gares et feuille de route",
+                    text: "Posez une gare contre un rail et nommez-la dans son écran. Tenez la feuille de route, clic droit : ajoutez vos arrêts et choisissez quand repartir (un délai, wagons pleins, wagons vides, ou un signal à la gare). Puis clic droit sur la locomotive, avec du combustible dedans : le train part seul, en boucle.",
+                    items: ["station", "route", "core:locomotive"],
+                ),
+                (
+                    title: "Aiguillages et sémaphores",
+                    text: "Le train choisit son chemin et manœuvre lui-même les aiguillages. Au bout d'une voie, il repart en marche arrière. Un sémaphore posé contre un rail coupe la voie en cantons : un train attend devant tant qu'un autre occupe la voie au-delà. Les quatre premiers trains roulent même loin de vous.",
+                    items: ["semaphore", "core:rail"],
+                ),
+            ],
+        ),
     ],
 )

@@ -136,6 +136,9 @@ pub struct ItemDef {
     pub usable: bool,
     /// Un ciseau : clic gauche pour tailler, clic droit pour son écran.
     pub chisel: Option<ChiselDef>,
+    /// Une **feuille de route** (`route: true`) : ses arrêts s'écrivent en main et se rangent
+    /// dans une locomotive.
+    pub route: bool,
     /// Sa couleur, pour l'objet posé au sol.
     pub color: [f32; 3],
     pub icon: Icon,
@@ -167,6 +170,8 @@ struct ItemEntry {
     usable: bool,
     #[serde(default)]
     chisel: Option<ChiselDef>,
+    #[serde(default)]
+    route: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -257,6 +262,7 @@ impl ItemRegistry {
                 food: None,
                 usable: false,
                 chisel: None,
+                route: false,
                 color: def.color,
                 icon: Icon::Block(id),
             };
@@ -320,6 +326,7 @@ impl ItemRegistry {
                 food: e.food,
                 usable: e.usable,
                 chisel: e.chisel,
+                route: e.route,
                 color: [r, g, b],
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,

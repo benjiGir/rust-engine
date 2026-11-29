@@ -29,6 +29,25 @@ pub struct View {
 }
 
 impl ChunkStreamer {
+    /// Les points gardés chargés même sans joueur à proximité (les trains en horaire) : les chunks
+    /// à moins de [`super::ANCHOR_RADIUS`] de chacun sont générés et gardés, sans lumière ni
+    /// maillage de plus. La liste remplace la précédente ; elle prend effet au prochain
+    /// [`ChunkStreamer::update_views`].
+    pub fn set_anchors(&mut self, points: &[Vec3]) {
+        let mut anchors: Vec<IVec3> = points
+            .iter()
+            .map(|&p| World::chunk_containing(p))
+            // La hauteur ne compte pas : des colonnes entières.
+            .map(|c| IVec3::new(c.x, 0, c.z))
+            .collect();
+        anchors.sort_by_key(|c| (c.x, c.z));
+        anchors.dedup();
+        if anchors != self.anchors {
+            self.anchors = anchors;
+            self.anchors_changed = true;
+        }
+    }
+
     /// Une image : suivre toutes les vues, récupérer les résultats, lancer de nouvelles tâches.
     /// Avec une seule vue qui maille, c'est exactement [`ChunkStreamer::update_view`].
     pub fn update_views(&mut self, views: &[View]) {
@@ -53,7 +72,12 @@ impl ChunkStreamer {
         others.dedup();
         // Un serveur ne maille jamais : les maillages sont ceux de la réplique de chaque client.
         let meshing = self.role != Role::Server && views.iter().any(|v| v.mesh);
-        if self.centre != Some(centre) || self.others != others || self.meshing != meshing {
+        let anchored = std::mem::take(&mut self.anchors_changed);
+        if anchored
+            || self.centre != Some(centre)
+            || self.others != others
+            || self.meshing != meshing
+        {
             self.centre = Some(centre);
             self.others = others;
             self.meshing = meshing;

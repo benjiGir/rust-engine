@@ -805,6 +805,34 @@
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
         hardness: 0.7, tool: Pickaxe,
     ),
+    // La gare : posée contre un rail, elle porte un nom (son écran) et les trains en horaire s'y
+    // arrêtent. Son panneau regarde le joueur qui la pose.
+    (
+        id: "mecanique:station", name: "Gare", color: (0.1555, 0.1191, 0.0898), textures: (top: "station_top", side: "station", bottom: "station_top"),
+        boxes: [
+            (from: (4, 0, 4), to: (12, 2, 12)),
+            (from: (7, 2, 7), to: (9, 8, 9)),
+            (from: (1, 8, 6), to: (15, 15, 10)),
+            (from: (6, 15, 7), to: (10, 16, 9)),
+        ],
+        states: [Facing4],
+        behavior: "core:station",
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le sémaphore : posé contre un rail, il coupe la voie en cantons ; un train en horaire
+    // attend devant lui tant qu'un autre train occupe la voie au-delà.
+    (
+        id: "mecanique:semaphore", name: "Sémaphore", color: (0.0809, 0.0732, 0.0612), textures: (top: "semaphore_top", side: "semaphore", bottom: "semaphore_top"),
+        boxes: [
+            (from: (5, 0, 5), to: (11, 2, 11)),
+            (from: (7, 2, 7), to: (9, 8, 9)),
+            (from: (5, 8, 5), to: (11, 16, 11)),
+        ],
+        behavior: "core:semaphore",
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // Le poseur : au-dessus d'une courroie ou d'un établi de pose, il ajoute à la pile les
     // pièces qu'on lui confie (recettes `apply`). La case 0 les reçoit.
     (

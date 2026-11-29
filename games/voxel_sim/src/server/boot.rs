@@ -340,6 +340,11 @@ impl VoxelServer {
             .add(Stage::FixedUpdate, "montures", mobs::mounts::steer)
             .add(Stage::FixedUpdate, "structures mobiles", ships::update)
             .add(Stage::FixedUpdate, "physique", mobs::physics)
+            .add(
+                Stage::FixedUpdate,
+                "pilote des trains",
+                crate::vehicles::trains::autopilot::update,
+            )
             .add(Stage::FixedUpdate, "wagons", carts::update)
             .add(Stage::FixedUpdate, "wagons porteurs", carrier::update)
             .add(Stage::FixedUpdate, "créatures : animation", mobs::animate)

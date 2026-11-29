@@ -1,6 +1,8 @@
 # Plan : Mécanique, seconde partie (trains, colis, gabarits)
 
-Rédigé le 29 novembre 2026. **Rien n'est codé : ce plan attend l'accord de benji.**
+Rédigé le 29 novembre 2026. benji l'a accepté le même jour avec les recommandations (la première
+option de chaque ligne de « Les choix à faire »). **Lot A fait** ; C puis D suivent, et B reste à
+décider.
 
 Les trois gros éléments laissés hors périmètre du premier plan (`plan-mecanique.md`) sont repris
 ici. Comme avant, on reprend des idées de Create, jamais son code, ses textures ni ses noms.
@@ -41,6 +43,15 @@ remplacent les premiers, et notre API de mods remplace la seconde.
   route compris.
 - Point délicat : les chunks non chargés. Proposition : un train en horaire garde chargés les
   chunks autour de lui (au plus 4 trains), sinon il attend.
+
+Ce qui a été fait, et ses limites :
+
+- le code est dans `engine_voxel/src/motion/` (`rail_graph.rs`, `rail_atlas.rs`) et
+  `voxel_sim/src/vehicles/trains/` ; sauvegarde dans `trains.bin` et `rails.bin` ;
+- un train ne rebrousse pas chemin au milieu d'une voie : une branche d'aiguillage ne se prend que
+  du côté où part son virage (l'est, ou le sud) ;
+- un serveur dédié sans aucun joueur ne charge rien : ses trains attendent ;
+- le feu du sémaphore ne change pas de couleur.
 
 ## Lot B : wagons à structure
 

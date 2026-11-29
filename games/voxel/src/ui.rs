@@ -90,6 +90,8 @@ pub struct GameUi {
     pub quests: crate::quests::ui::QuestScreen,
     /// La famille choisie à la main dans l'écran du ciseau, jusqu'à sa fermeture.
     pub chisel_family: Option<String>,
+    /// Le nom en cours de saisie dans l'écran d'une gare (voir `vehicles/trains.rs`).
+    pub station_name: Option<(glam::IVec3, String)>,
 }
 
 /// Une pile qu'on s'apprête à diviser, et combien d'objets prendre.
@@ -149,6 +151,7 @@ impl GameUi {
             guide: Default::default(),
             quests: Default::default(),
             chisel_family: None,
+            station_name: None,
         }
     }
 
@@ -905,6 +908,8 @@ impl VoxelGame {
             Screen::Reforge => "Table de réforge".to_string(),
             Screen::Shaping => "Établi de taille".to_string(),
             Screen::Chisel => "Ciseau de tailleur".to_string(),
+            Screen::Station(_) => "Gare".to_string(),
+            Screen::Route => "Feuille de route".to_string(),
             Screen::Tiers => "Paliers du monde".to_string(),
             Screen::Guide => "Guide du voyageur".to_string(),
             Screen::Console | Screen::Quests => String::new(),
@@ -960,12 +965,18 @@ impl VoxelGame {
                     Screen::Reforge => self.reforge_panel(ui),
                     Screen::Shaping => self.shaping_panel(ui),
                     Screen::Chisel => self.chisel_panel(ui),
+                    Screen::Station(pos) => self.station_panel(ui, pos),
+                    Screen::Route => self.route_panel(ui),
                     Screen::Tiers => self.tiers_panel(ui),
                     Screen::Guide => self.guide_panel(ui),
                     Screen::Mod(_) => self.mod_panel(ui),
                     Screen::Console | Screen::Quests => {}
                 }
-                if !matches!(self.client.ui.screen, Screen::Tiers | Screen::Guide) {
+                // Les écrans sans cases à manier : pas d'inventaire dessous.
+                if !matches!(
+                    self.client.ui.screen,
+                    Screen::Tiers | Screen::Guide | Screen::Station(_) | Screen::Route
+                ) {
                     ui.add_space(8.0);
                     ui.separator();
                     if self.client.ui.screen != Screen::Inventory { ui.label("Inventaire"); }
@@ -1114,6 +1125,7 @@ impl VoxelGame {
             crate::ui::layout::slots(ui, 1, 1, |ui, index| {
                 self.cart_slot(ui, index);
             });
+            self.train_section(ui);
         } else {
             self.storage_panel(ui, false);
         }

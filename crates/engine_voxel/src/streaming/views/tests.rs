@@ -179,3 +179,22 @@ fn one_view_behaves_exactly_like_update_view() {
         }
     }
 }
+
+#[test]
+fn an_anchor_keeps_a_few_chunks_loaded_far_from_every_view() {
+    let mut s = streamer();
+    let views = [view(HERE, true)];
+    pump(&mut s, &views);
+    let far = chunk_of(THERE);
+    s.set_anchors(&[THERE]);
+    pump(&mut s, &views);
+    assert!(s.is_generated(far), "le chunk de l'ancre n'est pas chargé");
+    assert!(s.is_generated(far + IVec3::new(crate::streaming::ANCHOR_RADIUS, 0, 0)));
+    assert!(!s.is_generated(far + IVec3::new(crate::streaming::ANCHOR_RADIUS + 1, 0, 0)));
+    // Le joueur garde ses chunks, et l'ancre retirée libère les siens.
+    assert!(s.is_generated(chunk_of(HERE)));
+    s.set_anchors(&[]);
+    pump(&mut s, &views);
+    assert!(!s.is_generated(far));
+    assert!(s.is_generated(chunk_of(HERE)));
+}

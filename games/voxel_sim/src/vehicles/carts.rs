@@ -39,6 +39,7 @@ use glam::{IVec3, Vec3};
 use crate::components::{Collider, Mob, MoveIntent, PreviousPosition, Transform, Velocity};
 use crate::mobs::FixedDt;
 use crate::shared::StreamerExt;
+use crate::vehicles::trains::{self, TrainControl, Trains};
 
 /// Les cases d'un wagon coffre ou trémie.
 const CHEST_SLOTS: usize = 27;
@@ -350,6 +351,7 @@ pub fn setup(
         content.items.clone(),
         content.smelting.clone(),
     );
+    trains::setup(world, store.map(|s| s.dir()));
     if let Some(store) = store {
         match engine_voxel::load_carts(store.dir()) {
             Ok(saved) => {
@@ -368,6 +370,7 @@ pub fn save(world: &World, dir: &std::path::Path) {
     if let Err(err) = engine_voxel::save_carts(dir, &to_saved(world)) {
         log::error!("sauvegarde des wagons : {err:#}");
     }
+    trains::save(world, dir);
 }
 
 /// Crée un wagon. `ride` : sur un rail ou libre. Renvoie son entité.
@@ -550,6 +553,11 @@ pub fn update(world: &mut World) {
     let shared = world.streamer();
     let streamer = shared.borrow();
     let rails = |p: IVec3| rail_at(&*streamer, p);
+    // La vitesse permise aux wagons des trains en horaire (voir `trains/autopilot.rs`).
+    let limits = world
+        .get_resource::<TrainControl>()
+        .map(|c| c.0.clone())
+        .unwrap_or_default();
     let mut ejected: Vec<Entity> = Vec::new();
     let mut lit: HashSet<IVec3> = HashSet::new();
 
@@ -576,7 +584,13 @@ pub fn update(world: &mut World) {
         if let Ride::Rail(m) = &cart.ride {
             push = rider_push(world, cart.rider, m.tangent(), m.speed);
         }
-        if cart.kind == CartKind::Locomotive {
+        let limit = limits.get(&cart.id).copied();
+        let held = limit == Some(0.0);
+        if held && let Ride::Rail(motion) = &mut cart.ride {
+            motion.speed = 0.0;
+        }
+        // Arrêtée par son pilote, la locomotive ne brûle rien.
+        if cart.kind == CartKind::Locomotive && !held {
             feed_locomotive(world, entity, &mut cart, dt);
             if cart.burn > 0.0 {
                 thrust = LOCOMOTIVE_THRUST;
@@ -587,7 +601,7 @@ pub fn update(world: &mut World) {
             ejected.extend(cart.rider);
         }
         let drive = Drive {
-            max_speed,
+            max_speed: limit.map_or(max_speed, |l| l.min(max_speed)),
             thrust,
             push,
         };
@@ -609,6 +623,17 @@ pub fn update(world: &mut World) {
     // 2. L'attelage et les chocs, sur rail ou non (un train déraillé garde ses écarts).
     let solid = |p: IVec3| streamer.world().is_solid(p);
     couple_all(world, &carts, &rails, &solid);
+    // Un attelage ou un choc ne fait pas dépasser la vitesse permise.
+    if !limits.is_empty() {
+        for &entity in &carts {
+            if let Some(mut cart) = world.get_mut::<Cart>(entity)
+                && let Some(&limit) = limits.get(&cart.id)
+                && let Ride::Rail(motion) = &mut cart.ride
+            {
+                motion.speed = motion.speed.clamp(-limit, limit);
+            }
+        }
+    }
 
     // 3. Les détecteurs : allumés tant qu'un wagon roule dessus.
     for &entity in &carts {
@@ -1011,10 +1036,16 @@ pub fn remove(world: &mut World, entity: Entity) -> Vec<ItemStack> {
     if let Some(rider) = rider {
         dismount(world, rider);
     }
-    let cargo = world
+    let mut cargo: Vec<ItemStack> = world
         .remove::<CartCargo>(entity)
         .map(|c| c.0.slots.into_iter().flatten().collect())
         .unwrap_or_default();
+    // La feuille de route d'une locomotive tombe avec le reste.
+    if let Some(mut trains) = world.get_resource_mut::<Trains>()
+        && let Some(train) = trains.list.remove(&id)
+    {
+        cargo.push(train.sheet);
+    }
     for other in all(world) {
         if let Some(mut cart) = world.get_mut::<Cart>(other) {
             cart.links.retain(|&l| l != id);

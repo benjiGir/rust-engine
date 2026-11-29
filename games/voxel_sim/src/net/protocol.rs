@@ -105,6 +105,8 @@ pub enum ScreenAction {
         offer: u8,
         times: u32,
     },
+    /// Gare, feuille de route et train (voir `vehicles/trains/play.rs`).
+    Train(crate::vehicles::trains::play::TrainAction),
     /// Paliers du monde : choisir ce palier (débloqué).
     Tier(u8),
     /// Livre de quêtes (les quêtes, tâches et récompenses par leur rang).

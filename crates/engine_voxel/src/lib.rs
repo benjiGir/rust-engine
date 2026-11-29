@@ -82,13 +82,19 @@ pub use motion::pathfind::{Path, PathRules, find_path};
 pub use motion::pegs::{MAX_PEG_BOX, Peg, PegChange, Pegs, between as peg_between};
 pub use motion::piston::{MAX_STROKE, Piston, block_facing, turntable_cells};
 pub use motion::pulley::{MAX_ROPE, Pulley};
+pub use motion::rail_atlas::{
+    RailAtlas, SEMAPHORE, STATION, STATION_NAME_MAX, clean_station_name, station_name,
+};
+pub use motion::rail_graph::{
+    PathRail, find_rail_path, neighbours as rail_neighbours, next_rail, switch_shapes,
+};
 pub use motion::rail_motion::{
     DEFAULT_MAX_SPEED, Derail, Drive, MAX_STEP, RailMotion, SPEED_LIMIT, bump, couple,
 };
 pub use motion::rail_save::{SavedCart, SavedRail, load_carts, save_carts};
 pub use motion::rails::{
-    RAIL_HEIGHT, Rail, RailBehavior, RailEnd, RailKind, RailShape, SIDES as RAIL_SIDES,
-    choose_shape, follow as follow_rail, links as rail_links, rail_at,
+    RAIL_HEIGHT, Rail, RailBehavior, RailEnd, RailKind, RailShape, RailSide, SIDES as RAIL_SIDES,
+    choose_shape, follow as follow_rail, forced_switch, links as rail_links, rail_at, set_switch,
 };
 pub use motion::ship::{ShipInput, StepReport, step as step_ship};
 pub use motion::subgrid::{

@@ -108,6 +108,9 @@ pub struct ModSystem {
     world_data_path: Option<PathBuf>,
     /// Les mods qui ont une page d'options : (identifiant, nom), s'ils ont un script.
     pub options_mods: Vec<(String, String)>,
+    /// Les blocs actifs des chunks chargés depuis le dernier passage du jeu (la carte des rails
+    /// les lit, voir `vehicles/trains/play.rs`).
+    pub loaded: Vec<IVec3>,
 }
 
 impl ModSystem {
@@ -183,6 +186,7 @@ impl ModSystem {
             pending_chunks: std::collections::VecDeque::new(),
             brain_clock: 0,
             brain_active: Vec::new(),
+            loaded: Vec::new(),
             player,
             quests_done,
             ground,
@@ -207,6 +211,7 @@ impl ModSystem {
         if !loaded.is_empty() {
             self.machines
                 .blocks_loaded(&self.world, &loaded, &mut actions);
+            self.loaded.extend(loaded);
         }
         self.steps += 1;
         if self.steps < STEPS_PER_MACHINE_TICK {

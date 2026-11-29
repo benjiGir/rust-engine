@@ -781,6 +781,32 @@ balaient.
 `Drill` et `Saw` demandent un état `Facing4` ou `Facing6`. Le butin va dans les coffres
 (`behavior: "core:chest"`) de la structure ; sans place, il tombe sur place.
 
+## Les trains en horaire : `core:station`, `core:semaphore`
+
+Trois comportements natifs suffisent à ajouter ses propres gares ou sa propre feuille de route.
+
+- Un bloc `behavior: "core:station"` posé **contre un rail** (un des quatre côtés, même hauteur) est
+  une gare. Son nom (24 caractères au plus) est rangé dans le bloc et se change dans son écran. Deux
+  gares de même nom sont deux quais au choix.
+- Un bloc `behavior: "core:semaphore"` contre un rail fait de ce rail une **limite de canton** : un
+  train en horaire n'entre pas dans un canton qu'un autre occupe.
+- Un objet `route: true` (avec `max_stack: 1`) est une **feuille de route** : au plus 16 arrêts,
+  chacun avec une condition de départ (attendre 1 à 600 s, wagons pleins, wagons vides, signal reçu
+  par la gare). Un clic droit sur une locomotive la range dedans.
+
+```ron
+(id: "mon_mod:quai", name: "Quai", color: (0.6, 0.5, 0.4), behavior: "core:station",
+    states: [Facing4]),
+// items.ron
+(id: "mon_mod:horaire", name: "Horaire", category: Tool, color: (0.5, 0.4, 0.3), max_stack: 1,
+    route: true),
+```
+
+Le train cherche seul son chemin, manœuvre les aiguillages (puis les rend à leur signal) et repart
+en marche arrière au bout d'une voie. Il ne rebrousse pas chemin au milieu d'une voie : le virage
+d'un aiguillage part vers l'est (ou le sud), donc une branche ne se prend que de ce côté. Les quatre
+premiers trains gardent chargés les chunks autour d'eux ; les autres attendent qu'un joueur approche.
+
 ## Les blocs taillables
 
 Le jeu sait **tailler** les cubes en pièces (couches, dalles, pentes, microblocs) à l'établi de taille : aucun bloc

@@ -31,6 +31,8 @@ impl VoxelServer {
         let ground = self.ground_items();
         self.mods.set_ground(ground);
         let (actions, machine_tick) = self.mods.fixed_step(eye);
+        let loaded = std::mem::take(&mut self.mods.loaded);
+        self.tend_rails(&loaded);
         self.apply_machine_actions(actions);
         let snapshot = self.player_snapshot();
         self.mods.set_player(snapshot);
@@ -120,6 +122,13 @@ impl VoxelServer {
     /// Le monde se charge autour de chaque joueur.
     pub fn stream_world(&mut self) {
         let views = self.stream_views();
+        // Les trains en horaire gardent leur voie chargée, même loin des joueurs.
+        let anchors = self
+            .ecs
+            .get_resource::<crate::vehicles::trains::TrainAnchors>()
+            .map(|a| a.0.clone())
+            .unwrap_or_default();
+        self.streamer_mut().set_anchors(&anchors);
         self.streamer_mut().update_views(&views);
     }
 

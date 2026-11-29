@@ -45,6 +45,8 @@ pub const BLOCKS: &[&str] = &[
     "gantry_beam",
     "gantry_carriage",
     "cart_assembler",
+    "station",
+    "semaphore",
     "applicator",
     "speed_controller",
     "programmer",
@@ -82,6 +84,7 @@ pub const ITEMS: &[&str] = &[
     "mechanism_pressed",
     "mechanism_fitted",
     "precision_mechanism",
+    "route",
 ];
 pub fn texture_names() -> Vec<String> {
     BLOCKS
@@ -663,6 +666,35 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 }
             }
         }
+        "station" => {
+            if top {
+                c.panel([1., 1., 14., 14.], Copper);
+                c.disk(8., 8., 4., Black, 1.);
+                c.disk(8., 8., 3.2, Signal, 1.);
+                c.disk(8., 8., 1.2, Black, 1.);
+            } else {
+                // Le panneau : un bandeau clair et deux lignes d'écriture.
+                c.panel([1., 1., 14., 7.], Linen);
+                c.line((3., 3.5), (13., 3.5), 1.1, Black, 1.);
+                c.line((4., 5.8), (10., 5.8), 0.8, Black, 1.);
+                c.panel([6., 8., 4., 8.], Iron);
+                c.bolt(2.2, 2.2);
+                c.bolt(13.8, 2.2);
+            }
+        }
+        "semaphore" => {
+            if top {
+                c.panel([2., 2., 12., 12.], Black);
+                c.bolt(4., 4.);
+                c.bolt(12., 12.);
+            } else {
+                // Le boîtier et ses deux feux.
+                c.panel([4., 0., 8., 9.], Black);
+                c.disk(8., 2.6, 1.9, Hot, 1.);
+                c.disk(8., 6.4, 1.9, Signal, 0.45);
+                c.panel([6.5, 9., 3., 7.], Iron);
+            }
+        }
         "depot" => {
             if top {
                 c.panel([1., 1., 14., 14.], Copper);
@@ -775,6 +807,19 @@ fn item(name: &str, side: usize) -> Vec<Pixel> {
                 1.3,
             );
             c.disk(2.8, 13., 0.5, Black, 1.);
+        }
+        "route" => {
+            c.polygon(&[(3., 1.), (13., 1.), (13., 15.), (3., 15.)], Black, 1.);
+            c.polygon(
+                &[(3.6, 1.6), (12.4, 1.6), (12.4, 14.4), (3.6, 14.4)],
+                Linen,
+                1.15,
+            );
+            c.line((6., 4.), (6., 12.), 0.7, Black, 1.);
+            for y in [4., 8., 12.] {
+                c.disk(6., y, 1.3, Copper, 1.1);
+                c.line((8.2, y), (11., y), 0.6, Black, 1.);
+            }
         }
         "peg" => {
             c.line((3., 13.), (11., 5.), 4., Steel, 0.7);

@@ -7,7 +7,9 @@
 //! conduits, voir `blocks/connections.rs`), puis rangée dans `BlockEntity::data` :
 //!
 //! - `data[0]` : l'indice de la forme ([`RailShape::index`]) ;
-//! - `data[1]` : 1 si le rail reçoit du signal (accélérateur, activateur, butoir, aiguillage).
+//! - `data[1]` : 1 si le rail reçoit du signal (accélérateur, activateur, butoir, aiguillage) ;
+//! - `data[2]` : sur un aiguillage, la position qu'un train en horaire lui impose à la place du
+//!   signal (absent ou 0 : aucune, 1 : tout droit, 2 : le virage ; voir [`set_switch`]).
 //!
 //! # Les formes
 //!
@@ -30,7 +32,7 @@ use glam::{IVec3, Vec3};
 use serde::Deserialize;
 
 use crate::grid::{BlockAccess, GridPos};
-use crate::tech::machines::{BlockBehavior, MachineContext, received_power};
+use crate::tech::machines::{BlockBehavior, MachineAction, MachineContext, received_power};
 
 /// La hauteur du dessus du rail dans son bloc : là où roule le wagon.
 pub const RAIL_HEIGHT: f32 = 0.06;
@@ -288,6 +290,48 @@ pub fn rail_at(grid: &(impl BlockAccess + ?Sized), pos: IVec3) -> Option<Rail> {
     })
 }
 
+/// La position imposée à un aiguillage, rangée dans `data[2]`.
+fn forced(data: Option<&[u8]>) -> Option<bool> {
+    match data.and_then(|d| d.get(2).copied()) {
+        Some(1) => Some(false),
+        Some(2) => Some(true),
+        _ => None,
+    }
+}
+
+/// La position imposée à l'aiguillage en `pos` (voir [`set_switch`]).
+pub fn forced_switch(grid: &(impl BlockAccess + ?Sized), pos: IVec3) -> Option<bool> {
+    forced(grid.block_entity(pos).map(|e| e.data.as_slice()))
+}
+
+/// Un train impose la position de l'aiguillage en `pos` (`Some(true)` : le virage), ou le rend à
+/// son signal (`None`). La forme du rail est refaite aussitôt. `false` si ce n'est pas un rail.
+pub fn set_switch(
+    grid: &mut (impl BlockAccess + ?Sized),
+    pos: IVec3,
+    switch: Option<bool>,
+) -> bool {
+    let Some(rail) = rail_at(grid, pos) else {
+        return false;
+    };
+    let powered = switch.unwrap_or_else(|| received_power(grid, pos) > 0);
+    let shape = {
+        let lookup = |p: IVec3| rail_at(&*grid, p);
+        choose_shape(rail.kind, links(pos, &lookup), powered, rail.shape)
+    };
+    let Some(entity) = grid.ensure_block_entity(pos) else {
+        return false;
+    };
+    if entity.data.len() < 3 {
+        entity.data.resize(3, 0);
+    }
+    entity.data[0] = shape.index();
+    entity.data[1] = powered as u8;
+    entity.data[2] = switch.map_or(0, |on| 1 + on as u8);
+    grid.invalidate_visuals(pos);
+    true
+}
+
 /// Le rail qui continue après l'extrémité `end` (0 ou 1) du rail `shape` en `pos` : sa position,
 /// le rail, et son extrémité d'entrée. Il peut être un cran plus haut ou plus bas, selon la
 /// hauteur de l'extrémité. `None` : la voie s'arrête là.
@@ -421,7 +465,9 @@ impl RailBehavior {
                 return;
             };
             let lookup = |p: IVec3| rail_at(&*g, p);
-            let powered = received_power(&*g, at.pos) > 0;
+            // Un train peut imposer la position d'un aiguillage, contre son signal.
+            let powered =
+                forced_switch(&*g, at.pos).unwrap_or_else(|| received_power(&*g, at.pos) > 0);
             let shape = choose_shape(rail.kind, links(at.pos, &lookup), powered, rail.shape);
             let stored = g.block_entity(at.pos).is_some_and(|e| e.data.len() >= 2);
             (
@@ -435,7 +481,7 @@ impl RailBehavior {
         }
         ctx.ensure_block_entity(at);
         ctx.with_block_entity(at, |e| {
-            // Garder la puissance émise (le détecteur) : on ne touche qu'aux deux premiers octets.
+            // On ne touche qu'aux deux premiers octets : le troisième est celui des trains.
             if e.data.len() < 2 {
                 e.data.resize(2, 0);
             }
@@ -450,6 +496,7 @@ impl BlockBehavior for RailBehavior {
     fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
         for &at in positions {
             Self::refresh(ctx, at);
+            RailSide::tell(ctx, at);
             // Les voisins reliables se tournent vers le nouveau rail (ou s'en détournent).
             for next in ring(at.pos) {
                 if ctx.block_is_rail(GridPos::new(at.grid, next)) {
@@ -462,6 +509,29 @@ impl BlockBehavior for RailBehavior {
     fn neighbor_changed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
         for &at in positions {
             Self::refresh(ctx, at);
+            // Un voisin a pu disparaître : le jeu revérifie ce coin de voie.
+            RailSide::tell(ctx, at);
+        }
+    }
+}
+
+/// Le comportement d'un bloc de bord de voie (gare, sémaphore) : prévenir le jeu, qui tient la
+/// carte des rails (voir `rail_atlas.rs`).
+pub struct RailSide;
+
+impl RailSide {
+    fn tell(ctx: &mut MachineContext, at: GridPos) {
+        // Les structures mobiles ne portent pas de voie sur laquelle un train roulerait.
+        if at.grid == crate::grid::GridId::WORLD {
+            ctx.act(MachineAction::RailChanged { pos: at.pos });
+        }
+    }
+}
+
+impl BlockBehavior for RailSide {
+    fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            Self::tell(ctx, at);
         }
     }
 }

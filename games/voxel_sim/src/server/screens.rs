@@ -43,6 +43,10 @@ pub enum Screen {
     Guide,
     /// Le livre de quêtes, plein écran (voir `quests/ui.rs`).
     Quests,
+    /// Une gare : son nom et ses trains (voir `vehicles/trains/play.rs`).
+    Station(IVec3),
+    /// La feuille de route tenue en main : ses arrêts.
+    Route,
     /// Le menu d'une machine de mod (voir `modding/menu.rs`).
     Mod(IVec3),
     /// La console de commandes (voir `ui/console.rs`).

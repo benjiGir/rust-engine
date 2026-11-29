@@ -335,18 +335,21 @@ impl crate::server::VoxelServer {
     }
 
     /// Un clic droit : les usages s'enchaînent (wagon, structure, courroie à tendre, porte, lit, conteneur, machine,
-    /// habitant, tonte, animal, buisson à baies, houe, engrais, charme, guide, ciseau, objet de mod,
+    /// habitant, tonte, animal, buisson à baies, houe, engrais, charme, guide, ciseau, feuille de
+    /// route, objet de mod,
     /// courroie, filtre d'une trémie), puis on pose le bloc tenu. Accroupi, un objet de mod
     /// utilisable passe avant les conteneurs et les machines : son script sait ce qui est visé.
     fn handle_use(&mut self, sneaking: bool) {
         let block_pos = self.aim().hit.map(|hit| hit.block_pos);
-        let used = self.use_cart()
+        let used = self.use_route_on_cart()
+            || self.use_cart()
             || self.use_ship()
             || (sneaking && self.place_conduit_first())
             || (sneaking && self.use_belt_stretch())
             || self.use_assembler()
             || block_pos.is_some_and(|pos| self.use_door(pos) || self.use_bed(pos))
             || (sneaking && self.use_mod_item())
+            || (!sneaking && self.use_station())
             || self.open_container()
             || self.use_machine()
             || self.trade_with_villager()
@@ -359,6 +362,7 @@ impl crate::server::VoxelServer {
             || self.use_charm()
             || self.use_guide()
             || self.use_chisel(sneaking)
+            || self.use_route()
             || self.use_mod_item()
             || (!sneaking && (self.use_belt() || self.use_filter()));
         self.outcome = if used {

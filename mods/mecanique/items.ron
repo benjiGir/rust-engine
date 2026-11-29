@@ -6,6 +6,9 @@
         // Un clic sur un bloc puis sur un autre : tout ce qui se touche entre ces deux coins
         // est chevillé, ou déchevillé.
         (id: "mecanique:peg", name: "Cheville d'assemblage", category: Tool, color: (0.2010, 0.0955, 0.0492), icon: "peg", max_stack: 1, usable: true),
+        // La feuille de route : on y écrit des arrêts, puis on la range dans une locomotive
+        // (`route: true` : voir les trains en horaire).
+        (id: "mecanique:route", name: "Feuille de route", category: Tool, color: (0.5271, 0.4508, 0.3050), icon: "route", max_stack: 1, route: true),
         (id: "mecanique:iron_plate", name: "Plaque de fer", category: Material, color: (0.1783, 0.2063, 0.1928), icon: "iron_plate"),
         (id: "mecanique:copper_plate", name: "Plaque de cuivre", category: Material, color: (0.3, 0.1061, 0.0348), icon: "copper_plate"),
         // La meule broie le minerai brut en grenaille, que la cuve chauffée fond en lingot.

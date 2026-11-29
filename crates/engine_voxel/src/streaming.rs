@@ -94,6 +94,10 @@ use replica::Role;
 pub use replica::{ChunkChange, ChunkUpdate};
 pub use views::View;
 
+/// Le rayon (horizontal, en chunks) gardé chargé autour d'une ancre (voir
+/// [`ChunkStreamer::set_anchors`]).
+pub const ANCHOR_RADIUS: i32 = 2;
+
 /// Les réglages du chargement.
 #[derive(Debug, Clone)]
 pub struct StreamingConfig {
@@ -275,6 +279,11 @@ pub struct ChunkStreamer {
     /// Les chunks des autres vues, qui chargent, génèrent et éclairent sans mailler (triés, sans
     /// doublon, sans le centre principal).
     others: Vec<IVec3>,
+    /// Les chunks gardés chargés sans joueur (les trains en horaire), avec le petit rayon
+    /// [`ANCHOR_RADIUS`] (triés, sans doublon ; voir [`ChunkStreamer::set_anchors`]).
+    anchors: Vec<IVec3>,
+    /// Les ancres ont changé depuis le dernier tri.
+    anchors_changed: bool,
     /// Une vue demande des maillages (sans elle, un serveur sans fenêtre ne maille rien).
     meshing: bool,
     /// Les chunks chargés sans aucune lumière du ciel (voir [`StreamingConfig::mesh_depth`]).
@@ -389,6 +398,8 @@ impl ChunkStreamer {
             mesh_candidates: HashSet::default(),
             centre: None,
             others: Vec::new(),
+            anchors: Vec::new(),
+            anchors_changed: false,
             meshing: true,
             dark: HashSet::default(),
             centre_layer: None,
@@ -1106,6 +1117,7 @@ impl ChunkStreamer {
     fn priority(&self, pos: IVec3, centre: IVec3) -> f32 {
         self.others
             .iter()
+            .chain(self.anchors.iter())
             .map(|&other| self.priority_from(pos, other, false))
             .fold(self.priority_from(pos, centre, true), f32::min)
     }
@@ -1195,10 +1207,16 @@ impl ChunkStreamer {
         let centres: Vec<IVec3> = std::iter::once(centre)
             .chain(self.others.iter().copied())
             .collect();
+        // Autour d'une ancre, un petit rayon à la place de celui d'un joueur.
+        let anchor_unload = ANCHOR_RADIUS + self.config.unload_margin;
+        let anchors = self.anchors.clone();
         let near_any = |pos: IVec3, radius: i32| {
             centres
                 .iter()
                 .any(|c| horizontal_distance_sq(pos, *c) <= radius * radius)
+                || anchors
+                    .iter()
+                    .any(|a| horizontal_distance_sq(pos, *a) <= anchor_unload * anchor_unload)
         };
 
         // 1. Déchargement. `retain` garde les éléments pour lesquels la closure renvoie `true`.
@@ -1213,6 +1231,8 @@ impl ChunkStreamer {
         let near_any_column = |c: IVec2| {
             centres.iter().any(|o| {
                 (c - IVec2::new(o.x, o.z)).length_squared() <= unload_radius * unload_radius
+            }) || anchors.iter().any(|o| {
+                (c - IVec2::new(o.x, o.z)).length_squared() <= anchor_unload * anchor_unload
             })
         };
         self.columns.retain(|&c, _| near_any_column(c));
@@ -1260,19 +1280,22 @@ impl ChunkStreamer {
         let mut wanted = Vec::new();
         let vertical = self.world.vertical();
         let mut seen: HashSet<IVec3> = HashSet::default();
-        for c in &centres {
-            for dx in -load_radius..=load_radius {
-                for dz in -load_radius..=load_radius {
-                    if dx * dx + dz * dz > load_radius * load_radius {
+        let alone = centres.len() == 1 && anchors.is_empty();
+        let discs = centres
+            .iter()
+            .map(|&c| (c, load_radius))
+            .chain(anchors.iter().map(|&a| (a, ANCHOR_RADIUS)));
+        for (c, radius) in discs {
+            for dx in -radius..=radius {
+                for dz in -radius..=radius {
+                    if dx * dx + dz * dz > radius * radius {
                         continue;
                     }
                     for y in vertical.clone() {
                         let pos = IVec3::new(c.x + dx, y, c.z + dz);
                         // Les disques de plusieurs vues se recouvrent : un chunk n'est demandé
                         // qu'une fois.
-                        if !self.slots.contains_key(&pos)
-                            && (centres.len() == 1 || seen.insert(pos))
-                        {
+                        if !self.slots.contains_key(&pos) && (alone || seen.insert(pos)) {
                             wanted.push(pos);
                         }
                     }

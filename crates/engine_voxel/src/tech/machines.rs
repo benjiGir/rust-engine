@@ -114,6 +114,11 @@ pub enum MachineAction {
         drop: u64,
         count: u32,
     },
+    /// Un rail, une gare ou un sémaphore a été posé ou a un voisin qui change : le jeu relit ce
+    /// coin dans sa carte des rails.
+    RailChanged {
+        pos: IVec3,
+    },
     /// Ouvrir (ou mettre à jour) le menu d'une machine de mod : `data` est le menu encodé par
     /// le SDK, lu et vérifié par le jeu.
     ShowMenu {
@@ -615,6 +620,7 @@ impl Machines {
         let crop: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::Crop);
         let berry_bush: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::BerryBush);
         let rail: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailBehavior);
+        let rail_side: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailSide);
         let actuator: Rc<dyn BlockBehavior> = Rc::new(crate::motion::drive::Actuator);
         // Un moulin essaie de partir chaque seconde ; un chariot de portique, deux fois.
         let starter = |every, stopped_by_power| -> Rc<dyn BlockBehavior> {
@@ -664,6 +670,9 @@ impl Machines {
                 Some(crate::tech::belt::DEPOT) => machines.register(id, depot.clone()),
                 Some(crate::tech::funnel::FUNNEL | crate::tech::funnel::CHUTE) => {
                     machines.register(id, movers.clone())
+                }
+                Some(crate::motion::rail_atlas::STATION | crate::motion::rail_atlas::SEMAPHORE) => {
+                    machines.register(id, rail_side.clone())
                 }
                 Some("core:crop") => machines.register_random(id, crop.clone()),
                 Some(crate::blocks::farming::BERRY_BUSH) => {

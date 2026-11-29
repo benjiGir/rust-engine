@@ -794,13 +794,15 @@ impl VoxelGame {
     /// ; `break` et `place x y z bloc` passent par la console (`Command`), comme `/give` ou `/tp`.
     pub(crate) fn execute(&mut self, command: Command) -> Result<String> {
         // Un invité n'a qu'une coquille de serveur (voir `client/join.rs`) : seules les commandes
-        // de la fenêtre (état, clics, touches, capture) ont un sens chez lui.
+        // de la fenêtre (état, clics, touches, capture), le choix de la case et le clic droit,
+        // qui partent à l'hôte, ont un sens chez lui.
         let window_only = matches!(
             command,
             Command::Help
                 | Command::State
                 | Command::Wait(_)
                 | Command::Look(..)
+                | Command::LookAt(_)
                 | Command::Walk(..)
                 | Command::Stop
                 | Command::UiTexts
@@ -813,6 +815,8 @@ impl VoxelGame {
                 | Command::Resume
                 | Command::Screenshot(..)
                 | Command::Console(_)
+                | Command::Use(_)
+                | Command::Select(_)
                 | Command::Quit
         );
         if !self.hosting() && !window_only {
@@ -850,6 +854,10 @@ impl VoxelGame {
                 self.server.outcome = Outcome::Nothing;
                 let aim = self.body_aim();
                 self.send_now(ClientMsg::Use { aim, sneaking });
+                if !self.hosting() {
+                    // L'effet se voit chez l'hôte : rien à rapporter ici.
+                    return Ok(ok());
+                }
                 match self.server.outcome {
                     Outcome::Placed(pos) => {
                         Ok(format!("{{\"ok\":true,\"placed\":{}}}", ivec3(pos)))

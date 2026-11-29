@@ -24,8 +24,8 @@
 //!   la rareté, les affixes (un bonus d'attribut chacun), les emplacements de gemmes (vide ou
 //!   la clé de la gemme) et un nom. Rareté, affixes, emplacements et nom sont remplis par la phase
 //!   « aventure » (voir `adventure/affixes.rs`, `adventure/gems.rs`) ; une fiche d'enchantements
-//!   seule les laisse vides. Cette phase n'a **pas** changé la forme de [`ItemData`] : `items.bin`
-//!   reste en version 1, les fiches de la phase précédente se lisent telles quelles.
+//!   seule les laisse vides. La version 2 de `items.bin` ajoute la feuille de route des trains ;
+//!   les fiches en version 1 se lisent toujours.
 //! - **Un marqueur dans `damage`** : les deux bits hauts à 1 ([`is_pending`]) ne sont pas une fiche
 //!   mais un objet à affixes « à tirer » rangé par un coffre de structure ; les numéros de fiche
 //!   s'arrêtent donc à [`MAX_NUMBER`] (2^30 - 1).
@@ -52,6 +52,8 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 
 use anyhow::{Context as _, Result};
 use serde::{Deserialize, Serialize};
+
+use crate::vehicles::trains::Route;
 
 /// Le bit 31 de `damage` : la pile a une fiche.
 pub const EXTENDED: u32 = 1 << 31;
@@ -106,6 +108,40 @@ pub struct ItemData {
     pub sockets: Vec<Option<String>>,
     /// Un nom qui remplace celui de l'objet (objets à affixes).
     pub name: Option<String>,
+    /// Les arrêts d'une feuille de route (voir `vehicles/trains.rs`).
+    pub route: Option<Route>,
+}
+
+/// La fiche telle que la version 1 de `items.bin` la rangeait, sans la feuille de route.
+#[derive(Serialize, Deserialize)]
+struct ItemDataV1 {
+    wear: u32,
+    enchantments: Vec<(u8, u8)>,
+    rarity: u8,
+    affixes: Vec<Affix>,
+    sockets: Vec<Option<String>>,
+    name: Option<String>,
+}
+
+impl From<ItemDataV1> for ItemData {
+    fn from(old: ItemDataV1) -> Self {
+        Self {
+            wear: old.wear,
+            enchantments: old.enchantments,
+            rarity: old.rarity,
+            affixes: old.affixes,
+            sockets: old.sockets,
+            name: old.name,
+            route: None,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedStoreV1 {
+    version: u32,
+    next: u32,
+    items: Vec<(u32, ItemDataV1)>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -121,7 +157,8 @@ pub struct ItemStore {
     sheets: BTreeMap<u32, ItemData>,
     next: u32,
     dirty: bool,
-    /// Monte à chaque changement de fiche autre que l'usure : les attributs en dépendent.
+    /// Monte à chaque changement de fiche dont les attributs dépendent (ni l'usure, ni une
+    /// feuille de route).
     revision: u64,
 }
 
@@ -149,14 +186,18 @@ impl ItemStore {
         }
         let number = self.next;
         self.next += 1;
+        // Une feuille de route ne change aucun attribut : rien à recalculer.
+        let plain = data.route.is_none();
         self.sheets.insert(number, data);
         self.dirty = true;
-        self.revision += 1;
+        if plain {
+            self.revision += 1;
+        }
         Some(number)
     }
 
-    /// La fiche, à modifier. `structural` : le changement touche autre chose que l'usure
-    /// (les attributs sont à recalculer).
+    /// La fiche, à modifier. `structural` : le changement touche les attributs, qui sont à
+    /// recalculer.
     pub fn edit(&mut self, number: u32, structural: bool) -> Option<&mut ItemData> {
         let sheet = self.sheets.get_mut(&number)?;
         self.dirty = true;
@@ -189,7 +230,7 @@ impl ItemStore {
             return Ok(());
         }
         let saved = SavedStore {
-            version: 1,
+            version: VERSION,
             next: self.next,
             items: self.sheets.iter().map(|(n, d)| (*n, d.clone())).collect(),
         };
@@ -206,7 +247,7 @@ impl ItemStore {
         let Ok(bytes) = std::fs::read(&path) else {
             return Self::default();
         };
-        match postcard::from_bytes::<SavedStore>(&bytes) {
+        match decode(&bytes) {
             Ok(saved) => {
                 log::info!("{} fiche(s) d'objet chargée(s)", saved.items.len());
                 Self {
@@ -222,6 +263,26 @@ impl ItemStore {
                 Self::default()
             }
         }
+    }
+}
+
+/// La version écrite de `items.bin` : 2 ajoute la feuille de route.
+const VERSION: u32 = 2;
+
+/// Lit `items.bin`, quelle que soit sa version (le premier nombre du fichier).
+fn decode(bytes: &[u8]) -> Result<SavedStore> {
+    let (version, _) = postcard::take_from_bytes::<u32>(bytes)?;
+    match version {
+        1 => {
+            let old: SavedStoreV1 = postcard::from_bytes(bytes)?;
+            Ok(SavedStore {
+                version: VERSION,
+                next: old.next,
+                items: old.items.into_iter().map(|(n, d)| (n, d.into())).collect(),
+            })
+        }
+        VERSION => Ok(postcard::from_bytes(bytes)?),
+        other => anyhow::bail!("version {other} inconnue"),
     }
 }
 
@@ -295,6 +356,7 @@ mod tests {
             }],
             sockets: vec![None, Some("core:ruby".into())],
             name: Some("Épée de la tempête".into()),
+            route: None,
         }
     }
 
@@ -348,6 +410,35 @@ mod tests {
         assert!(!empty.join("items.bin").exists());
         let _ = std::fs::remove_dir_all(dir);
         let _ = std::fs::remove_dir_all(empty);
+    }
+
+    #[test]
+    fn a_version_1_file_is_still_read() {
+        let dir = temp_dir("v1");
+        let old = SavedStoreV1 {
+            version: 1,
+            next: 8,
+            items: vec![(
+                7,
+                ItemDataV1 {
+                    wear: 3,
+                    enchantments: vec![(1, 2)],
+                    rarity: 1,
+                    affixes: Vec::new(),
+                    sockets: vec![None],
+                    name: Some("Vieille pioche".into()),
+                },
+            )],
+        };
+        std::fs::write(dir.join("items.bin"), postcard::to_allocvec(&old).unwrap()).unwrap();
+        let store = ItemStore::load(&dir);
+        let sheet = store.get(7).expect("la fiche");
+        assert_eq!(
+            (sheet.wear, sheet.name.as_deref(), &sheet.route),
+            (3, Some("Vieille pioche"), &None)
+        );
+        assert!(!dir.join("items.bin.illisible").exists());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

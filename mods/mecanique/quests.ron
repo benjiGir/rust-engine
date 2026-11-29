@@ -356,6 +356,16 @@
                 rewards: [Xp(40)],
             ),
             (
+                id: "mecanique:rotation/trains",
+                title: "Un train à l'heure",
+                subtitle: "Des gares et une feuille de route",
+                text: "Deux gares posées contre la voie, une feuille de route (cuir et plaque de fer) qui les nomme, et une locomotive nourrie : rangez la feuille dedans d'un clic droit. Le train fait la navette seul. Des sémaphores permettent d'en faire rouler plusieurs.",
+                x: 43.0, y: 0.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/cart"],
+                tasks: [Item(item: "station", count: 2), Item(item: "route"), Item(item: "core:locomotive")],
+                rewards: [Xp(60)],
+            ),
+            (
                 id: "mecanique:rotation/nickel_silver",
                 title: "Le maillechort",
                 subtitle: "Un alliage de précision",
