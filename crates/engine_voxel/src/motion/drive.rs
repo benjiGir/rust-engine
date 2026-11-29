@@ -47,6 +47,9 @@ pub enum MotionDef {
     Windmill,
     /// Une toile : ce que le vent pousse sur un moulin.
     Sail,
+    /// Une poulie à corde : en tournant, elle descend ou remonte la structure pendue sous elle ;
+    /// `rope` est le bloc dont elle tend sa corde.
+    Pulley { rope: String },
     /// Une poutre de portique : un chariot avance le long d'elle quand elle tourne.
     Beam,
     /// Un chariot de portique : il emporte ce qui lui est chevillé le long des poutres qu'il a
@@ -64,6 +67,7 @@ impl MotionDef {
                 | Self::Hinge { .. }
                 | Self::Windmill
                 | Self::Gantry
+                | Self::Pulley { .. }
         )
     }
 

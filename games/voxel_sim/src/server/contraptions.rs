@@ -2,7 +2,8 @@
 //! à la vitesse de sa rotation, puis la repose. Le vérin la pousse case par case ; le pivot la
 //! fait tourner quart de tour par quart de tour ; la charnière s'arrête après un seul ; le moulin
 //! la fait tourner tout seul et en tire sa rotation (`contraptions/windmill.rs`) ; le chariot de
-//! portique part avec elle le long de ses poutres (`contraptions/gantry.rs`) ; un wagonnet la prend
+//! portique part avec elle le long de ses poutres (`contraptions/gantry.rs`) ; la poulie la
+//! descend et la remonte au bout d'une corde (`contraptions/pulley.rs`) ; un wagonnet la prend
 //! sur un rail d'assemblage (`contraptions/carrier.rs`). Les forets, scies et
 //! faucheuses emportés en ligne droite travaillent le monde au passage et rangent leur butin dans
 //! les coffres de la structure ; sur un pivot, seules les faucheuses travaillent.
@@ -84,13 +85,17 @@ enum Mover {
     },
     /// Un chariot de portique, posé ou parti avec sa charge.
     Gantry(Gantry),
+    /// Une poulie à corde, et le bloc de sa corde.
+    Pulley {
+        rope: BlockId,
+    },
 }
 
 impl Mover {
     /// Le côté sur lequel est posé ce que fait tourner l'actionneur.
     fn facing(&self) -> Option<IVec3> {
         match self {
-            Self::Piston(_) | Self::Gantry(_) => None,
+            Self::Piston(_) | Self::Gantry(_) | Self::Pulley { .. } => None,
             Self::Bearing { facing } | Self::Hinge { facing, .. } | Self::Windmill { facing } => {
                 Some(*facing)
             }
@@ -115,6 +120,9 @@ impl VoxelServer {
             }),
             MotionDef::Windmill => Some(Mover::Windmill { facing }),
             MotionDef::Gantry => Gantry::at(&streamer, at).map(Mover::Gantry),
+            MotionDef::Pulley { rope } => Some(Mover::Pulley {
+                rope: self.registry.id(rope)?,
+            }),
             _ => None,
         }
     }
@@ -125,6 +133,7 @@ impl VoxelServer {
             Mover::Piston(piston) => piston.dir == drive.dir,
             // Un chariot posé à la place de l'ancre n'est pas celui qui l'entraînait.
             Mover::Gantry(_) => false,
+            Mover::Pulley { .. } => drive.dir == IVec3::NEG_Y,
             other => drive.rotary() && other.facing().map(TurnAxis::along) == Some(drive.axis()),
         })
     }
@@ -166,6 +175,7 @@ impl VoxelServer {
             Some(Mover::Gantry(gantry)) => self.gantry_start(gantry),
             _ if speed == 0.0 => None,
             Some(Mover::Piston(piston)) => self.piston_start(piston, speed),
+            Some(Mover::Pulley { .. }) => self.pulley_start(anchor, speed),
             Some(Mover::Bearing { facing }) => self.turn_start(anchor, facing, speed),
             // Une charnière ne repart que dans l'autre sens.
             Some(Mover::Hinge { facing, open, .. })
@@ -178,6 +188,10 @@ impl VoxelServer {
         let Some((cells, drive)) = start else {
             return;
         };
+        // Une poulie qui remonte reprend d'abord la case de corde où la charge va entrer.
+        let reel = self
+            .rope_of(anchor)
+            .map(|rope| (rope, (drive.travel.round() as i32).min(drive.goal)));
         let (shared, world) = (self.mods.subgrids.clone(), self.world.clone());
         let detached = engine_voxel::detach(
             &mut world.borrow_mut(),
@@ -191,6 +205,9 @@ impl VoxelServer {
                 self.contraptions.insert(id, Working::default());
                 for pos in emptied {
                     self.after_edit(pos);
+                }
+                if let Some((rope, length)) = reel {
+                    self.reel(anchor, rope, length);
                 }
                 self.sound_at("core:place_metal", anchor.as_vec3() + Vec3::splat(0.5));
             }
@@ -412,6 +429,10 @@ impl VoxelServer {
         }
         let way = speed.signum() as i32;
         let next = travel + way;
+        let pulley = match &mover {
+            Some(Mover::Pulley { rope }) => Some(*rope),
+            _ => None,
+        };
         // Les cases de la structure, ce qui lui barre la route, et les outils face à ces blocs.
         let (blocked, tools, in_reach) = {
             let subs = self.mods.subgrids.borrow();
@@ -432,8 +453,11 @@ impl VoxelServer {
                 .map(|c| (grid.block(c), drive.world_cell(c, next)))
                 .filter(|&(block, _)| self.registry.def(block).motion.is_some())
                 .collect();
-            // Un vérin s'arrête au bout de son bras, un chariot au bout de ses poutres.
-            let in_reach = if carriage {
+            // Un vérin s'arrête au bout de son bras, un chariot au bout de ses poutres, une
+            // poulie au bout de sa corde.
+            let in_reach = if pulley.is_some() {
+                (0..=engine_voxel::MAX_ROPE).contains(&next)
+            } else if carriage {
                 let at = drive.anchor + drive.dir * next;
                 self.rotation_at(at).is_none()
                     || engine_voxel::beam_along(&streamer, at) == Some(drive.dir)
@@ -458,6 +482,9 @@ impl VoxelServer {
             }
             working.effort = 0.0;
             self.contraptions.insert(id, working);
+            if let Some(rope) = pulley {
+                self.reel(drive.anchor, rope, travel.min(next));
+            }
             self.head_for(id, next, pace(speed));
             return;
         }
@@ -629,6 +656,11 @@ impl VoxelServer {
             }
         };
         self.contraptions.remove(&id);
+        if !drive.rotary()
+            && let Some(rope) = self.rope_of(drive.anchor)
+        {
+            self.reel(drive.anchor, rope, travel);
+        }
         for &pos in &placed {
             self.fluids.wake(pos);
         }
@@ -639,6 +671,7 @@ impl VoxelServer {
         if !drive.rotary()
             && !carriage
             && Piston::at(&self.streamer(), drive.anchor).is_none()
+            && !grid.block(-drive.dir).is_air()
             && let Some(rod) = self
                 .content
                 .items
@@ -767,6 +800,7 @@ impl VoxelServer {
 
 mod carrier;
 mod gantry;
+mod pulley;
 mod windmill;
 
 pub use carrier::CartStops;

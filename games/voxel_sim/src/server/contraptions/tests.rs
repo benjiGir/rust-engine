@@ -445,3 +445,81 @@ fn a_world_saved_mid_turn_finishes_its_quarter() {
 mod carrier;
 mod gantry;
 mod lying;
+
+/// Une poulie loin au-dessus d'une dalle, un plancher de deux planches chevillées pendu dessous.
+fn hoist(server: &mut VoxelServer) -> IVec3 {
+    load(server);
+    let feet = crate::player::body(&server.ecs, server.players.entity()).position;
+    let at = feet.floor().as_ivec3() + IVec3::new(10, 7, 0);
+    for x in -4..=4 {
+        for y in -5..=3 {
+            for z in -3..=3 {
+                let key = if y == -5 { "core:stone" } else { "core:air" };
+                put(server, at + IVec3::new(x, y, z), key);
+            }
+        }
+    }
+    put(server, at, "mecanique:rope_pulley");
+    let hook = at - IVec3::Y;
+    put(server, hook, "core:oak_planks");
+    put(server, hook + IVec3::X, "core:oak_planks");
+    server.peg_box(hook, hook + IVec3::X);
+    steps(server, 30);
+    at
+}
+
+/// Met la poulie en marche par une roue à aubes contre son arbre ; `up` : la roue à l'envers,
+/// comme le fait la clé à molette.
+fn wind(server: &mut VoxelServer, at: IVec3, up: bool) {
+    let wheel = at + IVec3::X;
+    put(server, wheel, "mecanique:water_wheel[axis=x]");
+    server
+        .streamer_mut()
+        .ensure_block_entity(wheel)
+        .expect("la roue")
+        .data = vec![u8::from(up)];
+    let water = wheel + IVec3::Y;
+    for d in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
+        put(server, water + d, "core:glass");
+    }
+    put(server, water, "core:water");
+    steps(server, 20);
+    assert!(
+        server
+            .rotation_at(at)
+            .is_some_and(|s| s != 0.0 && (s < 0.0) == up),
+        "rotation : {:?}",
+        server.rotation_at(at)
+    );
+}
+
+#[test]
+fn a_rope_pulley_lowers_its_load_to_the_ground_and_hauls_it_back() {
+    let mut server = headless();
+    let at = hoist(&mut server);
+    let cell = |n: i32| at - IVec3::Y * n;
+    wind(&mut server, at, false);
+    // La dalle est à cinq cases : le plancher descend de trois, sur une corde de trois.
+    until(&mut server, 900, |s| {
+        driven(s).is_none() && key_at(s, cell(4)) == "core:oak_planks"
+    });
+    steps(&mut server, 60);
+    for n in 1..=3 {
+        assert_eq!(key_at(&server, cell(n)), "mecanique:rope", "case {n}");
+    }
+    assert_eq!(key_at(&server, cell(4) + IVec3::X), "core:oak_planks");
+    assert!(server.mods.pegs.linked(cell(4), cell(4) + IVec3::X));
+    put(&mut server, at + IVec3::new(1, 1, 0), "core:air");
+    put(&mut server, at + IVec3::X, "core:air");
+    steps(&mut server, 60);
+    wind(&mut server, at, true);
+    until(&mut server, 900, |s| {
+        driven(s).is_none() && key_at(s, cell(1)) == "core:oak_planks"
+    });
+    steps(&mut server, 60);
+    assert!(driven(&server).is_none());
+    for n in 2..=4 {
+        assert!(key_at(&server, cell(n)).ends_with("air"), "case {n}");
+    }
+    assert_eq!(key_at(&server, cell(1) + IVec3::X), "core:oak_planks");
+}

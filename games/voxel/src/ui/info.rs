@@ -253,7 +253,7 @@ pub fn rotation(speed: f32, state: KineticState) -> Vec<(String, Color32)> {
     }
 }
 
-/// Le filtre d'une trémie ou d'une goulotte, noté sur le bloc.
+/// Le filtre d'une trémie, d'une goulotte ou d'un tunnel, noté sur le bloc.
 pub fn filter(entity: Option<&BlockEntity>, items: &ItemRegistry) -> (String, Color32) {
     let Some(key) = entity.and_then(engine_voxel::mover_filter) else {
         return ("Filtre : tout passe".into(), skin::MUTED);

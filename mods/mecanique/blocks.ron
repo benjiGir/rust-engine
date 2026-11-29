@@ -941,4 +941,69 @@
         behavior: "arm", hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le verseur : un tuyau remplit son réservoir ; au-dessus d'une courroie ou d'un établi de
+    // pose, il le verse sur la pile (un seau vide en ressort plein).
+    (
+        id: "mecanique:pourer", name: "Verseur", color: (0.1665, 0.0973, 0.0654), textures: (top: "pump_top", side: "pump", bottom: "pump_top"),
+        boxes: [
+            (from: (2, 8, 2), to: (14, 16, 14)),
+            (from: (4, 6, 4), to: (12, 8, 12)),
+            // Le bec.
+            (from: (6, 2, 6), to: (10, 6, 10)),
+            (from: (0, 10, 6), to: (2, 14, 10)),
+            (from: (14, 10, 6), to: (16, 14, 10)),
+        ],
+        states: [Facing4],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 2.0, spin: [(face: NegX, boxes: [3]), (face: PosX, boxes: [4])]),
+        processor: (recipes: "pour", on_carrier: true, fluid_input: 4000),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La poulie à corde : entraînée dans un sens elle descend ce qui pend sous elle (le bloc et
+    // tout ce qui lui est chevillé), dans l'autre elle le remonte.
+    (
+        id: "mecanique:rope_pulley", name: "Poulie à corde", color: (0.1215, 0.0944, 0.0744), textures: (top: "bearing_top", side: "bearing", bottom: "bearing_top"),
+        boxes: [
+            (from: (0, 12, 0), to: (16, 16, 16)),
+            (from: (1, 4, 3), to: (3, 12, 13)),
+            (from: (13, 4, 3), to: (15, 12, 13)),
+            // Le tambour et le brin qui en sort.
+            (from: (3, 5, 4), to: (13, 11, 12)),
+            (from: (7, 0, 7), to: (9, 5, 9)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
+        ],
+        states: [Facing4],
+        motion: Pulley(rope: "mecanique:rope"),
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0, spin: [(face: NegX, boxes: [5]), (face: PosX, boxes: [3, 6])]),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La corde que la poulie déroule : le jeu la pose et la reprend.
+    (
+        id: "mecanique:rope", name: "Corde", color: (0.45, 0.33, 0.18), texture: "core:oak_log",
+        boxes: [(from: (7, 0, 7), to: (9, 16, 9))],
+        solid: false, transparent: true, light_opacity: 0, placeable: false, hardness: 0.1,
+        sounds: (step: "core:step_soft", break: "core:break_soft", place: "core:place_soft"),
+    ),
+    // Le tunnel de tri : posé au-dessus d'une courroie, il pousse vers son avant les piles que son
+    // filtre désigne (un clic droit, l'objet en main).
+    (
+        id: "mecanique:sorting_tunnel", name: "Tunnel de tri", color: (0.2098, 0.0927, 0.0447), textures: (top: "funnel_top", side: "funnel", bottom: "funnel_top"),
+        boxes: [
+            (from: (0, 8, 0), to: (16, 11, 16)),
+            (from: (0, 0, 0), to: (2, 8, 2)),
+            (from: (14, 0, 0), to: (16, 8, 2)),
+            (from: (0, 0, 14), to: (2, 8, 16)),
+            (from: (14, 0, 14), to: (16, 8, 16)),
+            // Le volet, du côté où il pousse.
+            (from: (3, 5, 0), to: (13, 8, 1)),
+        ],
+        states: [Facing4],
+        behavior: "core:tunnel",
+        solid: false, transparent: true, light_opacity: 0,
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

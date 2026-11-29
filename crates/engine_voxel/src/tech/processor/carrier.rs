@@ -14,6 +14,9 @@
 //!
 //! Les **étapes** d'un assemblage (`crafting/sequence.rs`) passent par les mêmes machines : la
 //! pile en cours retient dans son `damage` le nombre d'étapes faites.
+//!
+//! Une machine à réservoir d'entrée est un **verseur** (`pourer.rs`) : elle seule y fait les
+//! recettes à fluide.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -61,8 +64,8 @@ fn assembles(recipe: &MachineRecipe) -> bool {
 
 /// Les machines qui travaillent sur un support, et ce qu'elles savent y faire.
 pub(crate) struct Workers {
-    /// Chaque bloc `on_carrier`, avec son type de recette.
-    kinds: HashMap<BlockId, String>,
+    /// Chaque bloc `on_carrier`, avec son type de recette et son réservoir d'entrée (le verseur).
+    kinds: HashMap<BlockId, (String, bool)>,
     /// Chaque variante de soufflerie : son orientation et ses réglages.
     pub(super) blowers: HashMap<BlockId, (u8, Arc<BlowerDef>)>,
     pub(super) blocks: Arc<BlockRegistry>,
@@ -82,7 +85,8 @@ impl Workers {
             .iter()
             .filter_map(|(id, def)| {
                 let processor = def.processor.as_ref().filter(|p| p.on_carrier)?;
-                Some((id, processor.recipes.clone()?))
+                let recipes = processor.recipes.clone()?;
+                Some((id, (recipes, processor.fluid_input > 0)))
             })
             .collect();
         let blowers = blocks
@@ -119,7 +123,7 @@ impl Workers {
     }
 
     /// Les recettes de ce type dont le premier ingrédient est cette pile, à cette étape.
-    fn on_load<'a>(
+    pub(super) fn on_load<'a>(
         &'a self,
         kind: &str,
         stack: &ItemStack,
@@ -144,12 +148,19 @@ impl Workers {
     fn above(&self, ctx: &MachineContext, at: GridPos) -> Option<GridPos> {
         HEIGHTS.into_iter().find_map(|height| {
             let above = at.offset(IVec3::Y * height);
-            let kind = self.kinds.get(&ctx.block(above))?;
+            let (kind, pourer) = self.kinds.get(&ctx.block(above))?;
+            // Le fluide d'un verseur : son premier réservoir.
+            let fluid = ctx
+                .grids
+                .read(above, |e| e.caps.as_ref()?.tanks.first()?.fluid.clone())
+                .flatten();
             let wants = clear(ctx, at, height)
                 && speed(ctx, above) != 0.0
                 && ctx.grids.read(at, |e| {
                     belt_load(e).is_some_and(|s| {
-                        self.recipe(kind, s).is_some() || self.assemblies(kind, s).next().is_some()
+                        self.recipe(kind, s).is_some()
+                            || self.assemblies(kind, s).next().is_some()
+                            || (*pourer && self.pourable(kind, s, fluid.as_deref()))
                     })
                 }) == Some(true);
             wants.then_some(above)
@@ -266,18 +277,24 @@ impl Processor {
             }
             return None;
         };
-        let job = stack.and_then(|s| {
-            if let Some(recipe) = workers.recipe(drive.recipes, &s) {
-                return Some((recipe, Vec::new(), s));
+        let job = stack.as_ref().and_then(|s| {
+            if let Some(recipe) = workers.recipe(drive.recipes, s) {
+                return Some((recipe, Vec::new(), s.clone()));
             }
             // Un assemblage dont la machine a toutes les pièces.
             let held = ctx.grids.read(at, |e| self.parts(e)).unwrap_or_default();
-            workers.assemblies(drive.recipes, &s).find_map(|recipe| {
+            workers.assemblies(drive.recipes, s).find_map(|recipe| {
                 let parts = recipe.inputs[1..].iter().map(|(i, n)| (i, n * s.count));
                 Some((recipe, take_ingredients(parts, &held)?, s.clone()))
             })
         });
         let Some((recipe, takes, stack)) = job else {
+            let pouring = (drive.recipes, drive.rate);
+            if let Some(stack) = &stack
+                && let Some(delay) = self.pour_below(ctx, at, below, pouring, stack)
+            {
+                return Some(delay);
+            }
             ctx.grids.write(at, |e| write_progress(e, 0.0, 0.0));
             return Some(IDLE);
         };

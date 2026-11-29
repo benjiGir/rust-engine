@@ -21,6 +21,8 @@ const BLOCKS: &str = r#"[
     (id: "test:down", name: "Descente", color: (1,1,1), behavior: "core:belt",
         states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], belt: (slope: Down),
         kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25)),
+    (id: "test:sorter", name: "Tunnel", color: (1,1,1), behavior: "core:tunnel",
+        states: [Facing4], boxes: [(from: (0, 12, 0), to: (16, 16, 16))], solid: false),
     (id: "test:chute", name: "Tube", color: (1,1,1), conduit: Items),
     (id: "test:box", name: "Boîte", color: (1,1,1), ports: (inputs: [0], outputs: [0])),
 ]"#;
@@ -409,4 +411,38 @@ fn the_motion_survives_its_bytes() {
     };
     write_motion(&mut entity, motion);
     assert_eq!(belt_motion(&entity), Some(motion));
+}
+
+#[test]
+fn a_sorting_tunnel_pushes_aside_what_its_filter_names_and_lets_the_rest_pass() {
+    let mut rig = Rig::new();
+    rig.line(4);
+    // Au-dessus de la deuxième courroie, un tunnel qui pousse le charbon vers le sud, sur une
+    // courroie qui s'en va.
+    let sorter = AT + IVec3::new(1, 1, 0);
+    let side = AT + IVec3::new(1, 0, 1);
+    rig.belt(side, "south");
+    rig.place(sorter, "test:sorter[facing=south]");
+    Grids::new(&rig.s).write_or_create(GridPos::world(sorter), |e| {
+        crate::tech::funnel::set_mover_filter(e, Some("core:coal"));
+    });
+    rig.turn(16.0);
+    rig.put(AT, "core:coal", 3);
+    rig.tick(60);
+    assert_eq!(rig.load_at(side), coal(3));
+    assert_eq!(rig.load(3), None);
+    // Un autre objet passe tout droit.
+    rig.put(AT, "core:stick", 2);
+    rig.tick(100);
+    assert_eq!(rig.load(3), Some(("core:stick".to_string(), 2)));
+    // La sortie de côté prise : la pile attend au milieu, puis part dès qu'elle se libère.
+    rig.put(AT, "core:coal", 1);
+    rig.tick(60);
+    assert_eq!(rig.load(1), coal(1));
+    rig.write(side, |e| {
+        belt_take(e);
+    });
+    rig.tick(20);
+    assert_eq!(rig.load_at(side), coal(1));
+    assert_eq!(rig.load(1), None);
 }

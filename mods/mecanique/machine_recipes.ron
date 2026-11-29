@@ -59,6 +59,13 @@
             (inputs: [("core:raw_fish", 1)], outputs: [("core:cooked_fish", 1)], time: 4.0),
             (inputs: [("core:potato", 1)], outputs: [("core:baked_potato", 1)], time: 5.0),
         ],
+        // Le verseur : un objet de la courroie ou de l'établi, et le fluide de son réservoir. Les
+        // seaux s'emplissent sans recette.
+        "pour": [
+            (inputs: [("core:flask", 1)], fluid_inputs: [("core:water", 250)], outputs: [("core:water_flask", 1)], time: 1.0),
+            (inputs: [("core:dirt", 1)], fluid_inputs: [("core:water", 250)], outputs: [("core:mud", 1)], time: 1.0),
+            (inputs: [("core:cobblestone", 1)], fluid_inputs: [("core:water", 250)], outputs: [("core:mossy_cobblestone", 1)], time: 2.0),
+        ],
         // Le malaxeur, dans la cuve.
         "mix": [
             (inputs: [("mecanique:iron_grit", 1)], heat: 1, outputs: [("core:iron_ingot", 1)], time: 3.0),

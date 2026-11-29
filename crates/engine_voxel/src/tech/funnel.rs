@@ -7,8 +7,12 @@
 //! - La **goulotte** (`behavior: "core:chute"`) fait descendre une pile : elle prend dans ce qui
 //!   est au-dessus et rend à ce qui est dessous (inventaire, courroie, autre goulotte).
 //!
-//! Les deux ont un **filtre** : un objet noté sur le bloc, le seul qu'elles laissent passer. Elles
-//! travaillent toutes les `period` ticks et dorment quand elles n'ont rien à côté d'elles.
+//! Le **tunnel de tri** a le même filtre ; c'est la courroie qu'il surplombe qui le fait agir
+//! (`belt/tunnel.rs`).
+//!
+//! Les deux premières ont un **filtre** : un objet noté sur le bloc, le seul qu'elles laissent
+//! passer. Elles travaillent toutes les `period` ticks et dorment quand elles n'ont rien à côté
+//! d'elles.
 
 use std::collections::HashMap;
 
@@ -26,6 +30,7 @@ use crate::tech::machines::{BlockBehavior, MachineContext};
 /// Les noms des comportements dans `blocks.ron`.
 pub const FUNNEL: &str = "core:funnel";
 pub const CHUTE: &str = "core:chute";
+pub const TUNNEL: &str = "core:tunnel";
 
 /// Le réglage facultatif d'une trémie ou d'une goulotte (`mover:`).
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -57,8 +62,14 @@ pub(crate) fn check(
         Some(FUNNEL) if states != [StateKind::Facing4] => {
             Err("une trémie demande `states: [Facing4]` (sa bouche)")
         }
-        Some(FUNNEL | CHUTE) if ports => Err("une trémie ou une goulotte n'a pas de `ports`"),
+        Some(TUNNEL) if states != [StateKind::Facing4] => {
+            Err("un tunnel de tri demande `states: [Facing4]` (le côté où il pousse)")
+        }
+        Some(FUNNEL | CHUTE | TUNNEL) if ports => {
+            Err("une trémie, une goulotte ou un tunnel n'a pas de `ports`")
+        }
         Some(FUNNEL | CHUTE) => Ok(()),
+        Some(TUNNEL) if !mover => Ok(()),
         _ if mover => Err("`mover:` demande `behavior: \"core:funnel\"` ou `\"core:chute\"`"),
         _ => Ok(()),
     }
@@ -67,7 +78,7 @@ pub(crate) fn check(
 /// Ce que les tubes voient d'elles : rien dans une trémie, l'unique case d'une goulotte.
 pub(crate) fn ports(behavior: Option<&str>) -> Option<InventoryPorts> {
     match behavior {
-        Some(FUNNEL) => Some(InventoryPorts::default()),
+        Some(FUNNEL | TUNNEL) => Some(InventoryPorts::default()),
         Some(CHUTE) => Some(InventoryPorts {
             inputs: vec![0],
             outputs: vec![0],

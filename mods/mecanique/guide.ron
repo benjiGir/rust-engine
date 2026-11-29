@@ -50,8 +50,8 @@
                 ),
                 (
                     title: "Porter les objets",
-                    text: "Les tubes font passer les objets d'un coup entre machines et coffres. Les courroies les portent à la vue : accroupi, clique le départ puis l'arrivée pour en tendre une, à plat ou en pente. Un établi de pose en garde une pile. La trémie relie un coffre à une courroie, la goulotte fait descendre : toutes deux se filtrent d'un clic avec l'objet voulu.",
-                    items: ["tube", "belt", "depot", "funnel", "chute"],
+                    text: "Les tubes font passer les objets d'un coup entre machines et coffres. Les courroies les portent à la vue : accroupi, clique le départ puis l'arrivée pour en tendre une, à plat ou en pente. Un établi de pose en garde une pile. La trémie relie un coffre à une courroie, la goulotte fait descendre, le tunnel de tri posé sur une courroie pousse de côté : tous se filtrent d'un clic avec l'objet voulu.",
+                    items: ["tube", "belt", "depot", "funnel", "chute", "sorting_tunnel"],
                 ),
                 (
                     title: "Travailler le monde",
@@ -62,6 +62,11 @@
                     title: "L'assemblage par étapes",
                     text: "Un poseur au-dessus d'une courroie ajoute à la pile les pièces qu'il contient, une par objet. En ligne : poseur d'engrenages sur le fer-blanc, presse, poseur de plaques de maillechort, presse. Au bout sort le mécanisme de précision. Entre deux étapes, le mécanisme inachevé retient où il en est : survolez-le pour voir la suite.",
                     items: ["applicator", "press", "nickel_silver_plate", "precision_mechanism"],
+                ),
+                (
+                    title: "Le verseur",
+                    text: "Un tuyau remplit son réservoir. Au-dessus d'une courroie ou d'un établi de pose, il verse sur la pile : un seau vide en ressort plein, une fiole se remplit d'eau. Quand il reste des objets sous lui, il garde les produits : une trémie ou un tuyau les reprend.",
+                    items: ["pourer", "pump", "tube", "core:bucket"],
                 ),
                 (
                     title: "L'assembleur",
@@ -94,6 +99,11 @@
                     title: "Pivot, charnière et wagonnet",
                     text: "Le pivot fait tourner le bloc posé sur lui. La clé en fait une charnière : un quart de tour, et retour avec un inverseur. Le rail d'assemblage, alimenté, confie une structure chevillée au wagonnet arrêté dessus, ou la repose.",
                     items: ["bearing", "cart_assembler", "wrench"],
+                ),
+                (
+                    title: "La poulie à corde",
+                    text: "Elle pend ce qui est juste sous elle, avec tout ce qui y est chevillé. La rotation la fait descendre, jusqu'à 64 blocs ou au premier obstacle ; la rotation inverse la remonte.",
+                    items: ["rope_pulley", "peg"],
                 ),
             ],
         ),

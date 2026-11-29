@@ -110,7 +110,7 @@ impl crate::server::VoxelServer {
         true
     }
 
-    /// Un clic droit sur une trémie ou une goulotte : l'objet en main devient son filtre (il
+    /// Un clic droit sur une trémie, une goulotte ou un tunnel : l'objet en main devient son filtre (il
     /// reste en main) ; à main vide, le filtre est retiré.
     pub fn use_filter(&mut self) -> bool {
         let Some(hit) = self.aim().hit else {

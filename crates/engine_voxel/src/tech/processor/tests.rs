@@ -50,6 +50,9 @@ const BLOCKS: &str = r#"[
     (id: "test:applier", name: "Poseur", color: (1,1,1), behavior: "core:processor",
         kinetic: (links: [ShaftOn([NegX])], impact: 2.0),
         processor: (recipes: "apply", on_carrier: true)),
+    (id: "test:spout", name: "Verseur", color: (1,1,1), behavior: "core:processor",
+        kinetic: (links: [ShaftOn([NegX])], impact: 2.0),
+        processor: (recipes: "pour", on_carrier: true, fluid_input: 4000)),
     (id: "test:grinder", name: "Broyeur", color: (1,1,1), behavior: "core:processor",
         kinetic: (links: [ShaftOn([NegX])], impact: 3.0), processor: (recipes: "flat")),
     (id: "test:drop", name: "Goulotte", color: (1,1,1), behavior: "core:chute"),
@@ -81,6 +84,9 @@ const RECIPES: &str = r#"(machines: {
     "apply": [
         (inputs: [("core:iron_ingot", 1), ("core:stick", 2)], outputs: [("core:gold_ingot", 1)], time: 0.5),
         (inputs: [("core:iron_ingot", 1), ("core:coal", 1)], outputs: [("core:copper_ingot", 1)], time: 0.5),
+    ],
+    "pour": [
+        (inputs: [("core:stick", 1)], fluid_inputs: [("core:water", 250)], outputs: [("core:coal", 1)], time: 0.25),
     ],
     "mix": [
         (inputs: [("core:iron_ingot", 1)], outputs: [("core:coal", 1)], time: 1.0),
@@ -767,6 +773,55 @@ fn a_sequence_keeps_its_count_in_the_unfinished_item_until_the_last_step() {
         assert_eq!(held(&rig), expected);
         rig.place(stamp, "core:air");
     }
+}
+
+#[test]
+fn a_spout_pours_its_tank_on_the_stack_below_and_fills_buckets() {
+    let mut rig = Rig::new();
+    let spout = AT + IVec3::Y;
+    rig.place(AT, "test:depot");
+    rig.place(spout, "test:spout");
+    let tank = |rig: &mut Rig, fluid: &str, amount| {
+        rig.write(spout, |e| {
+            let tank = &mut e.caps_mut().tanks[0];
+            tank.fluid = Some(fluid.to_string());
+            tank.amount = amount;
+        });
+        rig.machines.wake(GridPos::world(spout));
+    };
+    let left = |rig: &Rig| {
+        let s = rig.s.borrow();
+        let tanks = &s.block_entity(spout)?.caps.as_ref()?.tanks;
+        Some(tanks.first()?.amount)
+    };
+    power(&mut rig, spout, 16.0);
+    // Réservoir vide : la pile attend.
+    rig.put(AT, 0, "core:stick", 3);
+    rig.tick(40);
+    assert_eq!(rig.slot(AT, 0), stack("core:stick", 3));
+    // De quoi en verser deux : ils vont dans la machine, le troisième attend.
+    tank(&mut rig, "core:water", 600);
+    rig.tick(60);
+    assert_eq!(rig.slot(AT, 0), stack("core:stick", 1));
+    assert_eq!(rig.slot(spout, 1), stack("core:coal", 2));
+    assert_eq!(left(&rig), Some(100));
+    // Le dernier remplace la pile sur place.
+    tank(&mut rig, "core:water", 250);
+    rig.tick(60);
+    assert_eq!(rig.slot(AT, 0), stack("core:coal", 1));
+    assert_eq!(left(&rig), Some(0));
+    // Un seau vide en ressort plein, de n'importe quel liquide.
+    rig.write(AT, |e| {
+        e.caps_mut().inventory.as_mut().unwrap().slots[0] = None
+    });
+    rig.put(AT, 0, "core:bucket", 1);
+    tank(&mut rig, "core:lava", 1500);
+    rig.tick(60);
+    assert_eq!(rig.slot(AT, 0), stack("core:lava_bucket", 1));
+    assert_eq!(left(&rig), Some(500));
+    let s = rig.s.borrow();
+    let full = belt_load(s.block_entity(AT).unwrap()).unwrap();
+    assert!(full.damage > 0, "le seau garde sa quantité");
 }
 
 #[test]

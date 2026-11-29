@@ -6,6 +6,7 @@ pub(crate) mod gantry;
 pub(crate) mod pathfind;
 pub(crate) mod pegs;
 pub(crate) mod piston;
+pub(crate) mod pulley;
 pub(crate) mod rail_motion;
 pub(crate) mod rail_save;
 pub(crate) mod rails;

@@ -243,11 +243,15 @@ impl BlockDef {
         self.belt.is_some() || self.behavior.as_deref() == Some(crate::tech::belt::DEPOT)
     }
 
-    /// Une trémie ou une goulotte : un bloc à filtre.
+    /// Une trémie, une goulotte ou un tunnel de tri : un bloc à filtre.
     pub fn is_mover(&self) -> bool {
         matches!(
             self.behavior.as_deref(),
-            Some(crate::tech::funnel::FUNNEL | crate::tech::funnel::CHUTE)
+            Some(
+                crate::tech::funnel::FUNNEL
+                    | crate::tech::funnel::CHUTE
+                    | crate::tech::funnel::TUNNEL
+            )
         )
     }
 

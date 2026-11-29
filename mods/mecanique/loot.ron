@@ -10,4 +10,6 @@
     "hinge_open": [(item: "bearing", count: (1, 1))],
     "programmer_forward": [(item: "programmer", count: (1, 1))],
     "programmer_backward": [(item: "programmer", count: (1, 1))],
+    // La corde de la poulie ne se ramasse pas.
+    "rope": [],
 }

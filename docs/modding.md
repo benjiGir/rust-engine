@@ -575,11 +575,39 @@ Elles font passer les objets entre les inventaires et les courroies, sans rotati
 - Elles ne déclarent pas de `ports`. Les tubes ignorent les trémies et traitent une goulotte comme
   un inventaire d'une case.
 
+### Le tunnel de tri : `core:tunnel`
+
+```ron
+(id: "tunnel", name: "Tunnel de tri", color: (0.2, 0.1, 0.1), states: [Facing4],
+ boxes: [(from: (0, 8, 0), to: (16, 11, 16))], behavior: "core:tunnel", solid: false),
+```
+
+Posé **juste au-dessus d'une courroie**, il pousse les piles arrivées au milieu vers son avant, sur
+la case d'à côté : une courroie libre, un établi de pose ou un inventaire. Il a le même filtre qu'une
+trémie : seules les piles désignées sortent, toutes sans filtre ; les autres passent. Tourné dans
+l'axe de la courroie, il ne fait rien. Une pile dont la sortie est prise attend sous lui.
+
+### Verser un fluide sur une pile
+
+Une machine `on_carrier` avec un `fluid_input` est un **verseur** : au-dessus d'une courroie ou d'un
+établi de pose, elle emplit les **seaux vides** (un seau pour 1000 mB, de tout liquide qui a un objet
+`<fluide>_bucket`) et fait les recettes d'un objet et d'un fluide de son type :
+
+```ron
+"pour": [
+    (inputs: [("core:flask", 1)], fluid_inputs: [("core:water", 250)],
+     outputs: [("core:water_flask", 1)], time: 1.0),
+],
+```
+
+Elle traite d'un coup autant d'objets que son réservoir et la taille d'une pile du produit le
+permettent. S'il en reste sur le support, les produits vont dans sa case de sortie.
+
 ## Les structures entraînées : `motion:`
 
 Un **actionneur** détache des blocs du monde, les déplace à la vitesse de sa rotation, puis les
 repose : le **vérin** les pousse ; le **pivot**, la **charnière** et le **moulin** les font tourner ;
-le **chariot de portique** part avec elles, et un wagonnet les emporte depuis un **rail
+le **chariot de portique** part avec elles, la **poulie à corde** les descend, et un wagonnet les emporte depuis un **rail
 d'assemblage**. Aucun script n'est nécessaire.
 
 ### Le vérin
@@ -676,6 +704,22 @@ d'assemblage**. Aucun script n'est nécessaire.
   en blocs quand la rotation cesse, au bout de la file, si la poutre sous lui est cassée ou devant
   un obstacle, et repart dès qu'il le peut. Les outils emportés travaillent comme sur un vérin.
 - Un chariot ne charge pas le réseau de rotation.
+
+### La poulie à corde
+
+```ron
+(id: "poulie", name: "Poulie", color: (0.2, 0.2, 0.1), states: [Facing4],
+ motion: Pulley(rope: "mon_mod:corde"), kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0)),
+(id: "corde", name: "Corde", color: (0.45, 0.33, 0.18), boxes: [(from: (7, 0, 7), to: (9, 16, 9))],
+ solid: false, placeable: false),
+```
+
+- La charge est le bloc juste **sous** elle (ou sous sa corde) et tout ce qui lui est chevillé.
+- Une rotation positive la descend, une rotation négative la remonte, d'une case par seconde à 32
+  tours. La corde (au plus 64 blocs) est faite de blocs `rope`, que le jeu pose et reprend : il faut
+  les déclarer non pleins. Sans charge, la remontée rentre la corde.
+- La charge se repose en blocs quand la rotation cesse, quand elle touche un obstacle (que ses
+  forets tournés dans le sens du mouvement ne dégagent pas) ou revient sous la poulie.
 
 ### Le wagonnet porteur
 
@@ -1463,11 +1507,13 @@ document. Il contient :
 - une **foreuse**, une **scie à arbres**, une **faucheuse** et une **main mécanique**
   (`script/src/work.rs`) : des machines à script entraînées par la rotation, avec
   `block_hardness`, `break_block`, `harvest_block`, `use_seconds` et `use_item` ;
+- un **verseur**, une machine à données qui verse son réservoir sur les piles des courroies, et un
+  **tunnel de tri** (`core:tunnel`) qui les pousse de côté selon son filtre ;
 - une **pompe entraînée** : le comportement `core:pump` du jeu avec un `kinetic:`, qui règle son
   débit sur la vitesse de l'arbre ;
 - une **machine à piston** (`core:boiler`) : un foyer et de l'eau donnent la plus forte rotation ;
 - un **vérin**, ses rallonges, un **pivot**, une **charnière**, un **moulin à toile**, un
-  **portique**, un **rail d'assemblage** et des **chevilles d'assemblage**
+  **portique**, une **poulie à corde**, un **rail d'assemblage** et des **chevilles d'assemblage**
   (`motion:`, `rail:`, `peg_blocks`) : la foreuse, la scie et la faucheuse travaillent aussi emportées ;
 - des objets (`items.ron`), des recettes d'artisanat (`recipes.ron`), un butin (`loot.ron`), ses
   chapitres du Guide (`guide.ron`) et du livre de quêtes (`quests.ron`), et ses tests sans fenêtre

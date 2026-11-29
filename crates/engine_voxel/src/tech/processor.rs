@@ -40,6 +40,7 @@ pub mod boiler;
 pub mod burner;
 pub(crate) mod carrier;
 mod crafter;
+mod pourer;
 
 /// Le nom du comportement dans `blocks.ron`.
 pub const PROCESSOR: &str = "core:processor";

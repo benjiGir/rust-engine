@@ -22,12 +22,13 @@ use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
 use crate::registry::{BlockRegistry, InventoryPorts, StateKind};
 use crate::tech::capabilities::{Inventory, ItemStack, Kinetic, Sides};
-use crate::tech::funnel::{FUNNEL, front_of};
+use crate::tech::funnel::{FUNNEL, TUNNEL, front_of};
 use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext};
 use crate::tech::processor::carrier::Workers;
 
 pub mod band;
+mod tunnel;
 
 /// Les noms des comportements dans `blocks.ron`.
 pub const BELT: &str = "core:belt";
@@ -39,6 +40,8 @@ const NEAR: f32 = 1.0e-3;
 const END_OF_LINE: f32 = 0.5;
 /// Les ticks entre deux regards d'une courroie qui retient une pile sous une machine.
 const HELD_CHECK: u32 = 16;
+/// L'attente d'une pile qu'un tunnel de tri ne peut pas encore pousser, en ticks.
+const TUNNEL_RETRY: u32 = 4;
 /// Où entre une pile : à l'arrière en ligne droite, au milieu par le côté.
 const FROM_BEHIND: f32 = 0.0;
 const FROM_SIDE: f32 = 0.5;
@@ -306,6 +309,8 @@ pub(crate) struct Belt {
     segments: HashMap<BlockId, Segment>,
     /// Les trémies, avec le sens de leur bouche : elles prennent ce qu'une courroie leur apporte.
     mouths: HashMap<BlockId, IVec3>,
+    /// Les tunnels de tri, avec le côté vers lequel ils poussent.
+    tunnels: HashMap<BlockId, IVec3>,
     /// Les machines qui travaillent sur une courroie.
     workers: Option<Rc<Workers>>,
 }
@@ -327,14 +332,17 @@ impl Belt {
                 Some((id, segment))
             })
             .collect();
-        let mouths = blocks
-            .iter()
-            .filter(|(_, def)| def.behavior.as_deref() == Some(FUNNEL))
-            .map(|(id, def)| (id, front_of(def.facing_turns())))
-            .collect();
+        let facing = |behavior: &str| {
+            blocks
+                .iter()
+                .filter(|(_, def)| def.behavior.as_deref() == Some(behavior))
+                .map(|(id, def)| (id, front_of(def.facing_turns())))
+                .collect()
+        };
         Self {
             segments,
-            mouths,
+            mouths: facing(FUNNEL),
+            tunnels: facing(TUNNEL),
             workers: None,
         }
     }
@@ -408,13 +416,24 @@ impl Belt {
         let rate = Self::rate(ctx, at, segment);
         let start = stored.map_or(FROM_BEHIND, |m| m.progress);
         let reached = start + stored.map_or(0.0, |m| m.rate * now.saturating_sub(m.since) as f32);
-        // Retenue au milieu par la machine du dessus, tant qu'elle n'est pas passée.
+        // Au milieu, un tunnel de tri la pousse sur le côté ; sinon la machine du dessus l'y
+        // retient. L'un et l'autre tant qu'elle n'est pas passée.
+        let middle = reached <= END_OF_LINE + 2.0 * rate + NEAR;
+        let side = middle.then(|| self.diverting(ctx, at, segment)).flatten();
+        if let Some(side) = side
+            && reached >= END_OF_LINE - NEAR
+            && rate > 0.0
+            && self.divert(ctx, at, side)
+        {
+            self.wake_feeders(ctx, at);
+            return;
+        }
         let worker = self
             .workers
             .as_ref()
-            .filter(|_| reached <= END_OF_LINE + 2.0 * rate + NEAR)
+            .filter(|_| middle)
             .and_then(|w| w.wanting(ctx, at));
-        let held = worker.is_some();
+        let held = worker.is_some() || side.is_some();
         if !held
             && reached >= 1.0 - NEAR
             && rate > 0.0
@@ -448,6 +467,9 @@ impl Belt {
         }
         if motion.rate > 0.0 {
             ctx.reschedule(at, arrival(motion.progress, goal, rate));
+        } else if side.is_some() {
+            // La sortie de côté est prise : un nouvel essai bientôt.
+            ctx.reschedule(at, TUNNEL_RETRY);
         } else if held {
             // La machine peut disparaître sans toucher la courroie : elle regarde de temps en
             // temps si elle est toujours là.
