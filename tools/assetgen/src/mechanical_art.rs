@@ -47,6 +47,10 @@ pub const BLOCKS: &[&str] = &[
     "cart_assembler",
     "station",
     "semaphore",
+    "packer",
+    "unpacker",
+    "stockkeeper",
+    "order_desk",
     "applicator",
     "speed_controller",
     "programmer",
@@ -85,6 +89,7 @@ pub const ITEMS: &[&str] = &[
     "mechanism_fitted",
     "precision_mechanism",
     "route",
+    "parcel",
 ];
 pub fn texture_names() -> Vec<String> {
     BLOCKS
@@ -321,7 +326,7 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
         "millstone" => Stone,
         "basin" | "chute" | "shaft" | "saw" => Iron,
         "funnel" | "tube" => Copper,
-        "depot" | "piston_head" => Wood,
+        "depot" | "piston_head" | "packer" | "unpacker" | "stockkeeper" | "order_desk" => Wood,
         "sail" => Linen,
         "piston_rod" | "gantry_beam" => Iron,
         "steam_engine" | "pump" => Copper,
@@ -695,6 +700,56 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 c.panel([6.5, 9., 3., 7.], Iron);
             }
         }
+        "packer" | "unpacker" => {
+            c.frame(Steel);
+            if top {
+                c.panel([3., 3., 10., 10.], Linen);
+                c.line((8., 3.5), (8., 12.5), 1.2, Copper, 1.1);
+                c.line((3.5, 8.), (12.5, 8.), 1.2, Copper, 1.1);
+            } else {
+                // La trappe et la flèche : vers le colis (emballeuse) ou hors de lui.
+                c.panel([3., 3., 10., 10.], Black);
+                let (from, tip) = if kind == "packer" {
+                    (4.5, 11.5)
+                } else {
+                    (11.5, 4.5)
+                };
+                c.line((8., from), (8., tip), 1.4, Copper, 1.25);
+                let back = if tip > from { -2.8 } else { 2.8 };
+                c.line((8., tip), (5.4, tip + back), 1.2, Copper, 1.25);
+                c.line((8., tip), (10.6, tip + back), 1.2, Copper, 1.25);
+            }
+        }
+        "stockkeeper" => {
+            c.frame(Copper);
+            if top {
+                c.disk(8., 8., 3.6, Black, 1.);
+                c.disk(8., 8., 2.9, Signal, 0.8);
+            } else {
+                // Le registre : des lignes tenues.
+                c.panel([3., 3., 10., 10.], Linen);
+                for y in [5.5, 8., 10.5] {
+                    c.line((5., y), (11., y), 0.7, Black, 1.);
+                }
+            }
+        }
+        "order_desk" => {
+            if top {
+                c.panel([1., 1., 14., 14.], Wood);
+                c.panel([3., 3., 10., 7.], Linen);
+                for y in [4.8, 6.6, 8.4] {
+                    c.line((4.5, y), (11.5, y), 0.5, Black, 1.);
+                }
+                c.disk(11.5, 12.5, 1.4, Copper, 1.2);
+            } else {
+                c.panel([0., 0., 16., 7.], Copper);
+                c.panel([3., 1.5, 10., 4.], Black);
+                c.rect([4.5, 2.8, 7., 0.6], Signal, 1.);
+                for x in [1.5, 12.5] {
+                    c.panel([x, 7., 2., 9.], Wood);
+                }
+            }
+        }
         "depot" => {
             if top {
                 c.panel([1., 1., 14., 14.], Copper);
@@ -820,6 +875,35 @@ fn item(name: &str, side: usize) -> Vec<Pixel> {
                 c.disk(6., y, 1.3, Copper, 1.1);
                 c.line((8.2, y), (11., y), 0.6, Black, 1.);
             }
+        }
+        "parcel" => {
+            // Une caisse de carton ficelée, avec son étiquette.
+            c.polygon(
+                &[
+                    (1., 5.),
+                    (8., 2.),
+                    (15., 5.),
+                    (15., 12.),
+                    (8., 15.),
+                    (1., 12.),
+                ],
+                Black,
+                1.,
+            );
+            c.polygon(&[(2., 5.4), (8., 3.), (14., 5.4), (8., 7.8)], Linen, 1.2);
+            c.polygon(&[(2., 5.9), (7.6, 8.4), (7.6, 14.), (2., 11.5)], Wood, 1.25);
+            c.polygon(
+                &[(8.4, 8.4), (14., 5.9), (14., 11.5), (8.4, 14.)],
+                Wood,
+                0.95,
+            );
+            c.line((5., 4.2), (11.2, 6.7), 0.9, Copper, 1.2);
+            c.line((4.8, 7.1), (4.8, 12.8), 0.9, Copper, 1.2);
+            c.polygon(
+                &[(9.6, 9.6), (12.8, 8.2), (12.8, 10.4), (9.6, 11.8)],
+                Linen,
+                1.3,
+            );
         }
         "peg" => {
             c.line((3., 13.), (11., 5.), 4., Steel, 0.7);

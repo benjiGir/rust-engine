@@ -226,6 +226,7 @@ pub struct PlayerViews {
     containers: HashMap<PlayerId, Option<ContainerView>>,
     screens: HashMap<PlayerId, Option<crate::server::screen_actions::ScreenView>>,
     quests: HashMap<PlayerId, Option<crate::quests::progress::Progress>>,
+    parcels: HashMap<PlayerId, Vec<(u32, crate::logistics::Parcel)>>,
 }
 
 /// Les vues d'un joueur à une fin d'image, avant de voir ce qui a changé.
@@ -272,6 +273,12 @@ impl PlayerViews {
             self.screens.insert(id, screen.clone());
             out.push(ServerMsg::ScreenView(screen));
         }
+        // Le contenu des colis que ce joueur voit : avant les cases qui les montrent.
+        let parcels = parcels_in(&inventory, container.as_ref());
+        if self.parcels.get(&id).map_or(&[][..], Vec::as_slice) != parcels.as_slice() {
+            self.parcels.insert(id, parcels.clone());
+            out.push(ServerMsg::Parcels(parcels));
+        }
         if self.vitals.get(&id) != Some(&vitals) {
             self.vitals.insert(id, vitals.clone());
             out.push(ServerMsg::Vitals(vitals));
@@ -294,7 +301,36 @@ impl PlayerViews {
         self.containers.remove(&id);
         self.screens.remove(&id);
         self.quests.remove(&id);
+        self.parcels.remove(&id);
     }
+}
+
+/// Les colis parmi les piles de l'inventaire et du conteneur ouvert, avec leur contenu.
+fn parcels_in(
+    inventory: &InventoryView,
+    container: Option<&ContainerView>,
+) -> Vec<(u32, crate::logistics::Parcel)> {
+    let held = inventory
+        .slots
+        .iter()
+        .chain(&inventory.craft)
+        .chain([&inventory.cursor])
+        .flatten()
+        .map(|s| s.damage);
+    let open = container
+        .iter()
+        .flat_map(|c| c.raw.iter().flatten())
+        .map(|s| s.damage);
+    let mut parcels: Vec<(u32, crate::logistics::Parcel)> = held
+        .chain(open)
+        .filter_map(|damage| {
+            let parcel = crate::logistics::parcel_of(damage)?;
+            Some((crate::player::item_data::number(damage), parcel))
+        })
+        .collect();
+    parcels.sort_by_key(|(number, _)| *number);
+    parcels.dedup_by_key(|(number, _)| *number);
+    parcels
 }
 
 /// Les jauges d'un joueur. `health` vient de l'ECS (le composant `Health` de son entité).

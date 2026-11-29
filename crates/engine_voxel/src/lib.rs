@@ -138,7 +138,7 @@ pub use tech::crafting::{
     Recipes, Smelting, SmeltingRecipe,
 };
 pub use tech::explosives::{FUSE_TICKS, KEG_KEY, TRIGGER_CHEST_KEY};
-pub use tech::funnel::{CHUTE, FUNNEL, MoverDef, mover_filter, set_mover_filter};
+pub use tech::funnel::{CHUTE, FUNNEL, MoverDef, TUNNEL, mover_filter, set_mover_filter};
 pub use tech::kinetics::band_shape::spin_variants;
 pub use tech::kinetics::def::{KineticDef, Link as KineticLink, Spin, SpinBox, Stroke};
 pub use tech::kinetics::shape::{SpinShape, SpinVertex, Spinner, spin_shape, tooth_offset};
@@ -150,6 +150,11 @@ pub use tech::machines::{
 };
 pub use tech::networks::{
     ENERGY_RATE, Endpoint, FLUID_RATE, Network, NetworkKind, NetworkStats, Networks,
+};
+pub use tech::parcels::{
+    ADDRESS_MAX, AddressOf, ORDER_DESK, PACKER, PACKER_OUTPUT, PACKER_SLOTS, PARCEL_SLOTS,
+    STOCKKEEPER, UNPACKER, UNPACKER_SLOTS, address_matches, block_label, clean_address,
+    filter_passes,
 };
 pub use tech::processor::burner::{BURNER, BurnerDef, burner_progress};
 pub use tech::processor::{

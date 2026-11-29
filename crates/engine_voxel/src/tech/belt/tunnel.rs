@@ -8,6 +8,7 @@ use super::{Belt, Segment, belt_load, belt_put, belt_take};
 use crate::grid::GridPos;
 use crate::tech::funnel::mover_filter;
 use crate::tech::machines::MachineContext;
+use crate::tech::parcels::filter_passes;
 
 impl Belt {
     /// Le côté vers lequel un tunnel veut pousser la pile du segment `at` : `None` sans tunnel,
@@ -28,8 +29,9 @@ impl Belt {
             .grids
             .read(above, |e| mover_filter(e).map(str::to_string))
             .flatten();
+        let addresses = ctx.addresses();
         let passes = ctx.grids.read(at, |e| {
-            belt_load(e).is_some_and(|s| filter.as_deref().is_none_or(|only| only == s.item))
+            belt_load(e).is_some_and(|s| filter_passes(filter.as_deref(), s, addresses.as_ref()))
         });
         (passes == Some(true)).then_some(side)
     }

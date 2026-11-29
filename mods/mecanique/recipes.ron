@@ -43,6 +43,9 @@
         (pattern: [" g ", "ctc", "ccc"], key: {"c": "copper_plate", "t": "tinplate", "g": "gear"}, result: ("steam_engine", 1)),
         (pattern: ["ttt", "tgt", " i "], key: {"t": "tinplate", "g": "gear", "i": "iron_plate"}, result: ("station", 1)),
         (pattern: ["c", "g", "i"], key: {"c": "copper_plate", "g": "gear", "i": "iron_plate"}, result: ("semaphore", 2)),
+        (pattern: [" t ", "#g#", "###"], key: {"t": "tinplate", "g": "gear", "#": "#planks"}, result: ("packer", 1)),
+        (pattern: ["###", "#g#", " t "], key: {"t": "tinplate", "g": "gear", "#": "#planks"}, result: ("unpacker", 1)),
+        (pattern: ["ttt", "#g#", "# #"], key: {"t": "tinplate", "g": "gear", "#": "#planks"}, result: ("order_desk", 1)),
     ],
     shapeless: [
         (ingredients: ["core:stick", "tinplate"], result: ("peg", 1)),
@@ -50,6 +53,7 @@
         (ingredients: ["shaft", "iron_plate"], result: ("gantry_beam", 2)),
         (ingredients: ["core:rail", "tinplate", "gear"], result: ("cart_assembler", 1)),
         (ingredients: ["core:leather", "iron_plate"], result: ("route", 1)),
+        (ingredients: ["tinplate", "core:stick", "#planks"], result: ("stockkeeper", 1)),
         (ingredients: ["shaft", "#planks", "core:leather"], result: ("clutch", 1)),
         (ingredients: ["shaft", "gear", "gear"], result: ("reverser", 1)),
     ],

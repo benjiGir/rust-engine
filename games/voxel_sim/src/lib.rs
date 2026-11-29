@@ -15,6 +15,7 @@ pub mod content;
 pub mod enchanting;
 pub mod events;
 pub mod launch;
+pub mod logistics;
 pub mod logs;
 pub mod mobs;
 pub mod modding;

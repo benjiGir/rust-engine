@@ -1321,6 +1321,7 @@ impl BlockRegistry {
                     // Les réseaux d'objets ne touchent pas à ce qu'une courroie porte.
                     .or_else(|| entry.belt.as_ref().map(|_| InventoryPorts::default()))
                     .or_else(|| crate::tech::funnel::ports(entry.behavior.as_deref()))
+                    .or_else(|| crate::tech::parcels::ports(entry.behavior.as_deref()))
                     .or_else(|| crate::tech::belt::depot_ports(entry.behavior.as_deref()))
                     .or_else(|| {
                         entry.ports.clone().map(|mut p| {

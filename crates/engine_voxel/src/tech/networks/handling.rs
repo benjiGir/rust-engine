@@ -81,7 +81,7 @@ impl Networks {
         grid: &mut (impl BlockAccess + ?Sized),
         pos: IVec3,
         max: u32,
-        wanted: impl Fn(&str) -> bool,
+        wanted: impl Fn(&ItemStack) -> bool,
     ) -> Option<ItemStack> {
         let port = item_port(&*grid, pos, self.tables())?;
         // Lire d'abord : un accès en écriture ferait sauvegarder et renvoyer le chunk.
@@ -93,12 +93,10 @@ impl Networks {
                 .inventory
                 .as_ref()?
                 .slots;
-            port.give.iter().copied().find(|&i| {
-                slots
-                    .get(i)
-                    .and_then(Option::as_ref)
-                    .is_some_and(|s| wanted(&s.item))
-            })?
+            port.give
+                .iter()
+                .copied()
+                .find(|&i| slots.get(i).and_then(Option::as_ref).is_some_and(&wanted))?
         };
         take_slot(grid, pos, slot, max)
     }

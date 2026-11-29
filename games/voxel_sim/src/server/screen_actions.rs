@@ -32,6 +32,10 @@ pub enum ScreenView {
     Route(crate::vehicles::trains::play::RouteView),
     /// Le train de la locomotive ouverte, si elle porte une feuille de route.
     Train(crate::vehicles::trains::play::TrainView),
+    /// Un bloc de logistique (emballeuse, magasinier, guichet...).
+    Depot(crate::logistics::play::DepotView),
+    /// Le filtre d'une trémie ou d'un tunnel.
+    AddressFilter(Option<String>),
     /// Le menu d'une machine de mod, tel que son script l'a décrit (les octets de
     /// `engine_mods::menu`).
     Mod {
@@ -78,6 +82,10 @@ impl crate::server::VoxelServer {
             }
             Screen::Station(pos) => self.station_view(pos).map(ScreenView::Station),
             Screen::Route => self.route_view().map(ScreenView::Route),
+            Screen::Packing(pos) | Screen::Depot(pos) => {
+                self.depot_view(pos).map(ScreenView::Depot)
+            }
+            Screen::AddressFilter(pos) => self.filter_view(pos).map(ScreenView::AddressFilter),
             Screen::Cart(id) => self
                 .server_entity(id)
                 .and_then(|cart| self.train_view(cart))
@@ -209,6 +217,7 @@ impl crate::server::VoxelServer {
             // Le livre de quêtes s'ouvre d'une touche, sans le serveur : ses gestes valent partout.
             (ScreenAction::Quest(act), _) => self.quest_act(act),
             (ScreenAction::Train(action), _) => self.train_action(action),
+            (ScreenAction::Parcel(action), _) => self.parcel_action(action),
             (ScreenAction::ModEvent { kind, id, value }, Some(Screen::Mod(_))) => {
                 self.send_mod_ui(kind, id, value);
             }

@@ -247,18 +247,31 @@ impl Inventory {
             .sum()
     }
 
-    /// Range jusqu'à `count` objets : d'abord sur les piles existantes, puis dans les cases vides.
+    /// Range jusqu'à `count` objets neufs : d'abord sur les piles existantes, puis dans les cases
+    /// vides.
     pub fn insert(&mut self, face: Option<Face>, item: &str, count: u32, simulate: bool) -> u32 {
+        let stack = ItemStack {
+            item: item.to_string(),
+            count,
+            damage: 0,
+        };
+        self.insert_stack(face, &stack, simulate)
+    }
+
+    /// Range ce qu'il peut d'une pile **avec son `damage`** (usure, enchantement, fiche). Seuls les
+    /// objets neufs rejoignent une pile ; les autres prennent leur propre case. Renvoie le nombre
+    /// d'objets rangés.
+    pub fn insert_stack(&mut self, face: Option<Face>, given: &ItemStack, simulate: bool) -> u32 {
         if !self.sides.allows(face) {
             return 0;
         }
-        let mut left = count;
+        let mut left = given.count;
         let mut slots = self.slots.clone();
-        for slot in slots
+        for stack in slots
             .iter_mut()
-            .filter(|s| s.as_ref().is_some_and(|s| s.item == item))
+            .flatten()
+            .filter(|s| given.damage == 0 && s.item == given.item && s.damage == 0)
         {
-            let stack = slot.as_mut().expect("filtré");
             let n = left.min(MAX_STACK - stack.count.min(MAX_STACK));
             stack.count += n;
             left -= n;
@@ -269,16 +282,15 @@ impl Inventory {
             }
             let n = left.min(MAX_STACK);
             *slot = Some(ItemStack {
-                item: item.to_string(),
                 count: n,
-                damage: 0,
+                ..given.clone()
             });
             left -= n;
         }
         if !simulate {
             self.slots = slots;
         }
-        count - left
+        given.count - left
     }
 
     /// Retire jusqu'à `count` objets de `item` (ou du premier objet trouvé si `None`).

@@ -139,6 +139,9 @@ pub struct ItemDef {
     /// Une **feuille de route** (`route: true`) : ses arrêts s'écrivent en main et se rangent
     /// dans une locomotive.
     pub route: bool,
+    /// Un **colis** (`parcel: true`) : sa fiche porte une adresse et un contenu, il ne s'empile
+    /// pas.
+    pub parcel: bool,
     /// Sa couleur, pour l'objet posé au sol.
     pub color: [f32; 3],
     pub icon: Icon,
@@ -172,6 +175,8 @@ struct ItemEntry {
     chisel: Option<ChiselDef>,
     #[serde(default)]
     route: bool,
+    #[serde(default)]
+    parcel: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -263,6 +268,7 @@ impl ItemRegistry {
                 usable: false,
                 chisel: None,
                 route: false,
+                parcel: false,
                 color: def.color,
                 icon: Icon::Block(id),
             };
@@ -312,7 +318,7 @@ impl ItemRegistry {
                 bail!("trop d'objets");
             }
             let (r, g, b) = e.color;
-            let stackable = e.durability.is_none();
+            let stackable = e.durability.is_none() && !e.parcel;
             self.push(ItemDef {
                 name: e.name,
                 category: e.category,
@@ -327,6 +333,7 @@ impl ItemRegistry {
                 usable: e.usable,
                 chisel: e.chisel,
                 route: e.route,
+                parcel: e.parcel,
                 color: [r, g, b],
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,

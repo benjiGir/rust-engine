@@ -253,7 +253,8 @@ impl crate::server::VoxelServer {
             Screen::Furnace(pos)
             | Screen::Brewing(pos)
             | Screen::Mod(pos)
-            | Screen::Processor(pos) => Some(OpenContainer::Machine(pos)),
+            | Screen::Processor(pos)
+            | Screen::Packing(pos) => Some(OpenContainer::Machine(pos)),
             Screen::Controller(pos) => Some(OpenContainer::Controller(pos)),
             Screen::Cart(cart) => self.server_entity(cart).map(OpenContainer::Cart),
             Screen::Bag(number) => Some(OpenContainer::Bag(number)),
@@ -337,7 +338,7 @@ impl crate::server::VoxelServer {
     /// Un clic droit : les usages s'enchaînent (wagon, structure, courroie à tendre, porte, lit, conteneur, machine,
     /// habitant, tonte, animal, buisson à baies, houe, engrais, charme, guide, ciseau, feuille de
     /// route, objet de mod,
-    /// courroie, filtre d'une trémie), puis on pose le bloc tenu. Accroupi, un objet de mod
+    /// courroie, filtre d'une trémie, colis à ouvrir), puis on pose le bloc tenu. Accroupi, un objet de mod
     /// utilisable passe avant les conteneurs et les machines : son script sait ce qui est visé.
     fn handle_use(&mut self, sneaking: bool) {
         let block_pos = self.aim().hit.map(|hit| hit.block_pos);
@@ -349,7 +350,8 @@ impl crate::server::VoxelServer {
             || self.use_assembler()
             || block_pos.is_some_and(|pos| self.use_door(pos) || self.use_bed(pos))
             || (sneaking && self.use_mod_item())
-            || (!sneaking && self.use_station())
+            || (!sneaking && (self.use_station() || self.use_depot()))
+            || (sneaking && self.use_address_filter())
             || self.open_container()
             || self.use_machine()
             || self.trade_with_villager()
@@ -364,7 +366,7 @@ impl crate::server::VoxelServer {
             || self.use_chisel(sneaking)
             || self.use_route()
             || self.use_mod_item()
-            || (!sneaking && (self.use_belt() || self.use_filter()));
+            || (!sneaking && (self.use_belt() || self.use_filter() || self.use_parcel()));
         self.outcome = if used {
             Outcome::Used
         } else {

@@ -192,6 +192,9 @@ impl VoxelGame {
                 return;
             }
             Screen::Station(_) => self.client.ui.station_name = None,
+            Screen::Packing(_) | Screen::Depot(_) | Screen::AddressFilter(_) => {
+                self.client.ui.depot_fields = None;
+            }
             _ => {}
         }
         self.client.ui.screen = screen;

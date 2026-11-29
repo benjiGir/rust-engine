@@ -47,6 +47,12 @@ pub enum Screen {
     Station(IVec3),
     /// La feuille de route tenue en main : ses arrêts.
     Route,
+    /// Une emballeuse ou une déballeuse : ses cases et son adresse (voir `logistics/play.rs`).
+    Packing(IVec3),
+    /// Un magasinier ou un guichet de commande.
+    Depot(IVec3),
+    /// Le filtre d'adresse d'une trémie, d'une goulotte ou d'un tunnel.
+    AddressFilter(IVec3),
     /// Le menu d'une machine de mod (voir `modding/menu.rs`).
     Mod(IVec3),
     /// La console de commandes (voir `ui/console.rs`).

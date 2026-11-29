@@ -49,6 +49,7 @@ mod client;
 mod control;
 mod enchanting;
 mod key_codes;
+mod logistics;
 mod modding;
 mod quests;
 mod render;

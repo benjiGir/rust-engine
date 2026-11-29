@@ -24,8 +24,8 @@
 //!   la rareté, les affixes (un bonus d'attribut chacun), les emplacements de gemmes (vide ou
 //!   la clé de la gemme) et un nom. Rareté, affixes, emplacements et nom sont remplis par la phase
 //!   « aventure » (voir `adventure/affixes.rs`, `adventure/gems.rs`) ; une fiche d'enchantements
-//!   seule les laisse vides. La version 2 de `items.bin` ajoute la feuille de route des trains ;
-//!   les fiches en version 1 se lisent toujours.
+//!   seule les laisse vides. La version 2 de `items.bin` ajoute la feuille de route des trains, la
+//!   version 3 le colis ; les anciennes versions se lisent toujours.
 //! - **Un marqueur dans `damage`** : les deux bits hauts à 1 ([`is_pending`]) ne sont pas une fiche
 //!   mais un objet à affixes « à tirer » rangé par un coffre de structure ; les numéros de fiche
 //!   s'arrêtent donc à [`MAX_NUMBER`] (2^30 - 1).
@@ -53,6 +53,7 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use anyhow::{Context as _, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::logistics::Parcel;
 use crate::vehicles::trains::Route;
 
 /// Le bit 31 de `damage` : la pile a une fiche.
@@ -110,6 +111,8 @@ pub struct ItemData {
     pub name: Option<String>,
     /// Les arrêts d'une feuille de route (voir `vehicles/trains.rs`).
     pub route: Option<Route>,
+    /// L'adresse et le contenu d'un colis (voir `logistics.rs`).
+    pub parcel: Option<Parcel>,
 }
 
 /// La fiche telle que la version 1 de `items.bin` la rangeait, sans la feuille de route.
@@ -133,8 +136,43 @@ impl From<ItemDataV1> for ItemData {
             sockets: old.sockets,
             name: old.name,
             route: None,
+            parcel: None,
         }
     }
+}
+
+/// La fiche telle que la version 2 la rangeait, sans le colis.
+#[derive(Serialize, Deserialize)]
+struct ItemDataV2 {
+    wear: u32,
+    enchantments: Vec<(u8, u8)>,
+    rarity: u8,
+    affixes: Vec<Affix>,
+    sockets: Vec<Option<String>>,
+    name: Option<String>,
+    route: Option<Route>,
+}
+
+impl From<ItemDataV2> for ItemData {
+    fn from(old: ItemDataV2) -> Self {
+        Self {
+            wear: old.wear,
+            enchantments: old.enchantments,
+            rarity: old.rarity,
+            affixes: old.affixes,
+            sockets: old.sockets,
+            name: old.name,
+            route: old.route,
+            parcel: None,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedStoreV2 {
+    version: u32,
+    next: u32,
+    items: Vec<(u32, ItemDataV2)>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -158,7 +196,7 @@ pub struct ItemStore {
     next: u32,
     dirty: bool,
     /// Monte à chaque changement de fiche dont les attributs dépendent (ni l'usure, ni une
-    /// feuille de route).
+    /// feuille de route, ni un colis).
     revision: u64,
 }
 
@@ -186,8 +224,8 @@ impl ItemStore {
         }
         let number = self.next;
         self.next += 1;
-        // Une feuille de route ne change aucun attribut : rien à recalculer.
-        let plain = data.route.is_none();
+        // Une feuille de route ou un colis ne changent aucun attribut : rien à recalculer.
+        let plain = data.route.is_none() && data.parcel.is_none();
         self.sheets.insert(number, data);
         self.dirty = true;
         if plain {
@@ -209,9 +247,11 @@ impl ItemStore {
 
     /// Libère une fiche (l'objet n'existe plus).
     pub fn remove(&mut self, number: u32) {
-        if self.sheets.remove(&number).is_some() {
+        if let Some(sheet) = self.sheets.remove(&number) {
             self.dirty = true;
-            self.revision += 1;
+            if sheet.route.is_none() && sheet.parcel.is_none() {
+                self.revision += 1;
+            }
         }
     }
 
@@ -266,8 +306,8 @@ impl ItemStore {
     }
 }
 
-/// La version écrite de `items.bin` : 2 ajoute la feuille de route.
-const VERSION: u32 = 2;
+/// La version écrite de `items.bin` : 2 ajoute la feuille de route, 3 le colis.
+const VERSION: u32 = 3;
 
 /// Lit `items.bin`, quelle que soit sa version (le premier nombre du fichier).
 fn decode(bytes: &[u8]) -> Result<SavedStore> {
@@ -275,6 +315,14 @@ fn decode(bytes: &[u8]) -> Result<SavedStore> {
     match version {
         1 => {
             let old: SavedStoreV1 = postcard::from_bytes(bytes)?;
+            Ok(SavedStore {
+                version: VERSION,
+                next: old.next,
+                items: old.items.into_iter().map(|(n, d)| (n, d.into())).collect(),
+            })
+        }
+        2 => {
+            let old: SavedStoreV2 = postcard::from_bytes(bytes)?;
             Ok(SavedStore {
                 version: VERSION,
                 next: old.next,
@@ -357,6 +405,7 @@ mod tests {
             sockets: vec![None, Some("core:ruby".into())],
             name: Some("Épée de la tempête".into()),
             route: None,
+            parcel: None,
         }
     }
 
@@ -438,6 +487,33 @@ mod tests {
             (3, Some("Vieille pioche"), &None)
         );
         assert!(!dir.join("items.bin.illisible").exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_version_2_file_keeps_its_route_sheets() {
+        let dir = temp_dir("v2");
+        let route = Route::default();
+        let old = SavedStoreV2 {
+            version: 2,
+            next: 4,
+            items: vec![(
+                3,
+                ItemDataV2 {
+                    wear: 0,
+                    enchantments: Vec::new(),
+                    rarity: 0,
+                    affixes: Vec::new(),
+                    sockets: Vec::new(),
+                    name: None,
+                    route: Some(route.clone()),
+                },
+            )],
+        };
+        std::fs::write(dir.join("items.bin"), postcard::to_allocvec(&old).unwrap()).unwrap();
+        let store = ItemStore::load(&dir);
+        let sheet = store.get(3).expect("la fiche");
+        assert_eq!((&sheet.route, &sheet.parcel), (&Some(route), &None));
         let _ = std::fs::remove_dir_all(dir);
     }
 

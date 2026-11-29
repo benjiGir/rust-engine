@@ -11,7 +11,7 @@
 //! (`belt/tunnel.rs`).
 //!
 //! Les deux premières ont un **filtre** : un objet noté sur le bloc, le seul qu'elles laissent
-//! passer. Elles travaillent toutes les `period` ticks et dorment quand elles n'ont rien à côté
+//! passer, ou un motif d'adresse pour les colis (voir `parcels.rs`). Elles travaillent toutes les `period` ticks et dorment quand elles n'ont rien à côté
 //! d'elles.
 
 use std::collections::HashMap;
@@ -26,6 +26,7 @@ use crate::registry::{BlockRegistry, InventoryPorts, StateKind};
 use crate::tech::belt::{BeltSlope, belt_arrived, belt_load, belt_put, belt_take};
 use crate::tech::capabilities::{Inventory, ItemStack};
 use crate::tech::machines::{BlockBehavior, MachineContext};
+use crate::tech::parcels::filter_passes;
 
 /// Les noms des comportements dans `blocks.ron`.
 pub const FUNNEL: &str = "core:funnel";
@@ -88,14 +89,14 @@ pub(crate) fn ports(behavior: Option<&str>) -> Option<InventoryPorts> {
     }
 }
 
-/// L'objet que laisse passer une trémie ou une goulotte (`None` : tout).
+/// Le filtre d'une trémie ou d'une goulotte : un objet ou `@motif` (`None` : tout passe).
 pub fn mover_filter(entity: &BlockEntity) -> Option<&str> {
     std::str::from_utf8(&entity.data)
         .ok()
         .filter(|key| !key.is_empty())
 }
 
-/// Change le filtre d'une trémie ou d'une goulotte.
+/// Change le filtre d'une trémie, d'une goulotte ou d'un tunnel.
 pub fn set_mover_filter(entity: &mut BlockEntity, item: Option<&str>) {
     entity.data = item.map_or_else(Vec::new, |key| key.as_bytes().to_vec());
 }
@@ -198,8 +199,8 @@ impl Movers {
         let Some((mouth, forward)) = self.served(ctx, at, front) else {
             return false;
         };
-        let filter = Self::filter(ctx, at);
-        let passes = |item: &str| filter.as_deref().is_none_or(|only| only == item);
+        let (filter, addresses) = (Self::filter(ctx, at), ctx.addresses());
+        let passes = |s: &ItemStack| filter_passes(filter.as_deref(), s, addresses.as_ref());
         if forward == -front {
             // La courroie apporte : on range la pile arrivée à la bouche.
             let arrived = ctx
@@ -207,7 +208,7 @@ impl Movers {
                 .read(mouth, |e| belt_arrived(e).then(|| belt_load(e).cloned()))
                 .flatten()
                 .flatten();
-            if let Some(stack) = arrived.filter(|s| passes(&s.item)) {
+            if let Some(stack) = arrived.filter(passes) {
                 let stored = ctx.insert_item(back, &stack);
                 if stored > 0 {
                     self.rouse(ctx, back);
@@ -240,8 +241,8 @@ impl Movers {
         let (above, below) = (at.offset(IVec3::Y), at.offset(IVec3::NEG_Y));
         let held = ctx.grids.read(at, |e| belt_load(e).cloned()).flatten();
         let Some(stack) = held else {
-            let filter = Self::filter(ctx, at);
-            let passes = |item: &str| filter.as_deref().is_none_or(|only| only == item);
+            let (filter, addresses) = (Self::filter(ctx, at), ctx.addresses());
+            let passes = |s: &ItemStack| filter_passes(filter.as_deref(), s, addresses.as_ref());
             if let Some(stack) = ctx.extract_item(above, batch, passes) {
                 self.rouse(ctx, above);
                 ctx.grids.write(at, |e| {

@@ -251,6 +251,7 @@ impl ClientEntities {
             | ServerMsg::Container(_)
             | ServerMsg::ScreenView(_)
             | ServerMsg::Quests(_)
+            | ServerMsg::Parcels(_)
             | ServerMsg::Feedback(_)
             | ServerMsg::Died { .. }
             | ServerMsg::Respawned

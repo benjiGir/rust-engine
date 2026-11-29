@@ -808,6 +808,7 @@ impl VoxelGame {
                 | Command::UiTexts
                 | Command::UiClick(..)
                 | Command::UiDrag(..)
+                | Command::Items(crate::control::items::Command::Hover(..))
                 | Command::UiClickText(..)
                 | Command::UiType(_)
                 | Command::UiKey(..)

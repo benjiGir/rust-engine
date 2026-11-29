@@ -142,6 +142,9 @@ impl ModSystem {
         let ground = engine_mods::ground::SharedGround::default();
         let mut machines = Machines::with_natives(&registry);
         machines.set_item_rules(content.items.clone(), content.machine_recipes.clone());
+        machines.set_addresses(std::sync::Arc::new(|stack: &engine_voxel::ItemStack| {
+            crate::logistics::address_of(stack.damage)
+        }));
         let mut runtime = ModRuntime::default();
         let host = ScriptHost::new()
             .map_err(|err| log::error!("WebAssembly indisponible, scripts désactivés : {err:#}"))

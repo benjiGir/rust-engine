@@ -114,9 +114,9 @@ pub enum MachineAction {
         drop: u64,
         count: u32,
     },
-    /// Un rail, une gare ou un sémaphore a été posé ou a un voisin qui change : le jeu relit ce
-    /// coin dans sa carte des rails.
-    RailChanged {
+    /// Un bloc que le jeu suit (rail, gare, sémaphore, emballeuse, magasinier...) a été posé ou a
+    /// un voisin qui change : le jeu relit ce coin.
+    Watched {
         pos: IVec3,
     },
     /// Ouvrir (ou mettre à jour) le menu d'une machine de mod : `data` est le menu encodé par
@@ -351,6 +351,8 @@ pub struct MachineContext<'a> {
     active_blocks: &'a HashSet<BlockId>,
     /// Les règles de rangement des objets (ports, recettes), partagées avec les réseaux.
     transport: &'a crate::tech::networks::Networks,
+    /// L'adresse d'un colis, si le jeu l'a donnée (filtres des trémies et des tunnels).
+    addresses: Option<&'a crate::tech::parcels::AddressOf>,
     pub actions: &'a mut Vec<MachineAction>,
 }
 
@@ -392,12 +394,17 @@ impl MachineContext<'_> {
         })
     }
 
+    /// La fonction qui donne l'adresse d'un colis (une copie : elle sert pendant qu'on écrit).
+    pub fn addresses(&self) -> Option<crate::tech::parcels::AddressOf> {
+        self.addresses.cloned()
+    }
+
     /// Prend dans le bloc `at` au plus `max` objets d'une pile que `wanted` accepte.
     pub fn extract_item(
         &mut self,
         at: GridPos,
         max: u32,
-        wanted: impl Fn(&str) -> bool,
+        wanted: impl Fn(&crate::tech::capabilities::ItemStack) -> bool,
     ) -> Option<crate::tech::capabilities::ItemStack> {
         let mut grid = self.grids.get(at.grid)?.borrow_mut();
         self.transport.extract_item(&mut *grid, at.pos, max, wanted)
@@ -590,6 +597,8 @@ pub struct Machines {
     /// Les réseaux de câbles, de tuyaux et d'arbres.
     networks: crate::tech::networks::Networks,
     kinetics: crate::tech::kinetics::Kinetics,
+    /// L'adresse d'un colis, donnée par le jeu.
+    addresses: Option<crate::tech::parcels::AddressOf>,
 }
 
 impl Machines {
@@ -621,6 +630,7 @@ impl Machines {
         let berry_bush: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::BerryBush);
         let rail: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailBehavior);
         let rail_side: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailSide);
+        let parcels: Rc<dyn BlockBehavior> = Rc::new(crate::tech::parcels::Depots::new(registry));
         let actuator: Rc<dyn BlockBehavior> = Rc::new(crate::motion::drive::Actuator);
         // Un moulin essaie de partir chaque seconde ; un chariot de portique, deux fois.
         let starter = |every, stopped_by_power| -> Rc<dyn BlockBehavior> {
@@ -674,6 +684,12 @@ impl Machines {
                 Some(crate::motion::rail_atlas::STATION | crate::motion::rail_atlas::SEMAPHORE) => {
                     machines.register(id, rail_side.clone())
                 }
+                Some(
+                    crate::tech::parcels::PACKER
+                    | crate::tech::parcels::UNPACKER
+                    | crate::tech::parcels::STOCKKEEPER
+                    | crate::tech::parcels::ORDER_DESK,
+                ) => machines.register(id, parcels.clone()),
                 Some("core:crop") => machines.register_random(id, crop.clone()),
                 Some(crate::blocks::farming::BERRY_BUSH) => {
                     machines.register_random(id, berry_bush.clone())
@@ -879,6 +895,11 @@ impl Machines {
         self.networks.set_item_rules(items, recipes);
     }
 
+    /// La fonction qui donne l'adresse d'un colis (voir `parcels.rs`).
+    pub fn set_addresses(&mut self, addresses: crate::tech::parcels::AddressOf) {
+        self.addresses = Some(addresses);
+    }
+
     pub fn set_fuels(&mut self, smelting: std::sync::Arc<crate::tech::crafting::Smelting>) {
         self.networks.set_fuels(smelting);
     }
@@ -1000,6 +1021,7 @@ impl Machines {
             scheduler: &mut self.scheduler,
             active_blocks: &self.active_blocks,
             transport: &self.networks,
+            addresses: self.addresses.as_ref(),
             actions,
         }
     }

@@ -92,6 +92,8 @@ pub struct GameUi {
     pub chisel_family: Option<String>,
     /// Le nom en cours de saisie dans l'écran d'une gare (voir `vehicles/trains.rs`).
     pub station_name: Option<(glam::IVec3, String)>,
+    /// Les saisies de l'écran de logistique ouvert.
+    pub(crate) depot_fields: Option<crate::logistics::Fields>,
 }
 
 /// Une pile qu'on s'apprête à diviser, et combien d'objets prendre.
@@ -152,6 +154,7 @@ impl GameUi {
             quests: Default::default(),
             chisel_family: None,
             station_name: None,
+            depot_fields: None,
         }
     }
 
@@ -406,6 +409,12 @@ impl VoxelGame {
                 voxel_sim::shaping::materials::piece_name(&self.client.registry, def, stack.damage)
             {
                 card.name = name;
+            }
+            if def.parcel {
+                card.lines.extend(crate::ui::info::parcel(
+                    stack.damage,
+                    &self.client.content.items,
+                ));
             }
             // Un assemblage en cours dit où il en est.
             let sequences = self.client.content.machine_recipes.sequences();
@@ -910,6 +919,8 @@ impl VoxelGame {
             Screen::Chisel => "Ciseau de tailleur".to_string(),
             Screen::Station(_) => "Gare".to_string(),
             Screen::Route => "Feuille de route".to_string(),
+            Screen::Packing(_) | Screen::Depot(_) => self.depot_title(),
+            Screen::AddressFilter(_) => "Filtre d'adresse".to_string(),
             Screen::Tiers => "Paliers du monde".to_string(),
             Screen::Guide => "Guide du voyageur".to_string(),
             Screen::Console | Screen::Quests => String::new(),
@@ -967,6 +978,9 @@ impl VoxelGame {
                     Screen::Chisel => self.chisel_panel(ui),
                     Screen::Station(pos) => self.station_panel(ui, pos),
                     Screen::Route => self.route_panel(ui),
+                    Screen::Packing(pos) => self.packing_panel(ui, pos),
+                    Screen::Depot(pos) => self.desk_panel(ui, pos),
+                    Screen::AddressFilter(pos) => self.address_filter_panel(ui, pos),
                     Screen::Tiers => self.tiers_panel(ui),
                     Screen::Guide => self.guide_panel(ui),
                     Screen::Mod(_) => self.mod_panel(ui),
@@ -975,7 +989,12 @@ impl VoxelGame {
                 // Les écrans sans cases à manier : pas d'inventaire dessous.
                 if !matches!(
                     self.client.ui.screen,
-                    Screen::Tiers | Screen::Guide | Screen::Station(_) | Screen::Route
+                    Screen::Tiers
+                        | Screen::Guide
+                        | Screen::Station(_)
+                        | Screen::Route
+                        | Screen::Depot(_)
+                        | Screen::AddressFilter(_)
                 ) {
                     ui.add_space(8.0);
                     ui.separator();
@@ -1085,7 +1104,7 @@ impl VoxelGame {
     }
 
     /// Une case d'un conteneur (coffre, four) : ses objets sont dans l'entité du bloc.
-    fn container_slot(&mut self, ui: &mut egui::Ui, index: usize) -> bool {
+    pub(crate) fn container_slot(&mut self, ui: &mut egui::Ui, index: usize) -> bool {
         let stack = self.shown_stack(index);
         match self.stack_widget(ui, stack, false) {
             Some(press) => self.press_slot(SlotRef::Open(index), stack, press),

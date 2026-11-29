@@ -253,11 +253,37 @@ pub fn rotation(speed: f32, state: KineticState) -> Vec<(String, Color32)> {
     }
 }
 
+/// L'adresse et le contenu d'un colis, pour sa bulle.
+pub fn parcel(damage: u32, items: &ItemRegistry) -> Vec<(String, Color32)> {
+    let Some(parcel) = voxel_sim::logistics::shown_parcel(damage) else {
+        return vec![("Vide".into(), skin::MUTED)];
+    };
+    let mut lines = vec![(
+        if parcel.address.is_empty() {
+            "Sans adresse".into()
+        } else {
+            format!("Pour « {} »", parcel.address)
+        },
+        skin::GOLD,
+    )];
+    for stack in &parcel.contents {
+        let name = items
+            .id(&stack.item)
+            .map_or_else(|| stack.item.clone(), |id| items.get(id).name.clone());
+        lines.push((format!("{} × {name}", stack.count), skin::TEXT));
+    }
+    lines.push(("Clic droit en main : l'ouvrir".into(), skin::MUTED));
+    lines
+}
+
 /// Le filtre d'une trémie, d'une goulotte ou d'un tunnel, noté sur le bloc.
 pub fn filter(entity: Option<&BlockEntity>, items: &ItemRegistry) -> (String, Color32) {
     let Some(key) = entity.and_then(engine_voxel::mover_filter) else {
         return ("Filtre : tout passe".into(), skin::MUTED);
     };
+    if let Some(pattern) = key.strip_prefix('@') {
+        return (format!("Filtre : colis pour « {pattern} »"), skin::GOLD);
+    }
     let name = items
         .id(key)
         .map_or_else(|| key.to_string(), |id| items.get(id).name.clone());

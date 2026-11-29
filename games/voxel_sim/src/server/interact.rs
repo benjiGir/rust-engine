@@ -123,7 +123,14 @@ impl crate::server::VoxelServer {
         }
         let held = self.players.me().inventory.selected_stack();
         let items = self.content.items.clone();
-        let wanted = held.map(|s| items.get(s.item).key.as_str());
+        // Un colis adressé en main : le filtre retient son adresse, pas l'objet « colis ».
+        let address = held
+            .and_then(|s| crate::logistics::address_of(s.damage))
+            .filter(|a| !a.is_empty())
+            .map(|a| format!("@{a}"));
+        let wanted = address
+            .as_deref()
+            .or_else(|| held.map(|s| items.get(s.item).key.as_str()));
         let entity = self.streamer().block_entity(pos).cloned();
         if entity.as_ref().and_then(engine_voxel::mover_filter) == wanted {
             // Rien à changer : à main vide sans filtre, ou l'objet déjà noté.
@@ -134,9 +141,10 @@ impl crate::server::VoxelServer {
         if !self.streamer_mut().set_block_entity(pos, Some(entity)) {
             return false;
         }
-        match held {
-            Some(s) => self.toast(&format!("Filtre : {}", items.get(s.item).name)),
-            None => self.toast("Filtre retiré"),
+        match (held, address.as_deref().and_then(|a| a.strip_prefix('@'))) {
+            (_, Some(address)) => self.toast(&format!("Filtre : colis pour « {address} »")),
+            (Some(s), None) => self.toast(&format!("Filtre : {}", items.get(s.item).name)),
+            (None, None) => self.toast("Filtre retiré"),
         }
         self.mods.machines.wake(engine_voxel::GridPos::world(pos));
         self.punch();

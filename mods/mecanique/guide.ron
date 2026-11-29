@@ -124,5 +124,22 @@
                 ),
             ],
         ),
+        (
+            id: "mecanique:parcels",
+            title: "Colis et commandes",
+            icon: "packer",
+            pages: [
+                (
+                    title: "Emballer et trier",
+                    text: "L'emballeuse met jusqu'à neuf piles dans un colis, à l'adresse notée dans son écran ; elle part quand elle est pleine, ou deux secondes après le dernier arrivage. Le colis voyage comme un objet. Accroupi, à main vide, sur une trémie ou un tunnel de tri : filtrez par adresse, « atelier/* » compris. La déballeuse le vide, un clic droit colis en main aussi.",
+                    items: ["packer", "unpacker", "sorting_tunnel", "funnel"],
+                ),
+                (
+                    title: "Commander à distance",
+                    text: "Un magasinier posé sur un coffre l'inscrit dans un réseau ; une emballeuse posée contre ce coffre prépare les commandes. Au guichet, donnez le même réseau et l'adresse de livraison, puis choisissez les objets. Amenez les colis jusqu'à vous par courroie ou par train. Quatre magasiniers au plus restent actifs loin des joueurs.",
+                    items: ["stockkeeper", "order_desk", "packer"],
+                ),
+            ],
+        ),
     ],
 )

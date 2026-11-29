@@ -1014,4 +1014,49 @@
         hardness: 1.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // L'emballeuse : neuf cases à l'entrée, une à la sortie ; ce qui y arrive part dans un colis
+    // à l'adresse notée dans son écran. Contre un coffre de magasinier, elle prépare les commandes.
+    (
+        id: "mecanique:packer", name: "Emballeuse", color: (0.2400, 0.1600, 0.0900), textures: (top: "packer_top", side: "packer", bottom: "packer_top"),
+        behavior: "core:packer",
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La déballeuse : le colis de sa première case se vide dans les neuf autres.
+    (
+        id: "mecanique:unpacker", name: "Déballeuse", color: (0.2000, 0.1500, 0.1000), textures: (top: "unpacker_top", side: "unpacker", bottom: "unpacker_top"),
+        behavior: "core:unpacker",
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le magasinier : posé sur un coffre, il l'inscrit dans le réseau nommé dans son écran.
+    (
+        id: "mecanique:stockkeeper", name: "Magasinier", color: (0.3000, 0.2100, 0.1200), textures: (top: "stockkeeper_top", side: "stockkeeper", bottom: "stockkeeper_top"),
+        boxes: [
+            (from: (2, 0, 2), to: (14, 3, 14)),
+            (from: (4, 3, 4), to: (12, 10, 12)),
+            (from: (7, 10, 7), to: (9, 13, 9)),
+        ],
+        behavior: "core:stockkeeper",
+        solid: false, transparent: true, light_opacity: 0,
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    // Le guichet : ce que contient un réseau de stockage, et les commandes à livrer.
+    (
+        id: "mecanique:order_desk", name: "Guichet de commande", color: (0.2600, 0.1800, 0.1000), textures: (top: "order_desk_top", side: "order_desk", bottom: "order_desk_top"),
+        boxes: [
+            (from: (1, 0, 1), to: (4, 9, 4)),
+            (from: (12, 0, 1), to: (15, 9, 4)),
+            (from: (1, 0, 12), to: (4, 9, 15)),
+            (from: (12, 0, 12), to: (15, 9, 15)),
+            (from: (0, 9, 0), to: (16, 12, 16)),
+            (from: (3, 12, 9), to: (13, 16, 12)),
+        ],
+        states: [Facing4],
+        behavior: "core:order_desk",
+        solid: false, transparent: true, light_opacity: 0,
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
 ]

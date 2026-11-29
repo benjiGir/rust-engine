@@ -33,7 +33,7 @@ use crate::server::VoxelServer;
 /// l'accueil, l'objet tenu et les gestes des joueurs dans leur apparence. 3 : la race des créatures. 4 : les
 /// animaux tondus. 5 : la robe des chevaux. 6 : la selle. 7 : les réseaux de rotation. 8 : la machine à
 /// données. 9 : les gares et les trains en horaire.
-pub const PROTOCOL: u32 = 9;
+pub const PROTOCOL: u32 = 10;
 /// Le port par défaut (le suivant s'il est pris).
 pub const DEFAULT_PORT: u16 = 25600;
 /// Au-delà de ces octets en attente vers un joueur, ses chunks neufs attendent.

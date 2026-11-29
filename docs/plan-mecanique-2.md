@@ -1,8 +1,8 @@
 # Plan : Mécanique, seconde partie (trains, colis, gabarits)
 
 Rédigé le 29 novembre 2026. benji l'a accepté le même jour avec les recommandations (la première
-option de chaque ligne de « Les choix à faire »). **Lot A fait** ; C puis D suivent, et B reste à
-décider.
+option de chaque ligne de « Les choix à faire »). **Lots A et C faits** ; D suit. benji attend
+cependant de **vrais trains à bogies** : cette approche, proposée le même jour, remplacera le lot B.
 
 Les trois gros éléments laissés hors périmètre du premier plan (`plan-mecanique.md`) sont repris
 ici. Comme avant, on reprend des idées de Create, jamais son code, ses textures ni ses noms.
@@ -72,6 +72,17 @@ Ce qui a été fait, et ses limites :
 - **Guichet de commande** : liste le stock du réseau ; on choisit des objets et une adresse, les
   emballeuses préparent les colis.
 - **Fin** : depuis la maison, commander 64 plaques ; le colis arrive par wagon et se déballe.
+
+Ce qui a été fait, et ses limites :
+
+- le code est dans `engine_voxel/src/tech/parcels.rs` et `voxel_sim/src/logistics/` ; sauvegarde dans
+  `parcels.bin`, les colis dans `items.bin` (version 3) ;
+- la déballeuse vide le colis dans ses propres cases de sortie (trémies et tubes les reprennent),
+  et non « derrière elle » ;
+- une emballeuse ne sert une commande que si elle est vide, et ne prend que dans les coffres qu'elle
+  touche ;
+- le stock d'un magasinier déchargé est celui vu en dernier ;
+- la fiche d'un colis détruit sans être ouvert reste dans le monde.
 
 ## Lot D : gabarits et bâtisseur
 

@@ -366,6 +366,16 @@
                 rewards: [Xp(60)],
             ),
             (
+                id: "mecanique:rotation/parcels",
+                title: "Livraison à domicile",
+                subtitle: "Commander, emballer, expédier",
+                text: "Un magasinier sur un coffre, une emballeuse contre ce coffre, un guichet à la maison. Commandez au guichet : le colis sort de l'emballeuse, un train ou une courroie vous l'apporte, une déballeuse l'ouvre.",
+                x: 46.0, y: 0.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/trains"],
+                tasks: [Item(item: "packer"), Item(item: "unpacker"), Item(item: "stockkeeper"), Item(item: "order_desk")],
+                rewards: [Xp(60)],
+            ),
+            (
                 id: "mecanique:rotation/nickel_silver",
                 title: "Le maillechort",
                 subtitle: "Un alliage de précision",

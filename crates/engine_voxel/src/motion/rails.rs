@@ -523,7 +523,7 @@ impl RailSide {
     fn tell(ctx: &mut MachineContext, at: GridPos) {
         // Les structures mobiles ne portent pas de voie sur laquelle un train roulerait.
         if at.grid == crate::grid::GridId::WORLD {
-            ctx.act(MachineAction::RailChanged { pos: at.pos });
+            ctx.act(MachineAction::Watched { pos: at.pos });
         }
     }
 }

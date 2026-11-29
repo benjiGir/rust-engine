@@ -352,6 +352,7 @@ pub fn setup(
         content.smelting.clone(),
     );
     trains::setup(world, store.map(|s| s.dir()));
+    crate::logistics::setup(world, store.map(|s| s.dir()));
     if let Some(store) = store {
         match engine_voxel::load_carts(store.dir()) {
             Ok(saved) => {
@@ -371,6 +372,7 @@ pub fn save(world: &World, dir: &std::path::Path) {
         log::error!("sauvegarde des wagons : {err:#}");
     }
     trains::save(world, dir);
+    crate::logistics::save(world, dir);
 }
 
 /// Crée un wagon. `ride` : sur un rail ou libre. Renvoie son entité.
@@ -994,7 +996,12 @@ fn collect_items(world: &mut World, carts: &[Entity]) {
         let Some(mut cargo) = world.get_mut::<CartCargo>(*cart) else {
             continue;
         };
-        let taken = cargo.0.insert(None, &key, stack.count, false);
+        let carried = engine_voxel::ItemStack {
+            item: key,
+            count: stack.count,
+            damage: stack.damage,
+        };
+        let taken = cargo.0.insert_stack(None, &carried, false);
         drop(cargo);
         if taken >= stack.count {
             world.despawn(item_entity);

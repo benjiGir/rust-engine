@@ -33,24 +33,25 @@ const LOADER_BATCH: u32 = 4;
 /// Distance au-delà de laquelle l'attelage ne relie plus deux wagons.
 const COUPLING_REACH: f32 = 6.0;
 
-/// Déplace jusqu'à `budget` objets de `from` vers `to`, type par type.
+/// Déplace jusqu'à `budget` objets de `from` vers `to`, pile par pile : chacun garde son usure et
+/// sa fiche (un outil enchanté, un colis).
 pub fn move_items(from: &mut Inventory, to: &mut Inventory, budget: u32) -> u32 {
-    let mut kinds: Vec<String> = Vec::new();
-    for stack in from.slots.iter().flatten() {
-        if !kinds.contains(&stack.item) {
-            kinds.push(stack.item.clone());
-        }
-    }
     let mut moved = 0;
-    for item in kinds {
+    for slot in &mut from.slots {
         if moved >= budget {
             break;
         }
-        let want = from.count(&item).min(budget - moved);
-        let taken = to.insert(None, &item, want, false);
-        if taken > 0 {
-            from.extract(None, Some(&item), taken, false);
-            moved += taken;
+        let Some(stack) = slot else { continue };
+        let want = stack.count.min(budget - moved);
+        let part = ItemStack {
+            count: want,
+            ..stack.clone()
+        };
+        let taken = to.insert_stack(None, &part, false);
+        stack.count -= taken;
+        moved += taken;
+        if stack.count == 0 {
+            *slot = None;
         }
     }
     moved
@@ -58,10 +59,13 @@ pub fn move_items(from: &mut Inventory, to: &mut Inventory, budget: u32) -> u32 
 
 /// Plus rien à déplacer : `from` est vide, ou `to` ne peut rien recevoir de ce qu'il contient.
 pub fn stuck(from: &Inventory, to: &mut Inventory) -> bool {
-    from.slots
-        .iter()
-        .flatten()
-        .all(|s: &ItemStack| to.insert(None, &s.item, 1, true) == 0)
+    from.slots.iter().flatten().all(|s: &ItemStack| {
+        let one = ItemStack {
+            count: 1,
+            ..s.clone()
+        };
+        to.insert_stack(None, &one, true) == 0
+    })
 }
 
 impl crate::server::VoxelServer {

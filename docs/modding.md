@@ -591,7 +591,8 @@ Elles font passer les objets entre les inventaires et les courroies, sans rotati
 - `mover:` est facultatif : `batch` objets au plus par passage (16), `period` ticks entre deux
   passages (8).
 - Un clic avec un objet en main en fait le **filtre** (l'objet reste en main) ; à main vide, le
-  filtre est retiré. Seul cet objet passe alors.
+  filtre est retiré. Seul cet objet passe alors. Avec un colis adressé en main, ou accroupi à main
+  vide, le filtre porte sur l'adresse (voir « Les colis et les commandes »).
 - Elles ne déclarent pas de `ports`. Les tubes ignorent les trémies et traitent une goulotte comme
   un inventaire d'une case.
 
@@ -806,6 +807,29 @@ Le train cherche seul son chemin, manœuvre les aiguillages (puis les rend à le
 en marche arrière au bout d'une voie. Il ne rebrousse pas chemin au milieu d'une voie : le virage
 d'un aiguillage part vers l'est (ou le sud), donc une branche ne se prend que de ce côté. Les quatre
 premiers trains gardent chargés les chunks autour d'eux ; les autres attendent qu'un joueur approche.
+
+## Les colis et les commandes : `core:packer`, `core:stockkeeper`
+
+- Un objet `parcel: true` est un **colis** : il ne s'empile pas et sa fiche porte une adresse (32
+  caractères au plus) et jusqu'à 9 piles. Le jeu emballe avec le premier objet ainsi marqué.
+- `behavior: "core:packer"` (**emballeuse**) : cases 0 à 8 à l'entrée, case 9 à la sortie. Elle
+  emballe quand les neuf piles sont pleines, ou deux secondes après le dernier arrivage ; un colis
+  n'entre jamais dans un colis, il passe à la sortie.
+- `behavior: "core:unpacker"` (**déballeuse**) : le colis de la case 0 se vide dans les cases 1 à 9.
+  Ce qui ne tient pas reste dans le colis.
+- `behavior: "core:stockkeeper"` (**magasinier**), posé sur un coffre, l'inscrit dans un réseau
+  nommé (« Entrepôt » par défaut). `behavior: "core:order_desk"` (**guichet**) montre le stock du
+  réseau et passe les commandes (32 au plus). Une emballeuse vide posée contre un coffre du réseau
+  les prépare, un colis par adresse, sans rien prendre ailleurs que dans les coffres qu'elle touche.
+- Une commande en cours garde chargés les chunks de son réseau (4 magasiniers au plus).
+- Les trémies, goulottes et tunnels filtrent aussi par **adresse** : accroupi, à main vide, un clic
+  ouvre la saisie ; `*` remplace n'importe quels caractères (`atelier/*`).
+
+```ron
+(id: "mon_mod:emballeuse", name: "Emballeuse", color: (0.5, 0.4, 0.3), behavior: "core:packer"),
+// items.ron
+(id: "mon_mod:paquet", name: "Paquet", category: Material, color: (0.5, 0.4, 0.3), parcel: true),
+```
 
 ## Les blocs taillables
 

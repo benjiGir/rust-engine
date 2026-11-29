@@ -69,11 +69,11 @@ impl VoxelGame {
     pub(crate) fn storage_title(&self) -> String {
         match self.client.ui.screen {
             Screen::Chest(pos) => {
-                let block = self.server.streamer().world().block(pos);
+                // Le monde que la fenêtre voit : un invité n'a pas celui du serveur.
+                let streamer = self.view_streamer();
+                let block = streamer.world().block(pos);
                 let name = &self.client.registry.def(block).name;
-                if engine_voxel::blocks::double_chest::paired(&*self.server.streamer(), pos)
-                    .is_some()
-                {
+                if engine_voxel::blocks::double_chest::paired(streamer, pos).is_some() {
                     // « Coffre de fer » devient « Grand coffre de fer ».
                     let mut chars = name.chars();
                     let first = chars.next().map(|c| c.to_lowercase().to_string());
