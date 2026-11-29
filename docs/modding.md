@@ -682,6 +682,28 @@ reste lisible et se dessine avec le bloc inconnu jusqu'à son retour. Un mod peu
 les fonctions de bloc existantes (`BlockEntity::data`, voir `docs/moteur/03-monde.md`) ; rien de plus n'est exposé
 pour l'instant.
 
+## Le ciseau : familles de variantes
+
+Un **ciseau** change le dessin d'un bloc sans changer sa matière (voir `docs/plan-ciseau.md` et le mod `ciseau`).
+Les blocs qu'il transforme les uns en les autres forment une **famille**, déclarée dans `chisel.ron` :
+
+```ron
+(groups: [
+    // Une famille neuve : un nom, et ses blocs dans l'ordre de défilement.
+    (id: "ruby", name: "Rubis", blocks: ["ruby", "ruby_bricks", "ruby_tiles"]),
+    // Ou compléter la famille d'un autre mod (qu'on déclare dans ses dépendances).
+    (id: "ciseau:granite", blocks: ["granite_mosaic"]),
+])
+```
+
+Sans « : », un identifiant prend l'espace de noms du mod. Les règles des blocs sont celles de la taille
+ci-dessus (un cube plein, sans comportement ni états), et un bloc n'appartient qu'à **une** famille ; le jeu
+refuse de se lancer sinon, avec le nom du bloc. Les variantes sont des blocs ordinaires : texture, butin,
+recettes et pièces taillées marchent sans rien ajouter.
+
+N'importe quel objet devient un ciseau avec `chisel: (max_blocks: 64)` dans `items.ron` : le nombre de blocs
+qu'un clic peut toucher dans les modes ligne, colonne, carré et surface.
+
 ## Les raccords automatiques des conduits
 
 Un conduit peut calculer sa forme à partir de ses voisins, sans `states` ni nouveaux

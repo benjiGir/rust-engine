@@ -1,0 +1,7 @@
+// `chisel` : l'objet taille les blocs des familles de `chisel.ron` (clic gauche), ouvre son écran
+// (clic droit) et touche au plus `max_blocks` blocs d'un clic.
+(
+    items: [
+        (id: "ciseau:chisel", name: "Ciseau de tailleur", category: Tool, color: (0.30, 0.34, 0.36), icon: "chisel", max_stack: 1, chisel: (max_blocks: 64)),
+    ],
+)

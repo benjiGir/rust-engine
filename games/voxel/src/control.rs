@@ -15,6 +15,7 @@
 
 pub mod adventure;
 pub mod bench;
+pub mod chisel;
 pub mod enchanting;
 pub mod ghosts;
 pub mod items;
@@ -47,7 +48,7 @@ pub const DEFAULT_PORT: u16 = 7878;
 const HELP: &str = "state | goto x y z | look yaw pitch | lookat x y z \
 | walk secondes [forward|back|left|right] [sprint] [jump] | jump | stop | wait secondes \
 | block x y z | break [x y z] | place [x y z bloc] | give objet [nombre] | select 1-36 \
-| inventory | mode walk|fly | time 0-1 | culling on|off | damage n [perce] | eat | hold left|right|off | hunger n | mobs | attack | swing | use | mods | swing | travel dimension | carts | cart sorte x y z | ride [numéro] | dismount | couple a b | cartstock numéro objet [nombre] | console [texte] | texts | click x y [right] | drag x y x y... [right] | clicktext texte [right] | type texte | key Nom [ctrl] [shift] [alt] | respawn | pause | resume | modoptions mod | optionsevent button|toggle|slider id [valeur] | backpack | placebag | deposit | topup | takeall | sort | quickmove 1-36 | container x y z | bag [numéro] | drops | capture on|off | xp n | summon créature [race] | screenshot fichier.png [largeur hauteur] | enchant sorte niveau [sorte niveau...] | attributes [open|close|modified on|off] | affix attribut fixe [part] | hover x y | equip n | sheet | throw | loot [rareté] [objet] | gem sorte qualité [n] | tier n | tiers | progress kills|bosses|rarity|depth n | elite [créature] | invader [créature] | elites | slay [all] | cursor n|clear | open tiers|salvage|reforge | sockets n | clearinv | pending x y z objet [rareté_min] | table x y z | shelves x y z [étagère] [n] | offers x y z | screen enchant x y z|anvil|library x y z|guide | book sorte niveau [...] | libadd x y z sorte niveau | library x y z | points n | charms | quests [chapitre] | quest done|claim|check|handin|choose|scan|reset|pin|select|ui|view|close ... | questpin id | screen quests [chapitre] | shape forme [n|all] | rebuild [all] | shaping | pieces x y z | ghost [nom] [x y z] | ghost remove [nom] | ghost list | host [port] | players | quit";
+| inventory | mode walk|fly | time 0-1 | culling on|off | damage n [perce] | eat | hold left|right|off | hunger n | mobs | attack | swing | use | mods | swing | travel dimension | carts | cart sorte x y z | ride [numéro] | dismount | couple a b | cartstock numéro objet [nombre] | console [texte] | texts | click x y [right] | drag x y x y... [right] | clicktext texte [right] | type texte | key Nom [ctrl] [shift] [alt] | respawn | pause | resume | modoptions mod | optionsevent button|toggle|slider id [valeur] | backpack | placebag | deposit | topup | takeall | sort | quickmove 1-36 | container x y z | bag [numéro] | drops | capture on|off | xp n | summon créature [race] | screenshot fichier.png [largeur hauteur] | enchant sorte niveau [sorte niveau...] | attributes [open|close|modified on|off] | affix attribut fixe [part] | hover x y | equip n | sheet | throw | loot [rareté] [objet] | gem sorte qualité [n] | tier n | tiers | progress kills|bosses|rarity|depth n | elite [créature] | invader [créature] | elites | slay [all] | cursor n|clear | open tiers|salvage|reforge | sockets n | clearinv | pending x y z objet [rareté_min] | table x y z | shelves x y z [étagère] [n] | offers x y z | screen enchant x y z|anvil|library x y z|guide | book sorte niveau [...] | libadd x y z sorte niveau | library x y z | points n | charms | quests [chapitre] | quest done|claim|check|handin|choose|scan|reset|pin|select|ui|view|close ... | questpin id | screen quests [chapitre] | shape forme [n|all] | rebuild [all] | shaping | pieces x y z | chisel [strike [reverse]|mode nom|pick bloc|forget famille] | ghost [nom] [x y z] | ghost remove [nom] | ghost list | host [port] | players | quit";
 
 /// Une ligne reçue, et le chemin de sa réponse.
 pub struct Request {
@@ -236,6 +237,7 @@ pub enum Command {
     Quests(crate::control::quests::Command),
     /// Les commandes des formes : tailler, reconstituer, lire une case (voir `control/shaping.rs`).
     Shapes(crate::control::shaping::Command),
+    Chisel(crate::control::chisel::Command),
     /// Les joueurs fantômes : ajouter, retirer, lister (voir `net/ghosts.rs`).
     Ghosts(voxel_sim::net::ghosts::Command),
     Net(crate::control::net::Command),
@@ -673,9 +675,12 @@ pub fn parse(line: &str) -> Result<Command> {
                                     Some(command) => Command::Ghosts(command?),
                                     None => match crate::control::net::parse(other, &args) {
                                         Some(command) => Command::Net(command?),
-                                        None => {
-                                            bail!("commande inconnue « {other} » (voir `help`)")
-                                        }
+                                        None => match crate::control::chisel::parse(other, &args) {
+                                            Some(command) => Command::Chisel(command?),
+                                            None => {
+                                                bail!("commande inconnue « {other} » (voir `help`)")
+                                            }
+                                        },
                                     },
                                 },
                             },
@@ -1523,6 +1528,7 @@ impl VoxelGame {
             Command::Enchanting(command) => self.enchant_command(command),
             Command::Quests(command) => self.quest_command(command),
             Command::Shapes(command) => self.shape_command(command),
+            Command::Chisel(command) => self.chisel_command(command),
             Command::Ghosts(command) => self.ghost_command(command),
             Command::Net(command) => self.net_command(command),
             Command::Mods => {

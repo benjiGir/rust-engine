@@ -19,6 +19,18 @@ pub(super) const SIDE: usize = 128;
 const ID: &str = "earth-copper-128";
 type Pixel = [u8; 4];
 
+/// Les variantes du ciseau, sur les matières déjà écrites de ce pack.
+pub fn generate_chisel(root: &Path) -> Result<Vec<PathBuf>> {
+    let pack = root.join("texture_packs").join(ID);
+    let mut written = Vec::new();
+    for (name, pixels) in crate::chisel_art::pack_textures(root, &pack, SIDE)? {
+        let path = pack.join(format!("assets/ciseau/textures/{name}.png"));
+        save(&path, SIDE as u32, &pixels)?;
+        written.push(path);
+    }
+    Ok(written)
+}
+
 pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     let assets = root.join("texture_packs").join(ID);
     let source = root.join("texture_packs/earth-copper-64/assets");
@@ -45,6 +57,10 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     let podzol = core("podzol_top")?;
     let mut written = Vec::with_capacity(inputs.len() + 1);
     for (relative, input) in inputs {
+        // Les variantes du ciseau sont dessinées à part, après les matières.
+        if relative.starts_with(Path::new(crate::chisel_art::NAMESPACE).join("textures")) {
+            continue;
+        }
         let namespace = relative.components().next().unwrap();
         let namespace = namespace.as_os_str().to_str().unwrap();
         let kind = relative
@@ -104,6 +120,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         save(&path, SIDE as u32, &pixels)?;
         written.push(path);
     }
+    written.extend(generate_chisel(root)?);
     let manifest = assets.join("pack.ron");
     fs::write(
         &manifest,

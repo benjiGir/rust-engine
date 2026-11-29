@@ -44,7 +44,25 @@ struct Pack {
     paths: Vec<PathBuf>,
 }
 
+/// Les variantes du ciseau seules, dans le pack du dépôt.
+pub fn generate_chisel(root: &Path) -> Result<Vec<PathBuf>> {
+    let mut pack = Pack {
+        folder: root.join(FOLDER),
+        paths: Vec::new(),
+    };
+    pack.chisel(root)?;
+    Ok(pack.paths)
+}
+
 impl Pack {
+    /// Les variantes du ciseau, sur les matières déjà écrites de ce pack.
+    fn chisel(&mut self, root: &Path) -> Result<()> {
+        for (name, pixels) in crate::chisel_art::pack_textures(root, &self.folder, SIDE)? {
+            self.write(crate::chisel_art::NAMESPACE, "textures", &name, &pixels)?;
+        }
+        Ok(())
+    }
+
     fn write(&mut self, ns: &str, kind: &str, name: &str, pixels: &[Pixel]) -> Result<()> {
         let path = self
             .folder
@@ -237,7 +255,7 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
     for (ns, base) in bases {
         for kind in ["textures", "items"] {
             let dir = base.join(kind);
-            if !dir.is_dir() {
+            if !dir.is_dir() || (ns == crate::chisel_art::NAMESPACE && kind == "textures") {
                 continue;
             }
             for entry in fs::read_dir(dir)? {
@@ -290,6 +308,7 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
             }
         }
     }
+    pack.chisel(root)?;
     let manifest = pack.folder.join("pack.ron");
     fs::write(
         &manifest,

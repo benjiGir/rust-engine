@@ -88,6 +88,8 @@ pub struct GameUi {
     pub guide: crate::quests::guide_ui::GuideState,
     /// Le livre de quêtes : chapitre, fiche, plan (voir `quests/ui.rs`).
     pub quests: crate::quests::ui::QuestScreen,
+    /// La famille choisie à la main dans l'écran du ciseau, jusqu'à sa fermeture.
+    pub chisel_family: Option<String>,
 }
 
 /// Une pile qu'on s'apprête à diviser, et combien d'objets prendre.
@@ -146,6 +148,7 @@ impl GameUi {
             attributes: Default::default(),
             guide: Default::default(),
             quests: Default::default(),
+            chisel_family: None,
         }
     }
 
@@ -888,6 +891,7 @@ impl VoxelGame {
             Screen::Salvage => "Table de récupération".to_string(),
             Screen::Reforge => "Table de réforge".to_string(),
             Screen::Shaping => "Établi de taille".to_string(),
+            Screen::Chisel => "Ciseau de tailleur".to_string(),
             Screen::Tiers => "Paliers du monde".to_string(),
             Screen::Guide => "Guide du voyageur".to_string(),
             Screen::Console | Screen::Quests => String::new(),
@@ -942,6 +946,7 @@ impl VoxelGame {
                     Screen::Salvage => self.salvage_panel(ui),
                     Screen::Reforge => self.reforge_panel(ui),
                     Screen::Shaping => self.shaping_panel(ui),
+                    Screen::Chisel => self.chisel_panel(ui),
                     Screen::Tiers => self.tiers_panel(ui),
                     Screen::Guide => self.guide_panel(ui),
                     Screen::Mod(_) => self.mod_panel(ui),

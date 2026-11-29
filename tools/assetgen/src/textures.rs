@@ -2260,6 +2260,12 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     let mut written: Vec<_> = textures.into_iter().map(|(path, _)| path).collect();
     written.extend(crate::creature_skins::generate(root)?);
     written.extend(crate::fauna_items::generate(root)?);
+    // Le ciseau part des textures du jeu écrites ci-dessus.
+    written.extend(
+        crate::chisel_art::generate(root)?
+            .into_iter()
+            .filter(|path| path.extension().is_some_and(|e| e == "png")),
+    );
     Ok(written)
 }
 
@@ -2348,6 +2354,7 @@ mod seam_tests {
             "entrepot",
             "magie",
             "forge",
+            "ciseau",
         ] {
             let base = if namespace == "core" {
                 root.join("assets/core")

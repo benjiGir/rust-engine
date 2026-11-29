@@ -19,6 +19,13 @@ pub enum ScreenView {
         name: String,
         uses: Vec<u32>,
     },
+    /// Le ciseau : son mode, les modèles choisis (famille, identifiant du bloc) et la famille du
+    /// bloc visé à l'ouverture.
+    Chisel {
+        mode: engine_voxel::ChiselMode,
+        chosen: Vec<(String, String)>,
+        shown: Option<String>,
+    },
     /// Le menu d'une machine de mod, tel que son script l'a décrit (les octets de
     /// `engine_mods::menu`).
     Mod {
@@ -48,6 +55,20 @@ impl crate::server::VoxelServer {
                     .map(|t| t.uses.clone())
                     .unwrap_or_default();
                 Some(ScreenView::Trade { key, name, uses })
+            }
+            Screen::Chisel => {
+                let state = &self.players.me().chisel;
+                Some(ScreenView::Chisel {
+                    mode: state.mode,
+                    chosen: state
+                        .choices()
+                        .iter()
+                        .map(|(group, block)| {
+                            (group.clone(), self.registry.def(*block).key.clone())
+                        })
+                        .collect(),
+                    shown: state.shown.clone(),
+                })
             }
             Screen::Mod(_) => self
                 .players
@@ -156,6 +177,17 @@ impl crate::server::VoxelServer {
                 if let Err(why) = self.rebuild(crate::player::inventory::Slot::Craft(0), all) {
                     self.toast(&why);
                 }
+            }
+            (ScreenAction::ChiselPick(block), Some(Screen::Chisel)) => {
+                if let Err(why) = self.chisel_pick(&block) {
+                    self.toast(&why);
+                }
+            }
+            (ScreenAction::ChiselMode(mode), Some(Screen::Chisel)) => {
+                self.set_chisel_mode(mode);
+            }
+            (ScreenAction::ChiselForget(group), Some(Screen::Chisel)) => {
+                self.players.me_mut().chisel.forget(&group);
             }
             (ScreenAction::Trade { offer, times }, Some(Screen::Trade(id))) => {
                 self.trade(id, usize::from(offer), times);

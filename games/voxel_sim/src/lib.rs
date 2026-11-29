@@ -5,9 +5,10 @@
 //!
 //! Les modules sont rangés par domaine (voir `docs/plan-rangement.md`) : `server/`, `net/`, `world/`,
 //! `player/`, `mobs/`, `enchanting/`, `adventure/`, `quests/`, `storage/`, `vehicles/`, `shaping/`,
-//! `modding/` ; les mêmes noms rangent les écrans côté fenêtre.
+//! `chisel.rs`, `modding/` ; les mêmes noms rangent les écrans côté fenêtre.
 
 pub mod adventure;
+pub mod chisel;
 pub mod common;
 pub mod components;
 pub mod content;

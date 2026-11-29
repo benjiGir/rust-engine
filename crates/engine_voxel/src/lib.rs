@@ -29,6 +29,7 @@ pub mod torch {
 }
 
 mod block;
+pub mod chisel;
 mod chunk;
 pub use tech::conduit_shell::{ConduitShell, conduit_shell};
 mod edited_surface;
@@ -56,14 +57,15 @@ pub use blocks::farming::{
     picked_bush, regrown, tilled,
 };
 pub use blocks::machine_placement::machine_placement;
+pub use chisel::{ChiselGroup, ChiselGroups, ChiselMode};
 pub use chunk::{BlockEntity, CHUNK_SIZE, Chunk, DEFAULT_LIGHT, WireError};
 pub use edited_surface::{ChunkSurface, EditedSurfaces};
 pub use fluids::sim::{FULL as FLUID_FULL, FluidKind, FluidReport, FluidSim};
 pub use fluids::{FluidDef, FluidRegistry};
 pub use grid::{BlockAccess, GridId, GridPos, Grids};
 pub use items::{
-    ArmorDef, ArmorSlot, Category, FoodDef, Icon, ItemDef, ItemId, ItemRegistry, ToolDef, ToolKind,
-    break_time, can_harvest,
+    ArmorDef, ArmorSlot, Category, ChiselDef, FoodDef, Icon, ItemDef, ItemId, ItemRegistry,
+    ToolDef, ToolKind, break_time, can_harvest,
 };
 pub use light::{ColumnLight, LightRegion, MAX_LIGHT, apply_column_light, update_light};
 pub use mesh::{

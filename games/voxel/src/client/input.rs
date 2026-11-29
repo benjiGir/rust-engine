@@ -203,8 +203,10 @@ impl VoxelGame {
             hold.fresh = false;
         }
         let click_used = click_used && hold.is_none();
+        // Un ciseau devant un bloc de ses familles : le bouton gauche taille au lieu de miner.
+        let chiseling = self.chisel_target();
         // Le minage : le bouton gauche maintenu sur le même bloc.
-        let mining = captured && !click_used && left_held;
+        let mining = captured && !click_used && left_held && !chiseling;
         self.client.air_swing = false;
         if !mining {
             self.stop_mining();
@@ -213,7 +215,13 @@ impl VoxelGame {
             if mining && !left_pressed {
                 self.predict_mining(dt);
             }
-            if left_pressed {
+            if left_pressed && chiseling {
+                let reverse =
+                    input.key_held(KeyCode::ShiftLeft) || input.key_held(KeyCode::ShiftRight);
+                let aim = self.window_aim();
+                self.send(ClientMsg::Chisel { aim, reverse });
+                self.client.hand.punch();
+            } else if left_pressed {
                 self.press_attack(dt);
             }
             // Rien à frapper ni à casser : le bras donne un coup dans le vide, tant que le bouton

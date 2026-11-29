@@ -95,6 +95,11 @@ pub enum ScreenAction {
     Rebuild {
         all: bool,
     },
+    /// Ciseau : choisir ce bloc comme modèle (et convertir la pile de la case), changer de mode,
+    /// ou oublier le modèle d'une famille.
+    ChiselPick(String),
+    ChiselMode(engine_voxel::ChiselMode),
+    ChiselForget(String),
     /// Échange : faire l'échange `offer` de l'habitant, `times` fois au plus.
     Trade {
         offer: u8,
@@ -206,6 +211,12 @@ pub enum ClientMsg {
         phase: DigPhase,
         pos: IVec3,
         face: IVec3,
+    },
+    /// Le clic gauche du ciseau sur un bloc d'une famille (`reverse` : accroupi, la variante
+    /// d'avant). Le simulateur refait le rayon et vérifie l'outil tenu.
+    Chisel {
+        aim: Aim,
+        reverse: bool,
     },
     /// Un coup de poing ou d'arme sur une créature ou un wagon que le client voit : le simulateur
     /// retrouve l'entité par son numéro (un numéro inconnu est refusé) et revérifie que c'est bien

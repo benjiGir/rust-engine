@@ -155,6 +155,7 @@ impl VoxelGame {
             let mut card = crate::ui::info::block(def, held.as_ref());
             if let Some(hit) = self.client.target.filter(|_| ship.is_none()) {
                 self.describe_shaped(&mut card, &hit);
+                self.describe_chisel(&mut card, &hit);
             }
             item = self
                 .client

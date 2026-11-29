@@ -197,6 +197,18 @@ fn refine_core_ground(dir: &Path, name: &str) -> Result<Option<Vec<Pixel>>> {
     Ok(Some(side))
 }
 
+/// Les variantes du ciseau, sur les matières déjà écrites de ce pack.
+pub fn generate_chisel(root: &Path) -> Result<Vec<PathBuf>> {
+    let pack = root.join("texture_packs/earth-copper-32");
+    let mut paths = Vec::new();
+    for (name, pixels) in crate::chisel_art::pack_textures(root, &pack, SIDE)? {
+        let target = pack.join(format!("assets/ciseau/textures/{name}.png"));
+        save(&target, SIDE as u32, &draw::Canvas(pixels).finish())?;
+        paths.push(target);
+    }
+    Ok(paths)
+}
+
 pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     let pack = root.join("texture_packs/earth-copper-32");
     let mut namespaces = vec![("core".to_string(), root.join("assets/core"))];
@@ -213,7 +225,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     for (namespace, base) in namespaces {
         for kind in ["textures", "items"] {
             let dir = base.join(kind);
-            if !dir.is_dir() {
+            if !dir.is_dir() || (namespace == crate::chisel_art::NAMESPACE && kind == "textures") {
                 continue;
             }
             let mut sources: Vec<_> = fs::read_dir(&dir)?
@@ -264,6 +276,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             }
         }
     }
+    paths.extend(generate_chisel(root)?);
     fs::create_dir_all(&pack)?;
     let manifest = pack.join("pack.ron");
     fs::write(

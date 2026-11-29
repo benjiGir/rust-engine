@@ -44,6 +44,7 @@
 mod adventure;
 mod assets;
 mod audio;
+mod chisel;
 mod client;
 mod control;
 mod enchanting;

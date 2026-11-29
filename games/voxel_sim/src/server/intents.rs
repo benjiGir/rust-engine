@@ -335,7 +335,7 @@ impl crate::server::VoxelServer {
     }
 
     /// Un clic droit : les usages s'enchaînent (wagon, structure, porte, lit, conteneur, machine,
-    /// habitant, tonte, animal, buisson à baies, houe, engrais, charme, guide, objet de mod,
+    /// habitant, tonte, animal, buisson à baies, houe, engrais, charme, guide, ciseau, objet de mod,
     /// courroie, filtre d'une trémie), puis on pose le bloc tenu. Accroupi, un objet de mod
     /// utilisable passe avant les conteneurs et les machines : son script sait ce qui est visé.
     fn handle_use(&mut self, sneaking: bool) {
@@ -357,6 +357,7 @@ impl crate::server::VoxelServer {
             || self.use_fertilizer()
             || self.use_charm()
             || self.use_guide()
+            || self.use_chisel(sneaking)
             || self.use_mod_item()
             || (!sneaking && (self.use_belt() || self.use_filter()));
         self.outcome = if used {
@@ -627,6 +628,12 @@ impl crate::server::VoxelServer {
                     }
                     None => log::debug!("coup refusé : {entity:?} est inconnu"),
                 }
+            }
+            ClientMsg::Chisel { aim, reverse } => {
+                self.swing();
+                self.with_aim(player, aim, |game| {
+                    game.chisel_strike(reverse);
+                });
             }
             ClientMsg::Use { aim, sneaking } => {
                 self.swing();

@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use engine_voxel::{
-    BlockRegistry, Brewing, CompactTable, ItemRegistry, LootTables, MachineRecipes, RecipeIndex,
-    Recipes, Smelting,
+    BlockRegistry, Brewing, ChiselGroups, CompactTable, ItemRegistry, LootTables, MachineRecipes,
+    RecipeIndex, Recipes, Smelting,
 };
 
 #[derive(Clone)]
@@ -26,6 +26,8 @@ pub struct Content {
     pub recipe_index: Arc<RecipeIndex>,
     /// Ce que l'amélioration « compactage » sait regrouper (lu dans les recettes).
     pub compact: Arc<CompactTable>,
+    /// Les familles de blocs du ciseau (`chisel.ron`).
+    pub chisel: Arc<ChiselGroups>,
     /// Le Guide du voyageur (voir `quests/guide.rs`).
     pub guide: Arc<crate::quests::guide::Guide>,
 }
@@ -73,6 +75,10 @@ impl Content {
         for (ns, text, origin) in sources(assets, mods, "machine_recipes.ron")? {
             machine_recipes.add_source(&ns, &text, &origin, &items)?;
         }
+        let mut chisel = ChiselGroups::default();
+        for (ns, text, origin) in sources(assets, mods, "chisel.ron")? {
+            chisel.add_source(&ns, &text, &origin, blocks)?;
+        }
         log::info!(
             "{} objets, {} recettes, {} recettes de fonte",
             items.len(),
@@ -102,6 +108,7 @@ impl Content {
             brewing: Arc::new(brewing),
             loot: Arc::new(loot),
             machine_recipes: Arc::new(machine_recipes),
+            chisel: Arc::new(chisel),
             guide: Arc::new(guide),
         })
     }

@@ -1,0 +1,6 @@
+// Le ciseau : une lame de fer au bout d'un manche, en biais.
+(
+    shaped: [
+        (pattern: [" i", "s "], key: {"i": "core:iron_ingot", "s": "core:stick"}, result: ("chisel", 1)),
+    ],
+)

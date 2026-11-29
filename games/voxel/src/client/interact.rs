@@ -131,6 +131,7 @@ impl VoxelGame {
         self.client.ui.mod_menu = None;
         self.client.ui.browser.close();
         self.client.ui.split = None;
+        self.client.ui.chisel_family = None;
         // Le simulateur range la main et la grille d'artisanat (voir `server/intents.rs`).
         self.send_now(voxel_sim::net::protocol::ClientMsg::CloseMenu);
         self.client.ui.inventory_open = false;

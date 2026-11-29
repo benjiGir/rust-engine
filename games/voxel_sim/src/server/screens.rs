@@ -35,6 +35,8 @@ pub enum Screen {
     Reforge,
     /// L'établi de taille (voir `shaping/ui.rs`).
     Shaping,
+    /// Le ciseau tenu en main (voir `chisel.rs`).
+    Chisel,
     /// Les paliers du monde (voir `adventure/tiers_ui.rs`).
     Tiers,
     /// Le Guide du voyageur (voir `quests/guide_ui.rs`).

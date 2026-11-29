@@ -105,6 +105,8 @@ pub struct PlayerState {
     /// Le compte de ses gestes (frapper, utiliser, commencer à creuser), qui fait tourner : les
     /// autres joueurs voient son bras se lever à chaque changement (voir `entities::Look`).
     pub swings: u8,
+    /// Le mode et les modèles de son ciseau (voir `chisel.rs`), le temps de la partie.
+    pub chisel: crate::chisel::ChiselState,
 }
 
 /// Un conteneur ouvert devant un joueur : ce que `SlotClick` peut viser en dehors de son
@@ -172,6 +174,7 @@ impl PlayerState {
             carried: false,
             ghost: false,
             swings: 0,
+            chisel: Default::default(),
         }
     }
 

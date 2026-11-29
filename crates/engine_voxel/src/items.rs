@@ -46,6 +46,14 @@ pub struct ToolDef {
     pub damage: f32,
 }
 
+/// Un ciseau : il change le dessin des blocs d'une famille (voir [`crate::chisel`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChiselDef {
+    /// Le nombre de blocs qu'un clic peut tailler.
+    pub max_blocks: u32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 pub enum ArmorSlot {
     Head,
@@ -126,6 +134,8 @@ pub struct ItemDef {
     /// Un clic droit avec cet objet en main (hors d'une action du jeu) prévient les scripts des mods
     /// (`Event::ItemUsed`) : une baguette, un grimoire, un outil de mod.
     pub usable: bool,
+    /// Un ciseau : clic gauche pour tailler, clic droit pour son écran.
+    pub chisel: Option<ChiselDef>,
     /// Sa couleur, pour l'objet posé au sol.
     pub color: [f32; 3],
     pub icon: Icon,
@@ -155,6 +165,8 @@ struct ItemEntry {
     food: Option<FoodDef>,
     #[serde(default)]
     usable: bool,
+    #[serde(default)]
+    chisel: Option<ChiselDef>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -244,6 +256,7 @@ impl ItemRegistry {
                 armor: None,
                 food: None,
                 usable: false,
+                chisel: None,
                 color: def.color,
                 icon: Icon::Block(id),
             };
@@ -306,6 +319,7 @@ impl ItemRegistry {
                 armor: e.armor,
                 food: e.food,
                 usable: e.usable,
+                chisel: e.chisel,
                 color: [r, g, b],
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,

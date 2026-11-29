@@ -1,0 +1,10 @@
+// Ciseau : un outil qui change le dessin des blocs (pierres, bois, métaux, verre) sans changer leur
+// matière. Des données seulement : la mécanique est celle du jeu (voir docs/plan-ciseau.md).
+(
+    id: "ciseau",
+    name: "Ciseau",
+    version: "0.1.0",
+    authors: ["benji"],
+    description: "Un ciseau de tailleur et ses variantes décoratives : dallages, parquets, médaillons...",
+    dependencies: [(id: "core", version: "^0.1")],
+)
