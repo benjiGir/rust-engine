@@ -580,9 +580,8 @@ pub(crate) fn turned_entity(
         let facing = FACINGS[usize::from(*f) % 6];
         let turned = axis.quarter(facing, i32::from(k));
         *f = FACINGS.iter().position(|&d| d == turned).unwrap_or(0) as u8;
-    } else if k != 0 && axis == TurnAxis::Yaw && crate::shaped::is_shaped_block(registry.def(block))
-    {
-        entity.data = crate::shaped::Shaped::turned_data(&entity.data, k);
+    } else if k != 0 && crate::shaped::is_shaped_block(registry.def(block)) {
+        entity.data = crate::shaped::Shaped::turned_data(&entity.data, axis, k);
     }
     entity
 }

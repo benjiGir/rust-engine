@@ -4,6 +4,9 @@
 //! savoir si elle est pleine et cacher les faces intérieures au maillage. Les fonctions sont
 //! volontairement petites et sans état : les pièces les composent.
 
+use glam::IVec3;
+
+use crate::motion::subgrid::TurnAxis;
 use crate::tech::capabilities::Face;
 
 /// Les seizièmes d'un côté de case.
@@ -103,4 +106,24 @@ pub(crate) fn turn_box(b: IntBox, k: u8) -> IntBox {
         b = [16 - z1, y0, x0, 16 - z0, y1, x1];
     }
     b
+}
+
+/// Une face après `k` quarts de tour autour de `axis`.
+pub(crate) fn tumble_face(face: Face, axis: TurnAxis, k: u8) -> Face {
+    let to = axis.quarter(crate::FACINGS[face as usize], i32::from(k));
+    Face::ALL
+        .into_iter()
+        .find(|&f| crate::FACINGS[f as usize] == to)
+        .unwrap_or(face)
+}
+
+/// Une boîte après `k` quarts de tour autour de `axis`, qui passe par le centre de la case.
+pub(crate) fn tumble_box(b: IntBox, axis: TurnAxis, k: u8) -> IntBox {
+    let corner = |at: &[u8]| {
+        let from_centre = IVec3::new(at[0].into(), at[1].into(), at[2].into()) - IVec3::splat(8);
+        axis.quarter(from_centre, i32::from(k)) + IVec3::splat(8)
+    };
+    let (a, c) = (corner(&b[..3]), corner(&b[3..]));
+    let (lo, hi) = (a.min(c), a.max(c));
+    [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z].map(|v| v as u8)
 }

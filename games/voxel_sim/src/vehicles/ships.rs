@@ -7,7 +7,8 @@
 //!   ballons, hélices, barre, collisions), puis les passagers sont portés avec la structure.
 //! - **Les passagers** : une entité qui se tient sur le pont reçoit `OnGrid` ; sa physique se fait
 //!   alors dans le repère de la structure (voir `mobs::physics`), donc elle marche, saute et tombe
-//!   normalement sur un pont qui avance et tourne.
+//!   normalement sur un pont qui avance et tourne. Une structure qui tourne couchée (pont-levis,
+//!   roue) porte ceux qui se tiennent sur son dessus tant qu'il penche d'au plus 45°.
 //! - **Le dessin** : chaque chunk local est maillé avec le mailleur du monde, et déplacé chaque
 //!   image avec la transformation de la structure (voir `Renderer::set_mesh_transform`).
 //!
@@ -21,7 +22,7 @@ use glam::Vec3;
 use std::collections::HashMap;
 
 use engine_ecs::{Entity, World as Ecs};
-use engine_voxel::{GridId, GridPos, Grids, ShipInput, SubGrid, step_drive, step_ship};
+use engine_voxel::{GridId, GridPos, Grids, ShipInput, SubGrid, TurnAxis, step_drive, step_ship};
 
 use crate::components::{Collider, OnGrid, Transform};
 use crate::shared::{SharedSubGrids, StreamerExt};
@@ -86,6 +87,17 @@ fn deck_gap(grid: &SubGrid, local: Vec3) -> Option<f32> {
     })
 }
 
+/// Le penchant au-delà duquel le dessus d'une structure couchée ne retient plus personne.
+const STEEPEST: f32 = std::f32::consts::FRAC_PI_4;
+
+/// Peut-on se tenir sur cette structure ? Toujours quand elle tourne autour de la verticale.
+/// Couchée, son dessus (celui qu'elle avait en partant, tour complet près) doit pencher peu.
+fn carries(grid: &SubGrid) -> bool {
+    let tilt =
+        (grid.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    grid.axis == TurnAxis::Yaw || tilt.abs() <= STEEPEST
+}
+
 /// Le système de mouvement (pas fixe) : avance les structures, porte les passagers, et fait
 /// monter ou descendre les entités.
 pub fn update(world: &mut Ecs) {
@@ -148,7 +160,11 @@ pub fn update(world: &mut Ecs) {
     for (entity, id, local) in &riders {
         let Some(cell) = subs.get(*id) else { continue };
         let grid = cell.borrow();
-        let turn = turned.get(id).copied().unwrap_or(0.0);
+        // Un passager ne pivote avec elle qu'autour de la verticale : couchée, elle le soulève.
+        let turn = match grid.axis {
+            TurnAxis::Yaw => turned.get(id).copied().unwrap_or(0.0),
+            _ => 0.0,
+        };
         if let Some(mut t) = world.get_mut::<Transform>(*entity) {
             t.position = grid.to_world(*local);
             t.yaw += turn;
@@ -156,8 +172,9 @@ pub fn update(world: &mut Ecs) {
         if Some(*entity) == player {
             player_turn += turn;
         }
-        // Un passager qui a quitté le pont (sauté, tombé) redevient un habitant du monde.
-        if deck_gap(&grid, *local).is_none_or(|gap| gap > 1.8) {
+        // Un passager qui a quitté le pont (sauté, tombé, ou glissé d'un pont trop penché)
+        // redevient un habitant du monde.
+        if !carries(&grid) || deck_gap(&grid, *local).is_none_or(|gap| gap > 1.8) {
             world.commands().remove::<OnGrid>(*entity);
         }
     }
@@ -175,8 +192,7 @@ pub fn update(world: &mut Ecs) {
             }
             for id in subs.ids() {
                 let grid = subs.get(id).expect("identifiant connu").borrow();
-                // Une structure qui tourne couchée (les ailes d'un moulin) n'emporte personne.
-                if grid.axis != engine_voxel::TurnAxis::Yaw {
+                if !carries(&grid) {
                     continue;
                 }
                 let local = grid.to_local(t.position);

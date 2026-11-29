@@ -321,9 +321,9 @@ fn turning_four_times_is_the_identity() {
     }
     .turned(1);
     assert_eq!(m, Piece::Micro { cells: 1 });
-    assert_eq!(Shaped::turned_data(&[0], 1), [0]);
+    assert_eq!(Shaped::turned_data(&[0], TurnAxis::Yaw, 1), [0]);
     let data = s.encode();
-    assert_eq!(Shaped::turned_data(&data, 1), once.encode());
+    assert_eq!(Shaped::turned_data(&data, TurnAxis::Yaw, 1), once.encode());
 }
 
 #[test]
@@ -721,6 +721,68 @@ fn every_piece_turns_with_its_occupancy() {
                         "{base:?} {up:?} {corner:?} {k}"
                     );
                 }
+            }
+        }
+    }
+}
+
+/// La grille d'occupation après `k` quarts de tour autour d'un axe, seizième par seizième.
+fn spun(occ: &Occupancy, axis: TurnAxis, k: u8) -> Occupancy {
+    let mut out = empty();
+    for x in 0..16i32 {
+        for y in 0..16i32 {
+            for z in 0..16i32 {
+                if !is_set(occ, x as usize, y as usize, z as usize) {
+                    continue;
+                }
+                // Le centre du seizième, en demi-seizièmes depuis le centre de la case.
+                let from = IVec3::new(x, y, z) * 2 - IVec3::splat(15);
+                let to = (axis.quarter(from, i32::from(k)) + IVec3::splat(15)) / 2;
+                set(&mut out, to.x as usize, to.y as usize, to.z as usize);
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn every_piece_tumbles_around_a_horizontal_axis() {
+    let mut pieces: Vec<Piece> = PieceKind::ALL.into_iter().map(Piece::sample).collect();
+    pieces.retain(|p| !matches!(p, Piece::Connected { .. }));
+    pieces.push(Piece::Micro {
+        cells: 0b1011 | 1 << 40,
+    });
+    for facing in 0..4 {
+        for (ceiling, vertical) in [(false, false), (true, false), (false, true)] {
+            pieces.push(Piece::Stairs {
+                facing,
+                ceiling,
+                vertical,
+            });
+        }
+    }
+    for base in Face::ALL {
+        for up in Face::ALL {
+            for corner in [Corner::None, Corner::Outer, Corner::Inner] {
+                pieces.push(Piece::Slope {
+                    base,
+                    up,
+                    level: 9,
+                    corner,
+                });
+            }
+        }
+    }
+    for piece in pieces.into_iter().filter(Piece::is_valid) {
+        for axis in [TurnAxis::X, TurnAxis::Z] {
+            for k in 0..4u8 {
+                let tumbled = piece.tumbled(axis, k);
+                assert!(tumbled.is_valid(), "{piece:?} {axis:?} {k}");
+                assert!(
+                    tumbled.occupancy() == spun(&piece.occupancy(), axis, k),
+                    "{piece:?} {axis:?} {k} → {tumbled:?}"
+                );
+                assert_eq!(tumbled.tumbled(axis, 4 - k), piece);
             }
         }
     }
@@ -1142,7 +1204,7 @@ fn turned_data_works_on_the_new_pieces() {
     .unwrap_err();
     let data = s.encode();
     assert_eq!(
-        Shaped::decode(&Shaped::turned_data(&data, 1))
+        Shaped::decode(&Shaped::turned_data(&data, TurnAxis::Yaw, 1))
             .unwrap()
             .parts[0]
             .piece,

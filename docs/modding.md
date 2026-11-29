@@ -665,9 +665,11 @@ d'assemblage**. Aucun script n'est nécessaire.
   l'empêche de partir.
 - Les blocs orientés (états `Facing4`, `Facing6`, `Axis`, grumes couchées, cases taillées) tournent avec la
   structure. Autour d'un axe couché, un bloc `Facing4` qui devrait regarder en haut ou en bas garde
-  son orientation, et les cases taillées ne basculent pas.
+  son orientation ; les cases taillées basculent avec elle, sauf les formes raccordées (barrières,
+  murets, vitres), qui restent debout.
 - Une structure qui tourne autour de la verticale emporte les joueurs et les créatures posés dessus.
-  Une structure couchée n'emporte **personne**.
+  Couchée, elle porte ceux qui se tiennent sur ce qui était son dessus au départ, tant qu'il penche
+  d'au plus 45° ; au-delà ils glissent et retombent dans le monde.
 
 ### Le moulin
 

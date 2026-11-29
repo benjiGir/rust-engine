@@ -1,6 +1,9 @@
 //! Les rotations couchées : le moulin à toile et le pont-levis.
 
+use glam::Vec3;
+
 use super::*;
+use crate::components::{OnGrid, Transform};
 
 /// Un espace dégagé au-dessus d'une dalle, loin du joueur. Renvoie la case de l'actionneur, assez
 /// haute pour que deux cases de bras passent dessous.
@@ -204,4 +207,59 @@ fn a_lying_hinge_lowers_a_drawbridge_and_raises_it_again() {
         assert_eq!(key_at(&server, root + IVec3::Y * i), "core:oak_planks");
     }
     assert_eq!(server.mods.pegs.len(), 2);
+}
+
+/// Un tablier de quatre planches contre une charnière tournée vers le sud, une roue derrière elle
+/// qui la lève vers l'est. Renvoie la case de la charnière.
+fn drawbridge(server: &mut VoxelServer) -> IVec3 {
+    let hinge = clearing(server);
+    let wheel = hinge + IVec3::NEG_Z;
+    put(server, wheel, "mecanique:water_wheel[axis=z]");
+    let water = wheel + IVec3::Y;
+    for d in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
+        put(server, water + d, "core:glass");
+    }
+    put(server, water, "core:water");
+    put(server, hinge, "mecanique:hinge[facing=south]");
+    steps(server, 30);
+    if server.rotation_at(hinge).is_some_and(|speed| speed < 0.0) {
+        server
+            .streamer_mut()
+            .ensure_block_entity(wheel)
+            .expect("la roue")
+            .data = vec![1];
+        steps(server, 30);
+    }
+    assert!(server.rotation_at(hinge).is_some_and(|speed| speed > 0.0));
+    hinge
+}
+
+#[test]
+fn a_rising_drawbridge_lifts_who_stands_on_it_until_it_gets_too_steep() {
+    let mut server = headless();
+    let hinge = drawbridge(&mut server);
+    let root = hinge + IVec3::Z;
+    let player = server.players.entity();
+    let feet = (root + IVec3::X * 3).as_vec3() + Vec3::new(0.5, 1.0, 0.5);
+    for i in 0..4 {
+        put(&mut server, root + IVec3::X * i, "core:oak_planks");
+    }
+    server.peg_box(root, root + IVec3::X * 3);
+    server
+        .ecs
+        .get_mut::<Transform>(player)
+        .expect("le joueur")
+        .position = feet;
+    let place = |s: &VoxelServer| s.ecs.get::<Transform>(player).expect("le joueur").position;
+    until(&mut server, 900, |s| {
+        driven(s).is_some_and(|(_, d)| d.travel > 0.35)
+    });
+    assert!(server.ecs.has::<OnGrid>(player), "porté");
+    let lifted = place(&server);
+    assert!(lifted.y > feet.y + 1.0, "{feet} → {lifted}");
+    until(&mut server, 900, |s| {
+        driven(s).is_none_or(|(_, d)| d.travel > 0.7)
+    });
+    steps(&mut server, 2);
+    assert!(!server.ecs.has::<OnGrid>(player), "il a glissé");
 }

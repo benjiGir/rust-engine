@@ -20,7 +20,9 @@ use super::connected::{self, Link, Neighbours};
 use super::grid::{self, IntBox, N, Occupancy, boxes_occupancy};
 use super::kind::{PieceKind, corner_slice_cost, slice_cost};
 use super::slope::{self, Corner};
+use crate::motion::subgrid::TurnAxis;
 use crate::tech::capabilities::Face;
+use glam::IVec3;
 
 /// Une pièce de la case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +63,31 @@ pub enum Piece {
     },
     /// Une forme raccordée. `open` : un portillon ouvert.
     Connected { kind: Link, open: bool },
+}
+
+/// Les microblocs après `k` quarts de tour autour de `axis`.
+fn tumble_micro(cells: u64, axis: TurnAxis, k: u8) -> u64 {
+    (0..64i32)
+        .filter(|bit| cells & (1 << bit) != 0)
+        .fold(0, |out, bit| {
+            // Le centre de la cellule, en demi-cellules depuis le centre de la case.
+            let from_centre = IVec3::new(bit % 4, bit / 16, (bit / 4) % 4) * 2 - IVec3::splat(3);
+            let to = (axis.quarter(from_centre, i32::from(k)) + IVec3::splat(3)) / 2;
+            out | 1 << (to.x + 4 * to.z + 16 * to.y)
+        })
+}
+
+/// Les douze escaliers : posés, au plafond, ou en coin vertical.
+fn every_stairs() -> impl Iterator<Item = Piece> {
+    [(false, false), (true, false), (false, true)]
+        .into_iter()
+        .flat_map(|(ceiling, vertical)| {
+            (0..4).map(move |facing| Piece::Stairs {
+                facing,
+                ceiling,
+                vertical,
+            })
+        })
 }
 
 /// Les sortes d'objets qu'un pavé peut représenter.
@@ -320,6 +347,69 @@ impl Piece {
                 ceiling,
                 vertical,
             },
+            connected @ Piece::Connected { .. } => connected,
+        }
+    }
+
+    /// La pièce après `k` quarts de tour autour de `axis`. Autour d'un axe couché, les formes
+    /// raccordées (poteaux, panneaux) restent debout.
+    pub(crate) fn tumbled(self, axis: TurnAxis, k: u8) -> Piece {
+        let k = k % 4;
+        if axis == TurnAxis::Yaw || k == 0 {
+            return self.turned(k);
+        }
+        let face = |f| grid::tumble_face(f, axis, k);
+        match self {
+            Piece::Layer {
+                face: stuck,
+                offset,
+                thickness,
+            } => Piece::Layer {
+                face: face(stuck),
+                offset,
+                thickness,
+            },
+            Piece::Slope {
+                base,
+                up,
+                level,
+                corner,
+            } => Piece::Slope {
+                base: face(base),
+                up: face(up),
+                level,
+                corner,
+            },
+            Piece::Micro { cells } => Piece::Micro {
+                cells: tumble_micro(cells, axis, k),
+            },
+            Piece::Cuboid {
+                min,
+                max,
+                kind,
+                count,
+            } => {
+                let whole = [min[0], min[1], min[2], max[0], max[1], max[2]];
+                let b = grid::tumble_box(whole, axis, k);
+                Piece::Cuboid {
+                    min: [b[0], b[1], b[2]],
+                    max: [b[3], b[4], b[5]],
+                    kind,
+                    count,
+                }
+            }
+            // Un escalier couché est un autre des douze : celui qui remplit les mêmes seizièmes.
+            Piece::Stairs { .. } => {
+                let boxes: Vec<IntBox> = self
+                    .int_boxes_with(&Neighbours::NONE)
+                    .into_iter()
+                    .map(|b| grid::tumble_box(b, axis, k))
+                    .collect();
+                let wanted = boxes_occupancy(&boxes);
+                every_stairs()
+                    .find(|s| s.occupancy() == wanted)
+                    .unwrap_or(self)
+            }
             connected @ Piece::Connected { .. } => connected,
         }
     }

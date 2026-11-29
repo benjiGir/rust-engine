@@ -14,7 +14,8 @@
 //!   monte ;
 //! - **se simplifier** ([`Shaped::simplified`]) : vide, elle redevient de l'air ; pleine d'un seul
 //!   matériau, elle redevient le vrai bloc de ce matériau ;
-//! - **tourner** ([`Shaped::turned`]) avec les structures mobiles qui se reposent.
+//! - **tourner** ([`Shaped::tumbled`]) avec les structures mobiles qui se reposent, autour de la
+//!   verticale comme d'un axe couché.
 //!
 //! # Les modules
 //!
@@ -48,6 +49,7 @@ use glam::{IVec3, Vec3};
 
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
+use crate::motion::subgrid::TurnAxis;
 use crate::registry::{BlockBox, BlockDef, Shape};
 
 pub mod connected;
@@ -478,13 +480,18 @@ impl Shaped {
 
     /// La case après `k` quarts de tour autour de la verticale.
     pub fn turned(&self, k: u8) -> Shaped {
+        self.tumbled(TurnAxis::Yaw, k)
+    }
+
+    /// La case après `k` quarts de tour autour de `axis`.
+    pub fn tumbled(&self, axis: TurnAxis, k: u8) -> Shaped {
         Shaped {
             materials: self.materials.clone(),
             parts: self
                 .parts
                 .iter()
                 .map(|p| Part {
-                    piece: p.piece.turned(k),
+                    piece: p.piece.tumbled(axis, k),
                     material: p.material,
                 })
                 .collect(),
@@ -508,10 +515,10 @@ impl Shaped {
         format::parse(data, false).map(|s| s.boxes())
     }
 
-    /// Les données d'une case après `k` quarts de tour (structures mobiles). Des octets illisibles
-    /// sont rendus tels quels.
-    pub fn turned_data(data: &[u8], k: u8) -> Vec<u8> {
-        Self::decode(data).map_or_else(|| data.to_vec(), |s| s.turned(k).encode())
+    /// Les données d'une case après `k` quarts de tour autour de `axis` (structures mobiles). Des
+    /// octets illisibles sont rendus tels quels.
+    pub fn turned_data(data: &[u8], axis: TurnAxis, k: u8) -> Vec<u8> {
+        Self::decode(data).map_or_else(|| data.to_vec(), |s| s.tumbled(axis, k).encode())
     }
 }
 
