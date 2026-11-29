@@ -338,7 +338,10 @@ impl Processor {
             let beaten = best
                 .as_ref()
                 .is_some_and(|b| demands(b.recipe) >= demands(recipe));
-            if beaten || recipe.heat > drive.heat || !self.has_fluid(&caps.tanks, recipe) {
+            // Les étapes d'assemblage ne se font que sur un support.
+            let staged = recipe.stage.is_some();
+            if beaten || staged || recipe.heat > drive.heat || !self.has_fluid(&caps.tanks, recipe)
+            {
                 continue;
             }
             let Some(takes) = recipe.take_from(&held) else {

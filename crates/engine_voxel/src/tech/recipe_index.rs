@@ -12,6 +12,7 @@
 use std::collections::HashMap;
 
 use crate::items::ItemId;
+use crate::tech::crafting::sequence::Sequence;
 use crate::tech::crafting::{Brewing, Ingredient, MachineRecipes, Recipe, Recipes, Smelting};
 
 /// Une sorte de recette : un onglet de l'explorateur.
@@ -27,6 +28,8 @@ pub enum RecipeCategory {
     Brewing,
     /// Une machine de mod : son type de recette (`forge:alloy`).
     Machine(String),
+    /// Un assemblage par étapes, de machine en machine.
+    Sequence,
 }
 
 /// Une case d'ingrédient : les objets qui conviennent (plusieurs pour un groupe comme
@@ -87,6 +90,14 @@ pub enum RecipeLayout {
         extras: Vec<(ItemId, u32, f32)>,
         heat: u8,
     },
+    /// Une pièce qui passe par ces étapes (le type de recette de la machine et les pièces
+    /// qu'elle ajoute), `loops` fois ; `seconds` en tout.
+    Sequence {
+        input: Choice,
+        steps: Vec<(String, Vec<Choice>)>,
+        loops: u32,
+        seconds: f32,
+    },
 }
 
 /// Une recette, quelle que soit sa sorte.
@@ -109,6 +120,9 @@ impl RecipeView {
             RecipeLayout::Fuel { fuel, .. } => vec![fuel],
             RecipeLayout::Brew { input, reagent, .. } => vec![input, reagent],
             RecipeLayout::Machine { inputs, .. } => inputs.iter().collect(),
+            RecipeLayout::Sequence { input, steps, .. } => std::iter::once(input)
+                .chain(steps.iter().flat_map(|(_, parts)| parts))
+                .collect(),
         }
     }
 
@@ -188,7 +202,8 @@ impl RecipeIndex {
             });
         }
         for kind in machines.kinds() {
-            for r in machines.recipes(kind) {
+            // Les étapes d'un assemblage se montrent ensemble, plus bas.
+            for r in machines.recipes(kind).iter().filter(|r| r.stage.is_none()) {
                 index.push(RecipeView {
                     category: RecipeCategory::Machine(kind.to_string()),
                     layout: RecipeLayout::Machine {
@@ -204,6 +219,9 @@ impl RecipeIndex {
                     crafting: None,
                 });
             }
+        }
+        for sequence in machines.sequences() {
+            index.push(sequence_view(sequence));
         }
         index
     }
@@ -263,6 +281,28 @@ impl RecipeIndex {
 
     pub fn is_empty(&self) -> bool {
         self.recipes.is_empty()
+    }
+}
+
+/// Un assemblage par étapes tel que l'explorateur le montre.
+fn sequence_view(sequence: &Sequence) -> RecipeView {
+    let parts =
+        |parts: &[(Ingredient, u32)]| parts.iter().map(|(i, n)| Choice::of(i, *n)).collect();
+    let ticks: u32 = sequence.steps.iter().map(|s| s.ticks).sum();
+    RecipeView {
+        category: RecipeCategory::Sequence,
+        layout: RecipeLayout::Sequence {
+            input: Choice::of(&sequence.input, 1),
+            steps: sequence
+                .steps
+                .iter()
+                .map(|s| (s.kind.clone(), parts(&s.parts)))
+                .collect(),
+            loops: sequence.loops,
+            seconds: (ticks * sequence.loops) as f32 / 20.0,
+        },
+        outputs: vec![sequence.output],
+        crafting: None,
     }
 }
 

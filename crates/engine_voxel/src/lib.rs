@@ -125,6 +125,7 @@ pub use tech::containers::{
     FURNACE_OUTPUT, Furnace, FurnaceState, LOADER_SLOTS, brew_progress, container_slots,
     register as register_containers,
 };
+pub use tech::crafting::sequence::{Sequence, SequenceStep, Stage};
 pub use tech::crafting::{
     BrewRecipe, Brewing, Ingredient, LootEntry, LootTables, MachineRecipe, MachineRecipes, Recipe,
     Recipes, Smelting, SmeltingRecipe,

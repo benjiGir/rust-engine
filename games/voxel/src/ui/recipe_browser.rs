@@ -144,6 +144,7 @@ pub fn category_name(blocks: &BlockRegistry, category: &RecipeCategory) -> Strin
         RecipeCategory::Smelting => "Four".into(),
         RecipeCategory::Fuel => "Combustible".into(),
         RecipeCategory::Brewing => "Alambic".into(),
+        RecipeCategory::Sequence => "Assemblage par étapes".into(),
         RecipeCategory::Machine(kind) => {
             let (namespace, name) = kind.split_once(':').unwrap_or(("", kind));
             let machine = blocks.iter().map(|(_, def)| def).find(|def| {
@@ -644,6 +645,38 @@ impl VoxelGame {
                     if let Some(heat) = heat_name(*heat) {
                         text.push_str(&format!("\n{heat}"));
                     }
+                    text
+                }
+                RecipeLayout::Sequence {
+                    input,
+                    steps,
+                    loops,
+                    seconds,
+                } => {
+                    self.choice_cell(ui, input, actions);
+                    ui.label(RichText::new("→").size(20.0));
+                    // Une colonne par étape : son rang et les pièces qu'elle ajoute.
+                    for (rank, (_, parts)) in steps.iter().enumerate() {
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(format!("{}", rank + 1)).size(11.0));
+                            if parts.is_empty() {
+                                Self::empty_cell(ui, CELL);
+                            }
+                            for choice in parts {
+                                self.choice_cell(ui, choice, actions);
+                            }
+                        });
+                    }
+                    let mut text = String::new();
+                    for (rank, (kind, _)) in steps.iter().enumerate() {
+                        let machine = RecipeCategory::Machine(kind.clone());
+                        let name = category_name(&self.client.registry, &machine);
+                        text.push_str(&format!("{}. {name}\n", rank + 1));
+                    }
+                    if *loops > 1 {
+                        text.push_str(&format!("{loops} fois de suite\n"));
+                    }
+                    text.push_str(&duration(*seconds));
                     text
                 }
             };

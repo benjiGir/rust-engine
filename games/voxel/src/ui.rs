@@ -404,6 +404,19 @@ impl VoxelGame {
             {
                 card.name = name;
             }
+            // Un assemblage en cours dit où il en est.
+            let sequences = self.client.content.machine_recipes.sequences();
+            if let Some(sequence) = sequences.iter().find(|s| s.partial == stack.item) {
+                let (done, total) = (stack.damage, sequence.total());
+                let mut line = format!("Étapes faites : {done} sur {total}");
+                if done > 0 && done < total {
+                    let next = &sequence.steps[done as usize % sequence.steps.len()];
+                    let machine = engine_voxel::RecipeCategory::Machine(next.kind.clone());
+                    let name = recipe_browser::category_name(&self.client.registry, &machine);
+                    line.push_str(&format!("\nEnsuite : {name}"));
+                }
+                card.lines.insert(1, (line, crate::ui::skin::TEXT));
+            }
             card.lines.extend(
                 voxel_sim::storage::backpacks::card_lines(&def.key, stack.damage)
                     .into_iter()

@@ -15,6 +15,7 @@ use crate::grid::GridPos;
 use crate::registry::{BlockDef, StateKind};
 use crate::tech::belt::belt_load;
 use crate::tech::capabilities::{ItemStack, Kinetic, Sides};
+use crate::tech::crafting::sequence::Stage;
 use crate::tech::funnel::front_of;
 use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext};
@@ -151,8 +152,9 @@ impl Placed<'_> {
     }
 }
 
-/// Ce que le souffle ferait d'une pile : (l'effet, l'objet obtenu, la durée en ticks).
-type Job = (usize, String, u32);
+/// Ce que le souffle ferait d'une pile : (l'effet, l'objet obtenu et son `damage`, la durée en
+/// ticks).
+type Job = (usize, (String, u32), u32);
 
 impl Workers {
     /// La soufflerie en `at`, s'il y en a une.
@@ -188,26 +190,27 @@ impl Workers {
         stack: &ItemStack,
         passes: impl Fn(&Catalyst) -> bool,
     ) -> Option<Job> {
-        let item = self.items.id(&stack.item).filter(|_| stack.damage == 0)?;
+        let item = self.items.id(&stack.item)?;
         def.winds
             .iter()
             .enumerate()
             .filter(|(_, wind)| passes(&wind.through))
             .find_map(|(index, wind)| {
-                let (output, ticks) = match &wind.recipes {
+                let (output, damage, ticks) = match &wind.recipes {
                     Some(kind) => {
                         let recipe = self.recipe(kind, stack)?;
-                        (recipe.outputs[0].0, recipe.ticks)
+                        let damage = recipe.stage.map_or(0, Stage::made);
+                        (recipe.outputs[0].0, damage, recipe.ticks)
                     }
                     None => {
-                        let recipe = self.smelting.recipe(item)?;
-                        (recipe.output, recipe.ticks)
+                        let recipe = self.smelting.recipe(item).filter(|_| stack.damage == 0)?;
+                        (recipe.output, 0, recipe.ticks)
                     }
                 };
                 let output = self.items.get(output);
                 (stack.count <= output.max_stack).then(|| {
                     let total = ticks.max(1) * stack.count.div_ceil(def.batch);
-                    (index, output.key.clone(), total)
+                    (index, (output.key.clone(), damage), total)
                 })
             })
     }

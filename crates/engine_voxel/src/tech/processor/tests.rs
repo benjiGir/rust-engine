@@ -6,6 +6,7 @@ use super::*;
 use crate::block::BlockId;
 use crate::grid::Grids;
 use crate::streaming::{ChunkStreamer, StreamingConfig, tests::pump_until_idle};
+use crate::tech::belt::belt_load;
 use crate::worldgen::generator::TerrainGenerator;
 
 const BLOCKS: &str = r#"[
@@ -85,7 +86,12 @@ const RECIPES: &str = r#"(machines: {
         (inputs: [("core:iron_ingot", 1)], outputs: [("core:coal", 1)], time: 1.0),
         (inputs: [("core:iron_ingot", 1), ("core:stick", 1)], outputs: [("core:gold_ingot", 1)], time: 1.0),
     ],
-})"#;
+}, sequences: [
+    (input: "core:leather", partial: "core:flint", output: ("core:feather", 1), loops: 2, steps: [
+        (machine: "apply", add: [("core:stick", 1)], time: 0.5),
+        (machine: "flat", time: 0.5),
+    ]),
+])"#;
 
 const AT: IVec3 = IVec3::new(8, 100, 8);
 
@@ -723,6 +729,44 @@ fn an_assembly_line_passes_a_stack_from_machine_to_machine() {
     put_on_belt(&mut rig, "core:iron_ingot");
     rig.tick(600);
     assert_eq!(rig.slot(AT + IVec3::X * 5, 0), stack("core:tin_ingot", 2));
+}
+
+#[test]
+fn a_sequence_keeps_its_count_in_the_unfinished_item_until_the_last_step() {
+    let mut rig = Rig::new();
+    let (applier, stamp) = (AT + IVec3::Y, AT + IVec3::Y);
+    rig.place(AT, "test:depot");
+    let held = |rig: &Rig| {
+        let s = rig.s.borrow();
+        let entity = s.block_entity(AT)?;
+        let stack = belt_load(entity)?;
+        Some((stack.item.clone(), stack.count, stack.damage))
+    };
+    let partial = |damage| Some(("core:flint".to_string(), 3, damage));
+    rig.put(AT, 0, "core:leather", 3);
+    // Deux tours : poseur, presse, poseur, presse.
+    for round in 0..2 {
+        rig.place(applier, "test:applier");
+        rig.put(applier, 0, "core:stick", 3);
+        power(&mut rig, applier, 16.0);
+        rig.tick(60);
+        assert_eq!(held(&rig), partial(2 * round + 1));
+        // Le poseur ne refait pas son étape : ce n'est pas à lui.
+        rig.put(applier, 0, "core:stick", 3);
+        rig.tick(60);
+        assert_eq!(held(&rig), partial(2 * round + 1));
+        rig.place(applier, "core:air");
+        rig.place(stamp, "test:stamp");
+        power(&mut rig, stamp, 16.0);
+        rig.tick(60);
+        let expected = if round == 0 {
+            partial(2)
+        } else {
+            Some(("core:feather".to_string(), 3, 0))
+        };
+        assert_eq!(held(&rig), expected);
+        rig.place(stamp, "core:air");
+    }
 }
 
 #[test]

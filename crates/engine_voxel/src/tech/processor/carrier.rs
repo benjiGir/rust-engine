@@ -11,6 +11,9 @@
 //! Une recette à plusieurs ingrédients est un **assemblage** : le premier est sur le support, la
 //! machine fournit les autres depuis ses cases d'entrée, un jeu par objet de la pile. La pile
 //! attend sous la machine tant qu'il en manque.
+//!
+//! Les **étapes** d'un assemblage (`crafting/sequence.rs`) passent par les mêmes machines : la
+//! pile en cours retient dans son `damage` le nombre d'étapes faites.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -26,6 +29,7 @@ use crate::items::{ItemId, ItemRegistry};
 use crate::registry::BlockRegistry;
 use crate::tech::belt::{belt_load, belt_motion};
 use crate::tech::capabilities::ItemStack;
+use crate::tech::crafting::sequence::Stage;
 use crate::tech::crafting::{MachineRecipe, MachineRecipes, Smelting, take_ingredients};
 use crate::tech::machines::MachineContext;
 
@@ -114,16 +118,17 @@ impl Workers {
         self.on_load(kind, stack).filter(|r| assembles(r))
     }
 
-    /// Les recettes de ce type dont le premier ingrédient est cette pile.
+    /// Les recettes de ce type dont le premier ingrédient est cette pile, à cette étape.
     fn on_load<'a>(
         &'a self,
         kind: &str,
         stack: &ItemStack,
     ) -> impl Iterator<Item = &'a MachineRecipe> {
-        // Un objet usé ne sert d'ingrédient à rien.
-        let item = self.items.id(&stack.item).filter(|_| stack.damage == 0);
+        let (item, damage) = (self.items.id(&stack.item), stack.damage);
         self.recipes.recipes(kind).iter().filter(move |r| {
-            item.is_some_and(|item| r.inputs.first().is_some_and(|i| i.0.matches(item)))
+            // Un objet usé ne sert d'ingrédient à rien, sauf à l'étape qui l'attend.
+            r.stage.map_or(0, |s| s.done) == damage
+                && item.is_some_and(|item| r.inputs.first().is_some_and(|i| i.0.matches(item)))
         })
     }
 
@@ -178,8 +183,14 @@ pub(super) fn settled(workers: &Workers, ctx: &MachineContext, at: GridPos) -> b
             .is_some_and(|m| m.centered())
 }
 
-/// La pile du support devient un autre objet ; une courroie repart.
-pub(super) fn replace_load(workers: &Workers, ctx: &mut MachineContext, at: GridPos, made: String) {
+/// La pile du support devient un autre objet (`damage` : les étapes faites d'un assemblage) ;
+/// une courroie repart.
+pub(super) fn replace_load(
+    workers: &Workers,
+    ctx: &mut MachineContext,
+    at: GridPos,
+    (made, damage): (String, u32),
+) {
     ctx.grids.write(at, |e| {
         if let Some(Some(slot)) = e
             .caps
@@ -188,6 +199,7 @@ pub(super) fn replace_load(workers: &Workers, ctx: &mut MachineContext, at: Grid
             .and_then(|i| i.slots.first_mut())
         {
             slot.item = made;
+            slot.damage = damage;
         }
     });
     if is_belt(workers, ctx, at) {
@@ -285,7 +297,8 @@ impl Processor {
             use_parts(e, &takes);
         });
         let made = workers.items.get(recipe.outputs[0].0).key.clone();
-        replace_load(workers, ctx, below, made);
+        let damage = recipe.stage.map_or(0, Stage::made);
+        replace_load(workers, ctx, below, (made, damage));
         Some(IDLE)
     }
 }

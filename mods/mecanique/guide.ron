@@ -40,7 +40,7 @@
                 ),
                 (
                     title: "La cuve",
-                    text: "Un malaxeur posé juste au-dessus d'une cuve y mélange les ingrédients. Un foyer à soufflet dessous la chauffe : la grenaille devient lingot, le fer et l'étain du fer-blanc, le cuivre et le nickel du maillechort. Le foyer ne brûle que quand une recette à chaud l'attend.",
+                    text: "Un malaxeur posé juste au-dessus d'une cuve y mélange les ingrédients. Un foyer à soufflet dessous la chauffe : la grenaille devient lingot, le fer et l'étain du fer-blanc, le cuivre et le nickel du maillechort. Le foyer ne brûle que quand une recette à chaud l'attend. Chauffée, la cuve fond aussi la neige et la glace en eau, et huit pavés en lave : les tuyaux l'emportent.",
                     items: ["basin", "mixer", "hearth", "tinplate", "nickel_silver"],
                 ),
                 (
@@ -60,7 +60,7 @@
                 ),
                 (
                     title: "L'assemblage par étapes",
-                    text: "Un poseur au-dessus d'une courroie ajoute à la pile les pièces qu'il contient, une par objet. En ligne : poseur d'engrenages sur le fer-blanc, presse, poseur de plaques de maillechort, presse. Au bout sort le mécanisme de précision.",
+                    text: "Un poseur au-dessus d'une courroie ajoute à la pile les pièces qu'il contient, une par objet. En ligne : poseur d'engrenages sur le fer-blanc, presse, poseur de plaques de maillechort, presse. Au bout sort le mécanisme de précision. Entre deux étapes, le mécanisme inachevé retient où il en est : survolez-le pour voir la suite.",
                     items: ["applicator", "press", "nickel_silver_plate", "precision_mechanism"],
                 ),
                 (

@@ -310,7 +310,7 @@
             (from: (2, 0, 14), to: (14, 14, 16)),
         ],
         behavior: "core:processor",
-        processor: (inputs: 3, outputs: 2, fluid_input: 4000),
+        processor: (inputs: 3, outputs: 2, fluid_input: 4000, fluid_output: 4000),
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),

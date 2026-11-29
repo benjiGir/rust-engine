@@ -337,12 +337,40 @@ pièces que la machine pose dessus, prises dans ses cases d'entrée.
 - Il faut **les pièces de toute la pile** : pour une pile de 4, quatre fois chaque pièce. Une pile qui
   les attend reste arrêtée sous la machine.
 - Une recette à un seul ingrédient que la machine sait faire passe avant ses assemblages.
-- Enchaîner plusieurs machines sur une même ligne, avec un objet intermédiaire par étape, fait une
-  fabrication en plusieurs temps. Les pièces s'amènent aux machines par les réseaux d'objets.
+- Les pièces s'amènent aux machines par les réseaux d'objets.
 
 Le **poseur** de Mécanique est une machine de ce genre (`processor: (recipes: "apply",
-on_carrier: true)`). Avec la presse, il fait le mécanisme de précision : fer-blanc et engrenage, un
-coup de presse, une plaque de maillechort, un dernier coup de presse.
+on_carrier: true)`).
+
+### Les recettes à étapes
+
+Une pièce qui passe par **plusieurs machines dans l'ordre** se déclare en une fois, sous
+`sequences:` dans `machine_recipes.ron` :
+
+```ron
+(sequences: [
+    (
+        input: "mecanique:tinplate",                       // la pièce de départ
+        partial: "mecanique:mechanism_blank",              // l'objet « en cours »
+        output: ("mecanique:precision_mechanism", 1),
+        loops: 1,                                          // passages par la liste (1 par défaut)
+        steps: [
+            (machine: "apply", add: [("mecanique:gear", 1)], time: 2.0),
+            (machine: "press", time: 2.0),
+            (machine: "apply", add: [("mecanique:nickel_silver_plate", 1)], time: 2.0),
+            (machine: "press", time: 3.0),
+        ],
+    ),
+])
+```
+
+- `machine` est un type de recette ; seule une machine **au-dessus d'une courroie ou d'un établi**
+  (ou une soufflerie) fait une étape. `add` : les pièces qu'elle pose, prises dans ses cases.
+- Entre deux étapes, la pile est l'objet `partial`, qui retient le nombre d'étapes faites (dans le
+  `damage` de la pile) : il ne s'empile pas avec ses pareils, ne sert à rien d'autre, et son
+  infobulle dit la suite. Un objet `partial` ne sert qu'à un seul assemblage.
+- Une machine qui n'est pas celle de l'étape suivante laisse passer la pile.
+- L'explorateur de recettes montre l'assemblage entier, étape par étape.
 
 ### L'assembleur en grille
 
@@ -1423,7 +1451,8 @@ document. Il contient :
 - une **presse**, une machine à données (`core:processor`) sans script, qui transforme lingots et
   pavés en plaques et graviers selon `machine_recipes.ron` ;
 - un **poseur**, lui aussi en données, qui assemble par étapes ce que porte une courroie : avec la
-  presse, il fait le mécanisme de précision à partir de fer-blanc, d'engrenages et de maillechort ;
+  presse, il fait le mécanisme de précision à partir de fer-blanc, d'engrenages et de maillechort
+  (une recette à étapes, `sequences:`) ;
 - un **assembleur** (`grid: true`), qui refait à la chaîne la recette d'artisanat posée dans ses
   neuf cases ;
 - un **bras articulé** (`script/src/arm.rs`) : la clé lui désigne des blocs, il range ses points

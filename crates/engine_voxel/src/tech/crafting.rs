@@ -15,6 +15,9 @@ use serde::Deserialize;
 use crate::items::{ItemId, ItemRegistry, ToolKind};
 use crate::registry::BlockRegistry;
 use crate::worldgen::trees::Rng64;
+use sequence::{Sequence, SequenceEntry, Stage};
+
+pub mod sequence;
 
 const BUILTIN_RECIPES: &str = include_str!("../../../../assets/core/recipes.ron");
 const BUILTIN_SMELTING: &str = include_str!("../../../../assets/core/smelting.ron");
@@ -428,6 +431,8 @@ pub struct MachineRecipe {
     pub fluid_outputs: Vec<(String, u32)>,
     /// La chaleur qu'il faut sous la machine (0 : aucune).
     pub heat: u8,
+    /// L'étape d'un assemblage (`sequences:`) que fait cette recette.
+    pub stage: Option<Stage>,
 }
 
 impl MachineRecipe {
@@ -506,7 +511,11 @@ struct MachineEntry {
 #[serde(deny_unknown_fields)]
 struct MachineFile {
     /// Type de recette (`press` devient `mod:press`) → ses recettes.
+    #[serde(default)]
     machines: std::collections::BTreeMap<String, Vec<MachineEntry>>,
+    /// Les assemblages par étapes (voir [`sequence`]).
+    #[serde(default)]
+    sequences: Vec<SequenceEntry>,
 }
 
 /// Les recettes des machines des mods (`machine_recipes.ron`), classées par type : un mod
@@ -514,6 +523,7 @@ struct MachineFile {
 #[derive(Debug, Clone, Default)]
 pub struct MachineRecipes {
     by_kind: HashMap<String, Vec<MachineRecipe>>,
+    sequences: Vec<Sequence>,
 }
 
 impl MachineRecipes {
@@ -579,17 +589,36 @@ impl MachineRecipes {
                         fluid_inputs: fluids(&e.fluid_inputs),
                         fluid_outputs: fluids(&e.fluid_outputs),
                         heat: e.heat,
+                        stage: None,
                     });
             }
+        }
+        for entry in file.sequences {
+            let sequence = entry.parse(namespace, origin, items)?;
+            if self.sequences.iter().any(|s| s.partial == sequence.partial) {
+                bail!(
+                    "{origin} : « {} » sert déjà d'objet en cours à un autre assemblage",
+                    items.get(sequence.partial).key
+                );
+            }
+            for (kind, recipe) in sequence.recipes() {
+                self.by_kind
+                    .entry(kind.to_string())
+                    .or_default()
+                    .push(recipe);
+            }
+            self.sequences.push(sequence);
         }
         Ok(())
     }
 
     /// La première recette de ce type que `available` (objet, nombre) permet de faire, parmi
-    /// celles qu'un script sait faire (voir [`MachineRecipe::needs_processor`]).
+    /// celles qu'un script sait faire (voir [`MachineRecipe::needs_processor`] ; les étapes
+    /// d'assemblage ne se font que sur un support).
     pub fn find(&self, kind: &str, available: &[(ItemId, u32)]) -> Option<&MachineRecipe> {
         let all = self.by_kind.get(kind)?.iter();
-        all.filter(|r| !r.needs_processor()).find(|r| {
+        let mut simple = all.filter(|r| !r.needs_processor() && r.stage.is_none());
+        simple.find(|r| {
             r.inputs.iter().all(|(ingredient, need)| {
                 let have: u32 = available
                     .iter()
@@ -613,6 +642,11 @@ impl MachineRecipes {
 
     pub fn recipes(&self, kind: &str) -> &[MachineRecipe] {
         self.by_kind.get(kind).map_or(&[], Vec::as_slice)
+    }
+
+    /// Les assemblages par étapes, dans l'ordre de chargement.
+    pub fn sequences(&self) -> &[Sequence] {
+        &self.sequences
     }
 
     /// Les fluides que citent les recettes (pour vérifier qu'ils existent).
