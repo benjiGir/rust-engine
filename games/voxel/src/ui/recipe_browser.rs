@@ -486,7 +486,6 @@ impl VoxelGame {
                     if let Some(press) = self.item_cell(ui, focus.item, 1, CELL, None) {
                         actions.push(open_action(focus.item, press));
                     }
-                    ui.label(RichText::new(&title).strong().size(16.0));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("×").on_hover_text("Fermer · Échap").clicked() {
                             actions.push(Action::Close);
@@ -506,6 +505,11 @@ impl VoxelGame {
                         if ui.button(other.0).clicked() {
                             actions.push(Action::Open(focus.item, other.1));
                         }
+                        // Le titre prend la place qui reste, quitte à passer à la ligne.
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            let text = RichText::new(&title).strong().size(16.0);
+                            ui.add(egui::Label::new(text).wrap());
+                        });
                     });
                 });
                 ui.separator();
