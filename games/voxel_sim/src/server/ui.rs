@@ -75,6 +75,9 @@ impl crate::server::VoxelServer {
             SlotRef::Bag(number, index) => {
                 self.click_storage(crate::storage::ui::Target::Bag(number), index, click)
             }
+            SlotRef::Car(car, pos, index) => {
+                self.click_storage(crate::storage::ui::Target::Car(car, pos), index, click)
+            }
         }
     }
 }
@@ -91,4 +94,6 @@ pub enum SlotRef {
     Cart(Entity, usize),
     /// Une case d'un sac à dos (son numéro, la case).
     Bag(u32, usize),
+    /// Une case d'un coffre de voiture (la voiture, la case du coffre, la case).
+    Car(engine_voxel::GridId, IVec3, usize),
 }

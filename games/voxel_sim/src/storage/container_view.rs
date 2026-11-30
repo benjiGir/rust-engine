@@ -104,6 +104,7 @@ impl crate::server::VoxelServer {
                 (Target::Cart(entity), [0.0; 2], 0.0, Some(cart))
             }
             OpenContainer::Bag(number) => (Target::Bag(number), [0.0; 2], 0.0, None),
+            OpenContainer::Car(car, pos) => (Target::Car(car, pos), [0.0; 2], 0.0, None),
             OpenContainer::Controller(_) => return None,
         };
         let shown = self.open_contents(target)?;

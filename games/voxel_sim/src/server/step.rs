@@ -52,6 +52,8 @@ impl VoxelServer {
         }
         self.step_fluids();
         self.update_cart_blocks();
+        self.run_docks();
+        self.close_moving_chests();
         self.update_vitals(dt);
         self.update_hunger(dt);
         // Le minage et le repas de chaque joueur (voir `server/intents.rs`).

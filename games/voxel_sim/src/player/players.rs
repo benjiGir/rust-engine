@@ -126,6 +126,8 @@ pub enum OpenContainer {
     Cart(Entity),
     /// Un sac à dos, par son numéro.
     Bag(u32),
+    /// Un coffre d'une voiture de grand train : la voiture et la case.
+    Car(engine_voxel::GridId, IVec3),
 }
 
 /// Le minage d'un joueur vu du simulateur : le bloc, et la part du temps de minage déjà écoulée

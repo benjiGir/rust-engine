@@ -171,6 +171,7 @@ pub fn slot_ref_for(
             }
             OpenContainer::Cart(cart) => Some(SlotRef::Cart(cart, index)),
             OpenContainer::Bag(number) => Some(SlotRef::Bag(number, index)),
+            OpenContainer::Car(car, pos) => Some(SlotRef::Car(car, pos, index)),
             OpenContainer::Controller(_) => None,
         },
         SlotTarget::Block { pos, index } => matches!(
@@ -259,6 +260,9 @@ impl crate::server::VoxelServer {
             Screen::Controller(pos) => Some(OpenContainer::Controller(pos)),
             Screen::Cart(cart) => self.server_entity(cart).map(OpenContainer::Cart),
             Screen::Bag(number) => Some(OpenContainer::Bag(number)),
+            Screen::CarChest { car, pos } => {
+                Some(OpenContainer::Car(engine_voxel::GridId(car), pos))
+            }
             _ => None,
         };
         let me = self.players.me_mut();

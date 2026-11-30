@@ -107,7 +107,8 @@ impl VoxelServer {
                 continue;
             }
             if timetable.waited.is_some() {
-                at_platform.push(format!("Train n° {car}, départ {}", stop.departure.label()));
+                let when = schedule::departure_label(stop.departure);
+                at_platform.push(format!("Train n° {car}, départ {when}"));
             } else {
                 expected.push(format!(
                     "Train n° {car} : {}",

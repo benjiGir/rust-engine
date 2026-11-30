@@ -219,6 +219,8 @@ impl VoxelGame {
                 index,
             },
             SlotRef::Bag(number, index) => SlotTarget::Bag { number, index },
+            // Le serveur sait quel coffre de voiture est ouvert.
+            SlotRef::Car(_, _, index) => SlotTarget::Open(index),
         }
     }
 }

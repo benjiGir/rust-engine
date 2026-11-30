@@ -17,9 +17,11 @@
 //! - [`halts`] : les panneaux de gare et la carte des voies ;
 //! - [`schedule`] : les horaires rangés dans les trains ;
 //! - [`autopilot`] : les conduire d'une gare à l'autre ;
+//! - [`cargo`] : les coffres des voitures et les bras de chargement ;
 //! - [`signals`] : les cantons, les réservations et les signaux.
 
 pub mod autopilot;
+pub mod cargo;
 pub mod driving;
 pub mod halts;
 pub mod hitching;
@@ -30,7 +32,7 @@ pub mod signals;
 mod tests;
 pub mod yard;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use engine_voxel::{GridId, TrackAtlas};
@@ -60,6 +62,8 @@ pub struct Railway {
     pub(crate) atlas: TrackAtlas,
     /// Les cantons occupés et réservés.
     pub(crate) traffic: signals::Traffic,
+    /// Les bras de chargement qui n'ont plus rien à déplacer, et qui le signalent.
+    pub(crate) docked: HashSet<IVec3>,
 }
 
 /// Le conducteur d'une voiture.

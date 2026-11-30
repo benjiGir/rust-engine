@@ -57,6 +57,8 @@
         (pattern: ["s s", "tgt", "###"], key: {"s": "core:stick", "t": "tinplate", "g": "gear", "#": "#planks"}, result: ("train_controls", 1)),
         (pattern: ["ptp", " # ", " # "], key: {"p": "iron_plate", "t": "tinplate", "#": "#planks"}, result: ("halt", 1)),
         (pattern: ["pgp", " p ", " # "], key: {"p": "iron_plate", "g": "core:glass", "#": "#planks"}, result: ("signal", 2)),
+        (pattern: ["t t", "pgp", "###"], key: {"t": "tinplate", "p": "iron_plate", "g": "gear", "#": "#planks"}, result: ("dock_loader", 1)),
+        (pattern: ["###", "pgp", "t t"], key: {"t": "tinplate", "p": "iron_plate", "g": "gear", "#": "#planks"}, result: ("dock_unloader", 1)),
     ],
     shapeless: [
         (ingredients: ["core:stick", "tinplate"], result: ("peg", 1)),

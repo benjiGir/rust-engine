@@ -830,6 +830,18 @@ impl Machines {
         }
     }
 
+    /// [`MachineContext::move_items`] hors d'un tick : le jeu charge ainsi une voiture à quai.
+    pub fn move_items(
+        &mut self,
+        grids: Grids,
+        from: &[GridPos],
+        to: &[GridPos],
+        max: u32,
+        actions: &mut Vec<MachineAction>,
+    ) -> u32 {
+        self.context(grids, actions).move_items(from, to, max)
+    }
+
     /// Le joueur clique sur le bloc `at` d'une grille quelconque. `true` si un comportement
     /// l'a pris en compte.
     pub fn use_grid_block(

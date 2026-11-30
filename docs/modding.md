@@ -906,12 +906,16 @@ voie.
   l'ouvre pour le nommer.
 - `timetable: true` sur un objet (`items.ron`) : un **horaire** de grand train. Ses arrêts
   s'écrivent en main ; un clic droit sur un poste de conduite l'y range, et le train roule seul de
-  gare en gare, aiguillages compris, en repartant après un délai ou quand le panneau reçoit un
-  signal.
+  gare en gare, aiguillages compris, en repartant après un délai, quand les coffres du train
+  sont pleins ou vides, ou quand le panneau reçoit un signal.
 - `behavior: "core:signal"` : un **signal** de grande voie, posé comme un panneau de gare. Il coupe
   la voie en cantons : un train en horaire attend devant tant que le canton suivant est pris. Son
   aspect fermé est le bloc `<id>_stop` (même comportement, `placeable: false`), que le jeu pose à
   sa place quand la voie qu'il touche est occupée.
+- `behavior: "core:train_loader"` et `"core:train_unloader"` : les **bras de quai**. À un bloc de
+  vide au plus d'une voiture arrêtée, le premier range dans ses coffres ce que donnent les blocs
+  qui le touchent, le second fait l'inverse, selon les règles des tubes. Un bras qui n'a plus rien
+  à déplacer émet un signal.
 
 ## Les blocs taillables
 

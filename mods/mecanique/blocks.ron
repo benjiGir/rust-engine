@@ -1177,6 +1177,31 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Les bras de quai : ils chargent et déchargent les coffres d'une voiture arrêtée.
+    (
+        id: "mecanique:dock_loader", name: "Bras de chargement", color: (0.1000, 0.1050, 0.1150), textures: (top: "dock_loader_top", side: "dock_loader", bottom: "dock_loader_top"),
+        boxes: [
+            (from: (1, 0, 1), to: (15, 4, 15)),
+            (from: (4, 4, 4), to: (12, 11, 12)),
+            (from: (2, 11, 2), to: (14, 16, 14)),
+        ],
+        behavior: "core:train_loader",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:dock_unloader", name: "Bras de déchargement", color: (0.1000, 0.1050, 0.1150), textures: (top: "dock_unloader_top", side: "dock_unloader", bottom: "dock_unloader_top"),
+        boxes: [
+            (from: (1, 0, 1), to: (15, 4, 15)),
+            (from: (4, 4, 4), to: (12, 11, 12)),
+            (from: (2, 11, 2), to: (14, 16, 14)),
+        ],
+        behavior: "core:train_unloader",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // Le poste de conduite : à bord d'une voiture, il la fait avancer et reculer. Son pupitre
     // regarde le joueur qui le pose ; « en avant », c'est dans le dos du pupitre.
     (

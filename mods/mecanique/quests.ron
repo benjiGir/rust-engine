@@ -436,6 +436,16 @@
                 rewards: [Xp(60)],
             ),
             (
+                id: "mecanique:rotation/docks",
+                title: "Charger à quai",
+                subtitle: "Les bras de quai",
+                text: "Posez un coffre contre un bras de chargement, au bord de la voie, à l'endroit où un coffre de voiture s'arrêtera : le bras le remplit. Le bras de déchargement vide la voiture dans le coffre qui le touche.",
+                x: 60.0, y: 2.0, shape: Square, size: 1.5,
+                after: ["mecanique:rotation/timetable"],
+                tasks: [Item(item: "dock_loader"), Item(item: "dock_unloader")],
+                rewards: [Xp(60)],
+            ),
+            (
                 id: "mecanique:rotation/nickel_silver",
                 title: "Le maillechort",
                 subtitle: "Un alliage de précision",

@@ -69,6 +69,11 @@ pub enum Screen {
     Console,
     /// Une machine à données (`core:processor`).
     Processor(IVec3),
+    /// Un coffre d'une voiture de grand train, par sa case dans la voiture.
+    CarChest {
+        car: u32,
+        pos: IVec3,
+    },
 }
 
 /// L'établi de taille.

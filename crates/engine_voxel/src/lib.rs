@@ -108,8 +108,8 @@ pub use motion::track::car::train::{
     MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap, drive_train,
 };
 pub use motion::track::car::{
-    BOGIE, CarPlace, RAILYARD, TRAIN_CONTROLS, TrainCar, TrainError, WHEEL_RADIUS, assemble_car,
-    dock_car,
+    BOGIE, CarPlace, RAILYARD, TRAIN_CONTROLS, TRAIN_LOADER, TRAIN_UNLOADER, TrainCar, TrainError,
+    WHEEL_RADIUS, assemble_car, dock_car,
 };
 pub use motion::track::consist::{CarEnd, Consist, Coupling, Couplings};
 pub use motion::track::geometry::{

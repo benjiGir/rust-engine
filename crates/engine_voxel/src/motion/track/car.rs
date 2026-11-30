@@ -31,6 +31,10 @@ pub const BOGIE: &str = "core:bogie";
 pub const RAILYARD: &str = "core:railyard";
 /// Le poste de conduite d'une voiture.
 pub const TRAIN_CONTROLS: &str = "core:train_controls";
+/// Le bras de chargement : il remplit les coffres d'une voiture arrêtée près de lui.
+pub const TRAIN_LOADER: &str = "core:train_loader";
+/// Le bras de déchargement : il les vide.
+pub const TRAIN_UNLOADER: &str = "core:train_unloader";
 
 /// Le plus long trajet entre les deux bogies d'une voiture, le long de la voie.
 const MAX_SPAN: f32 = 80.0;

@@ -63,6 +63,8 @@ pub const BLOCKS: &[&str] = &[
     "halt",
     "signal",
     "signal_stop",
+    "dock_loader",
+    "dock_unloader",
     "applicator",
     "speed_controller",
     "programmer",
@@ -874,6 +876,27 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
             c.frame(Copper);
             c.panel([3., 3., 10., 10.], Black);
             c.disk(8., 8., 2., Steel, 1.1);
+        }
+        "dock_loader" | "dock_unloader" if !top => {
+            // Une flèche sur une plaque : vers le haut, vers la voiture ; vers le bas, hors d'elle.
+            let load = kind == "dock_loader";
+            let mat = if load { Green } else { Hot };
+            let (tip, tail) = if load { (3.5, 12.5) } else { (12.5, 3.5) };
+            let barb = if load { 7.5 } else { 8.5 };
+            c.frame(Copper);
+            c.panel([2., 2., 12., 12.], Black);
+            c.line((8., tail), (8., tip), 1.4, mat, 1.2);
+            for x in [4.5, 11.5] {
+                c.line((x, barb), (8., tip), 1.2, mat, 1.2);
+            }
+        }
+        "dock_loader" | "dock_unloader" => {
+            // La bouche du bras, cerclée de cuivre.
+            c.frame(Copper);
+            c.disk(8., 8., 5., Steel, 1.);
+            c.disk(8., 8., 3.2, Black, 1.);
+            let mat = if kind == "dock_loader" { Green } else { Hot };
+            c.disk(8., 8., 1.3, mat, 1.2);
         }
         "halt" if !top => {
             // La plaque émaillée : un liseré, le nom en deux traits, un voyant.

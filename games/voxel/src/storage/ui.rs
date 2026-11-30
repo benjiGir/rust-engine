@@ -55,7 +55,10 @@ impl VoxelGame {
             .is_some_and(|(kind, _)| kind == voxel_sim::vehicles::carts::CartKind::Locomotive);
         self.client.view.me.inventory.cursor.is_none()
             && match self.client.ui.screen {
-                Screen::Chest(_) | Screen::Bag(_) | Screen::Controller(_) => true,
+                Screen::Chest(_)
+                | Screen::Bag(_)
+                | Screen::Controller(_)
+                | Screen::CarChest { .. } => true,
                 Screen::Cart(_) => !locomotive,
                 _ => false,
             }
@@ -91,6 +94,7 @@ impl VoxelGame {
                 })
                 .to_string(),
             Screen::Controller(_) => "Contrôleur de stockage".to_string(),
+            Screen::CarChest { .. } => "Coffre de la voiture".to_string(),
             _ => "Conteneur".to_string(),
         }
     }

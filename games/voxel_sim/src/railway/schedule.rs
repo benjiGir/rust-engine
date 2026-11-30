@@ -17,7 +17,7 @@ use crate::player::inventory;
 use crate::server::VoxelServer;
 use crate::server::screens::Screen;
 use crate::vehicles::trains::play::{RouteView, TrainView};
-use crate::vehicles::trains::{Status, route_of};
+use crate::vehicles::trains::{Departure, Status, route_of};
 
 const FILE: &str = "timetables.bin";
 
@@ -71,6 +71,15 @@ struct Saved {
     timetables: Vec<SavedTimetable>,
 }
 
+/// La condition de départ d'un grand train, en quelques mots.
+pub fn departure_label(departure: Departure) -> String {
+    match departure {
+        Departure::Full => "coffres pleins".to_string(),
+        Departure::Empty => "coffres vides".to_string(),
+        other => other.label(),
+    }
+}
+
 /// L'état d'un train en horaire, en une phrase.
 pub fn status_line(timetable: &Timetable) -> String {
     let route = route_of(timetable.sheet.damage);
@@ -79,7 +88,7 @@ pub fn status_line(timetable: &Timetable) -> String {
     match timetable.status {
         Status::NoStops => "L'horaire n'a aucun arrêt".to_string(),
         Status::Waiting => {
-            let when = stop.map_or_else(String::new, |s| s.departure.label());
+            let when = stop.map_or_else(String::new, |s| departure_label(s.departure));
             format!("À quai à {name}, départ {when}")
         }
         Status::NoStation => format!("Gare « {name} » introuvable"),

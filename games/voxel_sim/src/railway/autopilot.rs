@@ -5,13 +5,13 @@
 use std::collections::HashMap;
 
 use engine_voxel::{
-    ChunkStreamer, GridId, Steering, SubGrids, TrackRun, find_route, received_power,
+    ChunkStreamer, GridId, ItemRegistry, Steering, SubGrids, TrackRun, find_route, received_power,
 };
 use glam::IVec3;
 
 use super::schedule::Timetable;
 use super::signals::{Traffic, train_number};
-use super::{Railway, driving};
+use super::{Railway, cargo, driving};
 use crate::server::VoxelServer;
 use crate::vehicles::trains::{Departure, Status, route_of};
 
@@ -28,6 +28,8 @@ const SIGHT: f32 = 8.0;
 const AT_SIGNAL: f32 = 3.0;
 /// Secondes d'arrêt devant un obstacle ou un signal avant de chercher un autre chemin.
 const PATIENCE: f32 = 5.0;
+/// Secondes à quai avant de regarder les coffres : le temps que les bras commencent.
+const SETTLE: f32 = 2.0;
 
 /// Ce que le pilote commande à un train pour ce pas.
 #[derive(Debug, Clone)]
@@ -57,6 +59,7 @@ struct Scene<'a> {
     streamer: &'a ChunkStreamer,
     grids: &'a SubGrids,
     atlas: &'a engine_voxel::TrackAtlas,
+    items: &'a ItemRegistry,
 }
 
 impl Scene<'_> {
@@ -94,6 +97,13 @@ impl Scene<'_> {
             timetable.status = Status::NoStation;
             return;
         }
+        // Le train déjà à cheval sur le quai y est arrivé.
+        if let Some(platform) = self.standing_at(car, &goals) {
+            timetable.halt = self.halt_at(station, platform);
+            timetable.waited = Some(0.0);
+            timetable.status = Status::Waiting;
+            return;
+        }
         let sections = |cell| self.atlas.section(self.streamer, cell);
         let train = train_number(self.grids, car);
         let held = |run: &TrackRun| traffic.held_by_others(train, run);
@@ -119,6 +129,18 @@ impl Scene<'_> {
         timetable.plan = Some((route, dir));
         timetable.status = Status::Travelling;
         timetable.retry = 0.0;
+    }
+
+    /// Le premier des tronçons `goals` que le train de `car` couvre.
+    fn standing_at(&self, car: GridId, goals: &[IVec3]) -> Option<IVec3> {
+        let cars = driving::train_of(self.grids, car).cars;
+        cars.into_iter().find_map(|(id, _)| {
+            let grid = self.grids.get(id)?.borrow();
+            let mut covered = grid.rail.as_ref()?.covered(0.0, 0.0);
+            covered
+                .find(|run| run.link.is_none() && goals.contains(&run.cell))
+                .map(|run| run.cell)
+        })
     }
 
     /// Le panneau de ce nom dont le quai est `platform`.
@@ -160,7 +182,10 @@ impl Scene<'_> {
                     .halt
                     .is_some_and(|halt| received_power(self.streamer, halt) > 0),
                 Departure::Wait(seconds) => waited >= f32::from(seconds),
-                Departure::Full | Departure::Empty => waited >= 10.0,
+                Departure::Full | Departure::Empty => {
+                    waited >= SETTLE
+                        && cargo::cargo_ready(self.grids, self.items, car, stop.departure)
+                }
             };
             if leave {
                 timetable.stop = (timetable.stop + 1) % stops.len();
@@ -249,6 +274,7 @@ impl VoxelServer {
         let streamer = shared.borrow();
         let grids = self.mods.subgrids.clone();
         let grids = grids.borrow();
+        let items = self.content.items.clone();
         let Some(mut railway) = self.ecs.get_resource_mut::<Railway>() else {
             return;
         };
@@ -261,6 +287,7 @@ impl VoxelServer {
             streamer: &streamer,
             grids: &grids,
             atlas,
+            items: &items,
         };
         let mut orders = HashMap::new();
         for (&number, timetable) in &mut railway.timetables {

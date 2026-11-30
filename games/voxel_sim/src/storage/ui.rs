@@ -9,6 +9,7 @@ use crate::server::ui::SlotRef;
 use crate::storage::backpacks;
 use crate::storage::transfer::{self, Rules, Voids};
 use engine_ecs::Entity;
+use engine_voxel::BlockAccess as _;
 use engine_voxel::{
     CHEST_TIERS, CONTROLLER_KEY, Layout, Policy, SlotKind, Upgrade, Voiding, chest_layout,
     chest_tier_of, controller_groups, controller_insert, controller_members, controller_take,
@@ -33,6 +34,16 @@ impl crate::server::VoxelServer {
                 .get::<crate::vehicles::carts::CartCargo>(cart)
                 .map(|c| c.0.slots.len()),
             Target::Bag(number) => self.backpacks.bag(number).map(|b| b.slots.len()),
+            Target::Car(car, pos) => {
+                let grids = self.mods.subgrids.borrow();
+                let grid = grids.get(car)?.borrow();
+                grid.block_entity(pos)?
+                    .caps
+                    .as_ref()?
+                    .inventory
+                    .as_ref()
+                    .map(|i| i.slots.len())
+            }
         }
     }
 
@@ -343,6 +354,19 @@ impl crate::server::VoxelServer {
                 let bag = self.backpacks.bag(number)?;
                 (bag.slots.clone(), Some(bag.layout()), bag.disabled)
             }
+            Target::Car(car, pos) => {
+                let grids = self.mods.subgrids.borrow();
+                let grid = grids.get(car)?.borrow();
+                let raw = grid
+                    .block_entity(pos)?
+                    .caps
+                    .as_ref()?
+                    .inventory
+                    .as_ref()?
+                    .slots
+                    .clone();
+                (raw, layout_of(&self.registry, grid.block(pos)), 0)
+            }
         };
         let tiered = layout.is_some();
         let layout = layout.unwrap_or(Layout::new(raw.len(), 0, 0));
@@ -398,6 +422,16 @@ impl crate::server::VoxelServer {
             Target::Bag(number) => {
                 if let Some(bag) = self.backpacks.bag_mut(number) {
                     bag.slots = view.raw;
+                }
+            }
+            Target::Car(car, pos) => {
+                let grids = self.mods.subgrids.borrow();
+                if let Some(mut grid) = grids.get(car).map(std::cell::RefCell::borrow_mut)
+                    && let Some(inv) = grid
+                        .block_entity_mut(pos)
+                        .and_then(|e| e.caps.as_mut()?.inventory.as_mut())
+                {
+                    inv.slots = view.raw;
                 }
             }
         }
@@ -477,7 +511,10 @@ impl crate::server::VoxelServer {
                 None => false,
             },
             (
-                SlotRef::Container(_, index) | SlotRef::Cart(_, index) | SlotRef::Bag(_, index),
+                SlotRef::Container(_, index)
+                | SlotRef::Cart(_, index)
+                | SlotRef::Bag(_, index)
+                | SlotRef::Car(_, _, index),
                 _,
             ) => {
                 let Some(t) = self.open_target() else {
@@ -690,6 +727,7 @@ impl crate::server::VoxelServer {
         match self.players.me().open? {
             OpenContainer::Chest(pos) => Some(Target::Block(pos)),
             OpenContainer::Bag(number) => Some(Target::Bag(number)),
+            OpenContainer::Car(car, pos) => Some(Target::Car(car, pos)),
             OpenContainer::Cart(cart) => self
                 .ecs
                 .get::<crate::vehicles::carts::Cart>(cart)
@@ -722,6 +760,8 @@ pub enum Target {
     Block(IVec3),
     Cart(Entity),
     Bag(u32),
+    /// Un coffre d'une voiture : la voiture et la case.
+    Car(engine_voxel::GridId, IVec3),
 }
 
 /// Le conteneur lu : ses cases, leur disposition, et ce qu'en font les améliorations.

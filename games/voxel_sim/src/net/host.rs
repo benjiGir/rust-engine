@@ -34,7 +34,8 @@ use crate::server::VoxelServer;
 /// animaux tondus. 5 : la robe des chevaux. 6 : la selle. 7 : les réseaux de rotation. 8 : la machine à
 /// données. 9 : les gares et les trains en horaire. 10 : les colis. 11 : les gabarits. 12 : la grande voie.
 /// 13 : les voitures à bogies. 14 : les attelages. 15 : les gares et horaires de la grande voie.
-pub const PROTOCOL: u32 = 15;
+/// 16 : les coffres des voitures.
+pub const PROTOCOL: u32 = 16;
 /// Le port par défaut (le suivant s'il est pris).
 pub const DEFAULT_PORT: u16 = 25600;
 /// Au-delà de ces octets en attente vers un joueur, ses chunks neufs attendent.

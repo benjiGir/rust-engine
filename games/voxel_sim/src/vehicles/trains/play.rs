@@ -376,15 +376,6 @@ impl VoxelServer {
                     self.edit_sheet(held, action);
                 }
             }
-            (
-                TrainAction::SetDeparture {
-                    departure: Departure::Full | Departure::Empty,
-                    ..
-                },
-                Some(Screen::Timetable),
-            ) => {
-                log::warn!("les grands trains ne chargent pas encore");
-            }
             (action, Some(Screen::Timetable)) => {
                 if let Some(held) = self.held_timetable() {
                     self.edit_sheet(held, action);

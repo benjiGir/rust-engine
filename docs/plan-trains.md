@@ -9,7 +9,7 @@ leurs textures ni leurs noms. Tout vit dans le mod Mécanique et marche à plusi
 |---|---|---|
 | 1. La grande voie | poser un tronçon, ou le tirer en courbe et en pente | faite |
 | 2. La première voiture | un bogie posé sur la voie, une voiture bâtie autour, assemblée à un poste de montage et conduite à la main | faite |
-| 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | attelage, aiguillages, gares, horaires et signaux faits |
+| 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | faite |
 | 4. Le contenu | bogies variés, voie étroite, sifflet, fumée, tampons, portes coulissantes | à faire |
 
 ## Étape 1 : la grande voie
@@ -65,13 +65,13 @@ Limites :
   laisser un bloc de vide ;
 - seuls les tronçons posés portent un bogie : au montage et au démontage, la voie doit être posée
   bloc par bloc à cet endroit ;
-- les coffres d'une voiture ne s'ouvrent pas et rien ne s'y construit tant qu'elle est assemblée ;
+- rien ne se construit sur une voiture tant qu'elle est assemblée ;
 - l'obstacle est cherché au centre de chaque bloc : un coin peut frôler un mur dans une courbe.
 
 ## Étape 3 : le réseau
 
 Elle avance par lots : **A** attelage et aiguillages (fait), **B** gares et horaires (fait),
-**C** signaux (fait), **D** chargement.
+**C** signaux (fait), **D** chargement (fait).
 
 ### Lot A : des trains
 
@@ -139,6 +139,29 @@ Limites :
 - sur une voie unique sans évitement, deux trains face à face s'attendent sans fin ;
 - l'attente est au tronçon du signal pour le bogie de tête : l'avant de la voiture le dépasse ;
 - un changement de voie n'est vu qu'au bout de deux secondes.
+
+### Lot D : le chargement
+
+- À bord d'un train arrêté, un clic droit ouvre ses coffres. L'écran se ferme si le train repart.
+- Le **bras de chargement**, à un bloc de vide au plus d'une voiture arrêtée, range dans ses coffres
+  ce que donnent les blocs qui le touchent (coffres, tapis, machines) ; le **bras de
+  déchargement** fait l'inverse. Les règles sont celles des tubes. Un bras qui n'a plus rien à
+  déplacer émet un signal.
+- Un horaire peut repartir quand tous les coffres du train sont **pleins** ou **vides** (deux
+  secondes à quai au moins). Un train sans coffre est les deux.
+- Un train déjà à cheval sur le quai de l'arrêt visé y est arrivé.
+
+Le code : `voxel_sim/src/railway/cargo.rs` (coffres à bord, bras, conditions de départ). Protocole
+réseau 16.
+
+Limites :
+
+- seuls les coffres (de tous les paliers) comptent comme chargement : ni liquides, ni fours à bord ;
+- un bras sert toutes les voitures arrêtées à sa portée, sans filtre propre : le filtre est celui du
+  coffre qui reçoit, ou un tube placé avant ;
+- un bras sans coffre à côté, ou près d'une voiture sans coffre, signale aussitôt « fini » ;
+- les améliorations d'un coffre à bord ne travaillent que quand on y touche ;
+- un grand coffre à bord s'ouvre sans l'animation de son couvercle.
 
 ## Les bogies
 

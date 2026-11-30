@@ -5,6 +5,7 @@
 
 use engine_render::egui;
 use voxel_sim::net::protocol::{ClientMsg, ScreenAction};
+use voxel_sim::railway::schedule::departure_label;
 use voxel_sim::server::screen_actions::ScreenView;
 use voxel_sim::server::screens::Screen;
 use voxel_sim::vehicles::trains::play::TrainAction;
@@ -92,7 +93,7 @@ impl crate::VoxelGame {
                     ui.label("Aucun arrêt. Ajoute une gare ci-dessous.");
                 }
                 for (i, stop) in view.stops.iter().enumerate() {
-                    if let Some(chosen) = stop_editor(ui, i, view.stops.len(), stop, !great) {
+                    if let Some(chosen) = stop_editor(ui, i, view.stops.len(), stop, great) {
                         action = Some(chosen);
                     }
                     ui.separator();
@@ -149,11 +150,12 @@ impl crate::VoxelGame {
             } else {
                 "·"
             };
-            ui.label(format!(
-                "{mark} {} (départ {})",
-                stop.station,
+            let when = if great {
+                departure_label(stop.departure)
+            } else {
                 stop.departure.label()
-            ));
+            };
+            ui.label(format!("{mark} {} (départ {when})", stop.station));
         }
         let take = if great {
             "Reprendre l'horaire"
@@ -166,15 +168,20 @@ impl crate::VoxelGame {
     }
 }
 
-/// Les lignes d'un arrêt ; renvoie le geste demandé. `cargo` : les départs sur le remplissage
-/// des wagons sont proposés.
+/// Les lignes d'un arrêt ; renvoie le geste demandé. `great` : un horaire de grand train, dont
+/// les départs sur le remplissage portent sur des coffres.
 fn stop_editor(
     ui: &mut egui::Ui,
     i: usize,
     count: usize,
     stop: &Stop,
-    cargo: bool,
+    great: bool,
 ) -> Option<TrainAction> {
+    let (full, empty) = if great {
+        ("coffres pleins", "coffres vides")
+    } else {
+        ("wagons pleins", "wagons vides")
+    };
     let mut action = None;
     let index = i as u8;
     ui.horizontal_wrapped(|ui| {
@@ -209,13 +216,10 @@ fn stop_editor(
             action = Some(set(Departure::default()));
         }
         for (departure, text) in [
-            (Departure::Full, "wagons pleins"),
-            (Departure::Empty, "wagons vides"),
+            (Departure::Full, full),
+            (Departure::Empty, empty),
             (Departure::Signal, "au signal"),
         ] {
-            if !cargo && departure != Departure::Signal {
-                continue;
-            }
             if ui
                 .selectable_label(stop.departure == departure, text)
                 .clicked()

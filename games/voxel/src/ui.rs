@@ -533,7 +533,8 @@ impl VoxelGame {
             SlotRef::Open(index)
             | SlotRef::Container(_, index)
             | SlotRef::Cart(_, index)
-            | SlotRef::Bag(_, index) => self.shown_stack(index),
+            | SlotRef::Bag(_, index)
+            | SlotRef::Car(_, _, index) => self.shown_stack(index),
         }
     }
 
@@ -914,7 +915,9 @@ impl VoxelGame {
             Screen::Furnace(_) => "Four".to_string(),
             Screen::Processor(pos) => self.processor_title(pos),
             Screen::Brewing(_) => "Alambic".to_string(),
-            Screen::Chest(_) | Screen::Bag(_) | Screen::Controller(_) => self.storage_title(),
+            Screen::Chest(_) | Screen::Bag(_) | Screen::Controller(_) | Screen::CarChest { .. } => {
+                self.storage_title()
+            }
             Screen::Cart(_) => self.cart_title(),
             Screen::Trade(_) => "Échange".to_string(),
             Screen::Enchant(_) => "Table d'enchantement".to_string(),
@@ -974,7 +977,7 @@ impl VoxelGame {
                     Screen::Furnace(_) => self.furnace_panel(ui),
                     Screen::Processor(pos) => self.processor_panel(ui, pos),
                     Screen::Brewing(_) => self.brewing_panel(ui),
-                    Screen::Chest(_) => self.chest_panel(ui),
+                    Screen::Chest(_) | Screen::CarChest { .. } => self.chest_panel(ui),
                     Screen::Bag(_) => {
                         self.storage_panel(ui, true)
                     }
