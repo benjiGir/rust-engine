@@ -307,6 +307,7 @@ impl crate::server::VoxelServer {
                 MachineAction::CloseMenu { mod_id } => self.close_mod_menu_of(&mod_id),
                 MachineAction::Watched { pos } => {
                     self.observe_rails(pos);
+                    self.observe_track(pos);
                     self.observe_depot(pos);
                 }
                 action @ (MachineAction::PlayerHeal { .. }

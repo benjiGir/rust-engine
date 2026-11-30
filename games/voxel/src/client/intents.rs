@@ -191,7 +191,7 @@ impl VoxelGame {
             Screen::Mod(_) if self.client.ui.screen == screen && self.client.ui.inventory_open => {
                 return;
             }
-            Screen::Station(_) => self.client.ui.station_name = None,
+            Screen::Station(_) | Screen::Halt(_) => self.client.ui.station_name = None,
             Screen::Packing(_) | Screen::Depot(_) | Screen::AddressFilter(_) => {
                 self.client.ui.depot_fields = None;
             }

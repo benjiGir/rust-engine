@@ -359,13 +359,35 @@ impl VoxelServer {
             (TrainAction::Rename(name), Some(Screen::Station(pos))) => {
                 self.rename_station(pos, &name)
             }
+            (TrainAction::Rename(name), Some(Screen::Halt(pos))) => self.rename_halt(pos, &name),
+            (TrainAction::TakeRoute, Some(Screen::ScheduledTrain(car))) => {
+                self.take_timetable(engine_voxel::GridId(car))
+            }
             (TrainAction::TakeRoute, Some(Screen::Cart(id))) => {
                 let Some(cart) = self.server_entity(id) else {
                     return;
                 };
                 self.take_route(cart);
             }
-            (action, Some(Screen::Route)) => self.edit_route(action),
+            (action, Some(Screen::Route)) => {
+                if let Some(held) = self.held_route() {
+                    self.edit_sheet(held, action);
+                }
+            }
+            (
+                TrainAction::SetDeparture {
+                    departure: Departure::Full | Departure::Empty,
+                    ..
+                },
+                Some(Screen::Timetable),
+            ) => {
+                log::warn!("les grands trains ne chargent pas encore");
+            }
+            (action, Some(Screen::Timetable)) => {
+                if let Some(held) = self.held_timetable() {
+                    self.edit_sheet(held, action);
+                }
+            }
             (action, screen) => {
                 log::warn!("geste de train refusé : {action:?} (écran ouvert : {screen:?})");
             }
@@ -416,11 +438,9 @@ impl VoxelServer {
         }
     }
 
-    /// Modifie les arrêts de la feuille tenue (sa fiche est créée au premier arrêt).
-    fn edit_route(&mut self, action: TrainAction) {
-        let Some(held) = self.held_route() else {
-            return;
-        };
+    /// Modifie les arrêts de l'objet tenu (feuille de route ou horaire) ; sa fiche est créée au
+    /// premier arrêt.
+    fn edit_sheet(&mut self, held: crate::player::inventory::ItemStack, action: TrainAction) {
         let mut route = route_of(held.damage);
         if !apply(&mut route, action) {
             return;

@@ -10,7 +10,7 @@ use crate::net::protocol::{Aim, ClientMsg};
 use crate::server::VoxelServer;
 use crate::server::boot::tests::headless;
 
-fn step(server: &mut VoxelServer, count: u32) {
+pub(super) fn step(server: &mut VoxelServer, count: u32) {
     for _ in 0..count {
         server.sim_step += 1;
         server.fixed_step(1.0 / 60.0);
@@ -18,7 +18,7 @@ fn step(server: &mut VoxelServer, count: u32) {
     }
 }
 
-fn block(server: &VoxelServer, key: &str, states: &[u8]) -> BlockId {
+pub(super) fn block(server: &VoxelServer, key: &str, states: &[u8]) -> BlockId {
     let base = server.registry.id(key).expect(key);
     if states.is_empty() {
         base
@@ -27,7 +27,7 @@ fn block(server: &VoxelServer, key: &str, states: &[u8]) -> BlockId {
     }
 }
 
-fn feet_to(server: &mut VoxelServer, at: Vec3) {
+pub(super) fn feet_to(server: &mut VoxelServer, at: Vec3) {
     let entity = server.players.entity();
     server
         .ecs
@@ -38,7 +38,7 @@ fn feet_to(server: &mut VoxelServer, at: Vec3) {
 }
 
 /// Un clic droit sur le point `at` du monde.
-fn click_on(server: &mut VoxelServer, at: Vec3) {
+pub(super) fn click_on(server: &mut VoxelServer, at: Vec3) {
     let entity = server.players.entity();
     let eye = crate::player::eye(&server.ecs, entity, 1.0);
     let aim = Aim {
@@ -57,7 +57,7 @@ fn click_on(server: &mut VoxelServer, at: Vec3) {
 
 /// Une ligne vers l'est, deux bogies, un plancher, un poste de conduite tourné pour avancer
 /// vers l'est, et un poste de montage au bord de la voie.
-fn build(server: &mut VoxelServer) -> IVec3 {
+pub(super) fn build(server: &mut VoxelServer) -> IVec3 {
     let origin = ground(server);
     let track = block(server, "mecanique:track", &[2]);
     for x in 0..=22 {
@@ -79,7 +79,7 @@ fn build(server: &mut VoxelServer) -> IVec3 {
     origin
 }
 
-fn assemble(server: &mut VoxelServer, origin: IVec3) -> GridId {
+pub(super) fn assemble(server: &mut VoxelServer, origin: IVec3) -> GridId {
     feet_to(server, origin.as_vec3() + Vec3::new(4.5, 0.0, 5.0));
     click_on(server, origin.as_vec3() + Vec3::new(4.5, 0.15, 3.5));
     let ids = server.mods.subgrids.borrow().ids();
@@ -88,7 +88,7 @@ fn assemble(server: &mut VoxelServer, origin: IVec3) -> GridId {
 }
 
 /// Où est le milieu de la voiture, et sa vitesse.
-fn car(server: &VoxelServer, id: GridId) -> (Vec3, f32) {
+pub(super) fn car(server: &VoxelServer, id: GridId) -> (Vec3, f32) {
     let subs = server.mods.subgrids.borrow();
     let grid = subs.get(id).expect("la voiture").borrow();
     (grid.position, grid.rail.as_ref().expect("sur rails").speed)

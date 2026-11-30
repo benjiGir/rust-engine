@@ -686,9 +686,11 @@ impl Machines {
                 Some(crate::tech::funnel::FUNNEL | crate::tech::funnel::CHUTE) => {
                     machines.register(id, movers.clone())
                 }
-                Some(crate::motion::rail_atlas::STATION | crate::motion::rail_atlas::SEMAPHORE) => {
-                    machines.register(id, rail_side.clone())
-                }
+                Some(
+                    crate::motion::rail_atlas::STATION
+                    | crate::motion::rail_atlas::SEMAPHORE
+                    | crate::motion::track::atlas::HALT,
+                ) => machines.register(id, rail_side.clone()),
                 Some(
                     crate::tech::parcels::PACKER
                     | crate::tech::parcels::UNPACKER

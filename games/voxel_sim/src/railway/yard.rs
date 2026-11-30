@@ -190,8 +190,9 @@ impl VoxelServer {
             .get_resource::<Railway>()
             .and_then(|r| r.drivers.get(&id).map(|d| d.player));
         let blocks = self.land_grid(id)?;
-        // Démontée, elle laisse ses voisines.
+        // Démontée, elle laisse ses voisines et rend son horaire.
         shared.borrow_mut().couplings.forget(id);
+        self.take_timetable(id);
         if let Some(player) = driver {
             self.release_controls(player);
         }

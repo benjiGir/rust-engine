@@ -354,7 +354,7 @@ pub fn setup(
     trains::setup(world, store.map(|s| s.dir()));
     crate::logistics::setup(world, store.map(|s| s.dir()));
     crate::templates::setup(world);
-    crate::railway::setup(world);
+    crate::railway::setup(world, store.map(|s| s.dir()));
     if let Some(store) = store {
         match engine_voxel::load_carts(store.dir()) {
             Ok(saved) => {
@@ -374,6 +374,7 @@ pub fn save(world: &World, dir: &std::path::Path) {
         log::error!("sauvegarde des wagons : {err:#}");
     }
     trains::save(world, dir);
+    crate::railway::save(world, dir);
     crate::logistics::save(world, dir);
 }
 

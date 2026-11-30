@@ -5,13 +5,15 @@ use std::cell::RefMut;
 use std::collections::HashMap;
 
 use engine_voxel::{
-    ChunkStreamer, Consist, GridId, SubGrid, SubGrids, TRAIN_CONTROLS, TrainMember, drive_train,
+    ChunkStreamer, Consist, GridId, Steering, SubGrid, SubGrids, TRAIN_CONTROLS, TrainMember,
+    drive_train,
 };
 
 use super::{Driver, Railway};
 use crate::components::{Driving, OnGrid};
 use crate::player::players::PlayerId;
 use crate::server::VoxelServer;
+use crate::server::screens::Screen;
 
 /// La plus grande vitesse d'une voiture, en blocs par seconde.
 pub const TOP_SPEED: f32 = 8.0;
@@ -79,11 +81,26 @@ pub(crate) fn step(
     dt: f32,
 ) -> Vec<(GridId, f32)> {
     let train = train_of(grids, car);
-    let (throttle, steer) = railway.map_or((0.0, 0.0), |r| r.commands(&train));
-    let speed = next_speed(train_speed(grids, &train), throttle, dt);
-    // La gauche et la droite du conducteur s'inversent quand il roule à reculons.
-    let facing = railway.map_or(1.0, |r| r.facing(&train));
-    let turn = steer * (speed * facing).signum();
+    // Un train en horaire obéit au pilote, les autres à leur conducteur.
+    let order = railway.and_then(|r| {
+        train
+            .cars
+            .iter()
+            .find_map(|&(id, flipped)| Some((r.orders.get(&id)?, flipped)))
+    });
+    let (speed, steering) = match order {
+        Some((order, flipped)) => {
+            let sense = if flipped { -1.0 } else { 1.0 };
+            (order.speed * sense, order.steering())
+        }
+        None => {
+            let (throttle, steer) = railway.map_or((0.0, 0.0), |r| r.commands(&train));
+            let speed = next_speed(train_speed(grids, &train), throttle, dt);
+            // La gauche et la droite du conducteur s'inversent quand il roule à reculons.
+            let facing = railway.map_or(1.0, |r| r.facing(&train));
+            (speed, Steering::Turn(steer * (speed * facing).signum()))
+        }
+    };
     let mut guards: Vec<RefMut<SubGrid>> = train
         .cars
         .iter()
@@ -113,7 +130,7 @@ pub(crate) fn step(
         &mut members,
         &train.reaches,
         speed,
-        turn,
+        steering,
         &sections,
         &solid,
         dt,
@@ -186,6 +203,16 @@ impl VoxelServer {
     /// lâcher.
     pub(crate) fn use_controls(&mut self, id: GridId, local: glam::IVec3) {
         let player = self.players.current_id();
+        if self.held_timetable().is_some() {
+            if let Some(sign) = self.post_sign(id, local) {
+                self.install_timetable(id, sign);
+            }
+            return;
+        }
+        if let Some(car) = self.timetable_of(id) {
+            self.open_screen(Screen::ScheduledTrain(car.0));
+            return;
+        }
         let cars = train_of(&self.mods.subgrids.borrow(), id).cars;
         let held = self.ecs.get_resource::<Railway>().and_then(|r| {
             cars.iter()
@@ -205,22 +232,8 @@ impl VoxelServer {
             self.toast("Monte à bord pour conduire");
             return;
         }
-        let sign = {
-            let subs = self.mods.subgrids.borrow();
-            let Some(grid) = subs.get(id).map(std::cell::RefCell::borrow) else {
-                return;
-            };
-            let def = self.registry.def(grid.world().block(local));
-            if def.behavior.as_deref() != Some(TRAIN_CONTROLS) {
-                return;
-            }
-            // En avant : dos à la face du poste, vers où regarde celui qui s'y tient.
-            let forward = engine_voxel::block_facing(def).map_or(grid.nose, |f| -f.as_vec3());
-            if forward.dot(grid.nose) < -0.1 {
-                -1.0
-            } else {
-                1.0
-            }
+        let Some(sign) = self.post_sign(id, local) else {
+            return;
         };
         self.release_controls(player);
         let mut railway = self.ecs.resource_mut::<Railway>();
@@ -233,6 +246,24 @@ impl VoxelServer {
             "Aux commandes : avancer et reculer, gauche et droite aux aiguillages ; \
              clic droit sur le poste pour lâcher",
         );
+    }
+
+    /// De quel côté de la voiture `id` regarde le poste de conduite en `local` : `1` vers son
+    /// avant, `-1` vers son arrière (`None` : ce n'est pas un poste).
+    fn post_sign(&self, id: GridId, local: glam::IVec3) -> Option<f32> {
+        let subs = self.mods.subgrids.borrow();
+        let grid = subs.get(id)?.borrow();
+        let def = self.registry.def(grid.world().block(local));
+        if def.behavior.as_deref() != Some(TRAIN_CONTROLS) {
+            return None;
+        }
+        // En avant : dos à la face du poste, vers où regarde celui qui s'y tient.
+        let forward = engine_voxel::block_facing(def).map_or(grid.nose, |f| -f.as_vec3());
+        Some(if forward.dot(grid.nose) < -0.1 {
+            -1.0
+        } else {
+            1.0
+        })
     }
 
     /// Chaque image : les conducteurs partis lâchent leurs commandes.

@@ -13,23 +13,33 @@
 //!
 //! - [`yard`] : poser un bogie, assembler et démonter au poste de montage ;
 //! - [`hitching`] : atteler et détacher les voitures ;
-//! - [`driving`] : rouler, prendre et lâcher les commandes.
+//! - [`driving`] : rouler, prendre et lâcher les commandes ;
+//! - [`halts`] : les panneaux de gare et la carte des voies ;
+//! - [`schedule`] : les horaires rangés dans les trains ;
+//! - [`autopilot`] : les conduire d'une gare à l'autre.
 
+pub mod autopilot;
 pub mod driving;
+pub mod halts;
 pub mod hitching;
 pub mod placing;
+pub mod schedule;
 #[cfg(test)]
 mod tests;
 pub mod yard;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
 
-use engine_voxel::GridId;
-use glam::IVec3;
+use engine_voxel::{GridId, TrackAtlas};
+use glam::{IVec3, Vec3};
+
+/// Au plus ce nombre de grands trains en horaire gardent leurs chunks chargés loin des joueurs.
+pub const LOADED_TIMETABLES: usize = 4;
 
 use crate::player::players::PlayerId;
 
-/// L'état de la grande voie d'une dimension. Rien n'est sauvegardé.
+/// L'état de la grande voie d'une dimension. Seuls les horaires et la carte sont sauvegardés.
 #[derive(Default)]
 pub struct Railway {
     /// Le tronçon que chaque joueur a choisi pour tirer une voie.
@@ -40,6 +50,12 @@ pub struct Railway {
     pub(crate) inputs: HashMap<PlayerId, f32>,
     /// Le côté qu'il demande aux aiguillages (`ClientMsg::Steer`).
     pub(crate) turns: HashMap<PlayerId, f32>,
+    /// Les horaires, par la voiture qui les porte.
+    pub(crate) timetables: BTreeMap<u32, schedule::Timetable>,
+    /// Ce que le pilote commande pour ce pas.
+    pub(crate) orders: HashMap<GridId, autopilot::Order>,
+    /// La carte des voies et des panneaux de gare.
+    pub(crate) atlas: TrackAtlas,
 }
 
 /// Le conducteur d'une voiture.
@@ -50,7 +66,51 @@ pub(crate) struct Driver {
     pub sign: f32,
 }
 
-/// La voie d'une dimension qu'on ouvre : aucun tronçon choisi.
-pub fn setup(world: &mut engine_ecs::World) {
-    world.insert_resource(Railway::default());
+/// La voie d'une dimension qu'on ouvre, avec les horaires et la carte de son dossier.
+pub fn setup(world: &mut engine_ecs::World, dir: Option<&Path>) {
+    let mut railway = Railway::default();
+    if let Some(dir) = dir {
+        match schedule::load(dir) {
+            Ok(saved) => railway.timetables = saved,
+            Err(err) => log::error!("horaires non chargés : {err:#}"),
+        }
+        match TrackAtlas::load(dir) {
+            Ok(saved) => railway.atlas = saved,
+            Err(err) => log::error!("carte des voies non chargée : {err:#}"),
+        }
+    }
+    world.insert_resource(railway);
+}
+
+/// Écrit les horaires et la carte des voies dans le dossier de la dimension.
+pub fn save(world: &engine_ecs::World, dir: &Path) {
+    let Some(mut railway) = world.get_resource_mut::<Railway>() else {
+        return;
+    };
+    if let Err(err) = schedule::write(dir, &railway.timetables) {
+        log::error!("sauvegarde des horaires : {err:#}");
+    }
+    if (railway.atlas.is_dirty() || railway.atlas.is_empty())
+        && let Err(err) = railway.atlas.save(dir)
+    {
+        log::error!("sauvegarde de la carte des voies : {err:#}");
+    }
+}
+
+/// Les points à garder chargés : les voitures des premiers trains en horaire.
+pub(crate) fn anchors(world: &engine_ecs::World) -> Vec<Vec3> {
+    let Some(shared) = world.get_resource::<crate::shared::SharedSubGrids>() else {
+        return Vec::new();
+    };
+    let Some(railway) = world.get_resource::<Railway>() else {
+        return Vec::new();
+    };
+    let grids = shared.0.borrow();
+    railway
+        .timetables
+        .keys()
+        .take(LOADED_TIMETABLES)
+        .flat_map(|&car| driving::train_of(&grids, GridId(car)).cars)
+        .filter_map(|(id, _)| Some(grids.get(id)?.borrow().position))
+        .collect()
 }

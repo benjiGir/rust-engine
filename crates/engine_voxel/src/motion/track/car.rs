@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 mod tests;
 pub mod train;
 
-use super::route::{Run, Sections, section_at};
+use super::route::{Run, Sections, Steering, section_at};
 use super::{Heading, TRACK};
 use crate::block::BlockId;
 use crate::grid::GridId;
@@ -135,9 +135,32 @@ impl TrainCar {
         (Vec3::ZERO, Vec3::X)
     }
 
+    /// Le morceau qui porte le point à `d` blocs, et la distance de son début. Entre deux
+    /// morceaux, `later` prend le second.
+    fn run_at(&self, d: f32, later: bool) -> (usize, f32) {
+        let mut start = 0.0;
+        for (index, run) in self.runs.iter().enumerate() {
+            let end = start + run.length();
+            let inside = if later {
+                d < end - 1e-4
+            } else {
+                d <= end + 1e-4
+            };
+            if inside || index + 1 == self.runs.len() {
+                return (index, start);
+            }
+            start = end;
+        }
+        (0, 0.0)
+    }
+
     /// Ajoute un morceau devant. `false` : la voie s'arrête là.
-    fn extend_front(&mut self, sections: Sections, turn: f32) -> bool {
-        let Some(run) = self.runs.last().and_then(|run| run.next(sections, turn)) else {
+    fn extend_front(&mut self, sections: Sections, steering: Steering) -> bool {
+        let Some(run) = self
+            .runs
+            .last()
+            .and_then(|run| steering.after(run, sections))
+        else {
             return false;
         };
         self.runs.push(run);
@@ -145,11 +168,13 @@ impl TrainCar {
     }
 
     /// Ajoute un morceau derrière. `false` : la voie s'arrête là.
-    fn extend_back(&mut self, sections: Sections, turn: f32) -> bool {
+    fn extend_back(&mut self, sections: Sections, steering: Steering) -> bool {
+        // En reculant, le sens de la marche est l'inverse de celui de la route.
         let Some(run) = self
             .runs
             .first()
-            .and_then(|run| run.previous(sections, turn))
+            .and_then(|run| steering.after(&run.reversed(), sections))
+            .map(Run::reversed)
         else {
             return false;
         };
@@ -163,13 +188,18 @@ impl TrainCar {
     /// Avance (ou recule, `distance` négative) le long de la voie. Renvoie le chemin fait : moins
     /// que demandé au bout de la voie, où le bogie de tête s'arrête au milieu du dernier tronçon.
     pub fn travel(&mut self, distance: f32, sections: Sections) -> f32 {
-        self.steer(distance, sections, 0.0, [0.0; 2])
+        self.steer(distance, sections, Steering::Turn(0.0), [0.0; 2])
     }
 
-    /// [`TrainCar::travel`] en choisissant le chemin aux aiguillages (`turn`, voir
-    /// [`Run::next`]) et en gardant `keep` blocs de route derrière et devant les bogies, pour les
-    /// voitures attelées.
-    fn steer(&mut self, distance: f32, sections: Sections, turn: f32, keep: [f32; 2]) -> f32 {
+    /// [`TrainCar::travel`] en choisissant le chemin aux aiguillages (`steering`) et en gardant
+    /// `keep` blocs de route derrière et devant les bogies, pour les voitures attelées.
+    fn steer(
+        &mut self,
+        distance: f32,
+        sections: Sections,
+        steering: Steering,
+        keep: [f32; 2],
+    ) -> f32 {
         let wanted = distance.abs();
         if wanted <= 0.0 {
             return 0.0;
@@ -178,7 +208,7 @@ impl TrainCar {
         let moved = if ahead {
             let stop = |car: &Self| car.runs.last().map_or(0.0, |r| r.length() / 2.0);
             while self.front + wanted + stop(self) > self.total()
-                && self.extend_front(sections, turn)
+                && self.extend_front(sections, steering)
             {}
             let moved = wanted.min(self.total() - stop(self) - self.front).max(0.0);
             self.front += moved;
@@ -186,7 +216,7 @@ impl TrainCar {
             moved
         } else {
             let stop = |car: &Self| car.runs.first().map_or(0.0, |r| r.length() / 2.0);
-            while self.rear - wanted - stop(self) < 0.0 && self.extend_back(sections, turn) {}
+            while self.rear - wanted - stop(self) < 0.0 && self.extend_back(sections, steering) {}
             let moved = wanted.min(self.rear - stop(self)).max(0.0);
             self.front -= moved;
             self.rear -= moved;
@@ -207,16 +237,17 @@ impl TrainCar {
             }
             return;
         }
+        let straight = Steering::Turn(0.0);
         for _ in 0..8 {
             let error = self.point(self.front).0.distance(self.point(self.rear).0) - self.span;
             if error.abs() < 1e-4 {
                 break;
             }
             if ahead {
-                while self.rear + error < 0.0 && self.extend_back(sections, 0.0) {}
+                while self.rear + error < 0.0 && self.extend_back(sections, straight) {}
                 self.rear = (self.rear + error).clamp(0.0, self.front);
             } else {
-                while self.front - error > self.total() && self.extend_front(sections, 0.0) {}
+                while self.front - error > self.total() && self.extend_front(sections, straight) {}
                 self.front = (self.front - error).min(self.total()).max(self.rear);
             }
         }
@@ -242,6 +273,34 @@ impl TrainCar {
         }
     }
 
+    /// Le morceau qui porte le bogie de tête quand elle roule vers son avant (`ahead`) ou vers
+    /// son arrière, lu dans ce sens, et ce qui en est déjà parcouru.
+    pub fn head(&self, ahead: bool) -> Option<(Run, f32)> {
+        let d = if ahead { self.front } else { self.rear };
+        let (index, start) = self.run_at(d, !ahead);
+        let run = *self.runs.get(index)?;
+        let done = (d - start).clamp(0.0, run.length());
+        Some(if ahead {
+            (run, done)
+        } else {
+            (run.reversed(), run.length() - done)
+        })
+    }
+
+    /// Oublie la route au-delà du bogie de tête (vers l'avant ou vers l'arrière) : un nouveau
+    /// chemin sera choisi à partir de lui.
+    pub fn cut_ahead(&mut self, ahead: bool) {
+        let d = if ahead { self.front } else { self.rear };
+        let (index, start) = self.run_at(d, !ahead);
+        if ahead {
+            self.runs.truncate(index + 1);
+        } else {
+            self.runs.drain(..index);
+            self.rear -= start;
+            self.front -= start;
+        }
+    }
+
     /// La place de la voiture dont l'avant, en coordonnées locales, est la direction `nose`.
     pub fn place(&self, nose: Vec3) -> CarPlace {
         let (front, front_along) = self.point(self.front);
@@ -264,7 +323,7 @@ impl TrainCar {
     /// tronçons sous les bogies (avant, arrière) si les deux y sont ; sinon rien ne bouge.
     pub fn dock(&mut self, sections: Sections) -> Option<[IVec3; 2]> {
         let mut car = self.clone();
-        while car.front + 1.0 > car.total() && car.extend_front(sections, 0.0) {}
+        while car.front + 1.0 > car.total() && car.extend_front(sections, Steering::Turn(0.0)) {}
         let mut offset = 0.0;
         let mut best: Option<f32> = None;
         for run in &car.runs {

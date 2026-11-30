@@ -1,0 +1,239 @@
+//! Le **pilote** des grands trains : à chaque pas, il cherche le chemin de chaque train en
+//! horaire vers sa gare, lui commande sa vitesse et ses aiguillages, et attend à quai la condition
+//! de départ. Le mouvement lui-même est celui de la conduite à la main (`driving.rs`).
+
+use std::collections::HashMap;
+
+use engine_voxel::{
+    ChunkStreamer, GridId, Steering, SubGrids, TrackRun, find_route, received_power,
+};
+use glam::IVec3;
+
+use super::schedule::Timetable;
+use super::{Railway, driving};
+use crate::server::VoxelServer;
+use crate::vehicles::trains::{Departure, Status, route_of};
+
+/// Le freinage qu'il prévoit pour s'arrêter à quai, plus doux que celui d'un conducteur.
+const APPROACH: f32 = 2.5;
+/// À cette distance du milieu du quai, le train est arrivé.
+const ARRIVED: f32 = 0.02;
+/// Secondes avant de chercher de nouveau un chemin quand il n'y en avait pas.
+const RETRY: f32 = 2.0;
+/// Secondes d'arrêt devant un obstacle avant de chercher un autre chemin.
+const PATIENCE: f32 = 5.0;
+
+/// Ce que le pilote commande à un train pour ce pas.
+#[derive(Debug, Clone)]
+pub(crate) struct Order {
+    /// La vitesse voulue, positive vers l'avant de la voiture qui porte l'horaire.
+    pub speed: f32,
+    /// Les morceaux à suivre, dans le sens de la marche.
+    pub path: Vec<TrackRun>,
+}
+
+impl Order {
+    /// S'arrêter, en freinant si le train roule encore à `speed`.
+    fn stop(speed: f32, dt: f32) -> Self {
+        Self {
+            speed: driving::next_speed(speed, 0.0, dt),
+            path: Vec::new(),
+        }
+    }
+
+    pub fn steering(&self) -> Steering<'_> {
+        Steering::Path(&self.path)
+    }
+}
+
+/// Ce que le pilote lit du monde.
+struct Scene<'a> {
+    streamer: &'a ChunkStreamer,
+    grids: &'a SubGrids,
+    atlas: &'a engine_voxel::TrackAtlas,
+}
+
+impl Scene<'_> {
+    /// La voiture de tête quand le train de `car` roule dans le sens `dir` de celle-ci, et si
+    /// elle-même avance alors vers son avant.
+    fn leader(&self, car: GridId, dir: f32) -> Option<(GridId, bool)> {
+        let train = driving::train_of(self.grids, car);
+        let (_, sense) = train.place_of(car)?;
+        let toward_head = dir * sense > 0.0;
+        let &(leader, flipped) = if toward_head {
+            train.cars.first()?
+        } else {
+            train.cars.last()?
+        };
+        Some((leader, toward_head != flipped))
+    }
+
+    /// Le bogie de tête dans ce sens : son morceau de voie et ce qui en est parcouru.
+    fn head(&self, car: GridId, dir: f32) -> Option<(TrackRun, f32)> {
+        let (leader, ahead) = self.leader(car, dir)?;
+        self.grids.get(leader)?.borrow().rail.as_ref()?.head(ahead)
+    }
+
+    /// Cherche le chemin vers la gare `station`, d'abord dans le sens du poste de conduite.
+    fn plan(&self, car: GridId, timetable: &mut Timetable, station: &str) {
+        let goals: Vec<IVec3> = self
+            .atlas
+            .halts()
+            .filter(|(_, name)| *name == station)
+            .filter_map(|(halt, _)| self.atlas.platform(self.streamer, halt))
+            .collect();
+        timetable.retry = RETRY;
+        if goals.is_empty() {
+            timetable.status = Status::NoStation;
+            return;
+        }
+        let sections = |cell| self.atlas.section(self.streamer, cell);
+        let found = [timetable.sign, -timetable.sign]
+            .into_iter()
+            .find_map(|dir| {
+                let (run, done) = self.head(car, dir)?;
+                Some((find_route(run, done, &goals, &sections)?, dir))
+            });
+        let Some((route, dir)) = found else {
+            timetable.status = Status::NoPath;
+            return;
+        };
+        // La route déjà prolongée au-delà du bogie de tête a pu prendre une autre branche.
+        if let Some((leader, ahead)) = self.leader(car, dir)
+            && let Some(grid) = self.grids.get(leader)
+            && let Some(rail) = grid.borrow_mut().rail.as_mut()
+        {
+            rail.cut_ahead(ahead);
+        }
+        timetable.plan = Some((route, dir));
+        timetable.status = Status::Travelling;
+        timetable.retry = 0.0;
+    }
+
+    /// Le panneau de ce nom dont le quai est `platform`.
+    fn halt_at(&self, station: &str, platform: IVec3) -> Option<IVec3> {
+        self.atlas
+            .halts()
+            .filter(|(_, name)| *name == station)
+            .map(|(halt, _)| halt)
+            .find(|&halt| self.atlas.platform(self.streamer, halt) == Some(platform))
+    }
+
+    /// Un pas de l'horaire de la voiture `car`.
+    fn drive(&self, car: GridId, timetable: &mut Timetable, dt: f32) -> Order {
+        let speed = self
+            .grids
+            .get(car)
+            .and_then(|g| g.borrow().rail.as_ref().map(|rail| rail.speed))
+            .unwrap_or(0.0);
+        let stand = Order::stop(speed, dt);
+        let stops = route_of(timetable.sheet.damage).stops;
+        if stops.is_empty() {
+            timetable.status = Status::NoStops;
+            return stand;
+        }
+        timetable.stop %= stops.len();
+        let stop = &stops[timetable.stop];
+        if let Some(waited) = timetable.waited {
+            let waited = waited + dt;
+            timetable.waited = Some(waited);
+            timetable.status = Status::Waiting;
+            let leave = match stop.departure {
+                Departure::Signal => timetable
+                    .halt
+                    .is_some_and(|halt| received_power(self.streamer, halt) > 0),
+                Departure::Wait(seconds) => waited >= f32::from(seconds),
+                Departure::Full | Departure::Empty => waited >= 10.0,
+            };
+            if leave {
+                timetable.stop = (timetable.stop + 1) % stops.len();
+                timetable.waited = None;
+                timetable.halt = None;
+                timetable.status = Status::Travelling;
+                timetable.retry = 0.0;
+            }
+            return stand;
+        }
+        if timetable.plan.is_none() {
+            timetable.retry = (timetable.retry - dt).max(0.0);
+            // On ne repart que d'un train arrêté.
+            if timetable.retry > 0.0 || speed != 0.0 {
+                return stand;
+            }
+            self.plan(car, timetable, &stop.station);
+        }
+        let Some((route, dir)) = timetable.plan.as_mut() else {
+            return stand;
+        };
+        let dir = *dir;
+        let Some(left) = self
+            .head(car, dir)
+            .and_then(|(run, done)| route.follow(&run, done))
+        else {
+            // Il a quitté son chemin (voie changée, voiture attelée) : en chercher un autre.
+            timetable.plan = None;
+            return stand;
+        };
+        if left <= ARRIVED {
+            let platform = route.goal();
+            timetable.plan = None;
+            timetable.halt = self.halt_at(&stop.station, platform);
+            timetable.waited = Some(0.0);
+            timetable.status = Status::Waiting;
+            // Il arrive au pas : il s'arrête net.
+            return Order::stop(0.0, dt);
+        }
+        let current = (speed * dir).max(0.0);
+        let wanted = driving::next_speed(current, 1.0, dt)
+            .min((2.0 * APPROACH * left).sqrt())
+            .min(left / dt);
+        // Le pas précédent voulait avancer et le train est resté sur place.
+        if current == 0.0 && timetable.retry < 0.0 {
+            timetable.status = Status::Blocked;
+        } else if current > 0.0 {
+            timetable.status = Status::Travelling;
+        }
+        timetable.retry = if current == 0.0 {
+            timetable.retry.min(0.0) - dt
+        } else {
+            0.0
+        };
+        let path = route.ahead().to_vec();
+        if timetable.retry < -PATIENCE {
+            timetable.plan = None;
+            timetable.retry = 0.0;
+        }
+        Order {
+            speed: dir * wanted,
+            path,
+        }
+    }
+}
+
+impl VoxelServer {
+    /// Chaque pas, avant que les voitures roulent : les ordres des trains en horaire.
+    pub(crate) fn run_timetables(&mut self, dt: f32) {
+        let shared = self.world.clone();
+        let streamer = shared.borrow();
+        let grids = self.mods.subgrids.clone();
+        let grids = grids.borrow();
+        let Some(mut railway) = self.ecs.get_resource_mut::<Railway>() else {
+            return;
+        };
+        let railway = &mut *railway;
+        let scene = Scene {
+            streamer: &streamer,
+            grids: &grids,
+            atlas: &railway.atlas,
+        };
+        let mut orders = HashMap::new();
+        for (&number, timetable) in &mut railway.timetables {
+            let car = GridId(number);
+            let rolling = grids.get(car).is_some_and(|g| g.borrow().rail.is_some());
+            if rolling {
+                orders.insert(car, scene.drive(car, timetable, dt));
+            }
+        }
+        railway.orders = orders;
+    }
+}

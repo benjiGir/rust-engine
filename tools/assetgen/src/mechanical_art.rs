@@ -60,6 +60,7 @@ pub const BLOCKS: &[&str] = &[
     "bogie_wheel",
     "railyard",
     "train_controls",
+    "halt",
     "applicator",
     "speed_controller",
     "programmer",
@@ -101,6 +102,7 @@ pub const ITEMS: &[&str] = &[
     "parcel",
     "template",
     "drawbar",
+    "timetable",
 ];
 pub fn texture_names() -> Vec<String> {
     BLOCKS
@@ -848,6 +850,21 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
             }
             c.disk(8., 8., 1.8, Signal, 1.);
         }
+        "halt" if !top => {
+            // La plaque émaillée : un liseré, le nom en deux traits, un voyant.
+            c.frame(Copper);
+            c.panel([1.5, 8.5, 13., 6.5], Black);
+            c.panel([2.5, 1.5, 11., 6.], Linen);
+            c.line((4., 3.5), (12., 3.5), 0.9, Black, 1.);
+            c.line((5., 5.7), (11., 5.7), 0.7, Copper, 1.);
+            c.disk(8., 11.7, 1.4, Signal, 1.);
+        }
+        "halt" => {
+            c.frame(Copper);
+            c.panel([2., 2., 12., 12.], Wood);
+            c.disk(8., 8., 2.5, Iron, 1.1);
+            c.disk(8., 8., 1., Black, 1.);
+        }
         "train_controls" if !top => {
             c.frame(Copper);
             // Le bandeau des cadrans, sur le dosseret : trois petits, pour ne pas faire un visage.
@@ -1069,6 +1086,19 @@ fn item(name: &str, side: usize) -> Vec<Pixel> {
                 Linen,
                 1.3,
             );
+        }
+        "timetable" => {
+            // Un billet plié : des arrêts reliés par un trait, et une pendule.
+            c.panel([2., 2., 12., 12.], Linen);
+            c.line((5., 5.), (5., 11.5), 0.7, Copper, 1.);
+            for y in [5., 8.2, 11.4] {
+                c.disk(5., y, 1.1, Black, 1.);
+                c.line((7., y), (9., y), 0.5, Black, 1.);
+            }
+            c.disk(11., 5.6, 2.3, Black, 1.);
+            c.disk(11., 5.6, 1.7, Linen, 1.4);
+            c.line((11., 5.6), (11., 4.4), 0.4, Black, 1.);
+            c.line((11., 5.6), (12.1, 5.9), 0.4, Black, 1.);
         }
         "drawbar" => {
             // Une barre entre deux anneaux.

@@ -17,6 +17,7 @@ use crate::server::VoxelServer;
 impl VoxelServer {
     /// Un pas fixe du monde.
     pub fn fixed_step(&mut self, dt: f32) {
+        self.run_timetables(dt);
         self.schedule.run(Stage::FixedUpdate, &mut self.ecs);
         self.update_contraptions(dt);
         self.update_cart_stops();
@@ -33,6 +34,7 @@ impl VoxelServer {
         let (actions, machine_tick) = self.mods.fixed_step(eye);
         let loaded = std::mem::take(&mut self.mods.loaded);
         self.tend_rails(&loaded);
+        self.tend_tracks(&loaded);
         self.tend_parcels(&loaded);
         self.tend_builders();
         self.apply_machine_actions(actions);
@@ -135,6 +137,7 @@ impl VoxelServer {
         if let Some(depots) = self.ecs.get_resource::<crate::logistics::Depots>() {
             anchors.extend(depots.anchors());
         }
+        anchors.extend(crate::railway::anchors(&self.ecs));
         self.streamer_mut().set_anchors(&anchors);
         self.streamer_mut().update_views(&views);
     }

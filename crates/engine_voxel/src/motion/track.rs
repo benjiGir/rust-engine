@@ -8,11 +8,13 @@
 //!
 //! La hauteur d'une voie est le bas de la case de ses tronçons.
 
+pub mod atlas;
 pub mod car;
 pub mod consist;
 pub mod geometry;
 mod planning;
 pub mod route;
+pub mod routing;
 #[cfg(test)]
 mod tests;
 

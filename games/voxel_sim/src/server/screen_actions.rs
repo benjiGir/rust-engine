@@ -86,6 +86,9 @@ impl crate::server::VoxelServer {
             }
             Screen::Station(pos) => self.station_view(pos).map(ScreenView::Station),
             Screen::Route => self.route_view().map(ScreenView::Route),
+            Screen::Halt(pos) => self.halt_view(pos).map(ScreenView::Station),
+            Screen::Timetable => self.timetable_view().map(ScreenView::Route),
+            Screen::ScheduledTrain(car) => self.scheduled_view(car).map(ScreenView::Train),
             Screen::Packing(pos) | Screen::Depot(pos) => {
                 self.depot_view(pos).map(ScreenView::Depot)
             }

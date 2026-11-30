@@ -1132,6 +1132,22 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le panneau de gare des grands trains : à trois blocs au plus de la voie, les trains en
+    // horaire s'arrêtent à sa hauteur. On le nomme d'un clic droit.
+    (
+        id: "mecanique:halt", name: "Panneau de gare", color: (0.2600, 0.2000, 0.1100), textures: (top: "halt_top", side: "halt", bottom: "halt_top"),
+        boxes: [
+            (from: (5, 0, 5), to: (11, 2, 11)),
+            (from: (7, 2, 7), to: (9, 8, 9)),
+            (from: (1, 8, 6), to: (15, 15, 10)),
+            (from: (6, 15, 7), to: (10, 16, 9)),
+        ],
+        states: [Facing4],
+        behavior: "core:halt",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // Le poste de conduite : à bord d'une voiture, il la fait avancer et reculer. Son pupitre
     // regarde le joueur qui le pose ; « en avant », c'est dans le dos du pupitre.
     (

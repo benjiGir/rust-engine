@@ -12,7 +12,7 @@ mod tests;
 
 use super::{TrainCar, WHEEL_RADIUS, apply, wrap};
 use crate::motion::subgrid::SubGrid;
-use crate::motion::track::route::{Run, Sections};
+use crate::motion::track::route::{Run, Sections, Steering};
 
 /// La plus grande distance à vol d'oiseau entre les deux bogies que relie un attelage.
 pub const MAX_COUPLING: f32 = 12.0;
@@ -94,14 +94,14 @@ fn margins(train: &[Member], reaches: &[f32], index: usize) -> [f32; 2] {
 }
 
 /// Fait rouler le train à `speed` (blocs par seconde, positive vers la tête) pendant `dt`.
-/// `reaches[i]` : la longueur de l'attelage entre les voitures `i` et `i + 1`. `turn` choisit le
-/// chemin aux aiguillages, vu dans le sens de la marche (voir [`Run::next`]). `solid` dit si un
+/// `reaches[i]` : la longueur de l'attelage entre les voitures `i` et `i + 1`. `steering` choisit
+/// le chemin de la voiture de tête aux aiguillages. `solid` dit si un
 /// point du monde est occupé par autre chose que ce train.
 pub fn drive_train(
     train: &mut [Member],
     reaches: &[f32],
     speed: f32,
-    turn: f32,
+    steering: Steering,
     sections: Sections,
     solid: &dyn Fn(Vec3) -> bool,
     dt: f32,
@@ -135,7 +135,7 @@ pub fn drive_train(
             let sign = speed.signum() * train[index].sense();
             let keep = margins(train, reaches, index);
             if rank == 0 {
-                let moved = cars[index].steer(sign * wanted, sections, turn, keep);
+                let moved = cars[index].steer(sign * wanted, sections, steering, keep);
                 done = moved.abs();
             } else {
                 let ahead = order[rank - 1];
@@ -209,25 +209,6 @@ impl TrainCar {
         if front { self.front } else { self.rear }
     }
 
-    /// Le morceau qui porte le point à `d` blocs, et la distance de son début. Entre deux
-    /// morceaux, `later` prend le second.
-    fn run_at(&self, d: f32, later: bool) -> (usize, f32) {
-        let mut start = 0.0;
-        for (index, run) in self.runs.iter().enumerate() {
-            let end = start + run.length();
-            let inside = if later {
-                d < end - 1e-4
-            } else {
-                d <= end + 1e-4
-            };
-            if inside || index + 1 == self.runs.len() {
-                return (index, start);
-            }
-            start = end;
-        }
-        (0, 0.0)
-    }
-
     /// Remplace la route au-delà du bogie du bout `front` par celle de `trail`, écrite dans le
     /// même sens, quand `trail` passe par le morceau de ce bogie.
     fn splice(&mut self, trail: &[Run], front: bool) {
@@ -269,11 +250,12 @@ impl TrainCar {
         // Le bogie de la voiture de devant qui regarde celle-ci.
         let facing = ahead != hitch.same;
         let anchor = leader.point(leader.bogie(facing)).0;
-        self.steer(sign * done, sections, 0.0, keep);
+        let straight = Steering::Turn(0.0);
+        self.steer(sign * done, sections, straight, keep);
         for _ in 0..8 {
             let error = anchor.distance(self.point(self.bogie(ahead)).0) - hitch.reach;
             let correction = if ahead { error } else { -error };
-            if error.abs() < 1e-3 || self.steer(correction, sections, 0.0, keep) == 0.0 {
+            if error.abs() < 1e-3 || self.steer(correction, sections, straight, keep) == 0.0 {
                 break;
             }
         }

@@ -177,6 +177,16 @@
                     items: ["drawbar"],
                 ),
                 (
+                    title: "Les gares",
+                    text: "Un panneau de gare se pose à trois blocs au plus de la grande voie, à sa hauteur ou deux blocs plus haut. Clic droit pour le nommer : deux panneaux de même nom sont deux quais au choix. Les trains s'y arrêtent avec leur bogie de tête.",
+                    items: ["halt"],
+                ),
+                (
+                    title: "Les horaires",
+                    text: "L'horaire en main, clic droit en l'air : ajoutez des gares et dites quand repartir, après un délai ou quand le panneau reçoit un signal. Clic droit sur le poste de conduite pour l'y ranger : le train roule seul, choisit ses aiguillages et fait demi-tour au bout d'une ligne. Le poste montre son état et rend l'horaire.",
+                    items: ["timetable", "halt", "train_controls"],
+                ),
+                (
                     title: "Démonter",
                     text: "Arrêtez ses bogies sur des tronçons droits, à plat et dans le même axe qu'au montage, lâchez les commandes, puis clic droit sur un poste de montage proche : la voiture redevient des blocs. Si un autre bogie libre est plus près du poste, c'est lui qui est monté.",
                     items: ["railyard", "bogie"],

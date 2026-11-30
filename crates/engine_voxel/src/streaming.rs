@@ -1461,6 +1461,20 @@ impl ChunkStreamer {
         std::mem::take(&mut self.fresh_chunks)
     }
 
+    /// Les cases des chunks chargés qui ont une entité de bloc.
+    pub fn block_entity_cells(&self) -> impl Iterator<Item = IVec3> {
+        self.slots
+            .iter()
+            .filter(|(_, slot)| matches!(slot, Slot::Generated(_)))
+            .filter_map(|(&pos, _)| Some((pos, self.world.chunk(pos)?)))
+            .flat_map(|(pos, chunk)| {
+                let origin = World::chunk_origin(pos);
+                chunk
+                    .block_entities()
+                    .map(move |(i, _)| origin + cell_in_chunk(i))
+            })
+    }
+
     /// Les blocs actifs des chunks chargés récemment (et on oublie la liste).
     pub fn take_loaded_block_entities(&mut self) -> Vec<IVec3> {
         std::mem::take(&mut self.loaded_block_entities)
@@ -1471,8 +1485,7 @@ impl ChunkStreamer {
         if let Some(chunk) = self.world.chunk(pos) {
             let origin = World::chunk_origin(pos);
             for (i, _) in chunk.block_entities() {
-                let local = IVec3::new((i % 32) as i32, (i / 1024) as i32, ((i / 32) % 32) as i32);
-                self.loaded_block_entities.push(origin + local);
+                self.loaded_block_entities.push(origin + cell_in_chunk(i));
             }
         }
         if let Some(timings) = &mut self.timings {
@@ -1688,6 +1701,11 @@ impl ChunkStreamer {
 }
 
 /// La colonne de ce chunk est éclairée (au-dessus et en dessous du monde : oui).
+/// La case du bloc d'indice `i` dans un chunk, depuis son origine.
+fn cell_in_chunk(i: usize) -> IVec3 {
+    IVec3::new((i % 32) as i32, (i / 1024) as i32, ((i / 32) % 32) as i32)
+}
+
 fn is_lit(columns: &HashMap<IVec2, ColumnInfo>, chunk: IVec3) -> bool {
     columns
         .get(&IVec2::new(chunk.x, chunk.z))

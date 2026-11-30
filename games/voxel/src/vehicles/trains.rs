@@ -1,10 +1,12 @@
 //! Les écrans des trains : la gare, la feuille de route, et ce qu'une locomotive montre de son
-//! horaire. Tout vient des vues du serveur, et chaque geste lui est envoyé
+//! horaire. Les grands trains reprennent ces écrans pour leurs panneaux de gare et leurs
+//! horaires. Tout vient des vues du serveur, et chaque geste lui est envoyé
 //! (`voxel_sim::vehicles::trains::play`).
 
 use engine_render::egui;
 use voxel_sim::net::protocol::{ClientMsg, ScreenAction};
 use voxel_sim::server::screen_actions::ScreenView;
+use voxel_sim::server::screens::Screen;
 use voxel_sim::vehicles::trains::play::TrainAction;
 use voxel_sim::vehicles::trains::{Departure, MAX_STOPS, Stop};
 
@@ -45,9 +47,12 @@ impl crate::VoxelGame {
         self.client.ui.station_name = Some((pos, name));
         ui.label(format!("Gare actuelle : {}", view.name));
         if !view.on_track {
-            ui.label(
-                egui::RichText::new("Aucun rail ne touche cette gare.").color(crate::ui::skin::RED),
-            );
+            let missing = if matches!(self.client.ui.screen, Screen::Halt(_)) {
+                "Aucune grande voie à 3 blocs de ce panneau."
+            } else {
+                "Aucun rail ne touche cette gare."
+            };
+            ui.label(egui::RichText::new(missing).color(crate::ui::skin::RED));
         }
         ui.add_space(6.0);
         ui.strong("À quai");
@@ -76,6 +81,8 @@ impl crate::VoxelGame {
             ui.label("...");
             return;
         };
+        // L'horaire d'un grand train, ou la feuille de route des wagonnets.
+        let great = self.client.ui.screen == Screen::Timetable;
         let mut action = None;
         egui::ScrollArea::vertical()
             .id_salt("route_stops")
@@ -85,7 +92,7 @@ impl crate::VoxelGame {
                     ui.label("Aucun arrêt. Ajoute une gare ci-dessous.");
                 }
                 for (i, stop) in view.stops.iter().enumerate() {
-                    if let Some(chosen) = stop_editor(ui, i, view.stops.len(), stop) {
+                    if let Some(chosen) = stop_editor(ui, i, view.stops.len(), stop, !great) {
                         action = Some(chosen);
                     }
                     ui.separator();
@@ -93,7 +100,11 @@ impl crate::VoxelGame {
             });
         ui.strong("Ajouter un arrêt");
         if view.stations.is_empty() {
-            ui.label("Aucune gare ici : pose une gare contre un rail.");
+            ui.label(if great {
+                "Aucune gare ici : pose un panneau de gare près de la grande voie."
+            } else {
+                "Aucune gare ici : pose une gare contre un rail."
+            });
         }
         ui.horizontal_wrapped(|ui| {
             for station in &view.stations {
@@ -109,7 +120,11 @@ impl crate::VoxelGame {
             }
         });
         ui.add_space(4.0);
-        ui.label("Clic droit sur une locomotive pour l'y ranger.");
+        ui.label(if great {
+            "Clic droit sur le poste de conduite d'un train pour l'y ranger."
+        } else {
+            "Clic droit sur une locomotive pour l'y ranger."
+        });
         if let Some(action) = action {
             self.train(action);
         }
@@ -118,8 +133,13 @@ impl crate::VoxelGame {
     /// Sous le combustible d'une locomotive : son horaire.
     pub(crate) fn train_section(&mut self, ui: &mut egui::Ui) {
         ui.add_space(6.0);
+        let great = matches!(self.client.ui.screen, Screen::ScheduledTrain(_));
         let Some(ScreenView::Train(view)) = self.shown_screen().cloned() else {
-            ui.label("Sans horaire. Clic droit avec une feuille de route pour la ranger ici.");
+            ui.label(if great {
+                "Ce train n'a plus d'horaire."
+            } else {
+                "Sans horaire. Clic droit avec une feuille de route pour la ranger ici."
+            });
             return;
         };
         ui.strong(&view.status);
@@ -135,14 +155,26 @@ impl crate::VoxelGame {
                 stop.departure.label()
             ));
         }
-        if ui.button("Reprendre la feuille de route").clicked() {
+        let take = if great {
+            "Reprendre l'horaire"
+        } else {
+            "Reprendre la feuille de route"
+        };
+        if ui.button(take).clicked() {
             self.train(TrainAction::TakeRoute);
         }
     }
 }
 
-/// Les lignes d'un arrêt ; renvoie le geste demandé.
-fn stop_editor(ui: &mut egui::Ui, i: usize, count: usize, stop: &Stop) -> Option<TrainAction> {
+/// Les lignes d'un arrêt ; renvoie le geste demandé. `cargo` : les départs sur le remplissage
+/// des wagons sont proposés.
+fn stop_editor(
+    ui: &mut egui::Ui,
+    i: usize,
+    count: usize,
+    stop: &Stop,
+    cargo: bool,
+) -> Option<TrainAction> {
     let mut action = None;
     let index = i as u8;
     ui.horizontal_wrapped(|ui| {
@@ -181,6 +213,9 @@ fn stop_editor(ui: &mut egui::Ui, i: usize, count: usize, stop: &Stop) -> Option
             (Departure::Empty, "wagons vides"),
             (Departure::Signal, "au signal"),
         ] {
+            if !cargo && departure != Departure::Signal {
+                continue;
+            }
             if ui
                 .selectable_label(stop.departure == departure, text)
                 .clicked()

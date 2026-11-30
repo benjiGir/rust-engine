@@ -202,6 +202,38 @@ impl Run {
     }
 }
 
+/// Comment un train choisit sa route aux aiguillages.
+#[derive(Debug, Clone, Copy)]
+pub enum Steering<'a> {
+    /// Le côté que demande son conducteur (voir [`Run::next`]).
+    Turn(f32),
+    /// Les morceaux d'un chemin calculé, dans le sens de la marche ; au-delà, tout droit.
+    Path(&'a [Run]),
+}
+
+impl Steering<'_> {
+    /// Le morceau qui suit `run`, tous deux lus dans le sens de la marche.
+    pub fn after(&self, run: &Run, sections: Sections) -> Option<Run> {
+        match *self {
+            Self::Turn(turn) => run.next(sections, turn),
+            Self::Path(path) => {
+                let planned = path
+                    .iter()
+                    .position(|r| r.same_way(run))
+                    .and_then(|index| path.get(index + 1));
+                planned
+                    .and_then(|wanted| {
+                        run.onward(sections)
+                            .into_iter()
+                            .map(|way| way.run)
+                            .find(|r| r.same_way(wanted))
+                    })
+                    .or_else(|| run.next(sections, 0.0))
+            }
+        }
+    }
+}
+
 /// Un chemin possible au bout d'un morceau.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Way {

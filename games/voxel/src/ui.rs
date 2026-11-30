@@ -926,6 +926,9 @@ impl VoxelGame {
             Screen::Chisel => "Ciseau de tailleur".to_string(),
             Screen::Station(_) => "Gare".to_string(),
             Screen::Route => "Feuille de route".to_string(),
+            Screen::Halt(_) => "Gare".to_string(),
+            Screen::Timetable => "Horaire de train".to_string(),
+            Screen::ScheduledTrain(car) => format!("Train n° {car}"),
             Screen::Packing(_) | Screen::Depot(_) => self.depot_title(),
             Screen::AddressFilter(_) => "Filtre d'adresse".to_string(),
             Screen::Builder(_) => "Bâtisseur".to_string(),
@@ -987,6 +990,9 @@ impl VoxelGame {
                     Screen::Chisel => self.chisel_panel(ui),
                     Screen::Station(pos) => self.station_panel(ui, pos),
                     Screen::Route => self.route_panel(ui),
+                    Screen::Halt(pos) => self.station_panel(ui, pos),
+                    Screen::Timetable => self.route_panel(ui),
+                    Screen::ScheduledTrain(_) => self.train_section(ui),
                     Screen::Packing(pos) => self.packing_panel(ui, pos),
                     Screen::Depot(pos) => self.desk_panel(ui, pos),
                     Screen::AddressFilter(pos) => self.address_filter_panel(ui, pos),
@@ -1004,6 +1010,9 @@ impl VoxelGame {
                         | Screen::Guide
                         | Screen::Station(_)
                         | Screen::Route
+                        | Screen::Halt(_)
+                        | Screen::Timetable
+                        | Screen::ScheduledTrain(_)
                         | Screen::Depot(_)
                         | Screen::AddressFilter(_)
                 ) {

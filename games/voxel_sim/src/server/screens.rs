@@ -47,6 +47,12 @@ pub enum Screen {
     Station(IVec3),
     /// La feuille de route tenue en main : ses arrêts.
     Route,
+    /// Un panneau de gare de la grande voie (voir `railway/halts.rs`).
+    Halt(IVec3),
+    /// L'horaire de grand train tenu en main.
+    Timetable,
+    /// Le grand train en horaire, par la voiture qui porte celui-ci.
+    ScheduledTrain(u32),
     /// Une emballeuse ou une déballeuse : ses cases et son adresse (voir `logistics/play.rs`).
     Packing(IVec3),
     /// Un magasinier ou un guichet de commande.

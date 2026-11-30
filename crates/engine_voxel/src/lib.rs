@@ -102,6 +102,7 @@ pub use motion::subgrid::{
     AssemblyError, MAX_BLOCKS, SubGrid, SubGrids, TurnAxis, extract, land, landing_cells,
     load_grids, quarter_turns, rotate_facing, rotate_y, save_grids,
 };
+pub use motion::track::atlas::{HALT, TrackAtlas};
 pub use motion::track::car::train::{
     MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap, drive_train,
 };
@@ -113,7 +114,8 @@ pub use motion::track::consist::{CarEnd, Consist, Coupling, Couplings};
 pub use motion::track::geometry::{
     HALF_GAUGE, Piece as TrackPiece, RAIL_TOP, TrackBox, TrackPath, Unfit, boxes as track_boxes,
 };
-pub use motion::track::route::{Run as TrackRun, Section as TrackSection, section_at};
+pub use motion::track::route::{Run as TrackRun, Section as TrackSection, Steering, section_at};
+pub use motion::track::routing::{MAX_ROUTE, TrackRoute, find_route};
 pub use motion::track::{
     Heading, TRACK, TRACK_MAX_GRADE, TRACK_MAX_LENGTH, TRACK_MAX_LINKS, TRACK_MIN_RADIUS,
     TrackError, TrackLink, TrackPlan, plan_track, segment_path, track_axis, track_end,

@@ -148,6 +148,9 @@ pub struct ItemDef {
     /// Une **barre d'attelage** (`drawbar: true`) : elle attelle et détache les voitures des
     /// grands trains.
     pub drawbar: bool,
+    /// Un **horaire** de grand train (`timetable: true`) : ses arrêts s'écrivent en main et se
+    /// rangent dans un poste de conduite.
+    pub timetable: bool,
     /// Sa couleur, pour l'objet posé au sol.
     pub color: [f32; 3],
     pub icon: Icon,
@@ -187,6 +190,8 @@ struct ItemEntry {
     template: bool,
     #[serde(default)]
     drawbar: bool,
+    #[serde(default)]
+    timetable: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -281,6 +286,7 @@ impl ItemRegistry {
                 parcel: false,
                 template: false,
                 drawbar: false,
+                timetable: false,
                 color: def.color,
                 icon: Icon::Block(id),
             };
@@ -348,6 +354,7 @@ impl ItemRegistry {
                 parcel: e.parcel,
                 template: e.template,
                 drawbar: e.drawbar,
+                timetable: e.timetable,
                 color: [r, g, b],
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,

@@ -55,10 +55,12 @@
         (pattern: ["s s", "ppp", "s s"], key: {"s": "shaft", "p": "iron_plate"}, result: ("bogie", 1)),
         (pattern: ["ppp", " g ", "###"], key: {"p": "iron_plate", "g": "gear", "#": "#planks"}, result: ("railyard", 1)),
         (pattern: ["s s", "tgt", "###"], key: {"s": "core:stick", "t": "tinplate", "g": "gear", "#": "#planks"}, result: ("train_controls", 1)),
+        (pattern: ["ptp", " # ", " # "], key: {"p": "iron_plate", "t": "tinplate", "#": "#planks"}, result: ("halt", 1)),
     ],
     shapeless: [
         (ingredients: ["core:stick", "tinplate"], result: ("peg", 1)),
         (ingredients: ["shaft", "iron_plate", "iron_plate"], result: ("drawbar", 1)),
+        (ingredients: ["core:leather", "tinplate"], result: ("timetable", 1)),
         (ingredients: ["core:stick", "core:wool"], result: ("sail", 2)),
         (ingredients: ["shaft", "iron_plate"], result: ("gantry_beam", 2)),
         (ingredients: ["core:rail", "tinplate", "gear"], result: ("cart_assembler", 1)),

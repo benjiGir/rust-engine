@@ -9,6 +9,9 @@
         // La barre d'attelage des grands trains : un clic droit sur la moitié d'une voiture
         // attelle ce bout à la voiture voisine, ou le détache.
         (id: "mecanique:drawbar", name: "Barre d'attelage", category: Tool, color: (0.2000, 0.2100, 0.2200), icon: "drawbar", max_stack: 1, drawbar: true),
+        // L'horaire des grands trains : on y écrit des gares, puis on le range dans un poste de
+        // conduite, et le train roule seul.
+        (id: "mecanique:timetable", name: "Horaire de train", category: Tool, color: (0.4600, 0.3900, 0.2700), icon: "timetable", max_stack: 1, timetable: true),
         // La feuille de route : on y écrit des arrêts, puis on la range dans une locomotive
         // (`route: true` : voir les trains en horaire).
         (id: "mecanique:route", name: "Feuille de route", category: Tool, color: (0.5271, 0.4508, 0.3050), icon: "route", max_stack: 1, route: true),

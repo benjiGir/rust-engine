@@ -9,7 +9,7 @@ leurs textures ni leurs noms. Tout vit dans le mod Mécanique et marche à plusi
 |---|---|---|
 | 1. La grande voie | poser un tronçon, ou le tirer en courbe et en pente | faite |
 | 2. La première voiture | un bogie posé sur la voie, une voiture bâtie autour, assemblée à un poste de montage et conduite à la main | faite |
-| 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | attelage et aiguillages faits |
+| 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | attelage, aiguillages, gares et horaires faits |
 | 4. Le contenu | bogies variés, voie étroite, sifflet, fumée, tampons, portes coulissantes | à faire |
 
 ## Étape 1 : la grande voie
@@ -70,8 +70,8 @@ Limites :
 
 ## Étape 3 : le réseau
 
-Elle avance par lots : **A** attelage et aiguillages (fait), **B** gares et horaires, **C** signaux,
-**D** chargement.
+Elle avance par lots : **A** attelage et aiguillages (fait), **B** gares et horaires (fait),
+**C** signaux, **D** chargement.
 
 ### Lot A : des trains
 
@@ -93,6 +93,32 @@ Limites :
 - rien n'empêche deux voitures attelées de se chevaucher dans une courbe serrée si on les attelle
   presque collées : elles ne se heurtent pas entre elles ;
 - l'aiguillage se choisit au moment où le bogie de tête l'atteint, sans panneau qui l'annonce.
+
+### Lot B : des trains à l'heure
+
+- Le **panneau de gare** : posé à trois blocs au plus de la voie, nommé d'un clic droit. Les trains
+  s'arrêtent avec leur bogie de tête à sa hauteur. Deux panneaux de même nom sont deux quais.
+- L'**horaire** : des gares écrites en main, un départ après un délai ou au signal reçu par le
+  panneau. Un clic droit sur un poste de conduite le range ; le poste montre alors l'état du train
+  et rend l'horaire. Personne ne conduit un train en horaire.
+- Le pilote prend le plus court chemin, d'abord dans le sens du poste de conduite, sinon en marche
+  arrière (le bout d'une ligne). Il freine pour s'arrêter au quai.
+- La voie et les gares sont retenues dans `tracks.bin`, les horaires dans `timetables.bin`. Les
+  quatre premiers trains en horaire gardent leurs chunks chargés.
+
+Le code : `engine_voxel/src/motion/track/routing.rs` (le chemin), `atlas.rs` (la carte),
+`voxel_sim/src/railway/halts.rs`, `schedule.rs`, `autopilot.rs`. Les écrans sont ceux des trains
+de wagonnets (`voxel/src/vehicles/trains.rs`). Protocole réseau 15.
+
+Limites :
+
+- les signaux n'existent pas encore (lot C) : deux trains sur la même voie s'arrêtent nez à nez ;
+- le chemin est choisi sans regarder les autres trains, et revu seulement après cinq secondes
+  d'arrêt ;
+- le chemin ne change pas de sens en route : pas de rebroussement dans un triangle de voies ;
+- au-delà de quatre trains en horaire, les autres attendent qu'un joueur approche ;
+- la longueur des quais ne compte pas : un long train dépasse derrière son bogie de tête, qui
+  change de bout quand le train repart en arrière.
 
 ## Les bogies
 

@@ -95,6 +95,14 @@ impl VoxelServer {
             couple_cars(&mut first, end.front, &mut second, &sections)
                 .ok_or("Ces voitures ne s'attellent pas ici")?
         };
+        let scheduled = |cars: &engine_voxel::Consist| {
+            self.ecs
+                .get_resource::<super::Railway>()
+                .is_some_and(|r| cars.cars.iter().any(|c| r.timetables.contains_key(&c.0.0)))
+        };
+        if scheduled(&train) && scheduled(&other_train) {
+            return Err("Retire d'abord l'horaire d'un des deux trains".to_string());
+        }
         let facing = CarEnd { car: other, front };
         if !subs.couplings.couple(end, facing, reach) {
             return Err("Ce bout-là de l'autre voiture est déjà attelé".to_string());

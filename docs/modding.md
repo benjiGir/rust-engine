@@ -901,6 +901,13 @@ voie.
   entre les deux bogies, à vol d'oiseau), ou se détache. Les voitures attelées font un train : un
   conducteur, une vitesse, et chacune reprend le chemin de celle qui la précède. Aux aiguillages,
   gauche et droite tenues par le conducteur choisissent la voie.
+- `behavior: "core:halt"` : un **panneau de gare**. Il désigne comme point d'arrêt le tronçon le
+  plus proche, à 3 cases au plus à plat, à sa hauteur ou jusqu'à 2 cases plus bas. Un clic droit
+  l'ouvre pour le nommer.
+- `timetable: true` sur un objet (`items.ron`) : un **horaire** de grand train. Ses arrêts
+  s'écrivent en main ; un clic droit sur un poste de conduite l'y range, et le train roule seul de
+  gare en gare, aiguillages compris, en repartant après un délai ou quand le panneau reçoit un
+  signal.
 
 ## Les blocs taillables
 

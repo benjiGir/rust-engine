@@ -8,6 +8,8 @@ use super::super::tests::{EAST, Layout, cell};
 use super::*;
 use crate::grid::GridId;
 use crate::motion::track::Heading;
+use crate::motion::track::route::Steering;
+use crate::motion::track::routing::find_route;
 use crate::registry::BlockRegistry;
 
 /// Une voie vers l'est de 0 à 40, d'où part en 20 un quart de tour à gauche, puis une ligne vers
@@ -60,7 +62,7 @@ fn run(
             &mut members,
             &[hitch.2],
             speed,
-            turn,
+            Steering::Turn(turn),
             &sections,
             &|_| false,
             dt,
@@ -91,7 +93,7 @@ fn the_driver_picks_the_branch() {
     for (turn, left) in [(-1.0, true), (0.0, false), (1.0, false)] {
         let mut car = TrainCar::between(cell(10, 5, 0), cell(14, 5, 0), &sections).expect("relié");
         for _ in 0..200 {
-            car.steer(0.1, &sections, turn, [0.0; 2]);
+            car.steer(0.1, &sections, Steering::Turn(turn), [0.0; 2]);
         }
         let front = car.point(car.front).0;
         assert_eq!(front.z < -1.0, left, "{turn} : {front}");
@@ -175,4 +177,49 @@ fn cars_too_far_apart_do_not_couple() {
     let sections = layout.sections();
     assert_eq!(coupling_gap(&a, false, &b, &sections), None);
     assert_eq!(coupling_gap(&b, true, &a, &sections), None);
+}
+
+#[test]
+fn a_computed_path_leads_through_the_right_switch() {
+    let layout = fork();
+    let sections = layout.sections();
+    for goal in [cell(34, 5, -22), cell(36, 5, 0)] {
+        let mut car = TrainCar::between(cell(10, 5, 0), cell(14, 5, 0), &sections).expect("relié");
+        // Le bogie de tête a déjà dépassé l'aiguillage dans sa route : il faut l'oublier.
+        car.steer(3.0, &sections, Steering::Turn(0.0), [0.0, 12.0]);
+        car.cut_ahead(true);
+        let (run, done) = car.head(true).expect("sur la voie");
+        let mut route = find_route(run, done, &[goal], &sections).expect("un chemin");
+        let mut left = route.length;
+        for _ in 0..2000 {
+            let (run, done) = car.head(true).expect("sur la voie");
+            left = route.follow(&run, done).expect("sur le chemin");
+            if left < 0.01 {
+                break;
+            }
+            car.steer(
+                left.min(0.1),
+                &sections,
+                Steering::Path(route.ahead()),
+                [0.0; 2],
+            );
+        }
+        assert!(left < 0.01, "{left}");
+        let front = car.point(car.front).0;
+        let middle = goal.as_vec3() + Vec3::new(0.5, 0.0, 0.5);
+        assert!(front.distance(middle) < 0.05, "{front} au lieu de {middle}");
+    }
+}
+
+#[test]
+fn there_is_no_path_behind_the_head_without_a_loop() {
+    let layout = fork();
+    let sections = layout.sections();
+    let car = TrainCar::between(cell(10, 5, 0), cell(14, 5, 0), &sections).expect("relié");
+    let (run, done) = car.head(true).expect("sur la voie");
+    assert_eq!(find_route(run, done, &[cell(3, 5, 0)], &sections), None);
+    // Vue de l'arrière, la même gare est devant.
+    let (run, done) = car.head(false).expect("sur la voie");
+    let route = find_route(run, done, &[cell(3, 5, 0)], &sections).expect("un chemin");
+    assert!((route.length - 7.0).abs() < 1e-3, "{}", route.length);
 }
