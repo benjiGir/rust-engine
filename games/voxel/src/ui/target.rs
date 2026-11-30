@@ -166,6 +166,9 @@ impl VoxelGame {
             preview = found;
             card
         };
+        if let Some(line) = self.track_hint() {
+            card.lines.insert(0, line);
+        }
         // Une fiche compacte : le nom et l’origine restent visibles, même sur petit écran.
         card.lines.truncate(if ctx.content_rect().height() < 260.0 {
             0

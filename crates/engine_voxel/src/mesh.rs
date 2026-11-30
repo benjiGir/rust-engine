@@ -1115,6 +1115,10 @@ fn model_boxes(
     color: [f32; 4],
     flags: u32,
 ) {
+    // Une grande voie, la fenêtre la dessine elle-même, plus large que sa case.
+    if hood.spinning && def.behavior.as_deref() == Some(crate::motion::track::TRACK) {
+        return;
+    }
     let (block, own_sky, own_light) = hood.cell(p);
     let spinning = if hood.spinning {
         crate::tech::kinetics::shape::spinning_boxes(def)

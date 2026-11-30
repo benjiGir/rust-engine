@@ -72,6 +72,8 @@ pub(crate) fn turned_about(
                     .position(|&d| d == to.abs())
                     .map_or(v, |i| i as u8)
             }
+            // Une voie ne tourne qu'à plat : un quart de tour, deux crans.
+            StateKind::TrackAxis if axis == TurnAxis::Yaw => (v + 2 * k) % 4,
             _ => v,
         })
         .collect();

@@ -54,6 +54,8 @@ pub const BLOCKS: &[&str] = &[
     "drawing_table",
     "builder",
     "builder_panel",
+    "track_tie",
+    "track_rail",
     "applicator",
     "speed_controller",
     "programmer",
@@ -331,7 +333,8 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
         "basin" | "chute" | "shaft" | "saw" => Iron,
         "funnel" | "tube" => Copper,
         "depot" | "piston_head" | "packer" | "unpacker" | "stockkeeper" | "order_desk"
-        | "drawing_table" => Wood,
+        | "drawing_table" | "track_tie" => Wood,
+        "track_rail" => Iron,
         "sail" => Linen,
         "piston_rod" | "gantry_beam" => Iron,
         "steam_engine" | "pump" => Copper,
@@ -773,6 +776,26 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                     c.panel([x, 5., 2., 11.], Wood);
                 }
             }
+        }
+        // La grande voie : le fil du bois d'une traverse, le métal poli d'un rail. Les deux sont
+        // étirés sur des boîtes longues : rien qui doive tomber à une place précise.
+        "track_tie" => {
+            c.rect([0., 0., 16., 16.], Wood, 0.72);
+            for (x, shade) in [
+                (1.5, 0.55),
+                (5., 0.9),
+                (8.5, 0.58),
+                (12., 0.85),
+                (14.5, 0.5),
+            ] {
+                c.line((x, 0.), (x + 0.6, 16.), 0.35, Wood, shade);
+            }
+        }
+        "track_rail" => {
+            c.rect([0., 0., 16., 16.], Iron, 1.05);
+            c.rect([0., 0., 16., 2.5], Steel, 1.5);
+            c.rect([0., 2.5, 16., 1.], Iron, 0.7);
+            c.rect([0., 12.5, 16., 3.5], Iron, 0.8);
         }
         "builder" | "builder_panel" => {
             c.frame(Copper);

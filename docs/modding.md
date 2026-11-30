@@ -131,6 +131,10 @@ automatiquement une orientation à l’autre identifiant.
 | `Half` | `bottom` (la forme écrite), `top` | en haut si on vise le dessous d'un bloc, ou la moitié haute d'une face |
 | `Axis` | `y` (la forme écrite), `x`, `z` | l'axe de la face visée |
 | `DoorOpen` | `false` (fermé), `true` (ouvert) | fermé |
+| `TrackAxis` | `north` (la forme écrite), `north_east`, `east`, `south_east` | l'axe le plus proche du regard |
+
+`TrackAxis` sert à la grande voie (`core:track`). Les boîtes ne tournent que d'un quart de tour :
+les deux diagonales gardent la forme écrite.
 
 `[DoorOpen, Facing4]` pivote les boîtes de trois seizièmes d'épaisseur autour du montant
 nord-ouest avant de les orienter. La forme fermée doit rester entre `z = 0` et `z = 3`.
@@ -855,6 +859,23 @@ premiers trains gardent chargés les chunks autour d'eux ; les autres attendent 
 ```ron
 (id: "mon_mod:plan", name: "Gabarit", category: Material, color: (0.3, 0.4, 0.7), template: true),
 ```
+
+## La grande voie : `core:track`
+
+La voie des grands trains, sans rapport avec les rails des wagonnets. Un bloc
+`behavior: "core:track"` déclare `states: [TrackAxis]`.
+
+- En main, il se pose comme un bloc. Clic droit sur un tronçon posé : il est choisi ; clic droit
+  plus loin : la voie s'y tend (un tronçon neuf au bout si la case est vide), payée en blocs de
+  voie, un par bloc parcouru. Accroupi, un clic droit abandonne.
+- Droites, arcs de cercle et « S » à plat (rayon d'au moins 7 blocs, un quart de tour au plus),
+  rampe douce en hauteur (un pour six), 64 blocs au plus. Un bloc solide sur le chemin refuse le
+  tracé.
+- En jeu, la fenêtre dessine la voie elle-même, large d'un peu plus de deux blocs : les `boxes` du
+  bloc ne servent qu'à le viser et à son icône. La texture `top` habille les traverses, `side` les
+  rails.
+- Un tronçon n'est poussé ni emporté par les pistons, les chevilles ou les structures. Le casser
+  défait ses liaisons et rend leurs voies.
 
 ## Les blocs taillables
 

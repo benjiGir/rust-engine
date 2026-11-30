@@ -354,6 +354,7 @@ pub fn setup(
     trains::setup(world, store.map(|s| s.dir()));
     crate::logistics::setup(world, store.map(|s| s.dir()));
     crate::templates::setup(world);
+    crate::railway::setup(world);
     if let Some(store) = store {
         match engine_voxel::load_carts(store.dir()) {
             Ok(saved) => {

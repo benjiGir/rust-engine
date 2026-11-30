@@ -48,6 +48,8 @@
         (pattern: ["ttt", "#g#", "# #"], key: {"t": "tinplate", "g": "gear", "#": "#planks"}, result: ("order_desk", 1)),
         (pattern: ["tmt", "iai", " s "], key: {"t": "tinplate", "m": "precision_mechanism", "i": "iron_plate", "a": "arm", "s": "shaft"}, result: ("builder", 1)),
         (pattern: ["###", "# #", "# #"], key: {"#": "#planks"}, result: ("drawing_table", 1)),
+        // La grande voie : deux files de fer sur des traverses.
+        (pattern: ["p#p", "p#p"], key: {"p": "iron_plate", "#": "#planks"}, result: ("track", 8)),
     ],
     shapeless: [
         (ingredients: ["core:stick", "tinplate"], result: ("peg", 1)),

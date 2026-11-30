@@ -142,6 +142,23 @@
             ],
         ),
         (
+            id: "mecanique:track",
+            title: "La grande voie",
+            icon: "track",
+            pages: [
+                (
+                    title: "Poser et tirer",
+                    text: "La voie des grands trains n'a rien à voir avec les rails des wagonnets. En main, elle se pose comme un bloc, dans le sens du regard, diagonales comprises. Clic droit sur un tronçon pour le choisir, puis clic droit plus loin : la voie s'y tend, en courbe ou en pente. Un aperçu vert la montre avant, avec son prix ; rouge, la fiche dit pourquoi.",
+                    items: ["track"],
+                ),
+                (
+                    title: "Les limites",
+                    text: "64 blocs au plus d'un coup, des virages d'au moins 7 blocs de rayon, un quart de tour au plus, et une pente douce : un bloc de haut pour six de long. Accroupi, un clic droit abandonne le tracé. Casser un tronçon défait ses voies et rend ce qu'elles ont coûté.",
+                    items: ["track"],
+                ),
+            ],
+        ),
+        (
             id: "mecanique:templates",
             title: "Gabarits et bâtisseur",
             icon: "builder",

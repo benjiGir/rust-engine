@@ -722,6 +722,7 @@ impl VoxelGame {
         self.draw_conduit_contents(&mut mob_boxes);
         self.draw_machine_parts(&mut mob_boxes);
         self.draw_building(&mut mob_boxes);
+        self.draw_tracks(&mut mob_boxes);
         self.direction_hint(&mut mob_boxes);
         self.client
             .renderer

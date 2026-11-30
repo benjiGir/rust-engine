@@ -237,6 +237,7 @@ pub struct PlayerViews {
     parcels: HashMap<PlayerId, Vec<(u32, crate::logistics::Parcel)>>,
     templates: HashMap<PlayerId, Vec<(u32, crate::templates::TemplateCard)>>,
     previews: HashMap<PlayerId, Vec<crate::templates::Preview>>,
+    track_anchors: HashMap<PlayerId, [i32; 3]>,
 }
 
 /// Les vues d'un joueur à une fin d'image, avant de voir ce qui a changé.
@@ -248,6 +249,8 @@ pub struct PlayerUpdate<'a> {
     pub quests: Option<&'a crate::quests::progress::Progress>,
     /// Les chantiers à portée de vue dont l'aperçu est demandé.
     pub previews: Vec<crate::templates::Preview>,
+    /// Le tronçon choisi pour tirer une grande voie.
+    pub track_anchor: Option<[i32; 3]>,
 }
 
 #[cfg(test)]
@@ -261,6 +264,7 @@ impl PlayerUpdate<'_> {
             screen: None,
             quests: None,
             previews: Vec::new(),
+            track_anchor: None,
         }
     }
 }
@@ -275,7 +279,15 @@ impl PlayerViews {
             screen,
             quests,
             previews,
+            track_anchor,
         } = update;
+        if self.track_anchors.get(&id).copied() != track_anchor {
+            match track_anchor {
+                Some(cell) => self.track_anchors.insert(id, cell),
+                None => self.track_anchors.remove(&id),
+            };
+            out.push(ServerMsg::TrackAnchor(track_anchor));
+        }
         if self.previews.get(&id).map_or(&[][..], Vec::as_slice) != previews.as_slice() {
             self.previews.insert(id, previews.clone());
             out.push(ServerMsg::Previews(previews));
@@ -327,6 +339,7 @@ impl PlayerViews {
         self.parcels.remove(&id);
         self.templates.remove(&id);
         self.previews.remove(&id);
+        self.track_anchors.remove(&id);
     }
 }
 
@@ -452,6 +465,7 @@ impl crate::server::VoxelServer {
                 screen,
                 quests: player.quest_book.progress(),
                 previews,
+                track_anchor: self.track_anchor(id),
             };
             self.sends.player_views.step(id, update, &mut out);
             self.replies.extend(out.drain(..).map(|msg| (id, msg)));

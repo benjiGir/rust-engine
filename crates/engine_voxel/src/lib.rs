@@ -102,6 +102,14 @@ pub use motion::subgrid::{
     AssemblyError, MAX_BLOCKS, SubGrid, SubGrids, TurnAxis, extract, land, landing_cells,
     load_grids, quarter_turns, rotate_facing, rotate_y, save_grids,
 };
+pub use motion::track::geometry::{
+    HALF_GAUGE, Piece as TrackPiece, RAIL_TOP, TrackBox, TrackPath, Unfit, boxes as track_boxes,
+};
+pub use motion::track::{
+    Heading, TRACK, TRACK_MAX_GRADE, TRACK_MAX_LENGTH, TRACK_MAX_LINKS, TRACK_MIN_RADIUS,
+    TrackError, TrackLink, TrackPlan, plan_track, segment_path, track_axis, track_end,
+    track_entity, track_links, track_target,
+};
 pub use physics::{GRAVITY, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerBody};
 pub use raycast::{RayHit, ray_aabb, raycast};
 pub use registry::{

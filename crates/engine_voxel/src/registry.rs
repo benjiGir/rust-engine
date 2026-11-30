@@ -29,6 +29,7 @@ use serde::Deserialize;
 
 use crate::block::BlockId;
 use crate::items::ToolKind;
+use crate::motion::track::Heading;
 
 /// L'espace de noms du jeu lui-même. Aucun mod ne peut l'utiliser.
 pub const CORE_NAMESPACE: &str = "core";
@@ -364,6 +365,9 @@ pub enum StateKind {
     /// gauche (vue de face, côté +X du modèle) ou droite. Les boîtes d'une moitié s'étirent
     /// jusqu'à la jointure ; la serrure se partage entre les deux. Toujours après `Facing4`.
     ChestPart,
+    /// L'axe d'un tronçon de grande voie : nord-sud, nord-est, est-ouest ou sud-est. Posé, il
+    /// suit le regard.
+    TrackAxis,
 }
 
 /// Le sens d'un conduit à sens unique : la direction de son état d'orientation (`north` : -Z,
@@ -395,6 +399,7 @@ impl StateKind {
             Self::Axis => "axis",
             Self::DoorOpen => "open",
             Self::ChestPart => "part",
+            Self::TrackAxis => "axis",
         }
     }
 
@@ -406,6 +411,7 @@ impl StateKind {
             Self::Axis => &["y", "x", "z"],
             Self::DoorOpen => &["false", "true"],
             Self::ChestPart => &["single", "left", "right"],
+            Self::TrackAxis => &["north", "north_east", "east", "south_east"],
         }
     }
 
@@ -421,6 +427,8 @@ impl StateKind {
             (Self::Axis, 1) => Vec3::new(c.y, c.x, c.z),
             (Self::Axis, 2) => Vec3::new(c.x, c.z, c.y),
             (Self::DoorOpen, 1) => Vec3::new(-c.z - 13.0 / 16.0, c.y, c.x),
+            // Des boîtes ne tournent pas d'un huitième : les diagonales gardent le modèle droit.
+            (Self::TrackAxis, 2) => Vec3::new(-c.z, c.y, c.x),
             _ => c,
         }
     }
@@ -1579,6 +1587,7 @@ impl BlockRegistry {
                     }
                 }
                 StateKind::DoorOpen | StateKind::ChestPart => 0,
+                StateKind::TrackAxis => Heading::nearest(look).axis(),
             })
             .collect();
         self.variant(block, &values)

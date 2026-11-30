@@ -386,6 +386,16 @@
                 rewards: [Xp(80)],
             ),
             (
+                id: "mecanique:rotation/track",
+                title: "La grande voie",
+                subtitle: "Des courbes et des pentes",
+                text: "Plaques de fer et planches donnent huit voies. Posez un tronçon, clic droit dessus, puis clic droit plus loin : la voie s'y tend en courbe. Les grands trains qui la parcourront viendront ensuite.",
+                x: 52.0, y: 0.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/templates"],
+                tasks: [Item(item: "track", count: 32)],
+                rewards: [Xp(50)],
+            ),
+            (
                 id: "mecanique:rotation/nickel_silver",
                 title: "Le maillechort",
                 subtitle: "Un alliage de précision",

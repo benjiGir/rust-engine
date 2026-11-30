@@ -18,10 +18,12 @@
 
 pub mod belts;
 pub mod spinning;
+pub mod tracks;
 
 use crate::VoxelGame;
 use crate::client::entities::ClientEntities;
 use engine_voxel::{ChunkStreamer, ChunkUpdate, StreamStats, View, World};
+use glam::IVec3;
 use voxel_sim::net::entities::NetId;
 use voxel_sim::net::player_view::ClientPlayer;
 use voxel_sim::net::protocol::ServerMsg;
@@ -41,6 +43,8 @@ pub struct ClientWorld {
     pub spinning: spinning::Spinning,
     /// Les piles en route sur les courroies.
     pub belts: belts::Belts,
+    /// La grande voie des chunks reçus, et le tronçon choisi pour la tirer.
+    pub tracks: tracks::Tracks,
     /// Les aperçus des chantiers proches (`ServerMsg::Previews`).
     pub previews: Vec<voxel_sim::templates::Preview>,
 }
@@ -57,6 +61,7 @@ impl ClientWorld {
             me: ClientPlayer::default(),
             spinning: spinning::Spinning::default(),
             belts: belts::Belts::default(),
+            tracks: tracks::Tracks::default(),
             previews: Vec::new(),
         }
     }
@@ -101,6 +106,7 @@ impl ClientWorld {
             ServerMsg::Parcels(parcels) => voxel_sim::logistics::show_parcels(parcels),
             ServerMsg::Templates(cards) => voxel_sim::templates::show_cards(cards),
             ServerMsg::Previews(previews) => self.previews = previews,
+            ServerMsg::TrackAnchor(anchor) => self.tracks.anchor = anchor.map(IVec3::from_array),
             ServerMsg::QuestBook(book) => self.me.quest_book = Some(book),
             // Les retours (son, message, bras) et `Correct` sont appliqués par le jeu.
             ServerMsg::Correct { .. }
@@ -131,9 +137,11 @@ impl ClientWorld {
                 match update {
                     ChunkUpdate::Chunk { pos, chunk } | ChunkUpdate::Changed { pos, chunk, .. } => {
                         self.belts.read_chunk(*pos, chunk, registry);
+                        self.tracks.read_chunk(*pos, chunk, registry);
                     }
                     ChunkUpdate::Empty(pos) | ChunkUpdate::Unload(pos) => {
                         self.belts.forget_chunk(*pos);
+                        self.tracks.forget_chunk(*pos);
                     }
                 }
             }

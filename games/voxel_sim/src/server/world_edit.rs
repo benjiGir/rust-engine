@@ -95,11 +95,22 @@ impl crate::server::VoxelServer {
         // autre bloc perd ses chevilles (une porte qu'on ouvre les garde).
         let replaced = self.registry.base(old) != self.registry.base(block);
         let rod = replaced.then(|| self.hidden_rod(pos)).flatten();
+        // Un tronçon de grande voie qui disparaît défait ses liaisons.
+        let links = replaced
+            .then(|| engine_voxel::track_links(self.streamer().block_entity(pos)))
+            .filter(|_| engine_voxel::track_axis(&self.registry, old).is_some())
+            .unwrap_or_default();
         let start = Instant::now();
         let done = self.streamer_mut().set_block(pos, block);
         if done {
             if replaced {
                 self.mods.pegs.remove_cell(pos);
+                self.unlink_track(pos, old, links);
+                // Un tronçon neuf a toujours son entité : elle le signale à la fenêtre.
+                if engine_voxel::track_axis(&self.registry, block).is_some() {
+                    let entity = engine_voxel::track_entity(&[]);
+                    self.streamer_mut().set_block_entity(pos, Some(entity));
+                }
             }
             if let Some(rod) = rod {
                 self.drop_stack(pos, inventory::ItemStack::new(rod, 1));

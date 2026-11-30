@@ -23,6 +23,7 @@ pub mod net;
 pub mod paths;
 pub mod player;
 pub mod quests;
+pub mod railway;
 pub mod server;
 pub mod settings;
 pub mod shaping;

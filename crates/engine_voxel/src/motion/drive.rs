@@ -17,6 +17,7 @@ use crate::chunk::BlockEntity;
 use crate::grid::{BlockAccess, GridId, GridPos};
 use crate::motion::pegs::{Peg, Pegs, between, other_end};
 use crate::motion::subgrid::{AssemblyError, SubGrid, SubGrids, TurnAxis, turned_entity};
+use crate::motion::track::TRACK;
 use crate::registry::{BlockDef, Shape, StateKind};
 use crate::streaming::ChunkStreamer;
 use crate::tech::kinetics::def::KineticDef;
@@ -273,9 +274,12 @@ fn place_of(drive: &StructureDrive, pivot: Vec3) -> (Vec3, f32) {
     }
 }
 
-/// Un bloc qu'une structure peut traverser ou recouvrir : de l'air, un liquide, une plante.
+/// Un bloc qu'une structure peut traverser ou recouvrir : de l'air, un liquide, une plante. Pas
+/// une grande voie, qui porte des liaisons.
 pub fn passable(def: &BlockDef, block: BlockId) -> bool {
-    block.is_air() || def.liquid || (!def.solid && def.shape != Shape::Cube)
+    block.is_air()
+        || def.liquid
+        || (!def.solid && def.shape != Shape::Cube && def.behavior.as_deref() != Some(TRACK))
 }
 
 /// Les cases qui empêchent la structure d'aller à la course `goal` (en tournant, tout son

@@ -254,6 +254,7 @@ impl ClientEntities {
             | ServerMsg::Parcels(_)
             | ServerMsg::Templates(_)
             | ServerMsg::Previews(_)
+            | ServerMsg::TrackAnchor(_)
             | ServerMsg::Feedback(_)
             | ServerMsg::Died { .. }
             | ServerMsg::Respawned

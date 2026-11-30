@@ -2,7 +2,7 @@
 
 Rédigé le 29 novembre 2026. benji l'a accepté le même jour avec les recommandations (la première
 option de chaque ligne de « Les choix à faire »). **Lots A, C et D faits.** benji attend
-cependant de **vrais trains à bogies** : cette approche, proposée le même jour, remplacera le lot B.
+cependant de **vrais trains à bogies**, qui remplacent le lot B : voir `plan-trains.md`.
 
 Les trois gros éléments laissés hors périmètre du premier plan (`plan-mecanique.md`) sont repris
 ici. Comme avant, on reprend des idées de Create, jamais son code, ses textures ni ses noms.
@@ -54,6 +54,8 @@ Ce qui a été fait, et ses limites :
 - le feu du sémaphore ne change pas de couleur.
 
 ## Lot B : wagons à structure
+
+**Remplacé par les grands trains**, voir `plan-trains.md`. Ce qui suit est l'ancienne proposition.
 
 - **Bogie** : un rail d'assemblage prend une structure à cheval sur deux wagonnets attelés. La
   structure suit la corde entre les deux, donc des voitures longues passent les virages.

@@ -12,6 +12,7 @@ use glam::IVec3;
 use rustc_hash::FxHashSet as HashSet;
 
 use crate::block::BlockId;
+use crate::motion::track::TRACK;
 use crate::registry::BlockRegistry;
 use crate::streaming::ChunkStreamer;
 use crate::tech::circuits::FACINGS;
@@ -43,10 +44,11 @@ pub fn other_end((cell, axis): Peg) -> IVec3 {
     cell + axis_unit(usize::from(axis) % 3)
 }
 
-/// Un bloc qu'on peut cheviller et emporter : ni l'air, ni un liquide, ni l'incassable.
+/// Un bloc qu'on peut cheviller et emporter : ni l'air, ni un liquide, ni l'incassable, ni une
+/// grande voie (ses liaisons ne la suivraient pas).
 pub fn movable(registry: &BlockRegistry, block: BlockId) -> bool {
     let def = registry.def(block);
-    !block.is_air() && !def.liquid && def.hardness >= 0.0
+    !block.is_air() && !def.liquid && def.hardness >= 0.0 && def.behavior.as_deref() != Some(TRACK)
 }
 
 /// Ce qu'a fait une boîte de chevilles.

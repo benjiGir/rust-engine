@@ -355,6 +355,8 @@ pub enum ServerMsg {
     Templates(Vec<(u32, crate::templates::TemplateCard)>),
     /// Les aperçus des chantiers proches du joueur.
     Previews(Vec<crate::templates::Preview>),
+    /// Le tronçon que le joueur a choisi pour tirer une grande voie (voir `railway.rs`).
+    TrackAnchor(Option<[i32; 3]>),
     /// Un son, un message à l'écran, le bras qui frappe (voir `net/player_view.rs`).
     Feedback(Feedback),
     /// Le joueur est mort : l'écran de mort, avec sa cause.
