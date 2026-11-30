@@ -96,6 +96,7 @@ pub struct CubeInstance {
     /// boîte (une patte pivote par la hanche, en haut).
     pub swing: [f32; 2],
     pub ends: [u32; 2],
+    cylinder: u32,
 }
 
 impl CubeInstance {
@@ -114,6 +115,7 @@ impl CubeInstance {
             uv_max: [1.0; 3],
             swing: [0.0; 2],
             ends: [0; 2],
+            cylinder: 0,
         }
     }
 
@@ -171,6 +173,16 @@ impl CubeInstance {
     pub fn with_ends(mut self, front: u32, back: u32) -> Self {
         self.ends = [front, back];
         self
+    }
+
+    /// Remplace le cube par un cylindre opaque dont l'axe est le Z local.
+    pub fn with_cylinder(mut self) -> Self {
+        self.cylinder = 1;
+        self
+    }
+
+    pub fn is_cylinder(&self) -> bool {
+        self.cylinder != 0
     }
 
     pub fn with_yaw(mut self, yaw: f32) -> Self {
@@ -387,6 +399,7 @@ pub struct Renderer {
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     index_count: u32,
+    cylinder_index_count: u32,
     camera_buffer: wgpu::Buffer,
     camera_bind_group: wgpu::BindGroup,
     shadow_next_buffer: wgpu::Buffer,
@@ -447,6 +460,7 @@ pub struct Renderer {
     pub wind: Wind,
     translucent_cubes: wgpu::RenderPipeline,
     opaque_instances: u32,
+    opaque_cubes: u32,
     hand_pipeline: wgpu::RenderPipeline,
     translucent_hand: wgpu::RenderPipeline,
     hand_buffer: wgpu::Buffer,
@@ -607,14 +621,24 @@ impl Renderer {
             CHUNK_SHADER_SOURCE,
         );
 
-        let (vertices, indices) = mesh::cube();
+        let (mut vertices, mut indices) = mesh::cube();
+        let index_count = indices.len() as u32;
+        let (cylinder_vertices, cylinder_indices) = mesh::cylinder();
+        let cylinder_index_count = cylinder_indices.len() as u32;
+        let cylinder_base = vertices.len() as u16;
+        indices.extend(
+            cylinder_indices
+                .into_iter()
+                .map(|index| cylinder_base + index),
+        );
+        vertices.extend(cylinder_vertices);
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("cube vertices"),
+            label: Some("instance mesh vertices"),
             contents: bytemuck::cast_slice(&vertices),
             usage: wgpu::BufferUsages::VERTEX,
         });
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("cube indices"),
+            label: Some("instance mesh indices"),
             contents: bytemuck::cast_slice(&indices),
             usage: wgpu::BufferUsages::INDEX,
         });
@@ -695,7 +719,8 @@ impl Renderer {
             pipeline,
             vertex_buffer,
             index_buffer,
-            index_count: indices.len() as u32,
+            index_count,
+            cylinder_index_count,
             camera_buffer,
             camera_bind_group,
             shadow_next_buffer,
@@ -738,6 +763,7 @@ impl Renderer {
             wind: Wind::default(),
             translucent_cubes,
             opaque_instances: 0,
+            opaque_cubes: 0,
             hand_pipeline,
             translucent_hand,
             hand_buffer,
@@ -852,19 +878,23 @@ impl Renderer {
     /// Les opaques d'abord, les transparents du plus loin au plus proche.
     pub fn set_instances_at(&mut self, instances: &[CubeInstance], eye: Vec3) {
         let mut ordered = instances.to_vec();
+        let transparent = |v: &CubeInstance| !v.is_cylinder() && v.opacity < 1.0;
         ordered.sort_by(|a, b| {
-            let transparent = |v: &CubeInstance| v.opacity < 1.0;
             transparent(a).cmp(&transparent(b)).then_with(|| {
                 if transparent(a) {
                     Vec3::from_array(b.center)
                         .distance_squared(eye)
                         .total_cmp(&Vec3::from_array(a.center).distance_squared(eye))
                 } else {
-                    std::cmp::Ordering::Equal
+                    a.is_cylinder().cmp(&b.is_cylinder())
                 }
             })
         });
-        self.opaque_instances = ordered.iter().take_while(|v| v.opacity >= 1.0).count() as u32;
+        self.opaque_cubes = ordered
+            .iter()
+            .take_while(|v| !transparent(v) && !v.is_cylinder())
+            .count() as u32;
+        self.opaque_instances = ordered.iter().take_while(|v| !transparent(v)).count() as u32;
         let instances = ordered.as_slice();
         if instances.len() > self.instance_capacity {
             self.instance_capacity = instances.len().next_power_of_two();
@@ -1454,9 +1484,21 @@ impl Renderer {
                 pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
                 pass.set_vertex_buffer(1, self.instance_buffer.slice(..));
                 pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
-                // Un seul appel pour tous les cubes : c'est l'instanciation.
-                pass.draw_indexed(0..self.index_count, 0, 0..self.opaque_instances);
-                stats.triangles += (self.index_count / 3 * self.opaque_instances) as usize;
+                if self.opaque_cubes != 0 {
+                    pass.draw_indexed(0..self.index_count, 0, 0..self.opaque_cubes);
+                    stats.triangles += (self.index_count / 3 * self.opaque_cubes) as usize;
+                }
+                if self.opaque_cubes < self.opaque_instances {
+                    let end = self.index_count + self.cylinder_index_count;
+                    pass.draw_indexed(
+                        self.index_count..end,
+                        0,
+                        self.opaque_cubes..self.opaque_instances,
+                    );
+                    stats.triangles += (self.cylinder_index_count / 3
+                        * (self.opaque_instances - self.opaque_cubes))
+                        as usize;
+                }
             }
 
             // `filter` saute les chunks hors champ : ils ne coûtent alors rien au GPU.

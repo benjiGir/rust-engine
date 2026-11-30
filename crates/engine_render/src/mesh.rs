@@ -105,6 +105,51 @@ pub fn cube() -> (Vec<Vertex>, Vec<u16>) {
     (vertices, indices)
 }
 
+/// Cylindre à 20 pans, inscrit dans le cube unité et orienté sur Z.
+pub(crate) fn cylinder() -> (Vec<Vertex>, Vec<u16>) {
+    const SIDES: usize = 20;
+    let rim: [[f32; 2]; SIDES] = std::array::from_fn(|i| {
+        let angle = std::f32::consts::TAU * i as f32 / SIDES as f32;
+        let (sin, cos) = angle.sin_cos();
+        [0.5 + cos * 0.5, 0.5 + sin * 0.5]
+    });
+    let mut vertices = Vec::with_capacity(SIDES * 6 + 2);
+    let mut indices = Vec::with_capacity(SIDES * 12);
+    for (z, normal) in [(0.0, [0.0, 0.0, -1.0]), (1.0, [0.0, 0.0, 1.0])] {
+        let center = vertices.len() as u16;
+        vertices.push(Vertex {
+            position: [0.5, 0.5, z],
+            normal,
+        });
+        vertices.extend(rim.map(|[x, y]| Vertex {
+            position: [x, y, z],
+            normal,
+        }));
+        for i in 0..SIDES {
+            let a = center + 1 + i as u16;
+            let b = center + 1 + ((i + 1) % SIDES) as u16;
+            indices.extend(if z == 0.0 {
+                [center, b, a]
+            } else {
+                [center, a, b]
+            });
+        }
+    }
+    for i in 0..SIDES {
+        let [ax, ay] = rim[i];
+        let [bx, by] = rim[(i + 1) % SIDES];
+        let n = glam::Vec2::new(by - ay, ax - bx).normalize();
+        let normal = [n.x, n.y, 0.0];
+        let base = vertices.len() as u16;
+        vertices.extend(
+            [[ax, ay, 0.0], [bx, by, 0.0], [bx, by, 1.0], [ax, ay, 1.0]]
+                .map(|position| Vertex { position, normal }),
+        );
+        indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
+    }
+    (vertices, indices)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,15 +166,17 @@ mod tests {
     /// sinon le « backface culling » les cache.
     #[test]
     fn triangles_face_outwards() {
-        let (v, i) = cube();
-        for tri in i.chunks(3) {
-            let [a, b, c] = [tri[0], tri[1], tri[2]].map(|k| Vec3::from(v[k as usize].position));
-            let geometric = (b - a).cross(c - a).normalize();
-            let declared = Vec3::from(v[tri[0] as usize].normal);
-            assert!(
-                geometric.dot(declared) > 0.99,
-                "triangle {tri:?} mal orienté"
-            );
+        for (v, i) in [cube(), cylinder()] {
+            for tri in i.chunks(3) {
+                let [a, b, c] =
+                    [tri[0], tri[1], tri[2]].map(|k| Vec3::from(v[k as usize].position));
+                let geometric = (b - a).cross(c - a).normalize();
+                let declared = Vec3::from(v[tri[0] as usize].normal);
+                assert!(
+                    geometric.dot(declared) > 0.99,
+                    "triangle {tri:?} mal orienté"
+                );
+            }
         }
     }
 }

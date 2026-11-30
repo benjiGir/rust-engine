@@ -12,10 +12,11 @@ use crate::VoxelGame;
 
 /// Au-delà, un bogie ne se dessine plus.
 const REACH: f32 = 128.0;
-/// Le centre d'une roue, sous le bas du bloc de bogie : posée sur le rail.
-const WHEEL_Y: f32 = -0.49;
-/// Le côté du carré dont deux, croisés, font une roue.
-const WHEEL: f32 = 0.44;
+const SPRING_DETAIL_REACH: f32 = 36.0;
+const WHEEL_RADIUS: f32 = engine_voxel::WHEEL_RADIUS;
+const WHEEL_Y: f32 = engine_voxel::RAIL_TOP - 1.0 + WHEEL_RADIUS;
+const HALF_WHEELBASE: f32 = 0.70;
+const HALF_FRAME: f32 = 0.93;
 
 #[derive(Default)]
 pub struct Bogies {
@@ -80,60 +81,225 @@ struct Truck {
     roll: f32,
 }
 
-/// Les pièces d'un bogie. `layers` : les textures du châssis et des roues.
-fn truck(truck: &Truck, layers: [u32; 2], light: [f32; 2], out: &mut Vec<CubeInstance>) {
-    let (sin, cos) = truck.pitch.sin_cos();
-    let mut part = |at: Vec3, size: Vec3, wheel: bool, turn: f32| {
-        let leaned = Vec3::new(at.x * cos - at.y * sin, at.x * sin + at.y * cos, at.z);
-        let center = truck.anchor + engine_voxel::rotate_y(leaned, truck.yaw);
-        let layer = layers[usize::from(wheel)];
+impl Truck {
+    fn point(&self, local: Vec3) -> Vec3 {
+        let rotated = glam::Quat::from_rotation_z(self.pitch) * local;
+        self.anchor + engine_voxel::rotate_y(rotated, self.yaw)
+    }
+}
+
+/// Les textures du châssis et des roues viennent des faces du bloc de bogie.
+fn truck(
+    truck: &Truck,
+    layers: [u32; 2],
+    light: [f32; 2],
+    details: bool,
+    out: &mut Vec<CubeInstance>,
+) {
+    const FRAME: Vec3 = Vec3::new(0.75, 0.79, 0.85);
+    const STEEL: Vec3 = Vec3::new(0.32, 0.36, 0.41);
+    const CAST: Vec3 = Vec3::new(0.15, 0.17, 0.20);
+    const TREAD: Vec3 = Vec3::new(0.36, 0.40, 0.44);
+    const SPRING: Vec3 = Vec3::new(0.24, 0.27, 0.31);
+
+    let mut beam = |center, size, tint, tilt| {
         out.push(
-            CubeInstance::new(center, size, Vec3::ONE)
+            CubeInstance::new(truck.point(center), size, tint)
                 .with_yaw(truck.yaw)
-                .with_swing(truck.pitch + turn, 0.0)
-                .with_surface([layer; 3], Vec3::ZERO, size.min(Vec3::ONE), false, 1.0)
+                .with_swing(truck.pitch + tilt, 0.0)
+                .with_surface([layers[0]; 3], Vec3::ZERO, size.min(Vec3::ONE), false, 1.0)
                 .with_light(light[0], light[1]),
         );
     };
-    // Le pivot et la traverse.
-    part(
-        Vec3::new(0.0, -0.06, 0.0),
-        Vec3::new(0.34, 0.14, 0.34),
-        false,
+    // La crapaudine rattache le bogie à la caisse ; la traverse porte sur les ressorts.
+    beam(
+        Vec3::new(0.0, 0.085, 0.0),
+        Vec3::new(0.65, 0.17, 0.64),
+        FRAME,
         0.0,
     );
-    part(
-        Vec3::new(0.0, -0.19, 0.0),
-        Vec3::new(0.5, 0.16, 1.96),
-        false,
+    beam(
+        Vec3::new(0.0, -0.055, 0.0),
+        Vec3::new(0.58, 0.16, 0.57),
+        FRAME,
+        0.0,
+    );
+    beam(
+        Vec3::new(0.0, -0.17, 0.0),
+        Vec3::new(0.56, 0.15, 1.97),
+        FRAME,
         0.0,
     );
     for side in [-1.0, 1.0] {
-        part(
-            Vec3::new(0.0, -0.36, 0.93 * side),
-            Vec3::new(1.7, 0.18, 0.12),
-            false,
+        let z = side * HALF_FRAME;
+        beam(
+            Vec3::new(0.0, -0.265, z),
+            Vec3::new(2.04, 0.16, 0.17),
+            FRAME,
             0.0,
         );
+        beam(
+            Vec3::new(0.0, -0.179, z),
+            Vec3::new(2.06, 0.034, 0.22),
+            Vec3::ONE,
+            0.0,
+        );
+        beam(
+            Vec3::new(0.0, -0.58, z),
+            Vec3::new(0.54, 0.09, 0.20),
+            FRAME,
+            0.0,
+        );
+        for end in [-1.0, 1.0] {
+            let x = end * HALF_WHEELBASE;
+            // Contrefiches laissant voir le vide et les ressorts sous la traverse.
+            beam(
+                Vec3::new(0.455 * end, -0.455, z),
+                Vec3::new(0.50, 0.103, 0.155),
+                FRAME,
+                end * 0.50,
+            );
+            beam(
+                Vec3::new(x, -0.35, z),
+                Vec3::new(0.33, 0.09, 0.21),
+                FRAME,
+                0.0,
+            );
+            beam(
+                Vec3::new(x, WHEEL_Y, 0.915 * side),
+                Vec3::new(0.28, 0.208, 0.18),
+                Vec3::ONE,
+                0.0,
+            );
+            // Patin de frein au bord du bandage, juste à l'intérieur du châssis.
+            beam(
+                Vec3::new(x - end * 0.268, WHEEL_Y + 0.10, 0.76 * side),
+                Vec3::new(0.068, 0.16, 0.145),
+                FRAME,
+                end * -0.35,
+            );
+        }
     }
-    for end in [-0.55, 0.55] {
-        part(
-            Vec3::new(end, WHEEL_Y, 0.0),
-            Vec3::new(0.12, 0.12, 1.74),
-            false,
+
+    let mut round = |center, radius, depth, tint, texture, spin| {
+        let size = Vec3::new(2.0 * radius, 2.0 * radius, depth);
+        out.push(
+            CubeInstance::new(truck.point(center), size, tint)
+                .with_yaw(truck.yaw)
+                .with_swing(truck.pitch + spin, 0.0)
+                .with_surface(texture, Vec3::ZERO, Vec3::ONE, false, 1.0)
+                .with_light(light[0], light[1])
+                .with_cylinder(),
+        );
+    };
+    for x in [-HALF_WHEELBASE, HALF_WHEELBASE] {
+        round(
+            Vec3::new(x, WHEEL_Y, 0.0),
+            0.072,
+            1.68,
+            CAST,
+            [0; 3],
             -truck.roll,
         );
         for side in [-1.0, 1.0] {
-            let at = Vec3::new(end, WHEEL_Y, engine_voxel::HALF_GAUGE * side);
-            for (offset, width) in [(0.0, 0.13), (std::f32::consts::FRAC_PI_4, 0.12)] {
-                part(
-                    at,
-                    Vec3::new(WHEEL, WHEEL, width),
-                    true,
-                    offset - truck.roll,
+            // Le boudin, côté intérieur, descend le long du rail sans entrer dans son champignon.
+            let z = engine_voxel::HALF_GAUGE;
+            round(
+                Vec3::new(x, WHEEL_Y, z * side),
+                WHEEL_RADIUS,
+                0.148,
+                TREAD,
+                [0; 3],
+                -truck.roll,
+            );
+            round(
+                Vec3::new(x, WHEEL_Y, (z - 0.086) * side),
+                WHEEL_RADIUS + 0.022,
+                0.034,
+                STEEL,
+                [0; 3],
+                -truck.roll,
+            );
+            round(
+                Vec3::new(x, WHEEL_Y, (z + 0.076) * side),
+                WHEEL_RADIUS - 0.037,
+                0.027,
+                Vec3::ONE,
+                [layers[1]; 3],
+                -truck.roll,
+            );
+            round(
+                Vec3::new(x, WHEEL_Y, (z - 0.104) * side),
+                WHEEL_RADIUS - 0.047,
+                0.016,
+                FRAME,
+                [layers[1]; 3],
+                -truck.roll,
+            );
+            round(
+                Vec3::new(x, WHEEL_Y, 1.014 * side),
+                0.093,
+                0.044,
+                CAST,
+                [0; 3],
+                0.0,
+            );
+            round(
+                Vec3::new(x, WHEEL_Y, 1.038 * side),
+                0.057,
+                0.018,
+                STEEL,
+                [0; 3],
+                0.0,
+            );
+        }
+    }
+
+    for side in [-1.0, 1.0] {
+        for x in [-0.134, 0.134] {
+            let at = Vec3::new(x, -0.531, HALF_FRAME * side);
+            if details {
+                coil(truck, at, SPRING, light, out);
+            } else {
+                out.push(
+                    CubeInstance::new(
+                        truck.point(at + Vec3::Y * 0.106),
+                        Vec3::new(0.13, 0.23, 0.13),
+                        SPRING,
+                    )
+                    .with_yaw(truck.yaw)
+                    .with_swing(truck.pitch, 0.0)
+                    .with_light(light[0], light[1]),
                 );
             }
         }
+    }
+}
+
+/// Le fil du ressort est visible entre la traverse et sa semelle.
+fn coil(truck: &Truck, base: Vec3, color: Vec3, light: [f32; 2], out: &mut Vec<CubeInstance>) {
+    const PER_TURN: usize = 6;
+    const SEGMENTS: usize = 3 * PER_TURN;
+    let point = |i| {
+        let angle = std::f32::consts::TAU * i as f32 / PER_TURN as f32;
+        let (sin, cos) = angle.sin_cos();
+        truck.point(base + Vec3::new(cos * 0.077, 0.21 * i as f32 / SEGMENTS as f32, sin * 0.077))
+    };
+    let mut start = point(0);
+    for i in 1..=SEGMENTS {
+        let end = point(i);
+        let direction = end - start;
+        out.push(
+            CubeInstance::new(
+                (start + end) * 0.5,
+                Vec3::new(direction.length() + 0.018, 0.035, 0.035),
+                color,
+            )
+            .with_yaw(direction.z.atan2(direction.x))
+            .with_swing(direction.y.atan2(direction.x.hypot(direction.z)), 0.0)
+            .with_light(light[0], light[1]),
+        );
+        start = end;
     }
 }
 
@@ -155,7 +321,8 @@ impl VoxelGame {
         // Posés dans le monde : tournés comme le tronçon dessous.
         for &cell in view.bogies.chunks.values().flatten() {
             let anchor = cell.as_vec3() + Vec3::new(0.5, 0.0, 0.5);
-            if anchor.distance(eye) > REACH {
+            let distance = anchor.distance(eye);
+            if distance > REACH {
                 continue;
             }
             let axis = engine_voxel::track_axis(registry, world.block(cell - IVec3::Y));
@@ -170,6 +337,7 @@ impl VoxelGame {
                 &placed,
                 layers(world.block(cell)),
                 light_at(world, anchor),
+                distance < SPRING_DETAIL_REACH,
                 out,
             );
         }
@@ -188,7 +356,13 @@ impl VoxelGame {
                     roll: grid.roll,
                 };
                 let light = light_at(world, anchor + Vec3::Y * 0.5);
-                truck(&carried, layers(grid.world().block(cell)), light, out);
+                truck(
+                    &carried,
+                    layers(grid.world().block(cell)),
+                    light,
+                    anchor.distance(eye) < SPRING_DETAIL_REACH,
+                    out,
+                );
             }
         }
     }
@@ -207,14 +381,17 @@ mod tests {
             pitch: 0.0,
             roll: 0.0,
         };
-        truck(&level, [1, 2], [1.0, 0.0], &mut out);
-        // Le bas d'une roue droite touche le dessus d'un rail posé dans la case du dessous.
-        let lowest = out
+        truck(&level, [1, 2], [1.0, 0.0], true, &mut out);
+        let wheels: Vec<_> = out
             .iter()
-            .filter(|p| p.size[0] == WHEEL && p.size[2] == 0.13)
-            .map(|p| p.center[1] - WHEEL / 2.0)
-            .fold(f32::MAX, f32::min);
-        let rail = 10.0 + engine_voxel::RAIL_TOP;
-        assert!((lowest - rail).abs() < 0.08, "{lowest} contre {rail}");
+            .filter(|p| p.is_cylinder() && p.size[0] == 2.0 * WHEEL_RADIUS)
+            .collect();
+        assert_eq!(wheels.len(), 4);
+        for wheel in wheels {
+            let rail = 10.0 + engine_voxel::RAIL_TOP;
+            let lowest = wheel.center[1] - WHEEL_RADIUS;
+            assert!((lowest - rail).abs() < 1e-5, "{lowest} contre {rail}");
+            assert!(((wheel.center[2] - 0.5).abs() - engine_voxel::HALF_GAUGE).abs() < 1e-5);
+        }
     }
 }
