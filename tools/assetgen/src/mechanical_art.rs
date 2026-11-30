@@ -100,6 +100,7 @@ pub const ITEMS: &[&str] = &[
     "route",
     "parcel",
     "template",
+    "drawbar",
 ];
 pub fn texture_names() -> Vec<String> {
     BLOCKS
@@ -1068,6 +1069,17 @@ fn item(name: &str, side: usize) -> Vec<Pixel> {
                 Linen,
                 1.3,
             );
+        }
+        "drawbar" => {
+            // Une barre entre deux anneaux.
+            c.line((4., 12.), (12., 4.), 3.4, Black, 1.);
+            c.line((4., 12.), (12., 4.), 2.2, Iron, 1.2);
+            for (x, y) in [(3.8, 12.2), (12.2, 3.8)] {
+                c.disk(x, y, 3.2, Black, 1.);
+                c.disk(x, y, 2.5, Steel, 1.1);
+                c.disk(x, y, 1.1, Black, 1.);
+            }
+            c.disk(8., 8., 1.2, Copper, 1.2);
         }
         "peg" => {
             c.line((3., 13.), (11., 5.), 4., Steel, 0.7);

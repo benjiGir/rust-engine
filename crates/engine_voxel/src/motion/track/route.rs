@@ -3,7 +3,8 @@
 //!
 //! Un **morceau** ([`Run`]) est la case droite d'un tronçon, ou une liaison. On passe de l'un au
 //! suivant par un bout de tronçon : la liaison qui en part, ou le tronçon posé juste à côté. À un
-//! aiguillage, la route prend le chemin le plus droit.
+//! aiguillage, la route prend le chemin le plus droit, ou le plus à gauche ou à droite quand le
+//! conducteur le demande.
 
 use glam::{IVec3, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -92,8 +93,35 @@ impl Run {
         }
     }
 
-    /// Le morceau qui suit celui-ci (`None` : la voie s'arrête là).
-    pub fn next(&self, sections: Sections) -> Option<Run> {
+    /// Le morceau qui suit celui-ci (`None` : la voie s'arrête là). `turn` choisit le chemin à
+    /// un aiguillage, vu dans le sens de la marche : négatif à gauche, positif à droite, nul tout
+    /// droit.
+    pub fn next(&self, sections: Sections, turn: f32) -> Option<Run> {
+        let mut best: Option<(f32, f32, Run)> = None;
+        for way in self.onward(sections) {
+            // À égalité, le premier proposé l'emporte : le tronçon posé à côté.
+            let side = if turn == 0.0 {
+                0.0
+            } else {
+                -way.side * turn.signum()
+            };
+            let better = best.is_none_or(|(known, aside, _)| {
+                side < known - 1e-3 || (side < known + 1e-3 && way.aside + 1e-3 < aside)
+            });
+            if better {
+                best = Some((side, way.aside, way.run));
+            }
+        }
+        best.map(|(_, _, run)| run)
+    }
+
+    /// Tous les morceaux qui peuvent suivre celui-ci.
+    pub fn onward(&self, sections: Sections) -> Vec<Way> {
+        let straight = |run| Way {
+            run,
+            side: 0.0,
+            aside: 0.0,
+        };
         if let Some(link) = self.link {
             // Au bout d'une liaison : la case droite du tronçon atteint, entrée par le côté où la
             // liaison arrive.
@@ -102,22 +130,27 @@ impl Run {
             } else {
                 (self.cell, link.leave)
             };
-            let section = sections(cell)?;
-            return (side.axis() == section.axis)
-                .then(|| Run::segment(cell, section.axis, side.back()));
+            return sections(cell)
+                .filter(|section| side.axis() == section.axis)
+                .map(|section| straight(Run::segment(cell, section.axis, side.back())))
+                .into_iter()
+                .collect();
         }
         let ahead = Heading::new(self.axis);
         let end = if self.forward { ahead } else { ahead.back() };
-        let mut best: Option<(f32, Run)> = None;
-        // Le tronçon posé juste à côté, dans le même axe, d'abord : à égalité, il l'emporte.
+        let mut ways = Vec::new();
+        // Le tronçon posé juste à côté, dans le même axe, d'abord.
         let beside = self.cell + end.step();
         if let Some(section) = sections(beside)
             && section.axis == end.axis()
         {
-            best = Some((0.0, Run::segment(beside, section.axis, end)));
+            ways.push(straight(Run::segment(beside, section.axis, end)));
         }
         let from = track_end(self.cell, end);
-        let section = sections(self.cell)?;
+        // Le tronçon sous la route a disparu : la voie s'arrête là.
+        let Some(section) = sections(self.cell) else {
+            return Vec::new();
+        };
         for link in section.links.into_iter().filter(|l| l.leave == end) {
             // L'autre bout doit confirmer la liaison.
             let there = sections(self.cell + link.other());
@@ -128,22 +161,53 @@ impl Run {
                 continue;
             };
             let seen = path.point(path.length().min(SIGHT)).0 - from;
-            let aside = end.unit().perp_dot(Vec2::new(seen.x, seen.z)).abs() + seen.y.abs();
-            if best.is_none_or(|(known, _)| aside + 1e-3 < known) {
-                let run = Run {
-                    cell: self.cell,
-                    axis: self.axis,
-                    link: Some(link),
-                    forward: true,
-                };
-                best = Some((aside, run));
-            }
+            let side = end.unit().perp_dot(Vec2::new(seen.x, seen.z));
+            let run = Run {
+                cell: self.cell,
+                axis: self.axis,
+                link: Some(link),
+                forward: true,
+            };
+            ways.push(Way {
+                run,
+                side,
+                aside: side.abs() + seen.y.abs(),
+            });
         }
-        best.map(|(_, run)| run)
+        ways
     }
 
-    /// Le morceau qui précède celui-ci.
-    pub fn previous(&self, sections: Sections) -> Option<Run> {
-        self.reversed().next(sections).map(Run::reversed)
+    /// Le morceau qui précède celui-ci (`turn` : vu en remontant la route).
+    pub fn previous(&self, sections: Sections, turn: f32) -> Option<Run> {
+        self.reversed().next(sections, turn).map(Run::reversed)
     }
+
+    /// Le même bout de voie, quel que soit le sens où on le parcourt.
+    pub fn same_track(&self, other: &Run) -> bool {
+        match (self.link, other.link) {
+            (None, None) => self.cell == other.cell,
+            (Some(a), Some(b)) => {
+                (self.cell == other.cell && a == b)
+                    || (other.cell == self.cell + a.other() && b == a.mirrored())
+            }
+            _ => false,
+        }
+    }
+
+    /// Le même bout de voie, parcouru dans le même sens.
+    pub fn same_way(&self, other: &Run) -> bool {
+        // Une liaison se note de l'un ou l'autre de ses bouts : `forward` s'inverse avec.
+        let flipped = self.link.is_some() && self.cell != other.cell;
+        self.same_track(other) && (self.forward == other.forward) != flipped
+    }
+}
+
+/// Un chemin possible au bout d'un morceau.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Way {
+    pub run: Run,
+    /// De combien il part de côté, un peu plus loin : positif à droite.
+    pub side: f32,
+    /// De combien il s'écarte de la ligne droite, hauteur comprise.
+    pub aside: f32,
 }

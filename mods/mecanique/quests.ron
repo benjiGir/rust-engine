@@ -406,6 +406,16 @@
                 rewards: [Xp(60)],
             ),
             (
+                id: "mecanique:rotation/drawbar",
+                title: "Un train",
+                subtitle: "Atteler et choisir sa voie",
+                text: "Assemblez deux voitures sur la même voie, puis, la barre d'attelage en main, clic droit sur la moitié d'une voiture tournée vers l'autre : elles roulent ensemble. Aux commandes, tenez gauche ou droite à l'approche d'un aiguillage pour prendre cette voie.",
+                x: 57.5, y: 0.0, shape: Square, size: 1.5,
+                after: ["mecanique:rotation/bogie"],
+                tasks: [Item(item: "drawbar", count: 1)],
+                rewards: [Xp(40)],
+            ),
+            (
                 id: "mecanique:rotation/nickel_silver",
                 title: "Le maillechort",
                 subtitle: "Un alliage de précision",

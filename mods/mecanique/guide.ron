@@ -163,8 +163,18 @@
                 ),
                 (
                     title: "Conduire",
-                    text: "Le poste de conduite regarde celui qui le pose : « en avant » est dans son dos. Montez à bord, clic droit dessus, puis avancez et reculez avec vos touches de marche. La voiture s'arrête au bout de la voie ou devant un obstacle, et prend le chemin le plus droit aux embranchements.",
+                    text: "Le poste de conduite regarde celui qui le pose : « en avant » est dans son dos. Montez à bord, clic droit dessus, puis avancez et reculez avec vos touches de marche. La voiture s'arrête au bout de la voie ou devant un obstacle.",
                     items: ["train_controls"],
+                ),
+                (
+                    title: "Aiguillages",
+                    text: "Une voie d'où part une seconde voie fait un aiguillage. À son approche, tenez gauche ou droite pour prendre la voie de ce côté ; sans rien tenir, le train prend le chemin le plus droit.",
+                    items: ["track", "train_controls"],
+                ),
+                (
+                    title: "Atteler",
+                    text: "La barre d'attelage en main, clic droit sur la moitié d'une voiture : ce bout s'attelle à la voiture la plus proche de ce côté, à l'arrêt, si leurs bogies sont à 12 blocs au plus. Un seul poste de conduite mène tout le train. Le même clic détache.",
+                    items: ["drawbar"],
                 ),
                 (
                     title: "Démonter",

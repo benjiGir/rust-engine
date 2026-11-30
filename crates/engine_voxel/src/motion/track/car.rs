@@ -4,7 +4,8 @@
 //!
 //! Un bogie est un bloc posé juste au-dessus d'un tronçon. La voiture s'assemble sur place
 //! ([`assemble_car`]), sans bouger d'un cheveu, et se repose en blocs là où ses bogies sont de
-//! nouveau au milieu de tronçons ([`TrainCar::dock`]).
+//! nouveau au milieu de tronçons ([`TrainCar::dock`]). Elle roule seule ou attelée à d'autres
+//! ([`train`]).
 
 use std::f32::consts::{PI, TAU};
 
@@ -13,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
 mod tests;
+pub mod train;
 
 use super::route::{Run, Sections, section_at};
 use super::{Heading, TRACK};
@@ -97,7 +99,7 @@ impl TrainCar {
             let mut runs = vec![first];
             let mut total = first.length();
             while total <= MAX_SPAN {
-                let run = runs.last()?.next(sections)?;
+                let run = runs.last()?.next(sections, 0.0)?;
                 runs.push(run);
                 total += run.length();
                 if run.link.is_none() && run.cell == front {
@@ -134,8 +136,8 @@ impl TrainCar {
     }
 
     /// Ajoute un morceau devant. `false` : la voie s'arrête là.
-    fn extend_front(&mut self, sections: Sections) -> bool {
-        let Some(run) = self.runs.last().and_then(|run| run.next(sections)) else {
+    fn extend_front(&mut self, sections: Sections, turn: f32) -> bool {
+        let Some(run) = self.runs.last().and_then(|run| run.next(sections, turn)) else {
             return false;
         };
         self.runs.push(run);
@@ -143,8 +145,12 @@ impl TrainCar {
     }
 
     /// Ajoute un morceau derrière. `false` : la voie s'arrête là.
-    fn extend_back(&mut self, sections: Sections) -> bool {
-        let Some(run) = self.runs.first().and_then(|run| run.previous(sections)) else {
+    fn extend_back(&mut self, sections: Sections, turn: f32) -> bool {
+        let Some(run) = self
+            .runs
+            .first()
+            .and_then(|run| run.previous(sections, turn))
+        else {
             return false;
         };
         let length = run.length();
@@ -157,6 +163,13 @@ impl TrainCar {
     /// Avance (ou recule, `distance` négative) le long de la voie. Renvoie le chemin fait : moins
     /// que demandé au bout de la voie, où le bogie de tête s'arrête au milieu du dernier tronçon.
     pub fn travel(&mut self, distance: f32, sections: Sections) -> f32 {
+        self.steer(distance, sections, 0.0, [0.0; 2])
+    }
+
+    /// [`TrainCar::travel`] en choisissant le chemin aux aiguillages (`turn`, voir
+    /// [`Run::next`]) et en gardant `keep` blocs de route derrière et devant les bogies, pour les
+    /// voitures attelées.
+    fn steer(&mut self, distance: f32, sections: Sections, turn: f32, keep: [f32; 2]) -> f32 {
         let wanted = distance.abs();
         if wanted <= 0.0 {
             return 0.0;
@@ -164,21 +177,23 @@ impl TrainCar {
         let ahead = distance > 0.0;
         let moved = if ahead {
             let stop = |car: &Self| car.runs.last().map_or(0.0, |r| r.length() / 2.0);
-            while self.front + wanted + stop(self) > self.total() && self.extend_front(sections) {}
+            while self.front + wanted + stop(self) > self.total()
+                && self.extend_front(sections, turn)
+            {}
             let moved = wanted.min(self.total() - stop(self) - self.front).max(0.0);
             self.front += moved;
             self.rear += moved;
             moved
         } else {
             let stop = |car: &Self| car.runs.first().map_or(0.0, |r| r.length() / 2.0);
-            while self.rear - wanted - stop(self) < 0.0 && self.extend_back(sections) {}
+            while self.rear - wanted - stop(self) < 0.0 && self.extend_back(sections, turn) {}
             let moved = wanted.min(self.rear - stop(self)).max(0.0);
             self.front -= moved;
             self.rear -= moved;
             moved
         };
         self.follow(ahead, sections);
-        self.trim();
+        self.trim(keep);
         moved.copysign(distance)
     }
 
@@ -198,20 +213,20 @@ impl TrainCar {
                 break;
             }
             if ahead {
-                while self.rear + error < 0.0 && self.extend_back(sections) {}
+                while self.rear + error < 0.0 && self.extend_back(sections, 0.0) {}
                 self.rear = (self.rear + error).clamp(0.0, self.front);
             } else {
-                while self.front - error > self.total() && self.extend_front(sections) {}
+                while self.front - error > self.total() && self.extend_front(sections, 0.0) {}
                 self.front = (self.front - error).min(self.total()).max(self.rear);
             }
         }
     }
 
     /// Oublie les morceaux loin derrière et loin devant les bogies.
-    fn trim(&mut self) {
+    fn trim(&mut self, keep: [f32; 2]) {
         while self.runs.len() > 1 {
             let length = self.runs[0].length();
-            if self.rear <= length + MARGIN {
+            if self.rear <= length + MARGIN + keep[0] {
                 break;
             }
             self.runs.remove(0);
@@ -220,7 +235,7 @@ impl TrainCar {
         }
         while self.runs.len() > 1 {
             let last = self.runs.last().map_or(0.0, Run::length);
-            if self.front >= self.total() - last - MARGIN {
+            if self.front >= self.total() - last - MARGIN - keep[1] {
                 break;
             }
             self.runs.pop();
@@ -249,7 +264,7 @@ impl TrainCar {
     /// tronçons sous les bogies (avant, arrière) si les deux y sont ; sinon rien ne bouge.
     pub fn dock(&mut self, sections: Sections) -> Option<[IVec3; 2]> {
         let mut car = self.clone();
-        while car.front + 1.0 > car.total() && car.extend_front(sections) {}
+        while car.front + 1.0 > car.total() && car.extend_front(sections, 0.0) {}
         let mut offset = 0.0;
         let mut best: Option<f32> = None;
         for run in &car.runs {
@@ -391,70 +406,6 @@ fn apply(grid: &mut SubGrid, place: &CarPlace) {
     grid.yaw = place.yaw;
     grid.pitch = place.pitch;
     grid.swivel = place.swivel;
-}
-
-/// Ce qu'a donné un pas d'une voiture.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct CarStep {
-    /// De combien elle a tourné (ses passagers avec elle).
-    pub turned: f32,
-    /// Elle s'est arrêtée : bout de la voie, ou obstacle.
-    pub stopped: bool,
-}
-
-/// Une de ses cases entrerait-elle dans du plein (`solid`) où elle n'était pas ?
-fn runs_into(grid: &SubGrid, cells: &[(Vec3, Vec3)], solid: &dyn Fn(Vec3) -> bool) -> bool {
-    cells
-        .iter()
-        .any(|&(local, before)| solid(grid.to_world(local)) && !solid(before))
-}
-
-/// Fait rouler la voiture `grid` à sa vitesse pendant `dt`. `solid` dit si un point du monde est
-/// occupé (terrain, construction ou autre voiture).
-pub fn drive_car(
-    grid: &mut SubGrid,
-    sections: Sections,
-    solid: &dyn Fn(Vec3) -> bool,
-    dt: f32,
-) -> CarStep {
-    let Some(mut car) = grid.rail.take() else {
-        return CarStep::default();
-    };
-    let before = (grid.position, grid.yaw, grid.pitch, grid.swivel);
-    let mut step = CarStep::default();
-    if car.speed != 0.0 {
-        let cells: Vec<(Vec3, Vec3)> = grid
-            .cells()
-            .filter(|&c| grid.world().is_solid(c))
-            .map(|c| {
-                let local = c.as_vec3() + Vec3::splat(0.5);
-                (local, grid.to_world(local))
-            })
-            .collect();
-        let mut moved = (*car).clone();
-        let wanted = car.speed * dt;
-        let done = moved.travel(wanted, sections);
-        let place = moved.place(grid.nose);
-        apply(grid, &place);
-        if runs_into(grid, &cells, solid) {
-            (grid.position, grid.yaw, grid.pitch, grid.swivel) = before;
-            car.speed = 0.0;
-            step.stopped = true;
-        } else {
-            if (done - wanted).abs() > 1e-3 {
-                moved.speed = 0.0;
-                step.stopped = true;
-            }
-            *car = moved;
-            grid.roll = (grid.roll + done / WHEEL_RADIUS).rem_euclid(TAU);
-        }
-    }
-    step.turned = wrap(grid.yaw - before.1);
-    let dt = dt.max(1e-6);
-    grid.velocity = (grid.position - before.0) / dt;
-    grid.yaw_rate = step.turned / dt;
-    grid.rail = Some(car);
-    step
 }
 
 /// Gare la voiture `grid` (voir [`TrainCar::dock`]) et l'aligne sur la grille du monde, prête à

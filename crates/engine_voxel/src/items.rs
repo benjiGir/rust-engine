@@ -145,6 +145,9 @@ pub struct ItemDef {
     /// Un **gabarit** (`template: true`) : vierge, il copie une construction dans sa fiche ; il
     /// ne s'empile pas.
     pub template: bool,
+    /// Une **barre d'attelage** (`drawbar: true`) : elle attelle et détache les voitures des
+    /// grands trains.
+    pub drawbar: bool,
     /// Sa couleur, pour l'objet posé au sol.
     pub color: [f32; 3],
     pub icon: Icon,
@@ -182,6 +185,8 @@ struct ItemEntry {
     parcel: bool,
     #[serde(default)]
     template: bool,
+    #[serde(default)]
+    drawbar: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -275,6 +280,7 @@ impl ItemRegistry {
                 route: false,
                 parcel: false,
                 template: false,
+                drawbar: false,
                 color: def.color,
                 icon: Icon::Block(id),
             };
@@ -341,6 +347,7 @@ impl ItemRegistry {
                 route: e.route,
                 parcel: e.parcel,
                 template: e.template,
+                drawbar: e.drawbar,
                 color: [r, g, b],
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,

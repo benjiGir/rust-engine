@@ -138,6 +138,20 @@ pub fn update(world: &mut Ecs) {
     // Chaque structure avance.
     let mut turned: HashMap<GridId, f32> = HashMap::new();
     for id in subs.ids() {
+        // Les voitures roulent par trains entiers, une fois chacun.
+        if subs
+            .get(id)
+            .expect("identifiant connu")
+            .borrow()
+            .rail
+            .is_some()
+        {
+            if !turned.contains_key(&id) {
+                let railway = world.get_resource::<Railway>();
+                turned.extend(driving::step(&streamer, &subs, railway.as_deref(), id, dt));
+            }
+            continue;
+        }
         let mut grid = subs.get(id).expect("identifiant connu").borrow_mut();
         let input = ShipInput {
             steer: if control.grid == Some(id) {
@@ -146,14 +160,6 @@ pub fn update(world: &mut Ecs) {
                 0.0
             },
         };
-        if grid.rail.is_some() {
-            let throttle = world
-                .get_resource::<Railway>()
-                .map_or(0.0, |r| r.throttle_of(id));
-            let (angle, _) = driving::step(&streamer, &subs, &mut grid, throttle, dt);
-            turned.insert(id, angle);
-            continue;
-        }
         if grid.drive.is_some() {
             let angle = step_drive(&mut grid, dt);
             turned.insert(id, angle);

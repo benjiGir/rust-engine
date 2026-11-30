@@ -239,6 +239,7 @@ pub struct PlayerViews {
     previews: HashMap<PlayerId, Vec<crate::templates::Preview>>,
     track_anchors: HashMap<PlayerId, [i32; 3]>,
     driving: HashMap<PlayerId, u8>,
+    couplings: HashMap<PlayerId, Vec<NetCoupling>>,
 }
 
 /// Les vues d'un joueur à une fin d'image, avant de voir ce qui a changé.
@@ -254,7 +255,13 @@ pub struct PlayerUpdate<'a> {
     pub track_anchor: Option<[i32; 3]>,
     /// La vitesse (km/h) de la voiture que le joueur conduit.
     pub driving: Option<u8>,
+    /// Les attelages de sa dimension.
+    pub couplings: Vec<NetCoupling>,
 }
+
+/// Un attelage tel que la fenêtre le dessine : la voiture et le bout (avant : `true`) de chaque
+/// côté.
+pub type NetCoupling = [(u32, bool); 2];
 
 #[cfg(test)]
 impl PlayerUpdate<'_> {
@@ -269,6 +276,7 @@ impl PlayerUpdate<'_> {
             previews: Vec::new(),
             track_anchor: None,
             driving: None,
+            couplings: Vec::new(),
         }
     }
 }
@@ -285,7 +293,12 @@ impl PlayerViews {
             previews,
             track_anchor,
             driving,
+            couplings,
         } = update;
+        if self.couplings.get(&id).map_or(&[][..], Vec::as_slice) != couplings.as_slice() {
+            out.push(ServerMsg::Couplings(couplings.clone()));
+            self.couplings.insert(id, couplings);
+        }
         if self.driving.get(&id).copied() != driving {
             match driving {
                 Some(speed) => self.driving.insert(id, speed),
@@ -353,6 +366,7 @@ impl PlayerViews {
         self.previews.remove(&id);
         self.track_anchors.remove(&id);
         self.driving.remove(&id);
+        self.couplings.remove(&id);
     }
 }
 
@@ -480,6 +494,7 @@ impl crate::server::VoxelServer {
                 previews,
                 track_anchor: self.track_anchor(id),
                 driving: self.driving_speed(id),
+                couplings: self.net_couplings(),
             };
             self.sends.player_views.step(id, update, &mut out);
             self.replies.extend(out.drain(..).map(|msg| (id, msg)));

@@ -12,9 +12,11 @@
 //! `motion/track/car.rs`), sauvegardées avec les autres structures :
 //!
 //! - [`yard`] : poser un bogie, assembler et démonter au poste de montage ;
+//! - [`hitching`] : atteler et détacher les voitures ;
 //! - [`driving`] : rouler, prendre et lâcher les commandes.
 
 pub mod driving;
+pub mod hitching;
 pub mod placing;
 #[cfg(test)]
 mod tests;
@@ -36,6 +38,8 @@ pub struct Railway {
     pub(crate) drivers: HashMap<GridId, Driver>,
     /// La commande que tient chaque conducteur (`ClientMsg::Throttle`).
     pub(crate) inputs: HashMap<PlayerId, f32>,
+    /// Le côté qu'il demande aux aiguillages (`ClientMsg::Steer`).
+    pub(crate) turns: HashMap<PlayerId, f32>,
 }
 
 /// Le conducteur d'une voiture.

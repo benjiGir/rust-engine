@@ -362,6 +362,8 @@ pub enum ServerMsg {
     TrackAnchor(Option<[i32; 3]>),
     /// La vitesse, en km/h, de la voiture que le joueur conduit (`None` : il ne conduit pas).
     Driving(Option<u8>),
+    /// Les attelages des grands trains, pour les dessiner.
+    Couplings(Vec<crate::net::player_view::NetCoupling>),
     /// Un son, un message à l'écran, le bras qui frappe (voir `net/player_view.rs`).
     Feedback(Feedback),
     /// Le joueur est mort : l'écran de mort, avec sa cause.

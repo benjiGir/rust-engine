@@ -11,14 +11,19 @@ impl VoxelGame {
     /// au serveur quand elles changent (voir `update_helm`).
     pub(crate) fn update_ships(&mut self, ctx: &Context) {
         let keys = &self.settings.keys;
-        let steer = f32::from(ctx.input.key_held(keys.key(Action::Right)) as u8)
+        let mut steer = f32::from(ctx.input.key_held(keys.key(Action::Right)) as u8)
             - f32::from(ctx.input.key_held(keys.key(Action::Left)) as u8);
+        if self.client.view.driving.is_some() {
+            steer = (steer + self.remote.walk_right()).clamp(-1.0, 1.0);
+        } else {
+            // En prenant les commandes, le côté tenu est renvoyé.
+            self.client.throttle_sent = 0.0;
+        }
         if steer != self.client.steer_sent {
             self.client.steer_sent = steer;
             self.send_now(voxel_sim::net::protocol::ClientMsg::Steer(steer));
         }
         if self.client.view.driving.is_none() {
-            self.client.throttle_sent = 0.0;
             return;
         }
         let keys = &self.settings.keys;
@@ -42,9 +47,11 @@ impl VoxelGame {
         let keys = &self.settings.keys;
         let label = |action| voxel_sim::quests::guide::key_label(keys.name(action));
         let text = format!(
-            "Aux commandes : {speed} km/h · {} avancer · {} reculer",
+            "Aux commandes : {speed} km/h · {} avancer · {} reculer · {} / {} aux aiguillages",
             label(Action::Forward),
-            label(Action::Back)
+            label(Action::Back),
+            label(Action::Left),
+            label(Action::Right)
         );
         egui::Area::new(egui::Id::unique("conduite"))
             .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -120.0))

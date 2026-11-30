@@ -725,6 +725,7 @@ impl VoxelGame {
         self.draw_building(&mut mob_boxes);
         self.draw_tracks(&mut mob_boxes);
         self.draw_bogies(&mut mob_boxes);
+        self.draw_couplers(&mut mob_boxes);
         self.direction_hint(&mut mob_boxes);
         self.client
             .renderer

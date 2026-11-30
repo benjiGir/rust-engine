@@ -36,6 +36,7 @@ use crate::chunk::BlockEntity;
 use crate::grid::{BlockAccess, GridId};
 use crate::motion::drive::StructureDrive;
 use crate::motion::track::car::TrainCar;
+use crate::motion::track::consist::Couplings;
 use crate::registry::{BlockRegistry, Shape};
 use crate::streaming::ChunkStreamer;
 use crate::tech::circuits::FACINGS;
@@ -426,6 +427,8 @@ pub struct SubGrids {
     grids: HashMap<GridId, RefCell<SubGrid>>,
     next: u32,
     registry: Arc<BlockRegistry>,
+    /// Les voitures attelées entre elles.
+    pub couplings: Couplings,
 }
 
 impl SubGrids {
@@ -434,6 +437,7 @@ impl SubGrids {
             grids: HashMap::default(),
             next: 1,
             registry,
+            couplings: Couplings::default(),
         }
     }
 
@@ -715,6 +719,8 @@ struct SavedGrid {
 }
 
 const GRIDS_FILE: &str = "grids.bin";
+/// Les attelages entre voitures, à côté des structures.
+const COUPLINGS_FILE: &str = "couplings.bin";
 /// La marque d'un fichier qui range aussi les mouvements imposés. Un ancien fichier commence par
 /// un nombre de structures, que ces octets ne peuvent pas former.
 const DRIVEN_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'2'];
@@ -734,6 +740,7 @@ struct SavedCar {
 /// Écrit les structures mobiles dans `dir/grids.bin` (le fichier disparaît s'il n'y en a plus).
 /// Les blocs sont rangés par nom : la sauvegarde reste valable quand la liste des mods change.
 pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
+    save_couplings(dir, &grids.couplings)?;
     let path = dir.join(GRIDS_FILE);
     if grids.is_empty() {
         if path.exists() {
@@ -791,6 +798,41 @@ pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
     std::fs::write(&temp, bytes)?;
     std::fs::rename(&temp, &path)?;
     Ok(())
+}
+
+fn save_couplings(dir: &Path, couplings: &Couplings) -> Result<()> {
+    let path = dir.join(COUPLINGS_FILE);
+    if couplings.is_empty() {
+        if path.exists() {
+            std::fs::remove_file(&path)?;
+        }
+        return Ok(());
+    }
+    let bytes = postcard::to_allocvec(couplings).context("encodage des attelages")?;
+    let temp = dir.join("couplings.bin.tmp");
+    std::fs::write(&temp, bytes)?;
+    std::fs::rename(&temp, &path)?;
+    Ok(())
+}
+
+/// Les attelages d'un monde, sans ceux d'une voiture qui n'est plus là.
+fn load_couplings(dir: &Path, grids: &SubGrids) -> Result<Couplings> {
+    let path = dir.join(COUPLINGS_FILE);
+    if !path.exists() {
+        return Ok(Couplings::default());
+    }
+    let bytes = std::fs::read(&path).with_context(|| format!("lecture de {}", path.display()))?;
+    let mut couplings: Couplings =
+        postcard::from_bytes(&bytes).context("décodage des attelages")?;
+    let gone: Vec<GridId> = couplings
+        .iter()
+        .flat_map(|c| c.ends.map(|e| e.car))
+        .filter(|&car| grids.get(car).is_none())
+        .collect();
+    for car in gone {
+        couplings.forget(car);
+    }
+    Ok(couplings)
 }
 
 type Saved = (SavedGrid, Option<StructureDrive>, Option<SavedCar>);
@@ -854,6 +896,7 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
         }
         grids.insert(grid);
     }
+    grids.couplings = load_couplings(dir, &grids)?;
     Ok(grids)
 }
 

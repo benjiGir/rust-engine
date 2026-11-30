@@ -9,7 +9,7 @@ leurs textures ni leurs noms. Tout vit dans le mod Mécanique et marche à plusi
 |---|---|---|
 | 1. La grande voie | poser un tronçon, ou le tirer en courbe et en pente | faite |
 | 2. La première voiture | un bogie posé sur la voie, une voiture bâtie autour, assemblée à un poste de montage et conduite à la main | faite |
-| 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | à faire |
+| 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | attelage et aiguillages faits |
 | 4. Le contenu | bogies variés, voie étroite, sifflet, fumée, tampons, portes coulissantes | à faire |
 
 ## Étape 1 : la grande voie
@@ -51,7 +51,7 @@ Limites :
 - Pour la démonter : bogies arrêtés sur des tronçons, à plat, dans l'axe du montage.
 
 Le code : `engine_voxel/src/motion/track/route.rs` (le trajet de voie), `track/car.rs` (la voiture,
-son assemblage, son pas), `voxel_sim/src/railway/yard.rs` et `driving.rs` (les gestes et la
+son assemblage, sa place sur la voie), `voxel_sim/src/railway/yard.rs` et `driving.rs` (les gestes et la
 conduite), `voxel/src/client/world/bogies.rs` (châssis et roues). La voiture est une structure mobile
 (`SubGrid`) avec un penchant en plus ; elle se sauvegarde dans `grids.bin`. Protocole réseau 13.
 
@@ -68,3 +68,37 @@ Limites :
 - les coffres d'une voiture ne s'ouvrent pas et rien ne s'y construit tant qu'elle est assemblée ;
 - l'obstacle est cherché au centre de chaque bloc : un coin peut frôler un mur dans une courbe.
 
+## Étape 3 : le réseau
+
+Elle avance par lots : **A** attelage et aiguillages (fait), **B** gares et horaires, **C** signaux,
+**D** chargement.
+
+### Lot A : des trains
+
+- La **barre d'attelage** : clic droit sur la moitié d'une voiture arrêtée, ce bout s'attelle à la
+  voiture la plus proche de ce côté (bogies à 12 blocs au plus) ; le même clic détache.
+- Un train a un seul conducteur, depuis n'importe quel poste de conduite. Toutes les voitures
+  roulent à la même vitesse, la première dans le sens de la marche choisit la route.
+- À un aiguillage, gauche ou droite tenue choisit la voie, vue par le conducteur ; sinon le plus
+  droit.
+- Une voiture se démonte à l'arrêt, même attelée : elle quitte alors le train.
+
+Le code : `engine_voxel/src/motion/track/consist.rs` (qui est attelé à qui, sauvegardé dans
+`couplings.bin`), `track/car/train.rs` (rouler d'un seul tenant), `voxel_sim/src/railway/
+hitching.rs`, `voxel/src/client/world/couplers.rs` (la barre dessinée). Protocole réseau 14.
+
+Limites :
+
+- on attelle deux voitures déjà assemblées, sur une voie continue ;
+- rien n'empêche deux voitures attelées de se chevaucher dans une courbe serrée si on les attelle
+  presque collées : elles ne se heurtent pas entre elles ;
+- l'aiguillage se choisit au moment où le bogie de tête l'atteint, sans panneau qui l'annonce.
+
+## Les bogies
+
+Leur apparence a été refaite à part avec Codex. Ce qui n'est qu'à eux : le dessin
+(`voxel/src/client/world/bogies.rs`), les cylindres du rendu (`engine_render`,
+`CubeInstance::with_cylinder`), les textures `bogie*` et leurs motifs
+(`tools/assetgen/src/mechanical_art.rs`), le bloc, la recette et ses boîtes (`mods/mecanique/`).
+Le reste du jeu n'attend d'eux que le comportement `core:bogie`, une case posée juste au-dessus d'un
+tronçon, et sur chaque structure `swivel`, `pitch` et `roll`.

@@ -102,10 +102,14 @@ pub use motion::subgrid::{
     AssemblyError, MAX_BLOCKS, SubGrid, SubGrids, TurnAxis, extract, land, landing_cells,
     load_grids, quarter_turns, rotate_facing, rotate_y, save_grids,
 };
-pub use motion::track::car::{
-    BOGIE, CarPlace, CarStep, RAILYARD, TRAIN_CONTROLS, TrainCar, TrainError, WHEEL_RADIUS,
-    assemble_car, dock_car, drive_car,
+pub use motion::track::car::train::{
+    MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap, drive_train,
 };
+pub use motion::track::car::{
+    BOGIE, CarPlace, RAILYARD, TRAIN_CONTROLS, TrainCar, TrainError, WHEEL_RADIUS, assemble_car,
+    dock_car,
+};
+pub use motion::track::consist::{CarEnd, Consist, Coupling, Couplings};
 pub use motion::track::geometry::{
     HALF_GAUGE, Piece as TrackPiece, RAIL_TOP, TrackBox, TrackPath, Unfit, boxes as track_boxes,
 };

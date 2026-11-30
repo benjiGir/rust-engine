@@ -345,6 +345,7 @@ impl crate::server::VoxelServer {
         let block_pos = self.aim().hit.map(|hit| hit.block_pos);
         let used = self.use_route_on_cart()
             || self.use_cart()
+            || self.use_drawbar()
             || self.use_ship()
             || (sneaking && self.place_conduit_first())
             || (sneaking && self.use_belt_stretch())
@@ -656,7 +657,13 @@ impl crate::server::VoxelServer {
                 let inventory = &mut self.players.me_mut().inventory;
                 inventory.selected = usize::from(slot).min(inventory.slots.len() - 1);
             }
-            ClientMsg::Steer(steer) => self.steer = steer.clamp(-1.0, 1.0),
+            ClientMsg::Steer(steer) => {
+                self.steer = steer.clamp(-1.0, 1.0);
+                let mut railway = self.ecs.resource_mut::<crate::railway::Railway>();
+                if railway.driven_by(player).is_some() && steer.is_finite() {
+                    railway.turns.insert(player, steer.clamp(-1.0, 1.0));
+                }
+            }
             ClientMsg::Throttle(throttle) => {
                 let mut railway = self.ecs.resource_mut::<crate::railway::Railway>();
                 if railway.driven_by(player).is_some() && throttle.is_finite() {

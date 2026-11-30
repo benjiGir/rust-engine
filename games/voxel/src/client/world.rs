@@ -18,6 +18,7 @@
 
 pub mod belts;
 pub mod bogies;
+pub mod couplers;
 pub mod spinning;
 pub mod tracks;
 
@@ -49,6 +50,8 @@ pub struct ClientWorld {
     pub bogies: bogies::Bogies,
     /// La vitesse (km/h) de la voiture qu'on conduit (`ServerMsg::Driving`).
     pub driving: Option<u8>,
+    /// Les attelages des grands trains (`ServerMsg::Couplings`).
+    pub couplings: Vec<voxel_sim::net::player_view::NetCoupling>,
     /// Les aperçus des chantiers proches (`ServerMsg::Previews`).
     pub previews: Vec<voxel_sim::templates::Preview>,
 }
@@ -68,6 +71,7 @@ impl ClientWorld {
             tracks: tracks::Tracks::default(),
             bogies: bogies::Bogies::default(),
             driving: None,
+            couplings: Vec::new(),
             previews: Vec::new(),
         }
     }
@@ -114,6 +118,7 @@ impl ClientWorld {
             ServerMsg::Previews(previews) => self.previews = previews,
             ServerMsg::TrackAnchor(anchor) => self.tracks.anchor = anchor.map(IVec3::from_array),
             ServerMsg::Driving(speed) => self.driving = speed,
+            ServerMsg::Couplings(couplings) => self.couplings = couplings,
             ServerMsg::QuestBook(book) => self.me.quest_book = Some(book),
             // Les retours (son, message, bras) et `Correct` sont appliqués par le jeu.
             ServerMsg::Correct { .. }

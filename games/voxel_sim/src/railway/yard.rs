@@ -3,7 +3,7 @@
 use engine_voxel::{BOGIE, GridId, RAILYARD, TRAIN_CONTROLS};
 use glam::{IVec3, Vec3};
 
-use super::Railway;
+use super::{Railway, driving};
 use crate::server::VoxelServer;
 use crate::vehicles::ships::terrain_blocks;
 
@@ -167,13 +167,14 @@ impl VoxelServer {
         let shared = self.mods.subgrids.clone();
         {
             let subs = shared.borrow();
+            let train = driving::train_of(&subs, id);
+            if driving::train_speed(&subs, &train) != 0.0 {
+                return Err("Arrête d'abord le train".to_string());
+            }
             let mut grid = subs
                 .get(id)
                 .ok_or_else(|| "structure inconnue".to_string())?
                 .borrow_mut();
-            if grid.rail.as_ref().is_some_and(|car| car.speed != 0.0) {
-                return Err("Arrête d'abord la voiture".to_string());
-            }
             let streamer = self.streamer();
             let sections = |cell| engine_voxel::section_at(&streamer, cell);
             if !engine_voxel::dock_car(&mut grid, &sections) {
@@ -189,6 +190,8 @@ impl VoxelServer {
             .get_resource::<Railway>()
             .and_then(|r| r.drivers.get(&id).map(|d| d.player));
         let blocks = self.land_grid(id)?;
+        // Démontée, elle laisse ses voisines.
+        shared.borrow_mut().couplings.forget(id);
         if let Some(player) = driver {
             self.release_controls(player);
         }

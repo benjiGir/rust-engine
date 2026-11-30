@@ -242,3 +242,87 @@ fn a_bogie_only_goes_on_a_track() {
     assert!(!server.streamer().world().block(above).is_air());
     assert!(server.streamer().block_entity(above).is_some(), "signalé");
 }
+
+#[test]
+fn two_cars_are_coupled_driven_as_one_train_and_parted() {
+    let mut server = headless();
+    let origin = build(&mut server);
+    let first = assemble(&mut server, origin);
+    // Une seconde voiture plus loin sur la même ligne.
+    let bogie = block(&server, "mecanique:bogie", &[]);
+    let planks = block(&server, "core:oak_planks", &[]);
+    for x in [11, 15] {
+        server.edit(origin + IVec3::new(x, 1, 0), bogie);
+    }
+    for x in 12..=14 {
+        server.edit(origin + IVec3::new(x, 1, 0), planks);
+    }
+    let second = server
+        .assemble_train(origin + IVec3::new(11, 1, 0))
+        .expect("assemblée");
+
+    // La barre d'attelage, sur la moitié avant de la première.
+    let drawbar = server
+        .content
+        .items
+        .id("mecanique:drawbar")
+        .expect("la barre");
+    let items = server.content.items.clone();
+    let inventory = &mut server.players.me_mut().inventory;
+    inventory.slots = [None; crate::player::inventory::SLOTS];
+    inventory.selected = 0;
+    inventory.add(drawbar, 1, &items);
+    let side = origin.as_vec3() + Vec3::new(5.5, 1.5, 0.95);
+    feet_to(&mut server, origin.as_vec3() + Vec3::new(5.5, 0.0, 3.0));
+    click_on(&mut server, side);
+    let train = server.mods.subgrids.borrow().couplings.train(first);
+    assert_eq!(train.cars.len(), 2, "attelées");
+
+    // Conduite depuis la première, les deux avancent d'autant jusqu'au bout de la voie.
+    server.players.me_mut().inventory.slots[0] = None;
+    board_and_drive(&mut server, origin, first);
+    let player = server.players.current_id();
+    let start = [car(&server, first).0, car(&server, second).0];
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let here = [car(&server, first).0, car(&server, second).0];
+    for (here, start) in here.iter().zip(start) {
+        assert!((here.x - start.x - 7.0).abs() < 0.05, "{start} {here}");
+    }
+    assert_eq!(car(&server, second).1, 0.0, "au bout");
+    server.handle(player, ClientMsg::Throttle(-1.0));
+    step(&mut server, 500);
+    let back = car(&server, first).0;
+    assert!((back.x - origin.x as f32 - 2.5).abs() < 0.05, "{back}");
+
+    // Détachée, la première part seule et bute contre l'autre.
+    server.handle(player, ClientMsg::Throttle(0.0));
+    step(&mut server, 5);
+    server
+        .hitch(engine_voxel::CarEnd {
+            car: first,
+            front: true,
+        })
+        .expect("détachées");
+    let left = car(&server, second).0;
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 300);
+    assert_eq!(car(&server, second).0, left, "elle reste là");
+    let (moved, speed) = car(&server, first);
+    assert_eq!(speed, 0.0, "arrêtée contre l'autre");
+    assert!(moved.x < left.x - 3.0, "{moved} {left}");
+
+    // Réattelées, puis la première démontée : plus d'attelage.
+    server.handle(player, ClientMsg::Throttle(0.0));
+    step(&mut server, 2);
+    // La seconde, assemblée sans poste, a son avant à l'ouest.
+    server
+        .hitch(engine_voxel::CarEnd {
+            car: second,
+            front: true,
+        })
+        .expect("attelées");
+    server.dismantle_train(first).expect("démontée");
+    assert!(server.mods.subgrids.borrow().couplings.is_empty());
+    assert_eq!(server.driving_speed(player), None);
+}

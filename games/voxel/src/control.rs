@@ -334,17 +334,21 @@ pub fn parse(line: &str) -> Result<Command> {
                 sprint: false,
                 jump: false,
             };
+            // Un mot par axe : `forward right` avance en biais (et conduit en prenant à droite).
+            let (mut ahead, mut aside) = (None, None);
             for word in &args[1..] {
                 match *word {
-                    "forward" => (walk.forward, walk.right) = (1.0, 0.0),
-                    "back" => (walk.forward, walk.right) = (-1.0, 0.0),
-                    "left" => (walk.forward, walk.right) = (0.0, -1.0),
-                    "right" => (walk.forward, walk.right) = (0.0, 1.0),
+                    "forward" => ahead = Some(1.0),
+                    "back" => ahead = Some(-1.0),
+                    "left" => aside = Some(-1.0),
+                    "right" => aside = Some(1.0),
                     "sprint" => walk.sprint = true,
                     "jump" => walk.jump = true,
                     other => bail!("walk : « {other} » inconnu"),
                 }
             }
+            walk.forward = ahead.unwrap_or(if aside.is_some() { 0.0 } else { 1.0 });
+            walk.right = aside.unwrap_or(0.0);
             if !(0.0..=60.0).contains(&seconds) {
                 bail!("walk : de 0 à 60 secondes");
             }
@@ -719,6 +723,11 @@ impl Remote {
     /// L'avant (+) ou l'arrière (-) de la marche commandée en cours : 0 sans elle.
     pub(crate) fn walk_forward(&self) -> f32 {
         self.walk.map_or(0.0, |walk| walk.forward)
+    }
+
+    /// La droite (+) ou la gauche (-) de cette marche.
+    pub(crate) fn walk_right(&self) -> f32 {
+        self.walk.map_or(0.0, |walk| walk.right)
     }
 }
 

@@ -896,6 +896,11 @@ voie.
 - La voiture suit les courbes et penche dans les pentes ; elle s'arrête au bout de la voie ou devant
   un bloc solide. Elle se démonte quand ses bogies sont au-dessus de tronçons, à plat, tournée d'un
   nombre entier de quarts de tour depuis son montage.
+- `drawbar: true` sur un objet (`items.ron`) : la barre d'attelage. Clic droit sur la moitié d'une
+  voiture à l'arrêt : ce bout s'attelle à la voiture la plus proche de ce côté (12 blocs au plus
+  entre les deux bogies, à vol d'oiseau), ou se détache. Les voitures attelées font un train : un
+  conducteur, une vitesse, et chacune reprend le chemin de celle qui la précède. Aux aiguillages,
+  gauche et droite tenues par le conducteur choisissent la voie.
 
 ## Les blocs taillables
 

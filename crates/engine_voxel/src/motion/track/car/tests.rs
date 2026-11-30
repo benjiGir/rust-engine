@@ -11,27 +11,27 @@ use crate::motion::subgrid::{load_grids, save_grids};
 use crate::motion::track::TrackLink;
 use crate::motion::track::route::Section;
 
-const EAST: Heading = Heading::ALONG_X;
+pub(super) const EAST: Heading = Heading::ALONG_X;
 
 /// Une voie posée à la main : des tronçons et des liaisons, sans monde.
 #[derive(Default)]
-struct Layout(HashMap<IVec3, Section>);
+pub(super) struct Layout(pub(super) HashMap<IVec3, Section>);
 
 impl Layout {
-    fn row(&mut self, from: IVec3, toward: Heading, count: i32) {
+    pub(super) fn row(&mut self, from: IVec3, toward: Heading, count: i32) {
         for i in 0..count {
             self.section(from + toward.step() * i, toward.axis());
         }
     }
 
-    fn section(&mut self, cell: IVec3, axis: u8) {
+    pub(super) fn section(&mut self, cell: IVec3, axis: u8) {
         self.0.entry(cell).or_insert(Section {
             axis,
             links: Vec::new(),
         });
     }
 
-    fn link(&mut self, from: IVec3, leave: Heading, to: IVec3, arrive: Heading) {
+    pub(super) fn link(&mut self, from: IVec3, leave: Heading, to: IVec3, arrive: Heading) {
         let offset = (to - from).to_array().map(|v| v as i16);
         let link = TrackLink {
             offset,
@@ -44,12 +44,12 @@ impl Layout {
         }
     }
 
-    fn sections(&self) -> impl Fn(IVec3) -> Option<Section> + '_ {
+    pub(super) fn sections(&self) -> impl Fn(IVec3) -> Option<Section> + '_ {
         |cell| self.0.get(&cell).cloned()
     }
 }
 
-fn cell(x: i32, y: i32, z: i32) -> IVec3 {
+pub(super) fn cell(x: i32, y: i32, z: i32) -> IVec3 {
     IVec3::new(x, y, z)
 }
 

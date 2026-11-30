@@ -1,6 +1,12 @@
-//! Rouler : la vitesse des voitures, leur conducteur, leurs arrêts.
+//! Rouler : la vitesse des trains, leur conducteur, leurs arrêts. Une voiture seule est un train
+//! d'une voiture.
 
-use engine_voxel::{ChunkStreamer, GridId, SubGrid, SubGrids, TRAIN_CONTROLS, drive_car};
+use std::cell::RefMut;
+use std::collections::HashMap;
+
+use engine_voxel::{
+    ChunkStreamer, Consist, GridId, SubGrid, SubGrids, TRAIN_CONTROLS, TrainMember, drive_train,
+};
 
 use super::{Driver, Railway};
 use crate::components::{Driving, OnGrid};
@@ -30,39 +36,116 @@ pub fn next_speed(speed: f32, throttle: f32, dt: f32) -> f32 {
     speed + (target - speed).clamp(-rate * dt, rate * dt)
 }
 
-/// Un pas de la voiture `grid`. Renvoie l'angle dont elle a tourné.
+/// Les voitures du train de `car` qui roulent encore sur la voie.
+pub(crate) fn train_of(grids: &SubGrids, car: GridId) -> Consist {
+    let mut train = grids.couplings.train(car);
+    let whole = train
+        .cars
+        .iter()
+        .all(|c| grids.get(c.0).is_some_and(|g| g.borrow().rail.is_some()));
+    if !whole {
+        train = Consist {
+            cars: vec![(car, false)],
+            reaches: Vec::new(),
+        };
+    }
+    train
+}
+
+/// La vitesse du train, en blocs par seconde, positive vers sa tête.
+pub(crate) fn train_speed(grids: &SubGrids, train: &Consist) -> f32 {
+    train
+        .cars
+        .iter()
+        .filter_map(|&(id, flipped)| {
+            let speed = grids.get(id)?.borrow().rail.as_ref()?.speed;
+            Some(if flipped { -speed } else { speed })
+        })
+        .fold(0.0, |best: f32, speed| {
+            if speed.abs() > best.abs() {
+                speed
+            } else {
+                best
+            }
+        })
+}
+
+/// Un pas du train de la voiture `car`. Renvoie l'angle dont chacune de ses voitures a tourné.
 pub(crate) fn step(
     streamer: &ChunkStreamer,
     grids: &SubGrids,
-    grid: &mut SubGrid,
-    throttle: f32,
+    railway: Option<&Railway>,
+    car: GridId,
     dt: f32,
-) -> (f32, bool) {
-    let id = grid.id;
-    let Some(car) = grid.rail.as_mut() else {
-        return (0.0, false);
-    };
-    car.speed = next_speed(car.speed, throttle, dt);
+) -> Vec<(GridId, f32)> {
+    let train = train_of(grids, car);
+    let (throttle, steer) = railway.map_or((0.0, 0.0), |r| r.commands(&train));
+    let speed = next_speed(train_speed(grids, &train), throttle, dt);
+    // La gauche et la droite du conducteur s'inversent quand il roule à reculons.
+    let facing = railway.map_or(1.0, |r| r.facing(&train));
+    let turn = steer * (speed * facing).signum();
+    let mut guards: Vec<RefMut<SubGrid>> = train
+        .cars
+        .iter()
+        .filter_map(|c| Some(grids.get(c.0)?.borrow_mut()))
+        .collect();
+    let mut members: Vec<TrainMember> = guards
+        .iter_mut()
+        .zip(&train.cars)
+        .map(|(grid, &(_, flipped))| TrainMember { grid, flipped })
+        .collect();
+    let others: Vec<GridId> = grids
+        .ids()
+        .into_iter()
+        .filter(|&other| train.place_of(other).is_none())
+        .collect();
     let solid = |point: glam::Vec3| {
         let cell = point.floor().as_ivec3();
         streamer.world().is_solid(cell)
-            || grids.ids().into_iter().filter(|&o| o != id).any(|other| {
+            || others.iter().any(|&other| {
                 let other = grids.get(other).expect("identifiant connu").borrow();
                 let local = other.to_local(point).floor().as_ivec3();
                 other.world().is_solid(local)
             })
     };
     let sections = |cell| engine_voxel::section_at(streamer, cell);
-    let done = drive_car(grid, &sections, &solid, dt);
-    (done.turned, done.stopped)
+    let done = drive_train(
+        &mut members,
+        &train.reaches,
+        speed,
+        turn,
+        &sections,
+        &solid,
+        dt,
+    );
+    train.cars.iter().map(|c| c.0).zip(done.turned).collect()
 }
 
 impl Railway {
-    /// La commande de la voiture `id` : celle de son conducteur.
-    pub(crate) fn throttle_of(&self, id: GridId) -> f32 {
-        self.drivers.get(&id).map_or(0.0, |driver| {
-            driver.sign * self.inputs.get(&driver.player).copied().unwrap_or(0.0)
+    /// Le conducteur du train : le premier de ses voitures, avec sa place et le sens de son poste
+    /// par rapport à la tête.
+    fn driver_of(&self, train: &Consist) -> Option<(Driver, f32)> {
+        train.cars.iter().find_map(|&(id, flipped)| {
+            let driver = *self.drivers.get(&id)?;
+            let facing = if flipped { -driver.sign } else { driver.sign };
+            Some((driver, facing))
         })
+    }
+
+    /// La commande du train, comptée vers sa tête, et le côté que demande son conducteur.
+    pub(crate) fn commands(&self, train: &Consist) -> (f32, f32) {
+        self.driver_of(train)
+            .map_or((0.0, 0.0), |(driver, facing)| {
+                let of = |held: &HashMap<PlayerId, f32>| {
+                    held.get(&driver.player).copied().unwrap_or(0.0)
+                };
+                (facing * of(&self.inputs), of(&self.turns))
+            })
+    }
+
+    /// `1` quand le conducteur regarde vers la tête du train, `-1` vers sa queue.
+    fn facing(&self, train: &Consist) -> f32 {
+        self.driver_of(train).map_or(1.0, |d| d.1)
     }
 
     /// La voiture que conduit le joueur.
@@ -92,6 +175,7 @@ impl VoxelServer {
         };
         railway.drivers.remove(&id);
         railway.inputs.remove(&player);
+        railway.turns.remove(&player);
         drop(railway);
         if let Some(entity) = self.players.get(player).map(|p| p.entity) {
             self.ecs.remove::<Driving>(entity);
@@ -102,17 +186,18 @@ impl VoxelServer {
     /// lâcher.
     pub(crate) fn use_controls(&mut self, id: GridId, local: glam::IVec3) {
         let player = self.players.current_id();
-        let held = self
-            .ecs
-            .get_resource::<Railway>()
-            .and_then(|r| r.drivers.get(&id).map(|d| d.player));
-        if held == Some(player) {
+        let cars = train_of(&self.mods.subgrids.borrow(), id).cars;
+        let held = self.ecs.get_resource::<Railway>().and_then(|r| {
+            cars.iter()
+                .find_map(|c| r.drivers.get(&c.0).map(|d| (c.0, d.player)))
+        });
+        if held == Some((id, player)) {
             self.release_controls(player);
             self.toast("Commandes lâchées");
             return;
         }
-        if held.is_some() {
-            self.toast("Quelqu'un conduit déjà cette voiture");
+        if held.is_some_and(|(_, other)| other != player) {
+            self.toast("Quelqu'un conduit déjà ce train");
             return;
         }
         let entity = self.players.me().entity;
@@ -141,9 +226,13 @@ impl VoxelServer {
         let mut railway = self.ecs.resource_mut::<Railway>();
         railway.drivers.insert(id, Driver { player, sign });
         railway.inputs.remove(&player);
+        railway.turns.remove(&player);
         drop(railway);
         self.ecs.insert(entity, Driving);
-        self.toast("Aux commandes : avancer et reculer ; clic droit sur le poste pour lâcher");
+        self.toast(
+            "Aux commandes : avancer et reculer, gauche et droite aux aiguillages ; \
+             clic droit sur le poste pour lâcher",
+        );
     }
 
     /// Chaque image : les conducteurs partis lâchent leurs commandes.
