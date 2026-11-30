@@ -187,6 +187,16 @@
                     items: ["timetable", "halt", "train_controls"],
                 ),
                 (
+                    title: "Les signaux",
+                    text: "Un signal se pose comme un panneau de gare, à trois blocs au plus de la voie. Il la coupe en cantons : un train en horaire n'en franchit un que si la suite est libre, et attend au signal sinon. Vert, la voie qu'il touche est libre ; rouge, un train s'y trouve ou la réserve. Un conducteur, lui, passe quand il veut.",
+                    items: ["signal"],
+                ),
+                (
+                    title: "Se croiser",
+                    text: "Sur une voie unique, deux trains face à face s'attendraient pour toujours. Faites un évitement : deux voies entre deux aiguillages, un signal avant et après, et deux panneaux du même nom pour les gares à deux quais. Le pilote prend la voie libre.",
+                    items: ["signal", "halt"],
+                ),
+                (
                     title: "Démonter",
                     text: "Arrêtez ses bogies sur des tronçons droits, à plat et dans le même axe qu'au montage, lâchez les commandes, puis clic droit sur un poste de montage proche : la voiture redevient des blocs. Si un autre bogie libre est plus près du poste, c'est lui qui est monté.",
                     items: ["railyard", "bogie"],

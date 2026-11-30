@@ -92,6 +92,8 @@ pub enum Status {
     NoPath,
     /// Un autre train occupe la voie devant.
     Blocked,
+    /// Un grand train arrêté devant un signal fermé.
+    AtSignal,
     NoFuel,
     /// Un wagon a quitté la voie.
     Derailed,

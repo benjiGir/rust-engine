@@ -426,6 +426,16 @@
                 rewards: [Xp(60)],
             ),
             (
+                id: "mecanique:rotation/signal",
+                title: "Chacun son canton",
+                subtitle: "Des signaux",
+                text: "Posez des signaux au bord de la voie : ils la découpent en cantons, et un train en horaire attend au signal tant que le canton suivant est pris. Mettez-en avant et après chaque endroit où deux trains se croisent.",
+                x: 62.5, y: 0.0, shape: Square, size: 1.5,
+                after: ["mecanique:rotation/timetable"],
+                tasks: [Item(item: "signal", count: 2)],
+                rewards: [Xp(60)],
+            ),
+            (
                 id: "mecanique:rotation/nickel_silver",
                 title: "Le maillechort",
                 subtitle: "Un alliage de précision",

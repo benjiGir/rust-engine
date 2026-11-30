@@ -3,12 +3,14 @@
 use std::sync::Arc;
 
 use glam::{IVec3, Vec3};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::super::tests::{EAST, Layout, cell};
 use super::*;
 use crate::grid::GridId;
 use crate::motion::track::Heading;
-use crate::motion::track::route::Steering;
+use crate::motion::track::cantons::Cantons;
+use crate::motion::track::route::{Section, Steering};
 use crate::motion::track::routing::find_route;
 use crate::registry::BlockRegistry;
 
@@ -189,7 +191,7 @@ fn a_computed_path_leads_through_the_right_switch() {
         car.steer(3.0, &sections, Steering::Turn(0.0), [0.0, 12.0]);
         car.cut_ahead(true);
         let (run, done) = car.head(true).expect("sur la voie");
-        let mut route = find_route(run, done, &[goal], &sections).expect("un chemin");
+        let mut route = find_route(run, done, &[goal], &sections, &|_| false).expect("un chemin");
         let mut left = route.length;
         for _ in 0..2000 {
             let (run, done) = car.head(true).expect("sur la voie");
@@ -217,9 +219,46 @@ fn there_is_no_path_behind_the_head_without_a_loop() {
     let sections = layout.sections();
     let car = TrainCar::between(cell(10, 5, 0), cell(14, 5, 0), &sections).expect("relié");
     let (run, done) = car.head(true).expect("sur la voie");
-    assert_eq!(find_route(run, done, &[cell(3, 5, 0)], &sections), None);
+    assert_eq!(
+        find_route(run, done, &[cell(3, 5, 0)], &sections, &|_| false),
+        None
+    );
     // Vue de l'arrière, la même gare est devant.
     let (run, done) = car.head(false).expect("sur la voie");
-    let route = find_route(run, done, &[cell(3, 5, 0)], &sections).expect("un chemin");
+    let route = find_route(run, done, &[cell(3, 5, 0)], &sections, &|_| false).expect("un chemin");
     assert!((route.length - 7.0).abs() < 1e-3, "{}", route.length);
+}
+
+#[test]
+fn signals_cut_the_line_into_cantons() {
+    let layout = fork();
+    let sections = layout.sections();
+    let all: FxHashMap<IVec3, Section> = (0..41)
+        .map(|x| cell(x, 5, 0))
+        .chain((-15..=0).map(|z| cell(34, 5, z - 14 + 15)))
+        .chain((-29..=-14).map(|z| cell(34, 5, z)))
+        .filter_map(|at| Some((at, sections(at)?)))
+        .collect();
+    let whole = Cantons::build(&all, &FxHashSet::default());
+    let straight = |x| Run::segment(cell(x, 5, 0), 2, EAST);
+    assert_eq!(whole.of(&straight(1)), whole.of(&straight(39)));
+    // Deux signaux : avant l'aiguillage et après lui sur la ligne droite.
+    let boundaries = [cell(8, 5, 0), cell(30, 5, 0)].into_iter().collect();
+    let cut = Cantons::build(&all, &boundaries);
+    let (west, middle, east) = (
+        cut.of(&straight(1)),
+        cut.of(&straight(15)),
+        cut.of(&straight(35)),
+    );
+    assert!(west.is_some() && middle.is_some() && east.is_some());
+    assert!(west != middle && middle != east && west != east);
+    assert_eq!(cut.of(&straight(8)), None);
+    // La branche de l'aiguillage est du canton du milieu.
+    let branch = Run::segment(cell(34, 5, -20), 0, Heading::new(0));
+    assert_eq!(cut.of(&branch), middle);
+    let around: FxHashSet<_> = cut.around(cell(8, 5, 0)).collect();
+    assert_eq!(
+        around,
+        [west.unwrap(), middle.unwrap()].into_iter().collect()
+    );
 }

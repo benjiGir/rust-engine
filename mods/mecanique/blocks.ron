@@ -1148,6 +1148,35 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le signal des grands trains : à trois blocs au plus de la voie, il la coupe en cantons où
+    // un seul train en horaire s'engage à la fois. Le jeu l'allume en rouge (`signal_stop`)
+    // quand la voie qu'il touche est prise.
+    (
+        id: "mecanique:signal", name: "Signal de grande voie", color: (0.1000, 0.1050, 0.1150), textures: (top: "signal_top", side: "signal", bottom: "signal_top"),
+        boxes: [
+            (from: (5, 0, 5), to: (11, 2, 11)),
+            (from: (7, 2, 7), to: (9, 7, 9)),
+            (from: (4, 7, 4), to: (12, 15, 12)),
+            (from: (6, 15, 6), to: (10, 16, 10)),
+        ],
+        behavior: "core:signal",
+        transparent: true, light_opacity: 0, light_emission: 5,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:signal_stop", name: "Signal de grande voie", color: (0.1000, 0.1050, 0.1150), textures: (top: "signal_stop_top", side: "signal_stop", bottom: "signal_stop_top"),
+        boxes: [
+            (from: (5, 0, 5), to: (11, 2, 11)),
+            (from: (7, 2, 7), to: (9, 7, 9)),
+            (from: (4, 7, 4), to: (12, 15, 12)),
+            (from: (6, 15, 6), to: (10, 16, 10)),
+        ],
+        behavior: "core:signal",
+        transparent: true, light_opacity: 0, light_emission: 5, placeable: false,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // Le poste de conduite : à bord d'une voiture, il la fait avancer et reculer. Son pupitre
     // regarde le joueur qui le pose ; « en avant », c'est dans le dos du pupitre.
     (

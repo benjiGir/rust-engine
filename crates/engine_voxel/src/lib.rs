@@ -102,7 +102,8 @@ pub use motion::subgrid::{
     AssemblyError, MAX_BLOCKS, SubGrid, SubGrids, TurnAxis, extract, land, landing_cells,
     load_grids, quarter_turns, rotate_facing, rotate_y, save_grids,
 };
-pub use motion::track::atlas::{HALT, TrackAtlas};
+pub use motion::track::atlas::{HALT, SIGNAL as TRACK_SIGNAL, TrackAtlas};
+pub use motion::track::cantons::{CantonId, Cantons};
 pub use motion::track::car::train::{
     MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap, drive_train,
 };

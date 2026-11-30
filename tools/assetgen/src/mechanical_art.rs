@@ -61,6 +61,8 @@ pub const BLOCKS: &[&str] = &[
     "railyard",
     "train_controls",
     "halt",
+    "signal",
+    "signal_stop",
     "applicator",
     "speed_controller",
     "programmer",
@@ -156,12 +158,20 @@ enum Mat {
     Signal,
     Linen,
     Alloy,
+    /// Les deux feux d'un signal.
+    Green,
+    Red,
 }
 fn material(mat: Mat, x: f32, y: f32, side: usize, shade: f32) -> Pixel {
-    if matches!(mat, Mat::Black | Mat::Hot | Mat::Signal) {
+    if matches!(
+        mat,
+        Mat::Black | Mat::Hot | Mat::Signal | Mat::Green | Mat::Red
+    ) {
         let c = match mat {
             Mat::Black => [20., 26., 27.],
             Mat::Hot => [255., 127., 27.],
+            Mat::Green => [92., 214., 96.],
+            Mat::Red => [226., 56., 42.],
             _ => [222., 175., 72.],
         };
         return [
@@ -849,6 +859,21 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 c.line((x, 2.5), (x, 13.5), 0.9, Iron, 1.2);
             }
             c.disk(8., 8., 1.8, Signal, 1.);
+        }
+        "signal" | "signal_stop" if !top => {
+            // Une lanterne cerclée de cuivre sur son mât : verte, ou rouge quand la voie est
+            // prise.
+            let lens = if kind == "signal" { Green } else { Red };
+            c.panel([0., 0., 16., 16.], Black);
+            c.frame(Copper);
+            c.disk(8., 5., 3.4, Black, 1.);
+            c.disk(8., 5., 2.7, lens, 1.35);
+            c.disk(7.1, 4.1, 0.8, Linen, 1.5);
+        }
+        "signal" | "signal_stop" => {
+            c.frame(Copper);
+            c.panel([3., 3., 10., 10.], Black);
+            c.disk(8., 8., 2., Steel, 1.1);
         }
         "halt" if !top => {
             // La plaque émaillée : un liseré, le nom en deux traits, un voyant.

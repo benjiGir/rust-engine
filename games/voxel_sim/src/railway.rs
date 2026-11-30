@@ -16,7 +16,8 @@
 //! - [`driving`] : rouler, prendre et lâcher les commandes ;
 //! - [`halts`] : les panneaux de gare et la carte des voies ;
 //! - [`schedule`] : les horaires rangés dans les trains ;
-//! - [`autopilot`] : les conduire d'une gare à l'autre.
+//! - [`autopilot`] : les conduire d'une gare à l'autre ;
+//! - [`signals`] : les cantons, les réservations et les signaux.
 
 pub mod autopilot;
 pub mod driving;
@@ -24,6 +25,7 @@ pub mod halts;
 pub mod hitching;
 pub mod placing;
 pub mod schedule;
+pub mod signals;
 #[cfg(test)]
 mod tests;
 pub mod yard;
@@ -54,8 +56,10 @@ pub struct Railway {
     pub(crate) timetables: BTreeMap<u32, schedule::Timetable>,
     /// Ce que le pilote commande pour ce pas.
     pub(crate) orders: HashMap<GridId, autopilot::Order>,
-    /// La carte des voies et des panneaux de gare.
+    /// La carte des voies, des panneaux de gare et des signaux.
     pub(crate) atlas: TrackAtlas,
+    /// Les cantons occupés et réservés.
+    pub(crate) traffic: signals::Traffic,
 }
 
 /// Le conducteur d'une voiture.

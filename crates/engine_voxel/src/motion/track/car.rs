@@ -301,6 +301,21 @@ impl TrainCar {
         }
     }
 
+    /// Les morceaux que la voiture couvre, depuis `behind` blocs derrière son bogie arrière
+    /// jusqu'à `ahead` blocs devant son bogie avant.
+    pub fn covered(&self, behind: f32, ahead: f32) -> impl Iterator<Item = &Run> {
+        let (from, to) = (self.rear - behind - 0.01, self.front + ahead + 0.01);
+        self.runs
+            .iter()
+            .scan(0.0, |start, run| {
+                let here = *start;
+                *start += run.length();
+                Some((here, *start, run))
+            })
+            .filter(move |&(start, end, _)| end > from && start < to)
+            .map(|(_, _, run)| run)
+    }
+
     /// La place de la voiture dont l'avant, en coordonnées locales, est la direction `nose`.
     pub fn place(&self, nose: Vec3) -> CarPlace {
         let (front, front_along) = self.point(self.front);

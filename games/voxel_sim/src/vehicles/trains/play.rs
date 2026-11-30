@@ -91,7 +91,9 @@ pub fn status_line(train: &Train) -> String {
         }
         Status::NoStation => format!("Gare « {name} » introuvable"),
         Status::NoPath => format!("Aucune voie vers {name}"),
-        Status::Blocked => format!("Attend que la voie se libère, vers {name}"),
+        Status::Blocked | Status::AtSignal => {
+            format!("Attend que la voie se libère, vers {name}")
+        }
         Status::NoFuel => "Plus de combustible".to_string(),
         Status::Derailed => "Un wagon a déraillé".to_string(),
         Status::Frozen => "Trop loin des joueurs : le train attend".to_string(),

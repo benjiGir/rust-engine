@@ -1,18 +1,21 @@
-//! La **carte de la grande voie** : les tronçons et les panneaux de gare d'une dimension, retenus
-//! même quand leurs chunks sont déchargés, pour chercher un chemin vers une gare lointaine.
+//! La **carte de la grande voie** : les tronçons, les panneaux de gare et les signaux d'une
+//! dimension, retenus même quand leurs chunks sont déchargés, pour chercher un chemin vers une
+//! gare lointaine.
 //!
 //! Un **panneau de gare** est un bloc posé près de la voie : il porte un nom, et le tronçon le
-//! plus proche de lui est le point d'arrêt.
+//! plus proche de lui est le point d'arrêt. Un **signal** se pose de même : son tronçon sépare
+//! deux cantons (`cantons.rs`).
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::{Context as _, Result};
 use glam::IVec3;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
 use super::TrackLink;
+use super::cantons::Cantons;
 use super::route::{Section, section_at};
 use crate::grid::BlockAccess;
 use crate::motion::rail_atlas::station_name;
@@ -21,7 +24,9 @@ use crate::world::World;
 
 /// Un panneau de gare de la grande voie.
 pub const HALT: &str = "core:halt";
-/// Jusqu'où un panneau cherche sa voie : à plat, et en dessous de lui.
+/// Un signal de la grande voie.
+pub const SIGNAL: &str = "core:signal";
+/// Jusqu'où un panneau ou un signal cherche sa voie : à plat, et en dessous de lui.
 const REACH: i32 = 3;
 const DEPTH: i32 = 2;
 const FILE: &str = "tracks.bin";
@@ -31,6 +36,9 @@ pub struct TrackAtlas {
     sections: FxHashMap<IVec3, Section>,
     /// Les panneaux de gare et leur nom.
     halts: FxHashMap<IVec3, String>,
+    signals: FxHashSet<IVec3>,
+    /// Monte quand la voie ou les signaux changent : les cantons sont alors à refaire.
+    revision: u64,
     dirty: bool,
 }
 
@@ -39,6 +47,7 @@ struct Saved {
     version: u32,
     sections: Vec<([i32; 3], u8, Vec<TrackLink>)>,
     halts: Vec<([i32; 3], String)>,
+    signals: Vec<[i32; 3]>,
 }
 
 fn known(streamer: &ChunkStreamer, cell: IVec3) -> bool {
@@ -47,7 +56,25 @@ fn known(streamer: &ChunkStreamer, cell: IVec3) -> bool {
 
 impl TrackAtlas {
     pub fn is_empty(&self) -> bool {
-        self.sections.is_empty() && self.halts.is_empty()
+        self.sections.is_empty() && self.halts.is_empty() && self.signals.is_empty()
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Les signaux connus.
+    pub fn signals(&self) -> impl Iterator<Item = IVec3> {
+        self.signals.iter().copied()
+    }
+
+    /// La voie découpée en cantons par les signaux.
+    pub fn cantons(&self, streamer: &ChunkStreamer) -> Cantons {
+        let boundaries = self
+            .signals()
+            .filter_map(|signal| self.platform(streamer, signal))
+            .collect();
+        Cantons::build(&self.sections, &boundaries)
     }
 
     pub fn is_dirty(&self) -> bool {
@@ -65,12 +92,18 @@ impl TrackAtlas {
 
     /// La carte retient-elle quelque chose de cette case ?
     pub fn knows(&self, cell: IVec3) -> bool {
-        self.sections.contains_key(&cell) || self.halts.contains_key(&cell)
+        self.sections.contains_key(&cell)
+            || self.halts.contains_key(&cell)
+            || self.signals.contains(&cell)
     }
 
     /// Les cases dont la carte retient quelque chose.
     pub fn cells(&self) -> impl Iterator<Item = IVec3> {
-        self.sections.keys().chain(self.halts.keys()).copied()
+        self.sections
+            .keys()
+            .chain(self.halts.keys())
+            .chain(self.signals.iter())
+            .copied()
     }
 
     /// Les panneaux de gare et leur nom.
@@ -96,30 +129,45 @@ impl TrackAtlas {
         if !known(streamer, cell) {
             return;
         }
-        match section_at(streamer, cell) {
+        let mut changed = match section_at(streamer, cell) {
             Some(section) => {
-                if self.sections.get(&cell) != Some(&section) {
+                let new = self.sections.get(&cell) != Some(&section);
+                if new {
                     self.sections.insert(cell, section);
-                    self.dirty = true;
                 }
+                new
             }
-            None => self.dirty |= self.sections.remove(&cell).is_some(),
-        }
+            None => self.sections.remove(&cell).is_some(),
+        };
         let world = streamer.world();
-        let def = world.registry().def(streamer.block(cell));
-        if def.behavior.as_deref() == Some(HALT) {
+        let behavior = world
+            .registry()
+            .def(streamer.block(cell))
+            .behavior
+            .as_deref();
+        changed |= if behavior == Some(HALT) {
             let name = station_name(streamer, cell);
-            if self.halts.get(&cell) != Some(&name) {
+            let new = self.halts.get(&cell) != Some(&name);
+            if new {
                 self.halts.insert(cell, name);
-                self.dirty = true;
             }
+            new
         } else {
-            self.dirty |= self.halts.remove(&cell).is_some();
+            self.halts.remove(&cell).is_some()
+        };
+        changed |= if behavior == Some(SIGNAL) {
+            self.signals.insert(cell)
+        } else {
+            self.signals.remove(&cell)
+        };
+        if changed {
+            self.revision += 1;
+            self.dirty = true;
         }
     }
 
-    /// Le tronçon où s'arrêtent les trains du panneau en `halt` : le plus proche à plat, à sa
-    /// hauteur ou un peu plus bas.
+    /// Le tronçon du panneau ou du signal en `halt` : le plus proche à plat, à sa hauteur ou un
+    /// peu plus bas.
     pub fn platform(&self, streamer: &ChunkStreamer, halt: IVec3) -> Option<IVec3> {
         let mut best: Option<((i32, i32), IVec3)> = None;
         for down in 0..=DEPTH {
@@ -159,8 +207,11 @@ impl TrackAtlas {
             .iter()
             .map(|(p, n)| (p.to_array(), n.clone()))
             .collect();
+        let mut signals: Vec<[i32; 3]> = self.signals.iter().map(|p| p.to_array()).collect();
+        signals.sort_unstable();
         let saved = Saved {
-            version: 1,
+            version: 2,
+            signals,
             sections: sections
                 .into_iter()
                 .map(|(p, s)| (p, s.axis, s.links.clone()))
@@ -183,7 +234,7 @@ impl TrackAtlas {
             std::fs::read(&path).with_context(|| format!("lecture de {}", path.display()))?;
         let saved: Saved =
             postcard::from_bytes(&bytes).context("décodage de la carte des voies")?;
-        anyhow::ensure!(saved.version == 1, "version de tracks.bin inconnue");
+        anyhow::ensure!(saved.version == 2, "version de tracks.bin inconnue");
         Ok(Self {
             sections: saved
                 .sections
@@ -195,6 +246,8 @@ impl TrackAtlas {
                 .into_iter()
                 .map(|(p, n)| (IVec3::from_array(p), n))
                 .collect(),
+            signals: saved.signals.into_iter().map(IVec3::from_array).collect(),
+            revision: 1,
             dirty: false,
         })
     }

@@ -9,7 +9,7 @@ leurs textures ni leurs noms. Tout vit dans le mod Mécanique et marche à plusi
 |---|---|---|
 | 1. La grande voie | poser un tronçon, ou le tirer en courbe et en pente | faite |
 | 2. La première voiture | un bogie posé sur la voie, une voiture bâtie autour, assemblée à un poste de montage et conduite à la main | faite |
-| 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | attelage, aiguillages, gares et horaires faits |
+| 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | attelage, aiguillages, gares, horaires et signaux faits |
 | 4. Le contenu | bogies variés, voie étroite, sifflet, fumée, tampons, portes coulissantes | à faire |
 
 ## Étape 1 : la grande voie
@@ -71,7 +71,7 @@ Limites :
 ## Étape 3 : le réseau
 
 Elle avance par lots : **A** attelage et aiguillages (fait), **B** gares et horaires (fait),
-**C** signaux, **D** chargement.
+**C** signaux (fait), **D** chargement.
 
 ### Lot A : des trains
 
@@ -112,13 +112,33 @@ de wagonnets (`voxel/src/vehicles/trains.rs`). Protocole réseau 15.
 
 Limites :
 
-- les signaux n'existent pas encore (lot C) : deux trains sur la même voie s'arrêtent nez à nez ;
-- le chemin est choisi sans regarder les autres trains, et revu seulement après cinq secondes
-  d'arrêt ;
+- sans signaux (lot C), deux trains sur la même voie s'arrêtent nez à nez ;
 - le chemin ne change pas de sens en route : pas de rebroussement dans un triangle de voies ;
 - au-delà de quatre trains en horaire, les autres attendent qu'un joueur approche ;
 - la longueur des quais ne compte pas : un long train dépasse derrière son bogie de tête, qui
   change de bout quand le train repart en arrière.
+
+### Lot C : des signaux
+
+- Le **signal** se pose comme un panneau de gare. Son tronçon coupe la voie en **cantons**.
+- Un train en horaire ne franchit un signal que si le canton qui suit est libre : il le réserve en
+  approchant, sinon il attend au signal. Sans signal, il n'y a qu'un canton et rien ne retient.
+- Vert : les cantons que le signal touche sont libres. Rouge : un train s'y trouve ou en réserve un.
+- Le pilote préfère un chemin sans autre train, et en recherche un après cinq secondes d'arrêt.
+  Avec deux panneaux de même nom, un train prend ainsi le quai libre.
+- Les trains conduits à la main occupent la voie sans obéir aux signaux.
+
+Le code : `engine_voxel/src/motion/track/cantons.rs` (le découpage), `voxel_sim/src/railway/
+signals.rs` (occupation, réservations, couleur). La carte des signaux est dans `tracks.bin`
+(version 2, reconstruite en repassant près de la voie). Protocole réseau inchangé.
+
+Limites :
+
+- les signaux n'ont pas de sens : celui qu'un train approche passe au rouge avec lui, même quand il
+  a le droit de passer ;
+- sur une voie unique sans évitement, deux trains face à face s'attendent sans fin ;
+- l'attente est au tronçon du signal pour le bogie de tête : l'avant de la voiture le dépasse ;
+- un changement de voie n'est vu qu'au bout de deux secondes.
 
 ## Les bogies
 

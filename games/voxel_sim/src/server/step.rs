@@ -35,6 +35,7 @@ impl VoxelServer {
         let loaded = std::mem::take(&mut self.mods.loaded);
         self.tend_rails(&loaded);
         self.tend_tracks(&loaded);
+        self.light_signals();
         self.tend_parcels(&loaded);
         self.tend_builders();
         self.apply_machine_actions(actions);

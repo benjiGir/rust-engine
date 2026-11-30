@@ -126,7 +126,7 @@ pub fn copy_of(registry: &BlockRegistry, items: &ItemRegistry, block: BlockId) -
         return Some(rest);
     }
     let def = registry.def(rest);
-    let stem = ["_on", "_open", "_lit"]
+    let stem = ["_on", "_open", "_lit", "_stop"]
         .iter()
         .find_map(|end| def.key.strip_suffix(end))?;
     let off = registry.id(stem)?;

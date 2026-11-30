@@ -1,7 +1,9 @@
 //! Les **panneaux de gare** de la grande voie : tenir la carte des voies, nommer les panneaux, et
 //! leur écran.
 
-use engine_voxel::{BlockAccess, HALT, TRACK, clean_station_name, received_power, station_name};
+use engine_voxel::{
+    BlockAccess, HALT, TRACK, TRACK_SIGNAL, clean_station_name, received_power, station_name,
+};
 use glam::IVec3;
 
 use super::{Railway, schedule};
@@ -35,7 +37,7 @@ impl VoxelServer {
                 .into_iter()
                 .filter(|&cell| {
                     let def = self.registry.def(streamer.world().block(cell));
-                    matches!(def.behavior.as_deref(), Some(TRACK | HALT))
+                    matches!(def.behavior.as_deref(), Some(TRACK | HALT | TRACK_SIGNAL))
                         || railway.atlas.knows(cell)
                 })
                 .collect()

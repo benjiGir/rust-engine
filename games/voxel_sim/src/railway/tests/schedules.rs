@@ -188,3 +188,92 @@ fn a_coupled_train_follows_a_timetable_held_by_its_flipped_car() {
         assert!((now - apart).abs() < 0.05, "{now} au lieu de {apart}");
     }
 }
+
+#[test]
+fn a_scheduled_train_waits_at_a_signal_until_the_line_is_free() {
+    let mut server = crate::server::boot::tests::headless();
+    let origin = build(&mut server);
+    let first = assemble(&mut server, origin);
+    let bogie = block(&server, "mecanique:bogie", &[]);
+    let planks = block(&server, "core:oak_planks", &[]);
+    for x in [15, 18] {
+        server.edit(origin + IVec3::new(x, 1, 0), bogie);
+    }
+    for x in 16..=17 {
+        server.edit(origin + IVec3::new(x, 1, 0), planks);
+    }
+    let other = server
+        .assemble_train(origin + IVec3::new(15, 1, 0))
+        .expect("assemblée");
+    halt(&mut server, origin, 22, "Est");
+    let post = origin + IVec3::new(11, 0, -2);
+    server.edit(post, block(&server, "mecanique:signal", &[]));
+    let aspect = |server: &VoxelServer| {
+        let found = server.streamer().world().block(post);
+        server.registry.def(found).key.clone()
+    };
+    // La carte relit la voie toutes les deux secondes.
+    step(&mut server, 150);
+    assert_eq!(
+        aspect(&server),
+        "mecanique:signal_stop",
+        "une voiture au-delà"
+    );
+
+    write_timetable(&mut server, &["Est"], 600);
+    server.install_timetable(first, 1.0);
+    step(&mut server, 600);
+    // Le bogie de tête (2 blocs devant le milieu) attend au milieu du tronçon du signal.
+    let (here, speed) = car(&server, first);
+    assert_eq!(speed, 0.0);
+    assert!((here.x - origin.x as f32 - 9.5).abs() < 0.05, "{here}");
+    let line = server.scheduled_view(first.0).expect("un horaire").status;
+    assert!(line.contains("signal"), "{line}");
+
+    server.dismantle_train(other).expect("démontée");
+    // La voie est libre : elle repart jusqu'au bout.
+    for x in 15..=18 {
+        server.edit(origin + IVec3::new(x, 1, 0), engine_voxel::BlockId::AIR);
+    }
+    until_waiting(&mut server, first.0, 0);
+    let (here, _) = car(&server, first);
+    assert!((here.x - origin.x as f32 - 20.5).abs() < 0.05, "{here}");
+    step(&mut server, 20);
+    assert_eq!(aspect(&server), "mecanique:signal_stop", "elle est au-delà");
+
+    // Sans horaire ni train de l'autre côté, il repasse au vert.
+    server.dismantle_train(first).expect("démontée");
+    step(&mut server, 20);
+    assert_eq!(aspect(&server), "mecanique:signal");
+}
+
+#[test]
+fn a_train_stopped_just_short_of_a_signal_by_the_next_one_says_it_waits_for_it() {
+    let mut server = crate::server::boot::tests::headless();
+    let origin = build(&mut server);
+    let first = assemble(&mut server, origin);
+    let bogie = block(&server, "mecanique:bogie", &[]);
+    let planks = block(&server, "core:oak_planks", &[]);
+    // La seconde voiture commence juste après le tronçon du signal.
+    for x in [12, 15] {
+        server.edit(origin + IVec3::new(x, 1, 0), bogie);
+    }
+    for x in 13..=14 {
+        server.edit(origin + IVec3::new(x, 1, 0), planks);
+    }
+    server
+        .assemble_train(origin + IVec3::new(12, 1, 0))
+        .expect("assemblée");
+    halt(&mut server, origin, 22, "Est");
+    server.edit(
+        origin + IVec3::new(11, 0, -2),
+        block(&server, "mecanique:signal", &[]),
+    );
+    step(&mut server, 150);
+    write_timetable(&mut server, &["Est"], 600);
+    server.install_timetable(first, 1.0);
+    step(&mut server, 600);
+    assert_eq!(car(&server, first).1, 0.0);
+    let line = server.scheduled_view(first.0).expect("un horaire").status;
+    assert!(line.contains("signal"), "{line}");
+}

@@ -60,12 +60,13 @@ fn key(run: &Run) -> (IVec3, Option<TrackLink>, bool) {
 }
 
 /// Le chemin le plus court depuis `start`, dont `done` blocs sont déjà parcourus, jusqu'au milieu
-/// d'un des tronçons `goals`.
+/// d'un des tronçons `goals`, sans emprunter les morceaux que `avoid` refuse.
 pub fn find_route(
     start: Run,
     done: f32,
     goals: &[IVec3],
     sections: Sections,
+    avoid: &dyn Fn(&Run) -> bool,
 ) -> Option<TrackRoute> {
     let is_goal = |run: &Run| run.link.is_none() && goals.contains(&run.cell);
     let half = start.length() / 2.0;
@@ -89,7 +90,8 @@ pub fn find_route(
         if end > MAX_ROUTE {
             return;
         }
-        for way in reached[from].0.onward(sections) {
+        let ways = reached[from].0.onward(sections);
+        for way in ways.into_iter().filter(|way| !avoid(&way.run)) {
             reached.push((way.run, from));
             open.push(Reverse((millimetres(end), reached.len() - 1)));
         }

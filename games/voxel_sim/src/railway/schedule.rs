@@ -85,6 +85,7 @@ pub fn status_line(timetable: &Timetable) -> String {
         Status::NoStation => format!("Gare « {name} » introuvable"),
         Status::NoPath => format!("Aucune voie vers {name}"),
         Status::Blocked => format!("Arrêté devant un obstacle, vers {name}"),
+        Status::AtSignal => format!("Attend au signal, vers {name}"),
         _ => format!("En route vers {name}"),
     }
 }

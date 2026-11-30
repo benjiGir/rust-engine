@@ -689,7 +689,8 @@ impl Machines {
                 Some(
                     crate::motion::rail_atlas::STATION
                     | crate::motion::rail_atlas::SEMAPHORE
-                    | crate::motion::track::atlas::HALT,
+                    | crate::motion::track::atlas::HALT
+                    | crate::motion::track::atlas::SIGNAL,
                 ) => machines.register(id, rail_side.clone()),
                 Some(
                     crate::tech::parcels::PACKER

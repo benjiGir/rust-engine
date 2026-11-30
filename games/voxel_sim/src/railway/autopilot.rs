@@ -10,6 +10,7 @@ use engine_voxel::{
 use glam::IVec3;
 
 use super::schedule::Timetable;
+use super::signals::{Traffic, train_number};
 use super::{Railway, driving};
 use crate::server::VoxelServer;
 use crate::vehicles::trains::{Departure, Status, route_of};
@@ -20,7 +21,12 @@ const APPROACH: f32 = 2.5;
 const ARRIVED: f32 = 0.02;
 /// Secondes avant de chercher de nouveau un chemin quand il n'y en avait pas.
 const RETRY: f32 = 2.0;
-/// Secondes d'arrêt devant un obstacle avant de chercher un autre chemin.
+/// Ce qu'il réserve devant lui en plus de sa distance de freinage.
+const SIGHT: f32 = 8.0;
+/// À moins de cette distance d'un signal fermé, un train immobile dit qu'il l'attend : l'avant
+/// d'une voiture peut buter, un peu avant lui, sur le train juste au-delà.
+const AT_SIGNAL: f32 = 3.0;
+/// Secondes d'arrêt devant un obstacle ou un signal avant de chercher un autre chemin.
 const PATIENCE: f32 = 5.0;
 
 /// Ce que le pilote commande à un train pour ce pas.
@@ -74,8 +80,9 @@ impl Scene<'_> {
         self.grids.get(leader)?.borrow().rail.as_ref()?.head(ahead)
     }
 
-    /// Cherche le chemin vers la gare `station`, d'abord dans le sens du poste de conduite.
-    fn plan(&self, car: GridId, timetable: &mut Timetable, station: &str) {
+    /// Cherche le chemin vers la gare `station`, d'abord dans le sens du poste de conduite, et
+    /// de préférence sans passer là où se trouve un autre train.
+    fn plan(&self, car: GridId, timetable: &mut Timetable, station: &str, traffic: &Traffic) {
         let goals: Vec<IVec3> = self
             .atlas
             .halts()
@@ -88,11 +95,15 @@ impl Scene<'_> {
             return;
         }
         let sections = |cell| self.atlas.section(self.streamer, cell);
+        let train = train_number(self.grids, car);
+        let held = |run: &TrackRun| traffic.held_by_others(train, run);
         let found = [timetable.sign, -timetable.sign]
             .into_iter()
             .find_map(|dir| {
                 let (run, done) = self.head(car, dir)?;
-                Some((find_route(run, done, &goals, &sections)?, dir))
+                let route = find_route(run, done, &goals, &sections, &held)
+                    .or_else(|| find_route(run, done, &goals, &sections, &|_| false))?;
+                Some((route, dir))
             });
         let Some((route, dir)) = found else {
             timetable.status = Status::NoPath;
@@ -120,7 +131,13 @@ impl Scene<'_> {
     }
 
     /// Un pas de l'horaire de la voiture `car`.
-    fn drive(&self, car: GridId, timetable: &mut Timetable, dt: f32) -> Order {
+    fn drive(
+        &self,
+        car: GridId,
+        timetable: &mut Timetable,
+        traffic: &mut Traffic,
+        dt: f32,
+    ) -> Order {
         let speed = self
             .grids
             .get(car)
@@ -160,15 +177,15 @@ impl Scene<'_> {
             if timetable.retry > 0.0 || speed != 0.0 {
                 return stand;
             }
-            self.plan(car, timetable, &stop.station);
+            self.plan(car, timetable, &stop.station, traffic);
         }
         let Some((route, dir)) = timetable.plan.as_mut() else {
             return stand;
         };
         let dir = *dir;
-        let Some(left) = self
+        let Some((done, left)) = self
             .head(car, dir)
-            .and_then(|(run, done)| route.follow(&run, done))
+            .and_then(|(run, done)| Some((done, route.follow(&run, done)?)))
         else {
             // Il a quitté son chemin (voie changée, voiture attelée) : en chercher un autre.
             timetable.plan = None;
@@ -184,12 +201,27 @@ impl Scene<'_> {
             return Order::stop(0.0, dt);
         }
         let current = (speed * dir).max(0.0);
-        let wanted = driving::next_speed(current, 1.0, dt)
-            .min((2.0 * APPROACH * left).sqrt())
-            .min(left / dt);
+        let look = current * current / (2.0 * APPROACH) + SIGHT;
+        let train = train_number(self.grids, car);
+        // Jusqu'où il peut avancer : le quai, ou un signal fermé avant lui.
+        let signal = traffic
+            .clearance(train, route.ahead(), done, look)
+            .filter(|&stop| stop < left);
+        let room = signal.unwrap_or(left);
+        let wanted = if room <= ARRIVED {
+            0.0
+        } else {
+            driving::next_speed(current, 1.0, dt)
+                .min((2.0 * APPROACH * room).sqrt())
+                .min(room / dt)
+        };
         // Le pas précédent voulait avancer et le train est resté sur place.
         if current == 0.0 && timetable.retry < 0.0 {
-            timetable.status = Status::Blocked;
+            timetable.status = if signal.is_some_and(|stop| stop <= AT_SIGNAL) {
+                Status::AtSignal
+            } else {
+                Status::Blocked
+            };
         } else if current > 0.0 {
             timetable.status = Status::Travelling;
         }
@@ -221,17 +253,22 @@ impl VoxelServer {
             return;
         };
         let railway = &mut *railway;
+        let atlas = &railway.atlas;
+        railway
+            .traffic
+            .survey(atlas.revision(), || atlas.cantons(&streamer), &grids);
         let scene = Scene {
             streamer: &streamer,
             grids: &grids,
-            atlas: &railway.atlas,
+            atlas,
         };
         let mut orders = HashMap::new();
         for (&number, timetable) in &mut railway.timetables {
             let car = GridId(number);
             let rolling = grids.get(car).is_some_and(|g| g.borrow().rail.is_some());
             if rolling {
-                orders.insert(car, scene.drive(car, timetable, dt));
+                let order = scene.drive(car, timetable, &mut railway.traffic, dt);
+                orders.insert(car, order);
             }
         }
         railway.orders = orders;
