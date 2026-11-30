@@ -238,6 +238,7 @@ pub struct PlayerViews {
     templates: HashMap<PlayerId, Vec<(u32, crate::templates::TemplateCard)>>,
     previews: HashMap<PlayerId, Vec<crate::templates::Preview>>,
     track_anchors: HashMap<PlayerId, [i32; 3]>,
+    driving: HashMap<PlayerId, u8>,
 }
 
 /// Les vues d'un joueur à une fin d'image, avant de voir ce qui a changé.
@@ -251,6 +252,8 @@ pub struct PlayerUpdate<'a> {
     pub previews: Vec<crate::templates::Preview>,
     /// Le tronçon choisi pour tirer une grande voie.
     pub track_anchor: Option<[i32; 3]>,
+    /// La vitesse (km/h) de la voiture que le joueur conduit.
+    pub driving: Option<u8>,
 }
 
 #[cfg(test)]
@@ -265,6 +268,7 @@ impl PlayerUpdate<'_> {
             quests: None,
             previews: Vec::new(),
             track_anchor: None,
+            driving: None,
         }
     }
 }
@@ -280,7 +284,15 @@ impl PlayerViews {
             quests,
             previews,
             track_anchor,
+            driving,
         } = update;
+        if self.driving.get(&id).copied() != driving {
+            match driving {
+                Some(speed) => self.driving.insert(id, speed),
+                None => self.driving.remove(&id),
+            };
+            out.push(ServerMsg::Driving(driving));
+        }
         if self.track_anchors.get(&id).copied() != track_anchor {
             match track_anchor {
                 Some(cell) => self.track_anchors.insert(id, cell),
@@ -340,6 +352,7 @@ impl PlayerViews {
         self.templates.remove(&id);
         self.previews.remove(&id);
         self.track_anchors.remove(&id);
+        self.driving.remove(&id);
     }
 }
 
@@ -466,6 +479,7 @@ impl crate::server::VoxelServer {
                 quests: player.quest_book.progress(),
                 previews,
                 track_anchor: self.track_anchor(id),
+                driving: self.driving_speed(id),
             };
             self.sends.player_views.step(id, update, &mut out);
             self.replies.extend(out.drain(..).map(|msg| (id, msg)));

@@ -415,7 +415,11 @@ pub fn collect(
             pose: Pose {
                 position: grid.position,
                 yaw: grid.yaw,
-                ..Pose::default()
+                // Pour une voiture de grand train : son penchant, ses roues et ses bogies.
+                pitch: grid.pitch,
+                phase: grid.roll,
+                stride: grid.swivel[0],
+                look: grid.swivel[1],
             },
             look: Look::default(),
             range: GRID_RANGE,

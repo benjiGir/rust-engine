@@ -170,6 +170,11 @@ pub struct Trader {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OnGrid(pub engine_voxel::GridId);
 
+/// Aux commandes d'une voiture de grand train : ses touches de marche la conduisent, elle ne
+/// marche plus.
+#[derive(Debug, Clone, Copy)]
+pub struct Driving;
+
 /// Le joueur est simulé par sa fenêtre (voir `net/predicted.rs`) : le système `physics` le saute,
 /// sauf quand il est porté (wagon, structure mobile).
 #[derive(Debug, Clone, Copy, PartialEq)]

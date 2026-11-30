@@ -1,0 +1,244 @@
+//! Essais des voitures : poser des bogies, assembler au poste, conduire à bord, s'arrêter
+//! devant un obstacle et démonter sans rien perdre.
+
+use engine_voxel::{BlockId, GridId};
+use glam::{IVec3, Vec3};
+
+use super::{ground, hold};
+use crate::components::{OnGrid, Transform};
+use crate::net::protocol::{Aim, ClientMsg};
+use crate::server::VoxelServer;
+use crate::server::boot::tests::headless;
+
+fn step(server: &mut VoxelServer, count: u32) {
+    for _ in 0..count {
+        server.sim_step += 1;
+        server.fixed_step(1.0 / 60.0);
+        server.update_trains();
+    }
+}
+
+fn block(server: &VoxelServer, key: &str, states: &[u8]) -> BlockId {
+    let base = server.registry.id(key).expect(key);
+    if states.is_empty() {
+        base
+    } else {
+        server.registry.variant(base, states)
+    }
+}
+
+fn feet_to(server: &mut VoxelServer, at: Vec3) {
+    let entity = server.players.entity();
+    server
+        .ecs
+        .get_mut::<Transform>(entity)
+        .expect("un joueur")
+        .position = at;
+    server.forget_last_move();
+}
+
+/// Un clic droit sur le point `at` du monde.
+fn click_on(server: &mut VoxelServer, at: Vec3) {
+    let entity = server.players.entity();
+    let eye = crate::player::eye(&server.ecs, entity, 1.0);
+    let aim = Aim {
+        eye,
+        forward: (at - eye).normalize(),
+    };
+    let player = server.players.current_id();
+    server.handle(
+        player,
+        ClientMsg::Use {
+            aim,
+            sneaking: false,
+        },
+    );
+}
+
+/// Une ligne vers l'est, deux bogies, un plancher, un poste de conduite tourné pour avancer
+/// vers l'est, et un poste de montage au bord de la voie.
+fn build(server: &mut VoxelServer) -> IVec3 {
+    let origin = ground(server);
+    let track = block(server, "mecanique:track", &[2]);
+    for x in 0..=22 {
+        server.edit(origin + IVec3::new(x, 0, 0), track);
+    }
+    let bogie = block(server, "mecanique:bogie", &[]);
+    for x in [2, 6] {
+        server.edit(origin + IVec3::new(x, 1, 0), bogie);
+    }
+    let planks = block(server, "core:oak_planks", &[]);
+    for x in 3..=5 {
+        server.edit(origin + IVec3::new(x, 1, 0), planks);
+    }
+    // Le pupitre regarde l'ouest : on s'y tient à l'ouest, tourné vers l'est.
+    let controls = block(server, "mecanique:train_controls", &[3]);
+    server.edit(origin + IVec3::new(5, 2, 0), controls);
+    let post = block(server, "mecanique:railyard", &[2]);
+    server.edit(origin + IVec3::new(4, 0, 3), post);
+    origin
+}
+
+fn assemble(server: &mut VoxelServer, origin: IVec3) -> GridId {
+    feet_to(server, origin.as_vec3() + Vec3::new(4.5, 0.0, 5.0));
+    click_on(server, origin.as_vec3() + Vec3::new(4.5, 0.15, 3.5));
+    let ids = server.mods.subgrids.borrow().ids();
+    assert_eq!(ids.len(), 1, "une voiture");
+    ids[0]
+}
+
+/// Où est le milieu de la voiture, et sa vitesse.
+fn car(server: &VoxelServer, id: GridId) -> (Vec3, f32) {
+    let subs = server.mods.subgrids.borrow();
+    let grid = subs.get(id).expect("la voiture").borrow();
+    (grid.position, grid.rail.as_ref().expect("sur rails").speed)
+}
+
+/// Monte sur le plancher, à l'ouest du poste, et prend les commandes.
+fn board_and_drive(server: &mut VoxelServer, origin: IVec3, id: GridId) {
+    feet_to(server, origin.as_vec3() + Vec3::new(3.5, 2.0, 0.5));
+    step(server, 5);
+    let entity = server.players.entity();
+    assert_eq!(server.ecs.get::<OnGrid>(entity).map(|g| g.0), Some(id));
+    click_on(server, origin.as_vec3() + Vec3::new(5.5, 2.6, 0.5));
+    assert!(server.driving_speed(server.players.current_id()).is_some());
+}
+
+#[test]
+fn a_car_is_assembled_driven_with_its_driver_and_put_back() {
+    let mut server = headless();
+    let origin = build(&mut server);
+    let id = assemble(&mut server, origin);
+    let bogie_cell = origin + IVec3::new(2, 1, 0);
+    assert!(server.streamer().world().block(bogie_cell).is_air());
+    let track = server
+        .streamer()
+        .world()
+        .block(origin + IVec3::new(2, 0, 0));
+    assert!(
+        engine_voxel::track_axis(&server.registry, track).is_some(),
+        "la voie reste"
+    );
+    let start = car(&server, id).0;
+    assert!(
+        start.distance(origin.as_vec3() + Vec3::new(4.5, 1.0, 0.5)) < 0.01,
+        "{start}"
+    );
+
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    let entity = server.players.entity();
+    let aboard = |server: &VoxelServer| {
+        server
+            .ecs
+            .get::<Transform>(entity)
+            .expect("un joueur")
+            .position
+            - car(server, id).0
+    };
+    let before = aboard(&server);
+    step(&mut server, 150);
+    let (here, speed) = car(&server, id);
+    assert!(here.x - start.x > 4.0 && speed > 4.0, "{here} {speed}");
+    assert!(aboard(&server).distance(before) < 0.1, "le conducteur suit");
+
+    // Lâchée, elle s'arrête d'elle-même.
+    server.handle(player, ClientMsg::Throttle(0.0));
+    step(&mut server, 200);
+    let (stopped, speed) = car(&server, id);
+    assert_eq!(speed, 0.0);
+
+    // On quitte le poste, puis on la démonte là où elle est.
+    click_on(&mut server, stopped + Vec3::new(1.0, 1.6, 0.0));
+    assert_eq!(server.driving_speed(player), None);
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 30);
+    assert_eq!(car(&server, id).1, 0.0, "plus de conducteur");
+    let post = origin.as_vec3() + Vec3::new(4.5, 0.15, 3.5);
+    feet_to(&mut server, origin.as_vec3() + Vec3::new(4.5, 0.0, 5.0));
+    step(&mut server, 2);
+    click_on(&mut server, post);
+    assert!(server.mods.subgrids.borrow().is_empty(), "démontée");
+    let moved = (stopped.x - start.x).round() as i32;
+    for (x, y, key) in [
+        (2, 1, "mecanique:bogie"),
+        (3, 1, "core:oak_planks"),
+        (6, 1, "mecanique:bogie"),
+        (5, 2, "mecanique:train_controls"),
+    ] {
+        let at = origin + IVec3::new(x + moved, y, 0);
+        let found = server.streamer().world().block(at);
+        let name = &server.registry.def(server.registry.base(found)).key;
+        assert_eq!(name, key, "en {x},{y} décalé de {moved}");
+    }
+}
+
+#[test]
+fn a_car_stops_before_a_wall_and_needs_its_track() {
+    let mut server = headless();
+    let origin = build(&mut server);
+    // Un bogie sans voie : rien ne s'assemble.
+    server.edit(origin + IVec3::new(2, 0, 0), BlockId::AIR);
+    let from = origin.as_vec3() + Vec3::new(4.5, 0.0, 5.0);
+    feet_to(&mut server, from);
+    click_on(&mut server, origin.as_vec3() + Vec3::new(4.5, 0.15, 3.5));
+    assert!(server.mods.subgrids.borrow().is_empty());
+    let track = block(&server, "mecanique:track", &[2]);
+    server.edit(origin + IVec3::new(2, 0, 0), track);
+    let id = assemble(&mut server, origin);
+
+    let stone = block(&server, "core:stone", &[]);
+    server.edit(origin + IVec3::new(14, 2, 0), stone);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let (here, speed) = car(&server, id);
+    assert_eq!(speed, 0.0);
+    // Le poste (à une case et demie devant le milieu) s'arrête contre le mur.
+    let front = here.x - origin.x as f32;
+    assert!((11.0..13.5).contains(&front), "{front}");
+    // Au bout de la voie en reculant.
+    server.handle(player, ClientMsg::Throttle(-1.0));
+    step(&mut server, 500);
+    let (here, speed) = car(&server, id);
+    assert_eq!(speed, 0.0);
+    assert!((here.x - origin.x as f32 - 2.5).abs() < 0.05, "{here}");
+}
+
+#[test]
+fn a_bogie_only_goes_on_a_track() {
+    let mut server = headless();
+    let origin = ground(&mut server);
+    let item = hold(&mut server, 1);
+    let bogie = server
+        .content
+        .items
+        .id("mecanique:bogie")
+        .expect("le bogie");
+    let items = server.content.items.clone();
+    let inventory = &mut server.players.me_mut().inventory;
+    inventory.slots = [None; crate::player::inventory::SLOTS];
+    inventory.add(bogie, 2, &items);
+    assert_ne!(item, bogie);
+    let track = block(&server, "mecanique:track", &[2]);
+    server.edit(origin + IVec3::new(3, 0, 0), track);
+    feet_to(&mut server, origin.as_vec3() + Vec3::new(0.5, 0.0, 0.5));
+    // Sur le sol nu : refusé.
+    click_on(&mut server, origin.as_vec3() + Vec3::new(2.5, 0.0, 1.5));
+    assert_eq!(server.players.me().inventory.count(bogie), 2);
+    assert!(
+        server
+            .streamer()
+            .world()
+            .block(origin + IVec3::new(2, 0, 1))
+            .is_air()
+    );
+    // Sur la voie : posé juste au-dessus.
+    click_on(&mut server, origin.as_vec3() + Vec3::new(3.5, 0.02, 0.5));
+    assert_eq!(server.players.me().inventory.count(bogie), 1);
+    let above = origin + IVec3::new(3, 1, 0);
+    assert!(!server.streamer().world().block(above).is_air());
+    assert!(server.streamer().block_entity(above).is_some(), "signalé");
+}

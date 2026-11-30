@@ -17,7 +17,8 @@
 //! rayon marchent dessus tels quels, en coordonnées locales. C'est ce qui permet au joueur de
 //! marcher sur un pont qui bouge : sa physique se fait dans le repère de la structure.
 //!
-//! La rotation est limitée au lacet (autour de l'axe vertical) : un vaisseau ne se retourne pas.
+//! La rotation est limitée à un axe : un vaisseau ne se retourne pas. Seule une voiture de grand
+//! train penche en plus vers l'avant ou l'arrière (`pitch`), pour suivre les pentes de sa voie.
 //! Les angles suivent la même convention que les créatures : `yaw = 0` regarde vers `+x`.
 
 use std::cell::RefCell;
@@ -26,7 +27,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
-use glam::{IVec3, Vec3};
+use glam::{IVec3, Quat, Vec3};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +35,7 @@ use crate::block::BlockId;
 use crate::chunk::BlockEntity;
 use crate::grid::{BlockAccess, GridId};
 use crate::motion::drive::StructureDrive;
+use crate::motion::track::car::TrainCar;
 use crate::registry::{BlockRegistry, Shape};
 use crate::streaming::ChunkStreamer;
 use crate::tech::circuits::FACINGS;
@@ -149,6 +151,17 @@ pub struct SubGrid {
     /// Le mouvement imposé d'une structure entraînée par un actionneur (voir `motion/drive.rs`) ;
     /// `None` pour un vaisseau, qui obéit à la physique. Connu du serveur seulement.
     pub drive: Option<StructureDrive>,
+    /// L'avant d'une voiture de grand train, à plat et en coordonnées locales (nul sinon).
+    pub nose: Vec3,
+    /// De combien l'avant monte, en radians (voitures seulement).
+    pub pitch: f32,
+    /// De combien les bogies (avant, arrière) tournent sous la caisse.
+    pub swivel: [f32; 2],
+    /// L'angle des roues des bogies.
+    pub roll: f32,
+    /// La place d'une voiture sur la grande voie (voir `motion/track/car.rs`). Connue du serveur
+    /// seulement.
+    pub rail: Option<Box<TrainCar>>,
     /// Augmenté à chaque changement de blocs : le rendu remaille quand il change.
     revision: u64,
 }
@@ -163,6 +176,10 @@ struct WireGrid {
     axis: TurnAxis,
     velocity: Vec3,
     yaw_rate: f32,
+    nose: Vec3,
+    pitch: f32,
+    swivel: [f32; 2],
+    roll: f32,
     revision: u64,
     cells: Vec<IVec3>,
     chunks: Vec<(IVec3, Vec<u8>)>,
@@ -181,6 +198,11 @@ impl SubGrid {
             velocity: Vec3::ZERO,
             yaw_rate: 0.0,
             drive: None,
+            nose: Vec3::ZERO,
+            pitch: 0.0,
+            swivel: [0.0; 2],
+            roll: 0.0,
+            rail: None,
             revision: 0,
         }
     }
@@ -203,6 +225,10 @@ impl SubGrid {
             axis: self.axis,
             velocity: self.velocity,
             yaw_rate: self.yaw_rate,
+            nose: self.nose,
+            pitch: self.pitch,
+            swivel: self.swivel,
+            roll: self.roll,
             revision: self.revision,
             cells,
             chunks,
@@ -229,6 +255,10 @@ impl SubGrid {
         grid.axis = wire.axis;
         grid.velocity = wire.velocity;
         grid.yaw_rate = wire.yaw_rate;
+        grid.nose = wire.nose;
+        grid.pitch = wire.pitch;
+        grid.swivel = wire.swivel;
+        grid.roll = wire.roll;
         grid.revision = wire.revision;
         Ok(grid)
     }
@@ -256,21 +286,41 @@ impl SubGrid {
 
     /// Un point local (continu) dans le monde.
     pub fn to_world(&self, local: Vec3) -> Vec3 {
-        self.position + self.axis.rotate(local - self.pivot, self.yaw)
+        self.position + self.direction_to_world(local - self.pivot)
     }
 
     /// Un point du monde dans le repère local.
     pub fn to_local(&self, world: Vec3) -> Vec3 {
-        self.axis.rotate(world - self.position, -self.yaw) + self.pivot
+        self.direction_to_local(world - self.position) + self.pivot
     }
 
     /// Une direction locale dans le monde (sans la position).
     pub fn direction_to_world(&self, local: Vec3) -> Vec3 {
-        self.axis.rotate(local, self.yaw)
+        self.axis.rotate(self.lean() * local, self.yaw)
     }
 
     pub fn direction_to_local(&self, world: Vec3) -> Vec3 {
-        self.axis.rotate(world, -self.yaw)
+        self.lean().inverse() * self.axis.rotate(world, -self.yaw)
+    }
+
+    /// Le penchant vers l'avant ou l'arrière, appliqué avant la rotation autour de l'axe.
+    pub fn lean(&self) -> Quat {
+        let side = self.nose.cross(Vec3::Y).normalize_or_zero();
+        if self.pitch == 0.0 || side == Vec3::ZERO {
+            Quat::IDENTITY
+        } else {
+            Quat::from_axis_angle(side, self.pitch)
+        }
+    }
+
+    /// Le penchant tel que le dessin le lit (`chunk_shader.wgsl`) : son axe, puis son angle.
+    pub fn shader_lean(&self) -> [f32; 4] {
+        let (axis, angle) = self.lean().to_axis_angle();
+        if self.lean() == Quat::IDENTITY {
+            [0.0; 4]
+        } else {
+            [axis.x, axis.y, axis.z, angle]
+        }
     }
 
     /// Le centre de la case `cell` dans le monde.
@@ -454,7 +504,7 @@ impl std::fmt::Display for AssemblyError {
 impl std::error::Error for AssemblyError {}
 
 /// Les blocs qui font partie d'une structure : connectés par une face, hors terrain.
-fn connected_structure(
+pub(crate) fn connected_structure(
     streamer: &ChunkStreamer,
     seed: IVec3,
     is_natural: &dyn Fn(BlockId) -> bool,
@@ -668,6 +718,18 @@ const GRIDS_FILE: &str = "grids.bin";
 /// La marque d'un fichier qui range aussi les mouvements imposés. Un ancien fichier commence par
 /// un nombre de structures, que ces octets ne peuvent pas former.
 const DRIVEN_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'2'];
+/// La marque d'un fichier qui range aussi les voitures de grand train.
+const RAIL_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'3'];
+
+/// Ce qu'une voiture de grand train garde en plus d'une structure.
+#[derive(Debug, Serialize, Deserialize)]
+struct SavedCar {
+    car: TrainCar,
+    nose: [f32; 3],
+    pitch: f32,
+    swivel: [f32; 2],
+    roll: f32,
+}
 
 /// Écrit les structures mobiles dans `dir/grids.bin` (le fichier disparaît s'il n'y en a plus).
 /// Les blocs sont rangés par nom : la sauvegarde reste valable quand la liste des mods change.
@@ -699,6 +761,13 @@ pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
             }
         }
         let drive = grid.drive.clone();
+        let car = grid.rail.as_deref().map(|car| SavedCar {
+            car: car.clone(),
+            nose: grid.nose.to_array(),
+            pitch: grid.pitch,
+            swivel: grid.swivel,
+            roll: grid.roll,
+        });
         saved.push((
             SavedGrid {
                 id: grid.id.0,
@@ -712,15 +781,33 @@ pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
                 entities,
             },
             drive,
+            car,
         ));
     }
-    let mut bytes = DRIVEN_MARK.to_vec();
+    let mut bytes = RAIL_MARK.to_vec();
     bytes.extend(postcard::to_allocvec(&saved).context("encodage des structures")?);
     // Écrire à côté puis renommer : un arrêt en plein milieu ne laisse pas un fichier tronqué.
     let temp = dir.join("grids.bin.tmp");
     std::fs::write(&temp, bytes)?;
     std::fs::rename(&temp, &path)?;
     Ok(())
+}
+
+type Saved = (SavedGrid, Option<StructureDrive>, Option<SavedCar>);
+
+/// Les structures d'un fichier, quel que soit son âge.
+fn decode_grids(bytes: &[u8]) -> Result<Vec<Saved>> {
+    let context = "décodage des structures";
+    if let Some(rest) = bytes.strip_prefix(RAIL_MARK) {
+        return postcard::from_bytes(rest).context(context);
+    }
+    if let Some(rest) = bytes.strip_prefix(DRIVEN_MARK) {
+        let driven: Vec<(SavedGrid, Option<StructureDrive>)> =
+            postcard::from_bytes(rest).context(context)?;
+        return Ok(driven.into_iter().map(|(g, d)| (g, d, None)).collect());
+    }
+    let still: Vec<SavedGrid> = postcard::from_bytes(bytes).context(context)?;
+    Ok(still.into_iter().map(|g| (g, None, None)).collect())
 }
 
 /// Relit les structures mobiles d'un monde (aucune si le fichier n'existe pas). Un bloc dont le
@@ -732,16 +819,9 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
         return Ok(grids);
     }
     let bytes = std::fs::read(&path).with_context(|| format!("lecture de {}", path.display()))?;
-    let saved: Vec<(SavedGrid, Option<StructureDrive>)> = match bytes.strip_prefix(DRIVEN_MARK) {
-        Some(rest) => postcard::from_bytes(rest).context("décodage des structures")?,
-        None => postcard::from_bytes::<Vec<SavedGrid>>(&bytes)
-            .context("décodage des structures")?
-            .into_iter()
-            .map(|grid| (grid, None))
-            .collect(),
-    };
+    let saved = decode_grids(&bytes)?;
     let unknown = registry.id("core:unknown").unwrap_or_default();
-    for (s, drive) in saved {
+    for (s, drive, car) in saved {
         let mut grid = SubGrid::new(GridId(s.id), registry.clone());
         let ids: Vec<BlockId> = s
             .palette
@@ -765,6 +845,13 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
             grid.axis = drive.axis();
         }
         grid.drive = drive;
+        if let Some(saved) = car {
+            grid.nose = Vec3::from_array(saved.nose);
+            grid.pitch = saved.pitch;
+            grid.swivel = saved.swivel;
+            grid.roll = saved.roll;
+            grid.rail = Some(Box::new(saved.car));
+        }
         grids.insert(grid);
     }
     Ok(grids)

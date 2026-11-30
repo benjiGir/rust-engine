@@ -60,6 +60,9 @@ struct VertexIn {
     // afin que les textures restent collées aux blocs. `w` : l'échelle des positions locales
     // (0 ou 1 : un bloc par unité ; un terrain lointain en met 4, 8, 16... par unité).
     @location(6) uv_base: vec4<f32>,
+    // Le penchant d'une structure (une voiture sur une pente) : axe (xyz) et angle (w),
+    // appliqué avant le lacet.
+    @location(7) lean: vec4<f32>,
 };
 
 // Le codage des positions (voir `engine_voxel::POSITION_SCALE` et `POSITION_BIAS`).
@@ -172,6 +175,10 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
         let angle = camera.sun_color.w * vertex.normal.w * (127.0 / 8.0);
         local = pivot + rotate_axis(local - pivot, axis, angle);
         normal = rotate_axis(normal, axis, angle);
+    }
+    if vertex.lean.w != 0.0 {
+        local = rotate_axis(local, vertex.lean.xyz, vertex.lean.w);
+        normal = rotate_axis(normal, vertex.lean.xyz, vertex.lean.w);
     }
     var world = vertex.origin.xyz + local;
     // La rotation d'une structure : l'angle, plus 100 pour un axe X ou 200 pour un axe Z

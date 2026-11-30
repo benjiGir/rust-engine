@@ -477,6 +477,8 @@ pub fn physics(world: &mut World) {
                 {
                     return;
                 }
+                // Aux commandes d'une voiture, on reste à son poste.
+                let seated = world.has::<crate::components::Driving>(entity);
                 // Sur une structure : on simule dans son repère (elle peut tourner et avancer).
                 let ride = world
                     .get::<crate::components::OnGrid>(entity)
@@ -491,10 +493,11 @@ pub fn physics(world: &mut World) {
                     body.velocity = grid.direction_to_local(velocity.0);
                     body.on_ground = collider.on_ground;
                     body.gravity = gravity;
+                    let walk = if seated { Vec3::ZERO } else { intent.walk };
                     body.step(
                         grid.world(),
-                        grid.direction_to_local(intent.walk),
-                        intent.jump,
+                        grid.direction_to_local(walk),
+                        intent.jump && !seated,
                         dt,
                     );
                     transform.position = grid.to_world(body.position);

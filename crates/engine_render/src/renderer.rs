@@ -989,6 +989,7 @@ impl Renderer {
             [
                 origin.extend(0.0).to_array(),
                 uv_base.extend(scale).to_array(),
+                [0.0; 4],
             ],
         );
         if self.uploads.should_flush() {
@@ -1011,9 +1012,16 @@ impl Renderer {
     }
 
     /// Déplace un maillage de structure mobile : où est l'origine de son chunk dans le monde,
-    /// son lacet (rotation autour de la verticale), et sa boîte englobante dans le monde (pour
-    /// le frustum culling).
-    pub fn set_mesh_transform(&mut self, id: MeshId, origin: Vec3, yaw: f32, bounds: Aabb) {
+    /// son lacet (rotation autour de la verticale), son penchant appliqué avant (axe unitaire
+    /// et angle ; nul : aucun), et sa boîte englobante dans le monde (pour le frustum culling).
+    pub fn set_mesh_transform(
+        &mut self,
+        id: MeshId,
+        origin: Vec3,
+        yaw: f32,
+        lean: [f32; 4],
+        bounds: Aabb,
+    ) {
         let Some(mesh) = self.meshes.get_mut(&id) else {
             return;
         };
@@ -1022,6 +1030,7 @@ impl Renderer {
         let slot = mesh.slot;
         let mut entry: OriginEntry = self.origins.entry(slot);
         entry[0] = [origin.x, origin.y, origin.z, yaw];
+        entry[2] = lean;
         self.origins
             .write(&self.device, &mut self.uploads, slot, entry);
     }
@@ -1973,9 +1982,9 @@ fn create_chunk_pipelines(
         // L'origine du chunk, son lacet et la base des textures : une seule valeur pour tout
         // le maillage (une « instance »).
         Some(wgpu::VertexBufferLayout {
-            array_stride: 32,
+            array_stride: size_of::<OriginEntry>() as u64,
             step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &wgpu::vertex_attr_array![5 => Float32x4, 6 => Float32x4],
+            attributes: &wgpu::vertex_attr_array![5 => Float32x4, 6 => Float32x4, 7 => Float32x4],
         }),
     ];
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {

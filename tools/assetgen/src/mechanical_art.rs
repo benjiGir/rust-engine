@@ -56,6 +56,10 @@ pub const BLOCKS: &[&str] = &[
     "builder_panel",
     "track_tie",
     "track_rail",
+    "bogie",
+    "bogie_wheel",
+    "railyard",
+    "train_controls",
     "applicator",
     "speed_controller",
     "programmer",
@@ -334,7 +338,7 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
         "funnel" | "tube" => Copper,
         "depot" | "piston_head" | "packer" | "unpacker" | "stockkeeper" | "order_desk"
         | "drawing_table" | "track_tie" => Wood,
-        "track_rail" => Iron,
+        "track_rail" | "bogie_wheel" => Iron,
         "sail" => Linen,
         "piston_rod" | "gantry_beam" => Iron,
         "steam_engine" | "pump" => Copper,
@@ -796,6 +800,76 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
             c.rect([0., 0., 16., 2.5], Steel, 1.5);
             c.rect([0., 2.5, 16., 1.], Iron, 0.7);
             c.rect([0., 12.5, 16., 3.5], Iron, 0.8);
+        }
+        // Les grands trains. Le bogie : un pivot boulonné vu de dessus, un longeron d'acier sombre
+        // de côté et le métal des roues ; ces deux-là sont étirés sur des boîtes variées.
+        "bogie" if top => {
+            c.frame(Steel);
+            c.panel([3., 3., 10., 10.], Iron);
+            c.disk(8., 8., 3.2, Black, 1.);
+            c.disk(8., 8., 2.4, Copper, 1.1);
+            for (x, y) in [(3., 3.), (13., 3.), (3., 13.), (13., 13.)] {
+                c.bolt(x, y);
+            }
+        }
+        "bogie" => {
+            c.rect([0., 0., 16., 16.], Steel, 0.62);
+            c.rect([0., 0., 16., 2.], Steel, 0.9);
+            c.rect([0., 13.5, 16., 2.5], Black, 1.2);
+            for x in [3., 8., 13.] {
+                c.bolt(x, 7.5);
+            }
+        }
+        "bogie_wheel" => {
+            c.rect([0., 0., 16., 16.], Iron, 0.55);
+            c.rect([0., 0., 16., 2.], Steel, 1.35);
+            c.rect([0., 14., 16., 2.], Steel, 1.35);
+            c.disk(8., 8., 4.5, Iron, 0.85);
+            c.disk(8., 8., 2., Black, 1.);
+            c.disk(8., 8., 1.2, Copper, 1.2);
+        }
+        "railyard" if !top => {
+            c.frame(Copper);
+            c.panel([3., 3., 10., 10.], Steel);
+            // Le portique et la voiture qu'il porte.
+            c.line((4.5, 11.5), (4.5, 5.), 0.8, Iron, 1.3);
+            c.line((11.5, 11.5), (11.5, 5.), 0.8, Iron, 1.3);
+            c.line((4., 5.), (12., 5.), 0.8, Iron, 1.3);
+            c.panel([6., 7., 4., 3.], Wood);
+            c.disk(6.5, 11., 0.9, Black, 1.);
+            c.disk(9.5, 11., 0.9, Black, 1.);
+        }
+        "railyard" => {
+            c.frame(Copper);
+            c.panel([2., 2., 12., 12.], Wood);
+            for x in [5., 11.] {
+                c.line((x, 2.5), (x, 13.5), 0.9, Iron, 1.2);
+            }
+            c.disk(8., 8., 1.8, Signal, 1.);
+        }
+        "train_controls" if !top => {
+            c.frame(Copper);
+            // Le bandeau des cadrans, sur le dosseret : trois petits, pour ne pas faire un visage.
+            c.panel([1.5, 1.5, 13., 3.5], Black);
+            for (x, lean) in [(4., -0.6), (8., 0.2), (12., 0.7)] {
+                c.disk(x, 3.25, 1.2, Linen, 1.1);
+                c.line((x, 3.25), (x + lean, 2.4), 0.3, Hot, 1.);
+            }
+            // Les voyants du pupitre, d'un seul côté, puis la colonne.
+            for (x, mat) in [(9.5, Signal), (11.2, Signal), (12.9, Hot)] {
+                c.disk(x, 6.5, 0.55, mat, 1.);
+            }
+            c.line((8., 9.), (8., 13.5), 0.9, Steel, 1.);
+        }
+        "train_controls" => {
+            c.frame(Copper);
+            c.panel([2., 2., 12., 12.], Wood);
+            // Deux leviers dans leurs glissières, poussés différemment, et un bouton.
+            for (x, grip, mat) in [(4.5, 10., Hot), (7.5, 6., Iron)] {
+                c.panel([x - 0.4, 4., 0.8, 9.], Black);
+                c.rect([x - 1.1, grip, 2.2, 1.4], mat, 1.);
+            }
+            c.disk(11.5, 9., 1.1, Signal, 1.);
         }
         "builder" | "builder_panel" => {
             c.frame(Copper);

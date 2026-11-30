@@ -16,7 +16,7 @@ use engine_voxel::{
 use glam::{IVec3, Vec3};
 
 use crate::components::{OnGrid, Transform};
-use crate::mobs::{FixedDt, PlayerEntities};
+use crate::mobs::FixedDt;
 use crate::shared::{SharedSubGrids, StreamerExt};
 use crate::vehicles::carts::{self, Cart, Ride};
 use crate::vehicles::ships::ShipEvents;
@@ -139,7 +139,6 @@ pub fn update(world: &mut World) {
         world.insert_resource(CartWork::default());
     }
     let dt = world.resource::<FixedDt>().0;
-    let player = world.resource::<PlayerEntities>().local();
     let streamer = world.streamer();
     let carts = carts::all(world);
     for (id, number) in carried {
@@ -260,10 +259,10 @@ pub fn update(world: &mut World) {
                 transform.position = grid.to_world(local);
                 transform.yaw += turn;
             }
-            if Some(rider) == player
+            if turn != 0.0
                 && let Some(mut events) = world.get_resource_mut::<ShipEvents>()
             {
-                events.player_turn += turn;
+                events.turns.push((rider, turn));
             }
         }
     }

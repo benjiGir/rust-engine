@@ -715,6 +715,13 @@ pub struct Remote {
     pub(crate) hold: Option<Hold>,
 }
 
+impl Remote {
+    /// L'avant (+) ou l'arrière (-) de la marche commandée en cours : 0 sans elle.
+    pub(crate) fn walk_forward(&self) -> f32 {
+        self.walk.map_or(0.0, |walk| walk.forward)
+    }
+}
+
 /// Les boutons que `hold` tient.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Hold {

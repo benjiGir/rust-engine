@@ -1103,4 +1103,50 @@
         hardness: 1.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le bogie : posé sur un tronçon, il porte une voiture de grand train. Le bloc est son pivot,
+    // coiffé d'une tôle au niveau du plancher ; la fenêtre dessine dessous le châssis et les
+    // roues, jusqu'aux rails.
+    (
+        id: "mecanique:bogie", name: "Bogie", color: (0.1000, 0.1050, 0.1150), textures: (top: "bogie_top", side: "bogie", bottom: "bogie_wheel"),
+        boxes: [
+            (from: (0, 13, 0), to: (16, 16, 16)),
+            (from: (4, 0, 4), to: (12, 13, 12)),
+        ],
+        behavior: "core:bogie",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le poste de montage : au bord de la voie, il assemble la voiture bâtie sur le bogie le
+    // plus proche, et la démonte quand elle y revient.
+    (
+        id: "mecanique:railyard", name: "Poste de montage", color: (0.2000, 0.1500, 0.0900), textures: (top: "railyard_top", side: "railyard", bottom: "railyard_top"),
+        boxes: [
+            (from: (2, 0, 2), to: (14, 3, 14)),
+            (from: (6, 3, 6), to: (10, 9, 10)),
+            (from: (2, 9, 5), to: (14, 15, 11)),
+            (from: (5, 15, 7), to: (11, 16, 9)),
+        ],
+        states: [Facing4],
+        behavior: "core:railyard",
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le poste de conduite : à bord d'une voiture, il la fait avancer et reculer. Son pupitre
+    // regarde le joueur qui le pose ; « en avant », c'est dans le dos du pupitre.
+    (
+        id: "mecanique:train_controls", name: "Poste de conduite", color: (0.2400, 0.1300, 0.0600), textures: (top: "train_controls_top", side: "train_controls", bottom: "train_controls_top"),
+        boxes: [
+            (from: (3, 0, 5), to: (13, 2, 13)),
+            (from: (6, 2, 7), to: (10, 8, 11)),
+            (from: (1, 8, 4), to: (15, 11, 13)),
+            (from: (1, 11, 10), to: (15, 15, 13)),
+            (from: (3, 11, 6), to: (5, 14, 8)),
+        ],
+        states: [Facing4],
+        behavior: "core:train_controls",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]

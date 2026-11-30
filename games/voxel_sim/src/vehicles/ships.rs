@@ -25,6 +25,7 @@ use engine_ecs::{Entity, World as Ecs};
 use engine_voxel::{GridId, GridPos, Grids, ShipInput, SubGrid, TurnAxis, step_drive, step_ship};
 
 use crate::components::{Collider, OnGrid, Transform};
+use crate::railway::{Railway, driving};
 use crate::shared::{SharedSubGrids, StreamerExt};
 use crate::{components, mobs};
 
@@ -37,11 +38,11 @@ pub struct ShipControl {
     pub forced: Option<(GridId, f32)>,
 }
 
-/// Ce que le système de mouvement laisse au jeu : de combien la structure a tourné sous les
-/// pieds du joueur (pour tourner la caméra avec elle).
-#[derive(Debug, Clone, Copy, Default)]
+/// Ce que le système de mouvement laisse au jeu : de combien les structures ont tourné sous les
+/// pieds de leurs passagers (pour tourner la caméra des joueurs avec elles).
+#[derive(Debug, Clone, Default)]
 pub struct ShipEvents {
-    pub player_turn: f32,
+    pub turns: Vec<(Entity, f32)>,
 }
 
 /// Les blocs du terrain : une structure s'arrête à eux (voir `engine_voxel::extract`).
@@ -118,7 +119,6 @@ pub fn update(world: &mut Ecs) {
         return;
     }
     let dt = world.resource::<mobs::FixedDt>().0;
-    let player = world.resource::<mobs::PlayerEntities>().local();
     let control = world
         .get_resource::<ShipControl>()
         .map(|c| *c)
@@ -146,6 +146,14 @@ pub fn update(world: &mut Ecs) {
                 0.0
             },
         };
+        if grid.rail.is_some() {
+            let throttle = world
+                .get_resource::<Railway>()
+                .map_or(0.0, |r| r.throttle_of(id));
+            let (angle, _) = driving::step(&streamer, &subs, &mut grid, throttle, dt);
+            turned.insert(id, angle);
+            continue;
+        }
         if grid.drive.is_some() {
             let angle = step_drive(&mut grid, dt);
             turned.insert(id, angle);
@@ -156,7 +164,7 @@ pub fn update(world: &mut Ecs) {
     }
 
     // Les passagers suivent : même position locale, nouvelle position dans le monde.
-    let mut player_turn = 0.0;
+    let mut turns = Vec::new();
     for (entity, id, local) in &riders {
         let Some(cell) = subs.get(*id) else { continue };
         let grid = cell.borrow();
@@ -169,8 +177,8 @@ pub fn update(world: &mut Ecs) {
             t.position = grid.to_world(*local);
             t.yaw += turn;
         }
-        if Some(*entity) == player {
-            player_turn += turn;
+        if turn != 0.0 {
+            turns.push((*entity, turn));
         }
         // Un passager qui a quitté le pont (sauté, tombé, ou glissé d'un pont trop penché)
         // redevient un habitant du monde.
@@ -179,7 +187,7 @@ pub fn update(world: &mut Ecs) {
         }
     }
     if let Some(mut events) = world.get_resource_mut::<ShipEvents>() {
-        events.player_turn += player_turn;
+        events.turns.extend(turns);
     }
 
     // Une entité qui se pose sur un pont y monte (en étant remise exactement dessus).
@@ -235,13 +243,18 @@ impl crate::server::VoxelServer {
             control.grid = control.forced.map(|f| f.0).or(helm);
             control.steer = control.forced.map_or(steer, |f| f.1);
         }
-        let turn = self
+        let turns = self
             .ecs
             .get_resource_mut::<ShipEvents>()
-            .map(|mut e| std::mem::take(&mut e.player_turn))
-            .unwrap_or(0.0);
-        if turn != 0.0 {
-            let id = self.players.local_id();
+            .map(|mut e| std::mem::take(&mut e.turns))
+            .unwrap_or_default();
+        let mut by_player: HashMap<crate::player::players::PlayerId, f32> = HashMap::new();
+        for (entity, turn) in turns {
+            if let Some(player) = self.players.by_entity(entity) {
+                *by_player.entry(player.id).or_default() += turn;
+            }
+        }
+        for (id, turn) in by_player {
             self.replies
                 .push((id, crate::net::protocol::ServerMsg::Turn(turn)));
         }
@@ -260,6 +273,19 @@ impl crate::server::VoxelServer {
         if driven.is_some() {
             return Err("une structure entraînée se repose seule".to_string());
         }
+        if shared
+            .borrow()
+            .get(id)
+            .is_some_and(|g| g.borrow().rail.is_some())
+        {
+            return Err("une voiture se démonte au poste de montage".to_string());
+        }
+        self.land_grid(id)
+    }
+
+    /// Repose dans le monde la structure `id`, où qu'elle soit.
+    pub(crate) fn land_grid(&mut self, id: GridId) -> Result<usize, String> {
+        let shared = self.mods.subgrids.clone();
         let grid = shared
             .borrow_mut()
             .remove(id)
@@ -296,7 +322,13 @@ impl crate::server::VoxelServer {
             })
         }
         .map_err(|e| e.to_string())?;
-        // Les machines de la structure démarrent, comme après un chargement.
+        self.wake_grid(id);
+        Ok(id)
+    }
+
+    /// Les machines d'une structure neuve démarrent, comme après un chargement.
+    pub(crate) fn wake_grid(&mut self, id: GridId) {
+        let shared = self.mods.subgrids.clone();
         let subs = shared.borrow();
         let grid = subs.get(id).expect("grille créée").borrow();
         let active: Vec<GridPos> = grid
@@ -312,7 +344,6 @@ impl crate::server::VoxelServer {
             .grid_blocks_loaded(grids, &active, &mut actions);
         drop(subs);
         self.apply_machine_actions(actions);
-        Ok(id)
     }
 
     /// Le bloc de structure visé, s'il est plus près que celui du monde.
@@ -363,7 +394,20 @@ impl crate::server::VoxelServer {
                 .def(self.registry.base(grid.world().block(hit.block_pos)));
             (def.key.clone(), def.behavior.clone())
         };
+        let car = self
+            .mods
+            .subgrids
+            .borrow()
+            .get(id)
+            .is_some_and(|g| g.borrow().rail.is_some());
+        if car && behavior.as_deref() == Some(engine_voxel::TRAIN_CONTROLS) {
+            self.use_controls(id, hit.block_pos);
+            return true;
+        }
         match block.as_str() {
+            "core:assembler" | "core:helm" if car => {
+                self.toast("Une voiture se démonte au poste de montage");
+            }
             "core:assembler" => match self.disassemble(id) {
                 Ok(n) => self.toast(&format!("Structure reposée ({n} blocs)")),
                 Err(err) => self.toast(&err),
@@ -392,7 +436,11 @@ impl crate::server::VoxelServer {
                     used
                 };
                 if !used {
-                    self.toast("Pose la structure (assembleur) pour la modifier");
+                    self.toast(if car {
+                        "Démonte la voiture au poste de montage pour la modifier"
+                    } else {
+                        "Pose la structure (assembleur) pour la modifier"
+                    });
                 }
             }
         }

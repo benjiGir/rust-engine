@@ -246,6 +246,9 @@ pub enum ClientMsg {
     /// La barre d'une structure que le joueur pilote : -1 (gauche) à 1 (droite), envoyée quand elle
     /// change. Le serveur l'ignore si le joueur ne tient pas de barre.
     Steer(f32),
+    /// La commande d'une voiture de grand train : -1 (en arrière) à 1 (en avant), envoyée quand
+    /// elle change. Le serveur l'ignore si le joueur ne conduit pas.
+    Throttle(f32),
     /// Descendre du wagon.
     Dismount,
     /// Un geste sur la page d'options d'un mod (menu pause de l'hôte).
@@ -357,6 +360,8 @@ pub enum ServerMsg {
     Previews(Vec<crate::templates::Preview>),
     /// Le tronçon que le joueur a choisi pour tirer une grande voie (voir `railway.rs`).
     TrackAnchor(Option<[i32; 3]>),
+    /// La vitesse, en km/h, de la voiture que le joueur conduit (`None` : il ne conduit pas).
+    Driving(Option<u8>),
     /// Un son, un message à l'écran, le bras qui frappe (voir `net/player_view.rs`).
     Feedback(Feedback),
     /// Le joueur est mort : l'écran de mort, avec sa cause.

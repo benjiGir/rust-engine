@@ -478,8 +478,8 @@ impl GeometryArena {
 }
 
 /// Une entrée de la table d'origines : origine du chunk (xyz) et lacet (w), puis base des
-/// textures (xyz) et échelle (w). Même disposition qu'avant (deux `vec4`).
-pub type OriginEntry = [[f32; 4]; 2];
+/// textures (xyz) et échelle (w), puis le penchant d'une structure (axe xyz, angle w).
+pub type OriginEntry = [[f32; 4]; 3];
 
 /// La table des origines de tous les chunks : un tampon, une entrée par maillage.
 pub struct OriginTable {
@@ -495,7 +495,7 @@ impl OriginTable {
     pub fn new(device: &wgpu::Device) -> Self {
         Self {
             buffer: Self::buffer(device, INITIAL_ORIGINS),
-            shadow: vec![[[0.0; 4]; 2]; INITIAL_ORIGINS as usize],
+            shadow: vec![[[0.0; 4]; 3]; INITIAL_ORIGINS as usize],
             free: (0..INITIAL_ORIGINS).rev().collect(),
             pending: Vec::new(),
             frame: 0,
@@ -531,7 +531,7 @@ impl OriginTable {
         if self.free.is_empty() {
             let old = self.shadow.len() as u32;
             let new = old * 2;
-            self.shadow.resize(new as usize, [[0.0; 4]; 2]);
+            self.shadow.resize(new as usize, [[0.0; 4]; 3]);
             self.free.extend((old..new).rev());
             self.buffer = Self::buffer(device, new);
             uploads.write(device, &self.buffer, 0, bytemuck::cast_slice(&self.shadow));

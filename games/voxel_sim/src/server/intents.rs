@@ -349,6 +349,7 @@ impl crate::server::VoxelServer {
             || (sneaking && self.place_conduit_first())
             || (sneaking && self.use_belt_stretch())
             || self.use_assembler()
+            || self.use_railyard()
             || block_pos.is_some_and(|pos| self.use_door(pos) || self.use_bed(pos))
             || (sneaking && self.use_mod_item())
             || (!sneaking && (self.use_station() || self.use_depot() || self.use_template_block()))
@@ -369,7 +370,8 @@ impl crate::server::VoxelServer {
             || self.use_chisel(sneaking)
             || self.use_route()
             || self.use_mod_item()
-            || (!sneaking && (self.use_belt() || self.use_filter() || self.use_parcel()));
+            || (!sneaking && (self.use_belt() || self.use_filter() || self.use_parcel()))
+            || self.use_bogie();
         self.outcome = if used {
             Outcome::Used
         } else {
@@ -655,6 +657,12 @@ impl crate::server::VoxelServer {
                 inventory.selected = usize::from(slot).min(inventory.slots.len() - 1);
             }
             ClientMsg::Steer(steer) => self.steer = steer.clamp(-1.0, 1.0),
+            ClientMsg::Throttle(throttle) => {
+                let mut railway = self.ecs.resource_mut::<crate::railway::Railway>();
+                if railway.driven_by(player).is_some() && throttle.is_finite() {
+                    railway.inputs.insert(player, throttle.clamp(-1.0, 1.0));
+                }
+            }
             ClientMsg::ModOptionsEvent {
                 mod_id,
                 kind,

@@ -8,8 +8,10 @@
 //!
 //! La hauteur d'une voie est le bas de la case de ses tronçons.
 
+pub mod car;
 pub mod geometry;
 mod planning;
+pub mod route;
 #[cfg(test)]
 mod tests;
 
@@ -51,6 +53,9 @@ const STEPS: [(i32, i32); 8] = [
 ];
 
 impl Heading {
+    /// Vers l'est, le long de l'axe x.
+    pub const ALONG_X: Self = Self(2);
+
     pub fn new(index: u8) -> Self {
         Self(index % 8)
     }

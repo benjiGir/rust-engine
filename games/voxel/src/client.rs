@@ -129,6 +129,8 @@ pub(crate) struct ClientSide {
     pub(crate) air_swing: bool,
     /// La barre envoyée en dernier (`ClientMsg::Steer`).
     pub(crate) steer_sent: f32,
+    /// La commande de conduite envoyée en dernier (`ClientMsg::Throttle`).
+    pub(crate) throttle_sent: f32,
     /// L'horloge et la météo que voit la fenêtre, copiées du serveur (voir `net/sky_view.rs`).
     pub(crate) day: voxel_sim::world::daytime::DayCycle,
     pub(crate) weather: voxel_sim::world::weather::Weather,

@@ -7,13 +7,22 @@
 //! - casser un tronçon défait ses liaisons et rend leurs rails.
 //!
 //! Les liaisons sont dans les entités des tronçons : il n'y a rien d'autre à sauvegarder.
+//!
+//! Les **voitures** sont des structures mobiles posées sur des bogies (`engine_voxel`,
+//! `motion/track/car.rs`), sauvegardées avec les autres structures :
+//!
+//! - [`yard`] : poser un bogie, assembler et démonter au poste de montage ;
+//! - [`driving`] : rouler, prendre et lâcher les commandes.
 
+pub mod driving;
 pub mod placing;
 #[cfg(test)]
 mod tests;
+pub mod yard;
 
 use std::collections::HashMap;
 
+use engine_voxel::GridId;
 use glam::IVec3;
 
 use crate::player::players::PlayerId;
@@ -23,6 +32,18 @@ use crate::player::players::PlayerId;
 pub struct Railway {
     /// Le tronçon que chaque joueur a choisi pour tirer une voie.
     pub(crate) anchors: HashMap<PlayerId, IVec3>,
+    /// Qui conduit quelle voiture.
+    pub(crate) drivers: HashMap<GridId, Driver>,
+    /// La commande que tient chaque conducteur (`ClientMsg::Throttle`).
+    pub(crate) inputs: HashMap<PlayerId, f32>,
+}
+
+/// Le conducteur d'une voiture.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Driver {
+    pub player: PlayerId,
+    /// `-1` quand son poste regarde vers l'arrière de la voiture.
+    pub sign: f32,
 }
 
 /// La voie d'une dimension qu'on ouvre : aucun tronçon choisi.

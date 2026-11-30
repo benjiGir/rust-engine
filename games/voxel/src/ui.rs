@@ -320,6 +320,7 @@ impl VoxelGame {
                 self.draw_name_tags(ui.ctx());
                 self.draw_player_list(ui.ctx());
                 self.draw_pinned_quests(ui.ctx());
+                self.draw_driving(ui.ctx());
             }
             self.draw_toast(ui.ctx());
             self.draw_menus(ui.ctx());

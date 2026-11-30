@@ -107,7 +107,10 @@ impl crate::server::VoxelServer {
                 self.mods.pegs.remove_cell(pos);
                 self.unlink_track(pos, old, links);
                 // Un tronçon neuf a toujours son entité : elle le signale à la fenêtre.
-                if engine_voxel::track_axis(&self.registry, block).is_some() {
+                // Un bogie aussi.
+                let bogie =
+                    self.registry.def(block).behavior.as_deref() == Some(engine_voxel::BOGIE);
+                if bogie || engine_voxel::track_axis(&self.registry, block).is_some() {
                     let entity = engine_voxel::track_entity(&[]);
                     self.streamer_mut().set_block_entity(pos, Some(entity));
                 }

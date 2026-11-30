@@ -7,7 +7,8 @@ use crate::*;
 use voxel_sim::vehicles::ships::*;
 
 impl VoxelGame {
-    /// La barre : gauche et droite, envoyées au serveur quand elles changent (voir `update_helm`).
+    /// La barre (gauche et droite) et, aux commandes d'une voiture, avant et arrière : envoyées
+    /// au serveur quand elles changent (voir `update_helm`).
     pub(crate) fn update_ships(&mut self, ctx: &Context) {
         let keys = &self.settings.keys;
         let steer = f32::from(ctx.input.key_held(keys.key(Action::Right)) as u8)
@@ -16,8 +17,52 @@ impl VoxelGame {
             self.client.steer_sent = steer;
             self.send_now(voxel_sim::net::protocol::ClientMsg::Steer(steer));
         }
+        if self.client.view.driving.is_none() {
+            self.client.throttle_sent = 0.0;
+            return;
+        }
+        let keys = &self.settings.keys;
+        let held = f32::from(ctx.input.key_held(keys.key(Action::Forward)) as u8)
+            - f32::from(ctx.input.key_held(keys.key(Action::Back)) as u8);
+        // La commande `walk` d'un essai conduit comme les touches de marche.
+        let throttle = (held + self.remote.walk_forward()).clamp(-1.0, 1.0);
+        if throttle != self.client.throttle_sent {
+            self.client.throttle_sent = throttle;
+            self.send_now(voxel_sim::net::protocol::ClientMsg::Throttle(throttle));
+        }
     }
 }
+
+impl VoxelGame {
+    /// Aux commandes d'une voiture : les touches et la vitesse, au-dessus de la barre d'objets.
+    pub(crate) fn draw_driving(&self, ctx: &egui::Context) {
+        let Some(speed) = self.client.view.driving else {
+            return;
+        };
+        let keys = &self.settings.keys;
+        let label = |action| voxel_sim::quests::guide::key_label(keys.name(action));
+        let text = format!(
+            "Aux commandes : {speed} km/h · {} avancer · {} reculer",
+            label(Action::Forward),
+            label(Action::Back)
+        );
+        egui::Area::new(egui::Id::unique("conduite"))
+            .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -120.0))
+            .interactable(false)
+            .show(ctx, |ui| {
+                egui::Frame::new()
+                    .fill(crate::ui::skin::PANEL)
+                    .stroke(egui::Stroke::new(1.0, crate::ui::skin::COPPER))
+                    .inner_margin(egui::Margin::symmetric(12, 6))
+                    .show(ui, |ui| {
+                        let text = egui::RichText::new(text).color(crate::ui::skin::TEXT);
+                        ui.add(egui::Label::new(text).extend());
+                    });
+            });
+    }
+}
+
+use engine_render::egui;
 
 use crate::gpu_vertices;
 use engine_render::{Aabb, MeshId, Renderer};
@@ -78,7 +123,8 @@ impl GridMeshes {
                 for &(origin, mesh) in &built.chunks {
                     let (world_origin, bounds) = place(grid, origin);
                     let rotation = grid.axis.shader_angle(grid.yaw);
-                    renderer.set_mesh_transform(mesh, world_origin, rotation, bounds);
+                    let lean = grid.shader_lean();
+                    renderer.set_mesh_transform(mesh, world_origin, rotation, lean, bounds);
                 }
             }
         }

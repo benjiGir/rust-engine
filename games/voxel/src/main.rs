@@ -402,6 +402,7 @@ impl VoxelGame {
                 mining: None,
                 air_swing: false,
                 steer_sent: 0.0,
+                throttle_sent: 0.0,
                 day: server.day.clone(),
                 weather: weather::Weather::follower(
                     seed,
@@ -723,6 +724,7 @@ impl VoxelGame {
         self.draw_machine_parts(&mut mob_boxes);
         self.draw_building(&mut mob_boxes);
         self.draw_tracks(&mut mob_boxes);
+        self.draw_bogies(&mut mob_boxes);
         self.direction_hint(&mut mob_boxes);
         self.client
             .renderer

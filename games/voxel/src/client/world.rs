@@ -17,6 +17,7 @@
 //! `VoxelGame::view_world()` celui que voit la fenêtre.
 
 pub mod belts;
+pub mod bogies;
 pub mod spinning;
 pub mod tracks;
 
@@ -45,6 +46,9 @@ pub struct ClientWorld {
     pub belts: belts::Belts,
     /// La grande voie des chunks reçus, et le tronçon choisi pour la tirer.
     pub tracks: tracks::Tracks,
+    pub bogies: bogies::Bogies,
+    /// La vitesse (km/h) de la voiture qu'on conduit (`ServerMsg::Driving`).
+    pub driving: Option<u8>,
     /// Les aperçus des chantiers proches (`ServerMsg::Previews`).
     pub previews: Vec<voxel_sim::templates::Preview>,
 }
@@ -62,6 +66,8 @@ impl ClientWorld {
             spinning: spinning::Spinning::default(),
             belts: belts::Belts::default(),
             tracks: tracks::Tracks::default(),
+            bogies: bogies::Bogies::default(),
+            driving: None,
             previews: Vec::new(),
         }
     }
@@ -107,6 +113,7 @@ impl ClientWorld {
             ServerMsg::Templates(cards) => voxel_sim::templates::show_cards(cards),
             ServerMsg::Previews(previews) => self.previews = previews,
             ServerMsg::TrackAnchor(anchor) => self.tracks.anchor = anchor.map(IVec3::from_array),
+            ServerMsg::Driving(speed) => self.driving = speed,
             ServerMsg::QuestBook(book) => self.me.quest_book = Some(book),
             // Les retours (son, message, bras) et `Correct` sont appliqués par le jeu.
             ServerMsg::Correct { .. }
@@ -138,10 +145,12 @@ impl ClientWorld {
                     ChunkUpdate::Chunk { pos, chunk } | ChunkUpdate::Changed { pos, chunk, .. } => {
                         self.belts.read_chunk(*pos, chunk, registry);
                         self.tracks.read_chunk(*pos, chunk, registry);
+                        self.bogies.read_chunk(*pos, chunk, registry);
                     }
                     ChunkUpdate::Empty(pos) | ChunkUpdate::Unload(pos) => {
                         self.belts.forget_chunk(*pos);
                         self.tracks.forget_chunk(*pos);
+                        self.bogies.forget_chunk(*pos);
                     }
                 }
             }

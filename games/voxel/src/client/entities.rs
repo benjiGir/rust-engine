@@ -82,6 +82,12 @@ impl EntityView {
         pose.position = a.position.lerp(b.position, t);
         pose.yaw = lerp_angle(a.yaw, b.yaw, t);
         pose.pitch = a.pitch + (b.pitch - a.pitch) * t;
+        if matches!(self.kind, EntityKind::Grid { .. }) {
+            // Les roues et les bogies d'une voiture.
+            pose.phase = lerp_angle(a.phase, b.phase, t);
+            pose.stride = lerp_angle(a.stride, b.stride, t);
+            pose.look = lerp_angle(a.look, b.look, t);
+        }
         if matches!(self.kind, EntityKind::Player { .. }) {
             // Les pas s'éteignent quand plus rien n'arrive.
             let idle = (now - self.to.tick as f32).max(0.0);
@@ -119,6 +125,15 @@ impl EntityView {
     }
 }
 
+/// Met une structure à la pose reçue (voir `net/entities.rs` du serveur).
+fn place_grid(grid: &mut SubGrid, pose: &Pose) {
+    grid.position = pose.position;
+    grid.yaw = pose.yaw;
+    grid.pitch = pose.pitch;
+    grid.roll = pose.phase;
+    grid.swivel = [pose.stride, pose.look];
+}
+
 /// Les entités répliquées.
 #[derive(Debug)]
 pub struct ClientEntities {
@@ -143,9 +158,19 @@ impl ClientEntities {
         }
     }
 
-    /// Début d'image : fixe le temps d'interpolation d'après la part `alpha` du pas fixe écoulée.
+    /// Début d'image : fixe le temps d'interpolation d'après la part `alpha` du pas fixe écoulée,
+    /// et y place les structures mobiles (leurs passagers sont interpolés de même).
     pub fn begin_frame(&mut self, alpha: f32) {
         self.frame_now = self.now(alpha);
+        let now = self.frame_now;
+        for view in self.views.values_mut() {
+            if view.grid.is_some() {
+                let pose = view.pose_at(now);
+                if let Some(grid) = &mut view.grid {
+                    place_grid(grid, &pose);
+                }
+            }
+        }
     }
 
     /// Le temps d'interpolation de l'image en cours.
@@ -233,8 +258,7 @@ impl ClientEntities {
             ServerMsg::GridBlocks { id, grid } => {
                 if let Some(view) = self.views.get_mut(id) {
                     let mut blocks = grid.0.as_ref().clone();
-                    blocks.position = view.to.pose.position;
-                    blocks.yaw = view.to.pose.yaw;
+                    place_grid(&mut blocks, &view.to.pose);
                     view.grid = Some(blocks);
                 }
             }
@@ -255,6 +279,7 @@ impl ClientEntities {
             | ServerMsg::Templates(_)
             | ServerMsg::Previews(_)
             | ServerMsg::TrackAnchor(_)
+            | ServerMsg::Driving(_)
             | ServerMsg::Feedback(_)
             | ServerMsg::Died { .. }
             | ServerMsg::Respawned
@@ -298,8 +323,7 @@ impl ClientEntities {
         };
         view.to = Sample { tick, pose };
         if let Some(grid) = &mut view.grid {
-            grid.position = pose.position;
-            grid.yaw = pose.yaw;
+            place_grid(grid, &pose);
         }
     }
 

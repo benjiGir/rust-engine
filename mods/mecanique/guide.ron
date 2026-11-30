@@ -156,6 +156,21 @@
                     text: "64 blocs au plus d'un coup, des virages d'au moins 7 blocs de rayon, un quart de tour au plus, et une pente douce : un bloc de haut pour six de long. Accroupi, un clic droit abandonne le tracé. Casser un tronçon défait ses voies et rend ce qu'elles ont coûté.",
                     items: ["track"],
                 ),
+                (
+                    title: "Bâtir une voiture",
+                    text: "Un bogie en main, clic droit sur un tronçon : il s'y pose. Une voiture en a un ou deux. Bâtissez autour à partir d'eux, puis clic droit sur un poste de montage à moins de 12 blocs : la voiture se détache. Posez donc la voie bloc par bloc là où vous montez vos voitures : au milieu d'une longue courbe, rien ne se vise.",
+                    items: ["bogie", "railyard"],
+                ),
+                (
+                    title: "Conduire",
+                    text: "Le poste de conduite regarde celui qui le pose : « en avant » est dans son dos. Montez à bord, clic droit dessus, puis avancez et reculez avec vos touches de marche. La voiture s'arrête au bout de la voie ou devant un obstacle, et prend le chemin le plus droit aux embranchements.",
+                    items: ["train_controls"],
+                ),
+                (
+                    title: "Démonter",
+                    text: "Arrêtez ses bogies sur des tronçons droits, à plat et dans le même axe qu'au montage, lâchez les commandes, puis clic droit sur un poste de montage proche : la voiture redevient des blocs. Si un autre bogie libre est plus près du poste, c'est lui qui est monté.",
+                    items: ["railyard", "bogie"],
+                ),
             ],
         ),
         (

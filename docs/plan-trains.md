@@ -8,7 +8,7 @@ leurs textures ni leurs noms. Tout vit dans le mod Mécanique et marche à plusi
 | Étape | Ce que le joueur gagne | État |
 |---|---|---|
 | 1. La grande voie | poser un tronçon, ou le tirer en courbe et en pente | faite |
-| 2. La première voiture | un bogie posé sur la voie, une voiture bâtie autour, assemblée en gare et conduite à la main | à faire |
+| 2. La première voiture | un bogie posé sur la voie, une voiture bâtie autour, assemblée à un poste de montage et conduite à la main | faite |
 | 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | à faire |
 | 4. Le contenu | bogies variés, voie étroite, sifflet, fumée, tampons, portes coulissantes | à faire |
 
@@ -30,7 +30,6 @@ de sauvegarde. Protocole réseau 12.
 
 Limites :
 
-- les voies ne portent encore aucun train ;
 - on ne marche pas sur la voie comme sur un relief : elle n'a pas de collision ;
 - seul le tronçon des deux bouts se vise et se casse, pas le milieu d'une courbe ;
 - l'obstacle n'est cherché qu'au moment de tendre la voie : on peut construire ensuite en travers ;
@@ -40,3 +39,32 @@ Limites :
 - un gabarit copie les tronçons posés, pas les liaisons ;
 - une liaison dont un bout est détruit autrement qu'en cassant le bloc (explosion) disparaît sans
   rien rendre.
+
+## Étape 2 : la première voiture
+
+- Un **bogie** se pose sur un tronçon. On bâtit autour, avec un ou deux bogies et un **poste de
+  conduite**. Un **poste de montage** à moins de 12 blocs détache la voiture sans la déplacer.
+- À bord, clic droit sur le poste de conduite : les touches avancer et reculer la mènent (29 km/h au
+  plus). Passagers et conducteur sont portés, la vue tourne avec elle, à plusieurs aussi.
+- Les bogies pivotent dans les courbes et la caisse penche dans les pentes. Elle s'arrête au bout de
+  la voie, devant un bloc ou une autre voiture.
+- Pour la démonter : bogies arrêtés sur des tronçons, à plat, dans l'axe du montage.
+
+Le code : `engine_voxel/src/motion/track/route.rs` (le trajet de voie), `track/car.rs` (la voiture,
+son assemblage, son pas), `voxel_sim/src/railway/yard.rs` et `driving.rs` (les gestes et la
+conduite), `voxel/src/client/world/bogies.rs` (châssis et roues). La voiture est une structure mobile
+(`SubGrid`) avec un penchant en plus ; elle se sauvegarde dans `grids.bin`. Protocole réseau 13.
+
+Limites :
+
+- à un embranchement, la voiture prend toujours le chemin le plus droit (choix à l'étape 3) ;
+- une seule voiture à la fois : pas d'attelage ;
+- le monde ignore la voiture : on traverse ses murs depuis le sol, et le pont est à deux blocs
+  au-dessus de la voie (il faut un quai ou une marche pour monter) ;
+- un quai qui touche la voiture au montage en fait partie, sauf s'il est en terrain (pierre, terre) :
+  laisser un bloc de vide ;
+- seuls les tronçons posés portent un bogie : au montage et au démontage, la voie doit être posée
+  bloc par bloc à cet endroit ;
+- les coffres d'une voiture ne s'ouvrent pas et rien ne s'y construit tant qu'elle est assemblée ;
+- l'obstacle est cherché au centre de chaque bloc : un coin peut frôler un mur dans une courbe.
+

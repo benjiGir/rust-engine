@@ -877,6 +877,26 @@ La voie des grands trains, sans rapport avec les rails des wagonnets. Un bloc
 - Un tronçon n'est poussé ni emporté par les pistons, les chevilles ou les structures. Le casser
   défait ses liaisons et rend leurs voies.
 
+## Les voitures : `core:bogie`, `core:railyard`, `core:train_controls`
+
+Une voiture de grand train est une construction posée sur un ou deux bogies, qui roule sur la grande
+voie.
+
+- `behavior: "core:bogie"` : en main, il ne se pose que sur un tronçon (dans la case au-dessus). La
+  fenêtre dessine dessous le châssis et les roues jusqu'aux rails, avec la texture `side` pour le
+  châssis et `bottom` pour les roues. Les `boxes` du bloc décrivent ce qui reste dans sa case :
+  une plaque en haut, au ras du plancher, et la colonne du pivot.
+- `behavior: "core:railyard"` : clic droit, il assemble la voiture bâtie sur le bogie libre le plus
+  proche (12 blocs à plat, 3 en hauteur), ou démonte la voiture arrêtée là. La construction réunit
+  les blocs qui se touchent, sans le terrain, la voie ni les postes de montage. Il faut un ou deux
+  bogies, à la même hauteur, reliés par la voie (80 blocs au plus).
+- `behavior: "core:train_controls"` avec `states: [Facing4]` : à bord, clic droit pour conduire
+  avec les touches avancer et reculer. « En avant » est dans le dos de la face du bloc. 8 blocs par
+  seconde au plus.
+- La voiture suit les courbes et penche dans les pentes ; elle s'arrête au bout de la voie ou devant
+  un bloc solide. Elle se démonte quand ses bogies sont au-dessus de tronçons, à plat, tournée d'un
+  nombre entier de quarts de tour depuis son montage.
+
 ## Les blocs taillables
 
 Le jeu sait **tailler** les cubes en pièces (couches, dalles, pentes, microblocs) à l'établi de taille : aucun bloc
