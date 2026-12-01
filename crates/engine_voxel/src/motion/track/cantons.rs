@@ -37,15 +37,13 @@ fn neighbours(sections: &FxHashMap<IVec3, Section>, cell: IVec3) -> Vec<IVec3> {
     let along = Heading::new(section.axis);
     let beside = [along, along.back()].into_iter().filter_map(|end| {
         let next = cell + end.step();
-        (sections.get(&next)?.axis == section.axis).then_some(next)
+        let other = sections.get(&next)?;
+        (other.axis == section.axis && other.narrow == section.narrow).then_some(next)
     });
     let linked = section.links.iter().filter_map(|link| {
         let next = cell + link.other();
-        sections
-            .get(&next)?
-            .links
-            .contains(&link.mirrored())
-            .then_some(next)
+        let other = sections.get(&next)?;
+        (other.links.contains(&link.mirrored()) && other.narrow == section.narrow).then_some(next)
     });
     beside.chain(linked).collect()
 }

@@ -58,9 +58,14 @@ pub(super) fn click_on(server: &mut VoxelServer, at: Vec3) {
 /// Une ligne vers l'est, deux bogies, un plancher, un poste de conduite tourné pour avancer
 /// vers l'est, et un poste de montage au bord de la voie.
 pub(super) fn build(server: &mut VoxelServer) -> IVec3 {
+    build_on(server, |_| "mecanique:track")
+}
+
+/// Comme `build`, la voie de chaque case étant choisie par `key`.
+fn build_on(server: &mut VoxelServer, key: impl Fn(i32) -> &'static str) -> IVec3 {
     let origin = ground(server);
-    let track = block(server, "mecanique:track", &[2]);
     for x in 0..=22 {
+        let track = block(server, key(x), &[2]);
         server.edit(origin + IVec3::new(x, 0, 0), track);
     }
     let bogie = block(server, "mecanique:bogie", &[]);
@@ -344,4 +349,35 @@ fn a_buffer_stop_halts_a_car_right_against_its_beam() {
     // Le nez de la voiture (2,5 blocs devant le milieu) touche la traverse, au milieu de sa case.
     let nose = here.x - origin.x as f32 + 2.5;
     assert!((12.3..=12.51).contains(&nose), "{nose}");
+}
+
+#[test]
+fn a_car_runs_on_narrow_track_but_stops_where_the_gauge_changes() {
+    // Toute en voie étroite : la voiture avance jusqu'au bout.
+    let mut server = headless();
+    let origin = build_on(&mut server, |_| "mecanique:track_narrow");
+    let id = assemble(&mut server, origin);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let (here, _) = car(&server, id);
+    assert!(here.x - origin.x as f32 > 16.0, "{here}");
+    // Voie large après la case 11 : les deux voies ne se joignent pas, la voiture s'arrête avant.
+    let mut server = headless();
+    let origin = build_on(&mut server, |x| {
+        if x <= 11 {
+            "mecanique:track_narrow"
+        } else {
+            "mecanique:track"
+        }
+    });
+    let id = assemble(&mut server, origin);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let (here, speed) = car(&server, id);
+    assert_eq!(speed, 0.0);
+    assert!(here.x - origin.x as f32 + 2.0 < 12.0, "{here}");
 }

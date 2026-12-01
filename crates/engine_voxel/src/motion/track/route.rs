@@ -10,7 +10,9 @@ use glam::{IVec3, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use super::geometry::TrackPath;
-use super::{Heading, TrackLink, segment_path, track_axis, track_end, track_links};
+use super::{
+    Heading, TrackLink, segment_path, track_axis, track_end, track_is_narrow, track_links,
+};
 use crate::streaming::ChunkStreamer;
 
 /// Ce qu'on regarde au-delà d'un aiguillage pour dire quel chemin est le plus droit.
@@ -21,6 +23,8 @@ const SIGHT: f32 = 6.0;
 pub struct Section {
     pub axis: u8,
     pub links: Vec<TrackLink>,
+    /// Voie étroite : elle ne se joint qu'à de la voie étroite.
+    pub narrow: bool,
 }
 
 /// Le tronçon en `cell` (`None` : pas de voie là, ou pas chargée).
@@ -30,6 +34,7 @@ pub fn section_at(streamer: &ChunkStreamer, cell: IVec3) -> Option<Section> {
     Some(Section {
         axis,
         links: track_links(streamer.block_entity(cell)),
+        narrow: track_is_narrow(world.registry(), world.block(cell)),
     })
 }
 
@@ -130,8 +135,9 @@ impl Run {
             } else {
                 (self.cell, link.leave)
             };
+            let narrow = sections(self.cell).is_some_and(|s| s.narrow);
             return sections(cell)
-                .filter(|section| side.axis() == section.axis)
+                .filter(|section| side.axis() == section.axis && section.narrow == narrow)
                 .map(|section| straight(Run::segment(cell, section.axis, side.back())))
                 .into_iter()
                 .collect();
@@ -141,8 +147,10 @@ impl Run {
         let mut ways = Vec::new();
         // Le tronçon posé juste à côté, dans le même axe, d'abord.
         let beside = self.cell + end.step();
+        let narrow = sections(self.cell).is_some_and(|s| s.narrow);
         if let Some(section) = sections(beside)
             && section.axis == end.axis()
+            && section.narrow == narrow
         {
             ways.push(straight(Run::segment(beside, section.axis, end)));
         }

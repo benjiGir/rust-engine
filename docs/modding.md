@@ -874,6 +874,8 @@ La voie des grands trains, sans rapport avec les rails des wagonnets. Un bloc
 - En jeu, la fenêtre dessine la voie elle-même, large d'un peu plus de deux blocs : les `boxes` du
   bloc ne servent qu'à le viser et à son icône. La texture `top` habille les traverses, `side` les
   rails.
+- Une clé de bloc qui finit par `_narrow` donne une **voie étroite** : mêmes règles, rails plus
+  rapprochés, et elle ne se joint qu'à de la voie étroite.
 - Un tronçon n'est poussé ni emporté par les pistons, les chevilles ou les structures. Le casser
   défait ses liaisons et rend leurs voies.
 

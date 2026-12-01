@@ -177,6 +177,15 @@ pub fn track_entity(links: &[TrackLink]) -> BlockEntity {
     }
 }
 
+/// Le suffixe de la clé d'un tronçon de voie étroite : même comportement, rails plus rapprochés.
+pub const NARROW_SUFFIX: &str = "_narrow";
+
+/// Le tronçon `block` est-il de voie étroite ?
+pub fn track_is_narrow(registry: &BlockRegistry, block: BlockId) -> bool {
+    let def = registry.def(registry.base(block));
+    def.behavior.as_deref() == Some(TRACK) && def.key.ends_with(NARROW_SUFFIX)
+}
+
 /// L'axe du tronçon `block` (`None` : ce n'est pas un tronçon de grande voie).
 pub fn track_axis(registry: &BlockRegistry, block: BlockId) -> Option<u8> {
     let def = registry.def(block);

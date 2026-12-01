@@ -240,11 +240,23 @@ pub struct TrackBox {
     pub rail: bool,
 }
 
-/// La demi-distance entre les deux rails.
+/// La demi-distance entre les deux rails, et celle de la voie étroite.
 pub const HALF_GAUGE: f32 = 0.75;
+pub const NARROW_HALF_GAUGE: f32 = 0.45;
+
+/// La demi-distance entre les rails d'une voie.
+pub fn half_gauge(narrow: bool) -> f32 {
+    if narrow {
+        NARROW_HALF_GAUGE
+    } else {
+        HALF_GAUGE
+    }
+}
 /// La hauteur du dessus des rails au-dessus de la case : là où rouleront les bogies.
 pub const RAIL_TOP: f32 = 0.24;
 const TIE_SIZE: Vec3 = Vec3::new(0.28, 0.1, 2.3);
+/// Ce que la traverse dépasse des rails, de chaque côté.
+const TIE_OVERHANG: f32 = 0.4;
 /// La hauteur et la largeur d'un rail : il repose sur les traverses.
 const RAIL_SIZE: Vec2 = Vec2::new(0.15, 0.12);
 
@@ -259,15 +271,17 @@ fn oriented(center: Vec3, along: Vec3, size: Vec3, rail: bool) -> TrackBox {
 }
 
 /// Les traverses et les deux rails d'un tracé.
-pub fn boxes(path: &TrackPath, out: &mut Vec<TrackBox>) {
+pub fn boxes(path: &TrackPath, narrow: bool, out: &mut Vec<TrackBox>) {
+    let half = half_gauge(narrow);
+    let tie_size = Vec3::new(TIE_SIZE.x, TIE_SIZE.y, 2.0 * (half + TIE_OVERHANG));
     let length = path.length();
     let ties = (length / 0.62).round().max(1.0) as u32;
     for tie in 0..ties {
         let (at, along) = path.point(length * (tie as f32 + 0.5) / ties as f32);
         out.push(oriented(
-            at + Vec3::Y * TIE_SIZE.y / 2.0,
+            at + Vec3::Y * tie_size.y / 2.0,
             along,
-            TIE_SIZE,
+            tie_size,
             false,
         ));
     }
@@ -275,7 +289,7 @@ pub fn boxes(path: &TrackPath, out: &mut Vec<TrackBox>) {
     let parts = length.ceil().max(1.0) as u32;
     let rails = |s: f32| {
         let (at, along) = path.point(s);
-        let aside = Vec3::new(-along.z, 0.0, along.x).normalize_or_zero() * HALF_GAUGE;
+        let aside = Vec3::new(-along.z, 0.0, along.x).normalize_or_zero() * half;
         let at = at + Vec3::Y * (RAIL_TOP - RAIL_SIZE.x / 2.0);
         [at - aside, at + aside]
     };

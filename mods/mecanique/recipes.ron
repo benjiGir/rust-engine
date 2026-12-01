@@ -50,6 +50,7 @@
         (pattern: ["###", "# #", "# #"], key: {"#": "#planks"}, result: ("drawing_table", 1)),
         // La grande voie : deux files de fer sur des traverses.
         (pattern: ["p#p", "p#p"], key: {"p": "iron_plate", "#": "#planks"}, result: ("track", 8)),
+        (pattern: ["p#", "p#"], key: {"p": "iron_plate", "#": "#planks"}, result: ("track_narrow", 8)),
         // Les voitures des grands trains : quatre roues sur deux essieux, un portique à
         // l'engrenage, un pupitre à deux leviers.
         (pattern: ["s s", "ppp", "s s"], key: {"s": "shaft", "p": "iron_plate"}, result: ("bogie", 1)),

@@ -10,7 +10,7 @@ leurs textures ni leurs noms. Tout vit dans le mod Mécanique et marche à plusi
 | 1. La grande voie | poser un tronçon, ou le tirer en courbe et en pente | faite |
 | 2. La première voiture | un bogie posé sur la voie, une voiture bâtie autour, assemblée à un poste de montage et conduite à la main | faite |
 | 3. Le réseau | attelage, aiguillages choisis, horaires et signaux propres aux grands trains, chargement | faite |
-| 4. Le contenu | bogies variés, voie étroite, sifflet, fumée, tampons, portes coulissantes | à faire |
+| 4. Le contenu | bogies variés, voie étroite, sifflet, fumée, tampons, portes coulissantes | faite sauf les bogies variés |
 
 ## Étape 1 : la grande voie
 
@@ -217,6 +217,22 @@ Limites :
 - le battant ne glisse pas à l'écran : il change d'un coup ;
 - aucune vérification qu'un joueur n'est pas dans l'embrasure à la fermeture ;
 - la porte ne répond pas à un signal.
+
+### Voie étroite
+
+- `mecanique:track_narrow` : même comportement `core:track`, rails à 0,9 bloc l'un de l'autre au
+  lieu de 1,5. Le moteur la reconnaît à la fin de sa clé (`_narrow`, `track_is_narrow`).
+- Elle ne se joint qu'à de la voie étroite : le chemin d'un train (`route.rs`), les cantons, le
+  tracé à la main (`TrackError::Gauge`) et la voie en main (`use_track`) vérifient l'écartement.
+  Le tronçon neuf au bout d'un tracé prend l'écartement de la voie en main, qui doit être celui du
+  tronçon de départ.
+- La carte des voies garde l'écartement dans le bit de poids fort de l'axe (même format de
+  fichier, anciens mondes inchangés).
+- Côté fenêtre, le bogie se resserre en travers (`squeeze` dans `bogies.rs`) quand la voie sous lui
+  est étroite. Seule différence de rendu ajoutée à ce fichier.
+
+Limites : un seul écartement étroit, pas d'aiguillage entre les deux voies, un wagon bâti pour la
+grande voie posé sur voie étroite garde sa largeur (le bogie seul se resserre).
 
 ## Les bogies
 

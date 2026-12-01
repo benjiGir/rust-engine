@@ -4,7 +4,9 @@
 use glam::{IVec3, Vec3};
 
 use super::geometry::{TrackPath, Unfit, solve};
-use super::{Heading, TRACK_MAX_LINKS, TrackLink, track_axis, track_end, track_links};
+use super::{
+    Heading, TRACK_MAX_LINKS, TrackLink, track_axis, track_end, track_is_narrow, track_links,
+};
 use crate::registry::BlockRegistry;
 use crate::streaming::ChunkStreamer;
 use crate::world::World;
@@ -23,6 +25,8 @@ pub enum TrackError {
     Linked,
     /// Un tronçon a déjà trop de liaisons.
     Full,
+    /// Une voie étroite ne se joint pas à une voie large.
+    Gauge,
 }
 
 impl TrackError {
@@ -39,6 +43,7 @@ impl TrackError {
             Self::Blocked(_) => "Un bloc barre le chemin",
             Self::Linked => "Déjà reliés",
             Self::Full => "Ce tronçon a déjà trop de liaisons",
+            Self::Gauge => "Voie étroite et voie large ne se joignent pas",
         }
     }
 }
@@ -175,6 +180,11 @@ pub fn plan_track(
         Some(other) => {
             if own.iter().any(|l| l.other() == target - anchor) {
                 return Err(TrackError::Linked);
+            }
+            if track_is_narrow(registry, there)
+                != track_is_narrow(registry, world.world().block(anchor))
+            {
+                return Err(TrackError::Gauge);
             }
             if track_links(world.block_entity(target)).len() >= TRACK_MAX_LINKS {
                 return Err(TrackError::Full);

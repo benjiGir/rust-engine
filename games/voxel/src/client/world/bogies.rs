@@ -79,10 +79,13 @@ struct Truck {
     yaw: f32,
     pitch: f32,
     roll: f32,
+    /// Resserre le bogie en travers : 1 sur la grande voie, moins sur la voie étroite.
+    squeeze: f32,
 }
 
 impl Truck {
     fn point(&self, local: Vec3) -> Vec3 {
+        let local = Vec3::new(local.x, local.y, local.z * self.squeeze);
         let rotated = glam::Quat::from_rotation_z(self.pitch) * local;
         self.anchor + engine_voxel::rotate_y(rotated, self.yaw)
     }
@@ -102,7 +105,17 @@ fn truck(
     const TREAD: Vec3 = Vec3::new(0.36, 0.40, 0.44);
     const SPRING: Vec3 = Vec3::new(0.24, 0.27, 0.31);
 
-    let mut beam = |center, size, tint, tilt| {
+    // Seules les pièces longues en travers (essieux, traverse) se raccourcissent avec la voie.
+    let across = |size: Vec3| {
+        let long = size.z > 1.0;
+        Vec3::new(
+            size.x,
+            size.y,
+            if long { size.z * truck.squeeze } else { size.z },
+        )
+    };
+    let mut beam = |center, size: Vec3, tint, tilt| {
+        let size = across(size);
         out.push(
             CubeInstance::new(truck.point(center), size, tint)
                 .with_yaw(truck.yaw)
@@ -181,8 +194,8 @@ fn truck(
         }
     }
 
-    let mut round = |center, radius, depth, tint, texture, spin| {
-        let size = Vec3::new(2.0 * radius, 2.0 * radius, depth);
+    let mut round = |center, radius: f32, depth: f32, tint, texture, spin| {
+        let size = across(Vec3::new(2.0 * radius, 2.0 * radius, depth));
         out.push(
             CubeInstance::new(truck.point(center), size, tint)
                 .with_yaw(truck.yaw)
@@ -308,6 +321,15 @@ fn light_at(world: &World, at: Vec3) -> [f32; 2] {
     [f32::from(sky) / 15.0, f32::from(block) / 15.0]
 }
 
+/// Le bogie dont le bloc est en `cell` roule-t-il sur la voie étroite ? Alors il se resserre.
+fn squeeze_on(world: &World, cell: IVec3) -> f32 {
+    if engine_voxel::track_is_narrow(world.registry(), world.block(cell - IVec3::Y)) {
+        engine_voxel::NARROW_HALF_GAUGE / engine_voxel::HALF_GAUGE
+    } else {
+        1.0
+    }
+}
+
 impl VoxelGame {
     pub(crate) fn draw_bogies(&mut self, out: &mut Vec<CubeInstance>) {
         let eye = self.client.camera.position;
@@ -332,6 +354,7 @@ impl VoxelGame {
                 yaw: unit.y.atan2(unit.x),
                 pitch: 0.0,
                 roll: 0.0,
+                squeeze: squeeze_on(world, cell),
             };
             truck(
                 &placed,
@@ -354,6 +377,7 @@ impl VoxelGame {
                     yaw: heading + grid.swivel[index.min(1)],
                     pitch: grid.pitch,
                     roll: grid.roll,
+                    squeeze: squeeze_on(world, (anchor + Vec3::Y * 0.1).floor().as_ivec3()),
                 };
                 let light = light_at(world, anchor + Vec3::Y * 0.5);
                 truck(
@@ -380,6 +404,7 @@ mod tests {
             yaw: 0.0,
             pitch: 0.0,
             roll: 0.0,
+            squeeze: 1.0,
         };
         truck(&level, [1, 2], [1.0, 0.0], true, &mut out);
         let wheels: Vec<_> = out

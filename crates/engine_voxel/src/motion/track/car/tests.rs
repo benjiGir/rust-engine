@@ -28,6 +28,7 @@ impl Layout {
         self.0.entry(cell).or_insert(Section {
             axis,
             links: Vec::new(),
+            narrow: false,
         });
     }
 

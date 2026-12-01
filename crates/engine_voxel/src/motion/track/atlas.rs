@@ -30,6 +30,8 @@ pub const SIGNAL: &str = "core:signal";
 const REACH: i32 = 3;
 const DEPTH: i32 = 2;
 const FILE: &str = "tracks.bin";
+/// Le bit de l'axe sauvegardé qui marque un tronçon de voie étroite.
+const NARROW_BIT: u8 = 0x80;
 
 #[derive(Debug, Default)]
 pub struct TrackAtlas {
@@ -214,7 +216,13 @@ impl TrackAtlas {
             signals,
             sections: sections
                 .into_iter()
-                .map(|(p, s)| (p, s.axis, s.links.clone()))
+                .map(|(p, s)| {
+                    (
+                        p,
+                        s.axis | if s.narrow { NARROW_BIT } else { 0 },
+                        s.links.clone(),
+                    )
+                })
                 .collect(),
             halts: halts.into_iter().collect(),
         };
@@ -239,7 +247,14 @@ impl TrackAtlas {
             sections: saved
                 .sections
                 .into_iter()
-                .map(|(p, axis, links)| (IVec3::from_array(p), Section { axis, links }))
+                .map(|(p, axis, links)| {
+                    let section = Section {
+                        axis: axis & !NARROW_BIT,
+                        links,
+                        narrow: axis & NARROW_BIT != 0,
+                    };
+                    (IVec3::from_array(p), section)
+                })
                 .collect(),
             halts: saved
                 .halts

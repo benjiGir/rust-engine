@@ -157,6 +157,11 @@
                     items: ["track"],
                 ),
                 (
+                    title: "La voie étroite",
+                    text: "Même pose, même tracé, mais des rails plus rapprochés : une voiture sur voie étroite a ses bogies plus serrés. Elle ne se joint pas à la grande voie : un clic droit entre les deux dit « Voie étroite et voie large ne se joignent pas ». Prenez la même voie en main que celle du tronçon choisi.",
+                    items: ["track_narrow"],
+                ),
+                (
                     title: "Bâtir une voiture",
                     text: "Un bogie en main, clic droit sur un tronçon : il s'y pose. Une voiture en a un ou deux. Bâtissez autour à partir d'eux, puis clic droit sur un poste de montage à moins de 12 blocs : la voiture se détache. Posez donc la voie bloc par bloc là où vous montez vos voitures : au milieu d'une longue courbe, rien ne se vise.",
                     items: ["bogie", "railyard"],

@@ -77,6 +77,12 @@ impl VoxelServer {
                 return true;
             }
         };
+        // Les rails neufs ont l'écartement de la voie en main : il doit être celui du départ.
+        let gauge = |block| engine_voxel::track_is_narrow(&self.registry, block);
+        if gauge(base) != gauge(self.streamer().world().block(anchor)) {
+            self.toast(TrackError::Gauge.message());
+            return true;
+        }
         let held = self.players.me().inventory.count(item);
         if held < plan.cost {
             self.toast(&format!("Il faut {} voies (tu en as {held})", plan.cost));
