@@ -95,7 +95,7 @@ pub(super) fn car(server: &VoxelServer, id: GridId) -> (Vec3, f32) {
 }
 
 /// Monte sur le plancher, à l'ouest du poste, et prend les commandes.
-fn board_and_drive(server: &mut VoxelServer, origin: IVec3, id: GridId) {
+pub(super) fn board_and_drive(server: &mut VoxelServer, origin: IVec3, id: GridId) {
     feet_to(server, origin.as_vec3() + Vec3::new(3.5, 2.0, 0.5));
     step(server, 5);
     let entity = server.players.entity();

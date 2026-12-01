@@ -26,7 +26,7 @@ fn halt(server: &mut VoxelServer, origin: IVec3, x: i32, name: &str) -> IVec3 {
 }
 
 /// Un horaire en main, avec ces arrêts de `wait` secondes.
-fn write_timetable(server: &mut VoxelServer, stops: &[&str], wait: u16) {
+pub(super) fn write_timetable(server: &mut VoxelServer, stops: &[&str], wait: u16) {
     let sheet = server
         .content
         .items

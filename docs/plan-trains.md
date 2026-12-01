@@ -165,6 +165,29 @@ Limites :
 - les améliorations d'un coffre à bord ne travaillent que quand on y touche ;
 - un grand coffre à bord s'ouvre sans l'animation de son couvercle.
 
+## Étape 4 : le contenu
+
+Dans cet ordre : sifflet et fumée, heurtoirs et tampons, portes coulissantes, puis voie étroite et
+bogies variés (en dernier, parce qu'ils touchent au dessin des bogies).
+
+### Sifflet et fumée
+
+- Le **sifflet** siffle au clic droit. À bord d'une voiture, le conducteur le fait siffler avec la
+  touche de saut (un seul sifflet par train, le premier depuis la tête), et un train en horaire
+  siffle en quittant une gare. Il s'entend à 80 blocs.
+- La **cheminée** fume à bord : doucement à l'arrêt, dru en roulant. La fumée monte et prend le
+  vent.
+
+Le code : `voxel_sim/src/railway/whistle.rs`, `voxel/src/client/world/smoke.rs`. Le son est fabriqué
+par `assetgen` à partir d'une prise de pluie (`sounds.rs`). Protocole réseau inchangé.
+
+Limites :
+
+- le sifflet n'est pas spatialisé : même volume partout à sa portée ;
+- une cheminée posée au sol ne fume pas ;
+- la fumée traverse les blocs (un tunnel ne la retient pas) ;
+- un sifflet au sol ne réagit pas à un signal.
+
 ## Les bogies
 
 Leur apparence a été refaite à part avec Codex. Ce qui n'est qu'à eux : le dessin

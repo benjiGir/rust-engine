@@ -12,3 +12,5 @@ pub enum BlockSound {
 pub const SPLASH: &str = "core:splash";
 
 pub const THUNDER: &str = "core:thunder";
+
+pub const TRAIN_WHISTLE: &str = "core:train_whistle";

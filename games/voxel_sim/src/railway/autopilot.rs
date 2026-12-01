@@ -268,15 +268,24 @@ impl Scene<'_> {
 }
 
 impl VoxelServer {
-    /// Chaque pas, avant que les voitures roulent : les ordres des trains en horaire.
+    /// Chaque pas, avant que les voitures roulent : les ordres des trains en horaire. Un train
+    /// qui quitte sa gare siffle.
     pub(crate) fn run_timetables(&mut self, dt: f32) {
+        for car in self.order_trains(dt) {
+            self.whistle_train(car);
+        }
+    }
+
+    /// Donne leurs ordres aux trains en horaire. Renvoie ceux qui quittent leur gare.
+    fn order_trains(&mut self, dt: f32) -> Vec<GridId> {
+        let mut departed = Vec::new();
         let shared = self.world.clone();
         let streamer = shared.borrow();
         let grids = self.mods.subgrids.clone();
         let grids = grids.borrow();
         let items = self.content.items.clone();
         let Some(mut railway) = self.ecs.get_resource_mut::<Railway>() else {
-            return;
+            return departed;
         };
         let railway = &mut *railway;
         let atlas = &railway.atlas;
@@ -294,10 +303,15 @@ impl VoxelServer {
             let car = GridId(number);
             let rolling = grids.get(car).is_some_and(|g| g.borrow().rail.is_some());
             if rolling {
+                let waiting = timetable.waited.is_some();
                 let order = scene.drive(car, timetable, &mut railway.traffic, dt);
                 orders.insert(car, order);
+                if waiting && timetable.waited.is_none() {
+                    departed.push(car);
+                }
             }
         }
         railway.orders = orders;
+        departed
     }
 }

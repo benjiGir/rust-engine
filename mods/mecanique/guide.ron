@@ -202,6 +202,11 @@
                     items: ["dock_loader", "dock_unloader", "timetable"],
                 ),
                 (
+                    title: "Siffler et fumer",
+                    text: "Un sifflet bâti sur une voiture siffle quand le conducteur appuie sur la touche de saut, quand un train en horaire quitte sa gare, ou d'un clic droit. Posé au sol, il siffle au clic. Une cheminée à bord fume doucement à l'arrêt et dru quand le train roule.",
+                    items: ["whistle", "chimney"],
+                ),
+                (
                     title: "Démonter",
                     text: "Arrêtez ses bogies sur des tronçons droits, à plat et dans le même axe qu'au montage, lâchez les commandes, puis clic droit sur un poste de montage proche : la voiture redevient des blocs. Si un autre bogie libre est plus près du poste, c'est lui qui est monté.",
                     items: ["railyard", "bogie"],

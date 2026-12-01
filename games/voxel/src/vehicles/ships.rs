@@ -47,11 +47,13 @@ impl VoxelGame {
         let keys = &self.settings.keys;
         let label = |action| voxel_sim::quests::guide::key_label(keys.name(action));
         let text = format!(
-            "Aux commandes : {speed} km/h · {} avancer · {} reculer · {} / {} aux aiguillages",
+            "Aux commandes : {speed} km/h · {} avancer · {} reculer · {} / {} aux aiguillages · \
+             {} siffler",
             label(Action::Forward),
             label(Action::Back),
             label(Action::Left),
-            label(Action::Right)
+            label(Action::Right),
+            label(Action::Jump)
         );
         egui::Area::new(egui::Id::unique("conduite"))
             .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -120.0))

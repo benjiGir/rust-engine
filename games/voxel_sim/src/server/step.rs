@@ -103,6 +103,7 @@ impl VoxelServer {
         self.update_dimension_sky();
         self.update_helm();
         self.update_trains();
+        self.update_whistles();
         self.schedule.run(Stage::Update, &mut self.ecs);
         self.play_event_sounds();
         self.forward_events_to_mods();

@@ -18,6 +18,7 @@
 //! - [`schedule`] : les horaires rangés dans les trains ;
 //! - [`autopilot`] : les conduire d'une gare à l'autre ;
 //! - [`cargo`] : les coffres des voitures et les bras de chargement ;
+//! - [`whistle`] : le sifflet ;
 //! - [`signals`] : les cantons, les réservations et les signaux.
 
 pub mod autopilot;
@@ -30,6 +31,7 @@ pub mod schedule;
 pub mod signals;
 #[cfg(test)]
 mod tests;
+pub(crate) mod whistle;
 pub mod yard;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -64,6 +66,8 @@ pub struct Railway {
     pub(crate) traffic: signals::Traffic,
     /// Les bras de chargement qui n'ont plus rien à déplacer, et qui le signalent.
     pub(crate) docked: HashSet<IVec3>,
+    /// Les sifflets qui viennent de siffler.
+    pub(crate) whistles: whistle::Whistles,
 }
 
 /// Le conducteur d'une voiture.

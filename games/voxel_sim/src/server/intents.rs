@@ -360,6 +360,7 @@ impl crate::server::VoxelServer {
             || (!sneaking
                 && (self.use_station()
                     || self.use_halt()
+                    || self.use_whistle()
                     || self.use_depot()
                     || self.use_template_block()))
             || (sneaking && self.use_address_filter())

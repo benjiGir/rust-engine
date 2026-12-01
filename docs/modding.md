@@ -913,6 +913,11 @@ voie.
   aspect fermé est le bloc `<id>_stop` (même comportement, `placeable: false`), que le jeu pose à
   sa place quand la voie qu'il touche est occupée et qu'aucun train en horaire n'a le droit de le
   passer.
+- `behavior: "core:train_whistle"` : un **sifflet**. Il siffle au clic droit ; à bord d'une
+  voiture, aussi quand le conducteur appuie sur la touche de saut et quand un train en horaire
+  quitte sa gare. Le son est `core:train_whistle`.
+- `behavior: "core:train_chimney"` : une **cheminée**. À bord d'une voiture, elle fume, plus fort
+  quand elle roule (un effet de la fenêtre, sans rien dans la simulation).
 - `behavior: "core:train_loader"` et `"core:train_unloader"` : les **bras de quai**. À un bloc de
   vide au plus d'une voiture arrêtée, le premier range dans ses coffres ce que donnent les blocs
   qui le touchent, le second fait l'inverse, selon les règles des tubes. Un bras qui n'a plus rien

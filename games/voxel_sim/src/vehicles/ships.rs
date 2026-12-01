@@ -413,6 +413,10 @@ impl crate::server::VoxelServer {
         if car && self.open_car_chest(id, hit.block_pos) {
             return true;
         }
+        if self.use_car_whistle(id, hit.block_pos) {
+            self.punch();
+            return true;
+        }
         match block.as_str() {
             "core:assembler" | "core:helm" if car => {
                 self.toast("Une voiture se démonte au poste de montage");

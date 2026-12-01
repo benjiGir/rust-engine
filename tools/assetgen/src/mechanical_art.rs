@@ -65,6 +65,8 @@ pub const BLOCKS: &[&str] = &[
     "signal_stop",
     "dock_loader",
     "dock_unloader",
+    "whistle",
+    "chimney",
     "applicator",
     "speed_controller",
     "programmer",
@@ -876,6 +878,40 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
             c.frame(Copper);
             c.panel([3., 3., 10., 10.], Black);
             c.disk(8., 8., 2., Steel, 1.1);
+        }
+        "whistle" if top => {
+            // Le chapeau de laiton et son bouton.
+            c.rect([0., 0., 16., 16.], Copper, 0.9);
+            c.disk(8., 8., 5.2, Copper, 1.2);
+            c.disk(8., 8., 3.6, Copper, 0.75);
+            c.disk(8., 8., 1.4, Linen, 1.1);
+        }
+        "whistle" => {
+            // La cloche polie, son reflet, et la fente d'où sort le souffle.
+            c.rect([0., 0., 16., 16.], Copper, 1.);
+            c.rect([6., 0., 1.5, 16.], Copper, 1.5);
+            c.rect([10.5, 0., 2., 16.], Copper, 0.65);
+            c.rect([0., 2., 16., 1.], Copper, 0.6);
+            c.rect([5.5, 6.5, 5., 1.2], Black, 1.);
+            c.rect([0., 13., 16., 3.], Steel, 0.8);
+        }
+        "chimney" if top => {
+            // Le conduit noir de suie dans sa couronne.
+            c.rect([0., 0., 16., 16.], Steel, 0.6);
+            c.disk(8., 8., 5.6, Iron, 0.9);
+            c.disk(8., 8., 4.2, Black, 0.9);
+            c.disk(8., 8., 2.2, Black, 0.5);
+        }
+        "chimney" => {
+            // La tôle sombre rivetée, cerclée de cuivre sous la couronne.
+            c.rect([0., 0., 16., 16.], Steel, 0.5);
+            c.rect([6., 0., 1.5, 16.], Steel, 0.75);
+            c.rect([0., 0., 16., 1.5], Black, 1.2);
+            c.rect([0., 3.5, 16., 1.5], Copper, 1.1);
+            c.rect([0., 13.5, 16., 2.5], Black, 1.4);
+            for x in [4.5, 8., 11.5] {
+                c.bolt(x, 10.5);
+            }
         }
         "dock_loader" | "dock_unloader" if !top => {
             // Une flèche sur une plaque : vers le haut, vers la voiture ; vers le bas, hors d'elle.

@@ -19,6 +19,7 @@
 pub mod belts;
 pub mod bogies;
 pub mod couplers;
+pub mod smoke;
 pub mod spinning;
 pub mod tracks;
 

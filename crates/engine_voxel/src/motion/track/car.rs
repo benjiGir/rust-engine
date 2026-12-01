@@ -35,6 +35,10 @@ pub const TRAIN_CONTROLS: &str = "core:train_controls";
 pub const TRAIN_LOADER: &str = "core:train_loader";
 /// Le bras de déchargement : il les vide.
 pub const TRAIN_UNLOADER: &str = "core:train_unloader";
+/// Le sifflet d'une voiture.
+pub const TRAIN_WHISTLE: &str = "core:train_whistle";
+/// La cheminée : elle fume quand sa voiture roule.
+pub const TRAIN_CHIMNEY: &str = "core:train_chimney";
 
 /// Le plus long trajet entre les deux bogies d'une voiture, le long de la voie.
 const MAX_SPAN: f32 = 80.0;

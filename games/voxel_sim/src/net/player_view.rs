@@ -568,12 +568,17 @@ impl crate::server::VoxelServer {
 
     /// Un son à un endroit du monde, pour les joueurs à moins de [`SOUND_REACH`] blocs.
     pub fn sound_at(&mut self, key: &str, position: glam::Vec3) {
+        self.sound_within(key, position, SOUND_REACH);
+    }
+
+    /// Un son à un endroit du monde, entendu jusqu'à `reach` blocs.
+    pub fn sound_within(&mut self, key: &str, position: glam::Vec3, reach: f32) {
         let near: Vec<_> = self
             .players
             .iter()
             .filter(|p| {
                 let body = crate::player::body(&self.ecs, p.entity);
-                body.position.distance(position) < SOUND_REACH
+                body.position.distance(position) < reach
             })
             .map(|p| p.id)
             .collect();

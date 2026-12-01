@@ -1202,6 +1202,34 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le sifflet : il siffle au clic, à la touche de saut du conducteur, et quand un train en
+    // horaire quitte sa gare.
+    (
+        id: "mecanique:whistle", name: "Sifflet", color: (0.2400, 0.1300, 0.0600), textures: (top: "whistle_top", side: "whistle", bottom: "whistle_top"),
+        boxes: [
+            (from: (5, 0, 5), to: (11, 2, 11)),
+            (from: (7, 2, 7), to: (9, 6, 9)),
+            (from: (5, 6, 5), to: (11, 14, 11)),
+            (from: (7, 14, 7), to: (9, 16, 9)),
+        ],
+        behavior: "core:train_whistle",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La cheminée : à bord d'une voiture, elle fume, plus fort quand le train roule.
+    (
+        id: "mecanique:chimney", name: "Cheminée de locomotive", color: (0.1000, 0.1050, 0.1150), textures: (top: "chimney_top", side: "chimney", bottom: "chimney_top"),
+        boxes: [
+            (from: (3, 0, 3), to: (13, 3, 13)),
+            (from: (5, 3, 5), to: (11, 12, 11)),
+            (from: (3, 12, 3), to: (13, 16, 13)),
+        ],
+        behavior: "core:train_chimney",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // Le poste de conduite : à bord d'une voiture, il la fait avancer et reculer. Son pupitre
     // regarde le joueur qui le pose ; « en avant », c'est dans le dos du pupitre.
     (

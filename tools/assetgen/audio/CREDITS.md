@@ -3,7 +3,8 @@
 Les licences des médias ci-dessous sont indépendantes de celle du code du jeu.
 Les originaux ont été sélectionnés, coupés, convertis, filtrés et ajustés en volume.
 Les boucles ont reçu un fondu de raccord ; le carillon d'enchantement est un montage
-original de plusieurs transpositions d'une cloche enregistrée. Aucun son Minecraft.
+original de plusieurs transpositions d'une cloche enregistrée, et le sifflet des trains un montage
+original du souffle de la prise de pluie passé dans des résonateurs. Aucun son Minecraft.
 
 | Source et auteur | Utilisation | Licence |
 | --- | --- | --- |
@@ -14,7 +15,7 @@ original de plusieurs transpositions d'une cloche enregistrée. Aucun son Minecr
 | [Crickets Ambient Noise — Ted Kerr / Wolfgang_](https://opengameart.org/content/crickets-ambient-noise-loopable) | Boucle nocturne | CC0 1.0 |
 | [Owl Hoot — Breviceps](https://freesound.org/people/Breviceps/sounds/465697/) | Appel de chouette, aperçu HQ public | CC0 1.0 |
 | [Beach Ocean Waves — jasinski, sélection qubodup](https://opengameart.org/content/beach-ocean-waves) | Vague de bord de mer | CC0 1.0 |
-| [40 water / splash / slime SFX — rubberduck](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | Éclaboussures, pluie et goutte avec écho | CC0 1.0 |
+| [40 water / splash / slime SFX — rubberduck](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | Éclaboussures, pluie, goutte avec écho, souffle du sifflet | CC0 1.0 |
 | [Bubble Sound Effects — BMacZero](https://opengameart.org/content/bubble-sound-effects) | Bouillonnement de l'alambic | CC0 1.0 |
 | [Liquid Bottle Drink Set — qubodup](https://opengameart.org/content/liquid-bottle-drink-set) | Trois gorgées | CC0 1.0 |
 

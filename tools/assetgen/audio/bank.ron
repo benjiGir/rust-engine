@@ -69,6 +69,7 @@
     (name: "waves", source: "field/wave.wav", kind: Ambient),
     (name: "rain", source: "water/rain.wav", kind: Loop),
     (name: "thunder", source: "nature/thunder.wav", kind: Ambient),
+    (name: "train_whistle", source: "water/rain.wav", kind: Whistle),
     (name: "cave_rumble", source: "nature/rumble.wav", kind: Ambient, lowpass: Some(240.0)),
     (name: "bubbles", source: "water/bubbles.wav", kind: Effect, lowpass: Some(7000.0)),
     (name: "splash", source: "water/splash_01.wav", kind: Effect, lowpass: Some(8000.0)),

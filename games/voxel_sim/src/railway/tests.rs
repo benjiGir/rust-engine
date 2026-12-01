@@ -186,3 +186,4 @@ fn nothing_is_built_without_enough_track_or_through_a_wall() {
 mod cargo;
 mod cars;
 mod schedules;
+mod whistle;

@@ -13,6 +13,7 @@ enum Kind {
     Loop,
     Music,
     Chime,
+    Whistle,
 }
 #[derive(Debug, Deserialize)]
 struct Recipe {
@@ -184,11 +185,66 @@ fn chime(source: &Clip) -> Clip {
     }
     out
 }
+/// Sifflet original à trois tuyaux : le souffle d'une prise de pluie enregistrée, passé dans des
+/// résonateurs qui montent un peu en hauteur à l'attaque.
+fn whistle(source: &Clip) -> Clip {
+    const PIPES: [(f32, f32); 6] = [
+        (466.0, 1.0),
+        (587.0, 0.8),
+        (698.0, 0.7),
+        (932.0, 0.25),
+        (1174.0, 0.16),
+        (1397.0, 0.1),
+    ];
+    const SECONDS: f32 = 1.4;
+    const RING: f32 = 0.9988;
+    let rate = source.rate as f32;
+    let frames = (SECONDS * rate) as usize;
+    let noise: Vec<f32> = source
+        .samples
+        .chunks_exact(source.channels)
+        .map(|frame| frame[0])
+        .cycle()
+        .skip(source.rate as usize / 2)
+        .take(frames)
+        .collect();
+    let mut tones = vec![0.0f32; frames];
+    for (pitch, level) in PIPES {
+        let (mut y1, mut y2) = (0.0f32, 0.0f32);
+        for (frame, (&x, out)) in noise.iter().zip(&mut tones).enumerate() {
+            let bend = 1.0 - 0.06 * (-(frame as f32 / rate) / 0.07).exp();
+            let w = std::f32::consts::TAU * pitch * bend / rate;
+            let y = 2.0 * RING * w.cos() * y1 - RING * RING * y2 + (1.0 - RING) * x;
+            (y1, y2) = (y, y1);
+            *out += y * level;
+        }
+    }
+    let loudest = |samples: &[f32]| samples.iter().fold(f32::EPSILON, |m, s| m.max(s.abs()));
+    let (tone, breath) = (loudest(&tones), loudest(&noise));
+    let samples = tones
+        .iter()
+        .zip(&noise)
+        .enumerate()
+        .map(|(frame, (&t, &n))| {
+            let at = frame as f32 / rate;
+            let envelope = (at / 0.08).min(1.0) * ((SECONDS - at) / 0.35).min(1.0);
+            (t / tone * 0.5 + n / breath * 0.05) * envelope
+        })
+        .collect();
+    Clip {
+        rate: source.rate,
+        channels: 1,
+        samples,
+    }
+}
 fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
     let mut clip = read_wav(&root.join("tools/assetgen/audio").join(&recipe.source))?;
     filter(&mut clip, recipe.lowpass);
     if matches!(recipe.kind, Kind::Chime) {
         clip = chime(&clip);
+    }
+    if matches!(recipe.kind, Kind::Whistle) {
+        clip = whistle(&clip);
     }
     if matches!(recipe.kind, Kind::Loop) {
         loop_crossfade(&mut clip);
@@ -201,6 +257,7 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
         Kind::Ambient => (-28.0, -10.0),
         Kind::Loop => (-31.0, -12.0),
         Kind::Chime => (-27.0, -9.0),
+        Kind::Whistle => (-22.0, -8.0),
         Kind::Music => unreachable!("les morceaux sont des masters OGG versionnés"),
     };
     let rms = (clip

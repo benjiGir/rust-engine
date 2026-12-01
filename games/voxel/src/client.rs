@@ -73,6 +73,7 @@ pub(crate) struct ClientSide {
     /// `Some` en mode `VOXEL_SCREENSHOTS` : la visite guidée en cours.
     pub(crate) tour: Option<screenshots::Tour>,
     pub(crate) water_fx: water_fx::WaterFx,
+    pub(crate) smoke_fx: crate::client::world::smoke::SmokeFx,
     pub(crate) lava_fx: crate::render::lava_fx::LavaFx,
     /// Les feuilles qui tombent (voir `render/leaves_fx.rs`).
     pub(crate) leaves_fx: crate::render::leaves_fx::LeavesFx,
