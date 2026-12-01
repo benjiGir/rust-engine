@@ -28,6 +28,20 @@ impl VoxelGame {
                 let now = self.client.renderer.time;
                 self.client.build_fx.dust(from.into(), to.into(), now);
             }
+            Feedback::DockTransfer {
+                arm,
+                source,
+                target,
+                item,
+            } => {
+                self.client.machine_fx.dock_transfer(
+                    arm,
+                    source,
+                    target,
+                    item,
+                    f64::from(self.client.renderer.time),
+                );
+            }
             Feedback::TierUnlocked(name) => {
                 let key = self
                     .settings

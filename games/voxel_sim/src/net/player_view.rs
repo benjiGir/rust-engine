@@ -181,6 +181,13 @@ pub enum Feedback {
     },
     /// Un palier du monde vient d'être débloqué (son nom) : la fenêtre l'annonce avec sa touche.
     TierUnlocked(String),
+    /// L'animation d'une pile réellement transférée par un bras de quai.
+    DockTransfer {
+        arm: glam::IVec3,
+        source: Vec3,
+        target: Vec3,
+        item: String,
+    },
 }
 
 /// Ce que la fenêtre a reçu de son joueur.

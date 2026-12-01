@@ -164,6 +164,10 @@ enum Mat {
     Hot,
     Signal,
     Linen,
+    Enamel,
+    Brass,
+    Oxide,
+    CastIron,
     Alloy,
     /// Les deux feux d'un signal.
     Green,
@@ -213,6 +217,24 @@ fn material(mat: Mat, x: f32, y: f32, side: usize, shade: f32) -> Pixel {
         Mat::Iron => [sum[0] * 0.8 + 85., sum[1] * 0.75 + 84., sum[2] * 0.7 + 82.],
         Mat::Steel => [sum[0] * 1.05 + 14., sum[1] + 12., sum[2] * 0.95 + 12.],
         Mat::Copper => [sum[0] * 0.95 + 14., sum[1] * 1.12 + 12., sum[2] * 0.9 + 7.],
+        Mat::Enamel => {
+            let g = (sum[0] + sum[1] + sum[2]) / 3.;
+            [22. + g * 0.45, 54. + g * 0.49, 73. + g * 0.54]
+        }
+        Mat::Brass => [
+            sum[0] * 0.68 + 113.,
+            sum[1] * 0.65 + 84.,
+            sum[2] * 0.45 + 36.,
+        ],
+        Mat::Oxide => [
+            sum[0] * 0.58 + 104.,
+            sum[1] * 0.40 + 29.,
+            sum[2] * 0.33 + 25.,
+        ],
+        Mat::CastIron => {
+            let g = (sum[0] + sum[1] + sum[2]) / 3.;
+            [38. + g * 0.26, 43. + g * 0.27, 46. + g * 0.28]
+        }
         Mat::Wood => [sum[0] * 0.82, sum[1] * 0.95 + 6., sum[2] * 1.05 + 7.],
         Mat::Stone => {
             let g = (sum[0] + sum[1] + sum[2]) / 3.;
@@ -733,317 +755,375 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
             }
         }
         "packer" | "unpacker" => {
-            c.frame(Steel);
+            let packs = kind == "packer";
+            let enamel = if packs { Enamel } else { Oxide };
+            c.rect([0., 0., 16., 16.], CastIron, 1.);
             if top {
-                c.panel([3., 3., 10., 10.], Linen);
-                c.line((8., 3.5), (8., 12.5), 1.2, Copper, 1.1);
-                c.line((3.5, 8.), (12.5, 8.), 1.2, Copper, 1.1);
+                c.panel([2.5, 2.5, 11., 11.], enamel);
+                c.panel([3.5, 0., 9., 9.], CastIron);
+                for z in [0.8, 2.5, 4.2, 5.9, 7.6] {
+                    c.rect([4., z, 8., 0.82], Iron, 0.94);
+                    c.rect([4., z + 0.82, 8., 0.28], Iron, 0.61);
+                }
+                c.rect([3.2, 0., 0.65, 9.3], Steel, 1.15);
+                c.rect([12.1, 0., 0.65, 9.3], Steel, 1.15);
+                c.panel([5.4, 10.1, 5.2, 3.5], CastIron);
+                c.bolt(3.8, 11.9);
+                c.bolt(12.2, 11.9);
             } else {
-                // La trappe et la flèche : vers le colis (emballeuse) ou hors de lui.
-                c.panel([3., 3., 10., 10.], Black);
-                let (from, tip) = if kind == "packer" {
-                    (4.5, 11.5)
+                // Dans le couloir, les pièces métalliques et le presseur restent visibles.
+                c.rect([0., 0., 16., 4.], enamel, 0.96);
+                c.rect([0., 3.2, 16., 0.55], Steel, 1.22);
+                c.rect([0.75, 4., 2.6, 9.], enamel, 0.85);
+                c.rect([12.65, 4., 2.6, 9.], enamel, 0.85);
+                c.rect([3.3, 5.1, 9.4, 5.8], Black, 1.05);
+                c.rect([3.2, 10.7, 9.6, 1.1], Iron, 0.88);
+                if packs {
+                    c.rect([5., 7., 6., 1.1], Iron, 1.1);
                 } else {
-                    (11.5, 4.5)
-                };
-                c.line((8., from), (8., tip), 1.4, Copper, 1.25);
-                let back = if tip > from { -2.8 } else { 2.8 };
-                c.line((8., tip), (5.4, tip + back), 1.2, Copper, 1.25);
-                c.line((8., tip), (10.6, tip + back), 1.2, Copper, 1.25);
+                    for x in [4.5, 10.] {
+                        c.rect([x, 6.7, 1.5, 1.5], Brass, 1.);
+                    }
+                }
+                c.disk(4., 1.7, 0.58, if packs { Green } else { Signal }, 0.91);
+                c.rect([5.5, 1.2, 5., 1.12], CastIron, 0.78);
+                c.bolt(13., 1.85);
             }
         }
         "stockkeeper" => {
-            c.frame(Copper);
+            c.rect([0., 0., 16., 16.], CastIron, 1.06);
             if top {
-                c.disk(8., 8., 3.6, Black, 1.);
-                c.disk(8., 8., 2.9, Signal, 0.8);
+                c.panel([3., 3., 10., 10.], Enamel);
+                c.panel([5.4, 5.2, 5.1, 5.5], CastIron);
+                c.rect([5., 7., 6., 2.], Brass, 0.97);
             } else {
-                // Le registre : des lignes tenues.
-                c.panel([3., 3., 10., 10.], Linen);
-                for y in [5.5, 8., 10.5] {
-                    c.line((5., y), (11., y), 0.7, Black, 1.);
+                c.rect([3., 6., 10., 5.7], Enamel, 0.92);
+                c.panel([4., 6.7, 8., 3.8], Black);
+                for (y, w) in [(7.6, 4.8), (8.5, 3.6), (9.3, 2.0)] {
+                    c.rect([4.75, y, w, 0.43], Signal, 0.82);
                 }
+                c.rect([5.2, 11., 4.2, 0.65], Black, 1.1);
+                c.disk(11.25, 11.1, 0.54, Green, 0.84);
+                c.rect([4., 1., 8., 1.], Brass, 0.92);
+                c.rect([7.15, 2., 1.7, 3.1], Iron, 0.89);
             }
         }
         "order_desk" => {
+            c.rect([0., 0., 16., 16.], Wood, 0.78);
             if top {
-                c.panel([1., 1., 14., 14.], Wood);
-                c.panel([3., 3., 10., 7.], Linen);
-                for y in [4.8, 6.6, 8.4] {
-                    c.line((4.5, y), (11.5, y), 0.5, Black, 1.);
+                c.panel([2.5, 2., 6.7, 5.8], Linen);
+                c.rect([2.85, 2.5, 5.5, 0.76], Brass, 0.91);
+                for (y, width) in [(4., 5.), (5.2, 3.8), (6.4, 4.5)] {
+                    c.rect([3.15, y, width, 0.32], Enamel, 0.9);
                 }
-                c.disk(11.5, 12.5, 1.4, Copper, 1.2);
+                c.panel([3., 8., 10., 5.], CastIron);
+                c.rect([4.3, 9.0, 7.4, 0.7], Iron, 1.07);
             } else {
-                c.panel([0., 0., 16., 7.], Copper);
-                c.panel([3., 1.5, 10., 4.], Black);
-                c.rect([4.5, 2.8, 7., 0.6], Signal, 1.);
-                for x in [1.5, 12.5] {
-                    c.panel([x, 7., 2., 9.], Wood);
-                }
+                c.rect([3.2, 0., 9.6, 4.2], CastIron, 1.11);
+                c.panel([4.2, 0.65, 7.6, 2.7], Black);
+                c.rect([5., 1.22, 4.4, 0.67], Signal, 0.91);
+                c.disk(11., 1.88, 0.45, Green, 0.86);
+                c.rect([0., 4.2, 16., 0.55], Wood, 1.23);
+                c.panel([4., 7.2, 8., 3.7], Wood);
+                c.rect([6., 8.15, 4., 0.8], Brass, 0.93);
             }
         }
         "drawing_table" => {
+            c.rect([0., 0., 16., 16.], Wood, 0.91);
             if top {
-                // Le plan tendu : un papier bleu et ses traits.
-                c.panel([1., 1., 14., 14.], Wood);
-                c.panel([2., 2., 12., 12.], Steel);
-                c.rect([2.5, 2.5, 11., 11.], Alloy, 0.7);
-                for v in [5., 8., 11.] {
-                    c.line((v, 3.), (v, 13.), 0.25, Linen, 1.2);
-                    c.line((3., v), (13., v), 0.25, Linen, 1.2);
+                c.panel([2.2, 3.1, 10.1, 7.8], Enamel);
+                for (x, y) in [(4.5, 5.), (6.75, 6.65), (9., 8.3), (11.25, 9.95)] {
+                    c.line((x, 3.9), (x, 10.3), 0.24, Enamel, 1.51);
+                    c.line((2.8, y), (11.7, y), 0.24, Enamel, 1.51);
                 }
-                c.line((4., 12.), (12., 4.), 0.6, Copper, 1.2);
+                c.line((4., 9.), (4., 5.3), 0.54, Linen, 1.05);
+                c.line((4., 5.3), (10.3, 5.3), 0.54, Linen, 1.);
+                c.line((10.3, 5.3), (10.3, 9.), 0.54, Linen, 1.05);
+                c.line((4., 9.), (10.3, 9.), 0.42, Linen, 0.94);
+                c.rect([2., 2., 11., 1.2], Brass, 0.98);
+                for x in [3., 5., 7., 9., 11.] {
+                    c.rect([x, 2.05, 0.27, 0.6], CastIron, 0.86);
+                }
+                c.rect([13., 4., 1., 7.], Iron, 1.05);
             } else {
-                c.panel([0., 0., 16., 5.], Wood);
-                c.panel([3., 1.2, 10., 2.4], Linen);
-                for x in [1.5, 12.5] {
-                    c.panel([x, 5., 2., 11.], Wood);
+                c.rect([0., 2.15, 16., 0.6], Wood, 1.19);
+                c.rect([0., 5.5, 16., 0.8], Wood, 0.64);
+                for x in [2.4, 13.6] {
+                    c.bolt(x, 5.13);
                 }
             }
         }
-        // La grande voie : le fil du bois d'une traverse, le métal poli d'un rail. Les deux sont
-        // étirés sur des boîtes longues : rien qui doive tomber à une place précise.
         "track_tie" => {
-            c.rect([0., 0., 16., 16.], Wood, 0.72);
+            c.rect([0., 0., 16., 16.], Wood, 0.71);
+            // Les traverses du rendu en jeu échantillonnent les premiers texels en X.
             for (x, shade) in [
-                (1.5, 0.55),
-                (5., 0.9),
-                (8.5, 0.58),
-                (12., 0.85),
-                (14.5, 0.5),
+                (0.7, 1.05),
+                (2.1, 0.58),
+                (3.4, 0.86),
+                (6., 0.59),
+                (10., 0.85),
+                (14., 0.66),
             ] {
-                c.line((x, 0.), (x + 0.6, 16.), 0.35, Wood, shade);
+                c.line((x, 0.), (x + 0.55, 16.), 0.48, Wood, shade);
             }
+            c.rect([0., 0., 16., 0.5], Wood, 0.52);
+            c.rect([0., 15.45, 16., 0.55], Wood, 0.56);
+            c.rect([0., 13.55, 16., 1.9], Wood, 0.51);
         }
         "track_rail" => {
-            c.rect([0., 0., 16., 16.], Iron, 1.05);
-            c.rect([0., 0., 16., 2.5], Steel, 1.5);
-            c.rect([0., 2.5, 16., 1.], Iron, 0.7);
-            c.rect([0., 12.5, 16., 3.5], Iron, 0.8);
+            c.rect([0., 0., 16., 16.], CastIron, 1.08);
+            c.rect([0., 0., 16., if top { 16. } else { 2.25 }], Iron, 1.06);
+            c.rect([0., 0.55, 16., 0.36], Iron, 1.23);
+            if !top {
+                c.rect([0., 13.62, 16., 0.55], Iron, 1.06);
+                c.rect([0., 14.19, 16., 1.1], Copper, 0.47);
+                c.rect([0., 15.29, 16., 0.71], CastIron, 1.05);
+            }
         }
-        // Les grands trains. Le bogie : un pivot boulonné vu de dessus, un longeron d'acier sombre
-        // de côté et le métal des roues ; ces deux-là sont étirés sur des boîtes variées.
         "bogie" if top => {
-            c.frame(Steel);
-            c.panel([3., 3., 10., 10.], Iron);
-            c.disk(8., 8., 3.2, Black, 1.);
-            c.disk(8., 8., 2.4, Copper, 1.1);
-            for (x, y) in [(3., 3.), (13., 3.), (3., 13.), (13., 13.)] {
+            c.rect([0., 0., 16., 16.], CastIron, 1.03);
+            c.panel([1., 1., 14., 14.], CastIron);
+            c.disk(8., 8., 4.65, CastIron, 0.78);
+            c.disk(8., 8., 3.85, Iron, 0.88);
+            c.disk(8., 8., 3.2, CastIron, 1.14);
+            c.disk(8., 8., 2.0, Black, 1.24);
+            for (x, y) in [(3.3, 3.3), (12.7, 3.3), (3.3, 12.7), (12.7, 12.7)] {
                 c.bolt(x, y);
             }
         }
         "bogie" => {
-            c.rect([0., 0., 16., 16.], Steel, 0.62);
-            c.rect([0., 0., 16., 2.], Steel, 0.9);
-            c.rect([0., 13.5, 16., 2.5], Black, 1.2);
-            for x in [3., 8., 13.] {
-                c.bolt(x, 7.5);
+            // Le volume du cadre porte le relief. Le métal a un grain mat et des arêtes nettes.
+            c.rect([0., 0., 16., 16.], CastIron, 1.10);
+            c.rect([0., 0., 16., 1.3], CastIron, 1.34);
+            c.rect([0., 14.6, 16., 1.4], CastIron, 0.76);
+            for x in [2.4, 13.6] {
+                c.rect([x - 0.4, 4., 0.8, 8.], CastIron, 0.78);
+                c.bolt(x, 8.);
             }
+            c.rect([6.2, 7.2, 3.6, 1.3], CastIron, 1.32);
         }
         "bogie_wheel" => {
-            c.rect([0., 0., 16., 16.], Iron, 0.55);
-            c.rect([0., 0., 16., 2.], Steel, 1.35);
-            c.rect([0., 14., 16., 2.], Steel, 1.35);
-            c.disk(8., 8., 4.5, Iron, 0.85);
-            c.disk(8., 8., 2., Black, 1.);
-            c.disk(8., 8., 1.2, Copper, 1.2);
-        }
-        "railyard" if !top => {
-            c.frame(Copper);
-            c.panel([3., 3., 10., 10.], Steel);
-            // Le portique et la voiture qu'il porte.
-            c.line((4.5, 11.5), (4.5, 5.), 0.8, Iron, 1.3);
-            c.line((11.5, 11.5), (11.5, 5.), 0.8, Iron, 1.3);
-            c.line((4., 5.), (12., 5.), 0.8, Iron, 1.3);
-            c.panel([6., 7., 4., 3.], Wood);
-            c.disk(6.5, 11., 0.9, Black, 1.);
-            c.disk(9.5, 11., 0.9, Black, 1.);
+            c.rect([0., 0., 16., 16.], CastIron, 0.85);
+            for (r, mat, shade) in [
+                (7.9, Iron, 0.97),
+                (7.45, CastIron, 0.88),
+                (6.6, CastIron, 1.15),
+                (4., CastIron, 0.99),
+                (3.2, Iron, 0.88),
+                (2.65, CastIron, 1.25),
+            ] {
+                c.disk(8., 8., r, mat, shade);
+            }
+            for i in 0..6 {
+                let a = i as f32 * std::f32::consts::TAU / 6.;
+                c.bolt(8. + a.cos() * 3.65, 8. + a.sin() * 3.65);
+            }
         }
         "railyard" => {
-            c.frame(Copper);
-            c.panel([2., 2., 12., 12.], Wood);
-            for x in [5., 11.] {
-                c.line((x, 2.5), (x, 13.5), 0.9, Iron, 1.2);
+            c.rect([0., 0., 16., 16.], CastIron, 1.01);
+            if top {
+                c.panel([2., 4., 12., 8.], CastIron);
+                c.panel([3., 5., 10., 6.], Enamel);
+                for x in [4.1, 11.8] {
+                    c.rect([x - 0.4, 4.1, 0.8, 7.8], Iron, 0.88);
+                    c.bolt(x, 5.7);
+                    c.bolt(x, 10.1);
+                }
+            } else {
+                c.rect([0., 0., 16., 3.8], Enamel, 0.96);
+                c.rect([0., 3.1, 16., 0.57], Iron, 0.92);
+                c.rect([6., 4.05, 4., 2.1], Brass, 0.86);
+                c.rect([7.2, 6.1, 1.6, 2.88], Iron, 1.01);
+                c.rect([5., 9.1, 6., 2.4], CastIron, 0.76);
+                c.bolt(3.2, 5.2);
+                c.bolt(12.8, 5.2);
+                c.rect([1., 13.1, 14., 0.5], Enamel, 1.24);
             }
-            c.disk(8., 8., 1.8, Signal, 1.);
-        }
-        "signal" | "signal_stop" if !top => {
-            // Une lanterne cerclée de cuivre sur son mât : verte, ou rouge quand la voie est
-            // prise.
-            let lens = if kind == "signal" { Green } else { Red };
-            c.panel([0., 0., 16., 16.], Black);
-            c.frame(Copper);
-            c.disk(8., 5., 3.4, Black, 1.);
-            c.disk(8., 5., 2.7, lens, 1.35);
-            c.disk(7.1, 4.1, 0.8, Linen, 1.5);
         }
         "signal" | "signal_stop" => {
-            c.frame(Copper);
-            c.panel([3., 3., 10., 10.], Black);
-            c.disk(8., 8., 2., Steel, 1.1);
-        }
-        "whistle" if top => {
-            // Le chapeau de laiton et son bouton.
-            c.rect([0., 0., 16., 16.], Copper, 0.9);
-            c.disk(8., 8., 5.2, Copper, 1.2);
-            c.disk(8., 8., 3.6, Copper, 0.75);
-            c.disk(8., 8., 1.4, Linen, 1.1);
+            c.rect([0., 0., 16., 16.], CastIron, 0.93);
+            if top {
+                c.rect([3., 3., 10., 10.], CastIron, 1.13);
+                c.rect([4., 4., 8., 0.6], CastIron, 1.45);
+                c.bolt(6., 6.);
+                c.bolt(10., 10.);
+            } else {
+                let lens = if kind == "signal" { Green } else { Red };
+                c.disk(8., 5.5, 2.8, Black, 1.);
+                c.disk(8., 5.5, 2.25, lens, 0.72);
+                c.disk(8., 5.65, 1.8, lens, 1.16);
+                for (y, span) in [(4.3, 1.8), (5.0, 3.0), (6.3, 2.8)] {
+                    c.rect([8. - span * 0.5, y, span, 0.28], lens, 0.89);
+                }
+                c.disk(7.4, 4.65, 0.48, Linen, 1.09);
+                c.rect([7.4, 9.4, 1.2, 4.6], Iron, 0.94);
+            }
         }
         "whistle" => {
-            // La cloche polie, son reflet, et la fente d'où sort le souffle.
-            c.rect([0., 0., 16., 16.], Copper, 1.);
-            c.rect([6., 0., 1.5, 16.], Copper, 1.5);
-            c.rect([10.5, 0., 2., 16.], Copper, 0.65);
-            c.rect([0., 2., 16., 1.], Copper, 0.6);
-            c.rect([5.5, 6.5, 5., 1.2], Black, 1.);
-            c.rect([0., 13., 16., 3.], Steel, 0.8);
-        }
-        "chimney" if top => {
-            // Le conduit noir de suie dans sa couronne.
-            c.rect([0., 0., 16., 16.], Steel, 0.6);
-            c.disk(8., 8., 5.6, Iron, 0.9);
-            c.disk(8., 8., 4.2, Black, 0.9);
-            c.disk(8., 8., 2.2, Black, 0.5);
+            c.rect([0., 0., 16., 16.], Brass, 0.93);
+            if top {
+                c.disk(8., 8., 3.8, Brass, 1.18);
+                c.disk(8., 8., 1.2, CastIron, 0.87);
+            } else {
+                c.rect([5., 1., 1.18, 12.6], Brass, 1.30);
+                c.rect([9.7, 1., 1.35, 12.6], Brass, 0.75);
+                c.rect([0., 6.55, 16., 0.5], Brass, 1.21);
+                c.rect([0., 7., 16., 2.], Brass, 0.52);
+                c.rect([0., 9., 16., 0.7], Brass, 1.10);
+                c.rect([0., 14., 16., 2.], CastIron, 0.92);
+            }
         }
         "chimney" => {
-            // La tôle sombre rivetée, cerclée de cuivre sous la couronne.
-            c.rect([0., 0., 16., 16.], Steel, 0.5);
-            c.rect([6., 0., 1.5, 16.], Steel, 0.75);
-            c.rect([0., 0., 16., 1.5], Black, 1.2);
-            c.rect([0., 3.5, 16., 1.5], Copper, 1.1);
-            c.rect([0., 13.5, 16., 2.5], Black, 1.4);
-            for x in [4.5, 8., 11.5] {
-                c.bolt(x, 10.5);
+            c.rect([0., 0., 16., 16.], CastIron, 0.94);
+            if top {
+                c.panel([2., 2., 12., 12.], CastIron);
+                c.disk(8., 8., 5.7, CastIron, 1.1);
+                c.rect([5., 5., 6., 6.], Black, 0.64);
+            } else {
+                c.rect([0., 0., 16., 0.72], CastIron, 1.33);
+                c.rect([0., 2.05, 16., 0.78], Brass, 0.84);
+                c.rect([5.2, 6., 0.7, 6.2], CastIron, 1.28);
+                c.rect([0., 12.15, 16., 0.67], CastIron, 1.19);
+                for x in [3.7, 12.3] {
+                    c.bolt(x, 14.65);
+                }
             }
-        }
-        "buffer_stop" if top => {
-            c.rect([0., 0., 16., 16.], Hot, 0.85);
-            c.rect([0., 0., 16., 2.], Black, 1.2);
-            c.rect([0., 14., 16., 2.], Black, 1.2);
         }
         "buffer_stop" => {
-            // La traverse peinte en bandes rouges et blanches, son sabot noir au milieu (un
-            // seul, pour ne pas faire un visage), et les montants de fer.
-            c.rect([0., 0., 16., 16.], Steel, 0.55);
-            c.rect([0., 4., 16., 6.], Linen, 1.05);
-            for x in [-1., 5., 11., 17.] {
-                c.line((x, 10.), (x + 3., 4.), 1.4, Hot, 1.);
+            c.rect([0., 0., 16., 16.], CastIron, 1.);
+            if top {
+                c.rect([0., 7., 16., 2.], Oxide, 1.27);
+                c.rect([0., 7., 16., 0.45], Brass, 0.94);
+            } else {
+                c.rect([0., 4., 16., 6.], Oxide, 1.08);
+                for x in [0., 5.35, 10.7] {
+                    c.line((x, 9.5), (x + 3.1, 4.65), 1.2, Linen, 0.94);
+                }
+                c.panel([4., 5., 8., 4.], CastIron);
+                c.rect([5.15, 5.5, 5.7, 0.55], Iron, 0.94);
+                c.bolt(4.8, 7.9);
+                c.bolt(11.2, 7.9);
             }
-            c.rect([4., 5., 8., 4.], Black, 1.1);
-            c.rect([4.5, 6.6, 7., 0.8], Iron, 1.1);
-            c.rect([0., 15., 16., 1.], Black, 1.2);
         }
         "buffer" => {
-            // La plaque d'attache et les deux plateaux d'acier poli.
-            c.rect([0., 0., 16., 16.], Steel, 0.6);
-            c.rect([0., 4., 16., 1.], Copper, 1.);
-            c.rect([0., 11., 16., 1.], Copper, 0.8);
-            for x in [4., 12.] {
-                c.disk(x, 8., 3., Iron, 1.25);
-                c.disk(x, 8., 1.9, Iron, 0.9);
-                c.disk(x, 8., 0.8, Black, 1.);
+            c.rect([0., 0., 16., 16.], CastIron, 0.97);
+            if top {
+                c.rect([1., 13., 14., 3.], Oxide, 0.94);
+                for x in [3., 11.] {
+                    c.rect([x, 5., 2., 8.], Iron, 0.99);
+                }
+            } else {
+                c.rect([1., 5., 14., 6.], Oxide, 0.86);
+                for x in [4., 12.] {
+                    c.rect([x - 3., 5., 6., 6.], CastIron, 0.86);
+                    c.disk(x, 8., 2.86, Iron, 1.06);
+                    c.disk(x, 8., 2.31, CastIron, 0.95);
+                    c.line((x - 1.4, 7.1), (x + 1.4, 7.1), 0.37, CastIron, 1.31);
+                }
             }
         }
-        "sliding_door" if top => {
-            c.rect([0., 0., 16., 16.], Steel, 0.7);
-            c.rect([0., 0., 16., 3.], Wood, 0.8);
-        }
         "sliding_door" => {
-            // Le battant de bois à moulures, sa vitre cerclée de laiton et sa poignée.
-            c.rect([0., 0., 16., 16.], Wood, 0.95);
-            c.rect([0., 0., 3., 16.], Wood, 0.75);
-            c.rect([13., 0., 3., 16.], Wood, 0.75);
-            c.rect([2.5, 2.5, 11., 9.], Copper, 1.);
-            c.rect([3., 3., 10., 8.], Linen, 0.9);
-            c.rect([4.5, 12.5, 7., 2.], Wood, 0.65);
-            c.rect([10.5, 11.7, 2., 0.8], Steel, 1.4);
-        }
-        "dock_loader" | "dock_unloader" if !top => {
-            // Une flèche sur une plaque : vers le haut, vers la voiture ; vers le bas, hors d'elle.
-            let load = kind == "dock_loader";
-            let mat = if load { Green } else { Hot };
-            let (tip, tail) = if load { (3.5, 12.5) } else { (12.5, 3.5) };
-            let barb = if load { 7.5 } else { 8.5 };
-            c.frame(Copper);
-            c.panel([2., 2., 12., 12.], Black);
-            c.line((8., tail), (8., tip), 1.4, mat, 1.2);
-            for x in [4.5, 11.5] {
-                c.line((x, barb), (8., tip), 1.2, mat, 1.2);
+            c.rect([0., 0., 16., 16.], Enamel, 0.89);
+            if top {
+                for z in [0.2, 2.25] {
+                    c.rect([0., z, 16., 0.62], Iron, 0.99);
+                }
+            } else {
+                for x in [1.5, 14.1] {
+                    c.rect([x, 0., 0.56, 16.], CastIron, 1.12);
+                }
+                c.rect([0., 0.75, 16., 0.64], Iron, 0.91);
+                c.rect([0., 14.85, 16., 0.64], Iron, 0.91);
+                c.rect([3.3, 11.2, 9.4, 0.48], Brass, 0.89);
+                c.rect([10., 12., 2., 1.0], Brass, 1.13);
+                c.rect([3.8, 13.7, 8.4, 0.55], Enamel, 1.22);
             }
         }
         "dock_loader" | "dock_unloader" => {
-            // La bouche du bras, cerclée de cuivre.
-            c.frame(Copper);
-            c.disk(8., 8., 5., Steel, 1.);
-            c.disk(8., 8., 3.2, Black, 1.);
-            let mat = if kind == "dock_loader" { Green } else { Hot };
-            c.disk(8., 8., 1.3, mat, 1.2);
-        }
-        "halt" if !top => {
-            // La plaque émaillée : un liseré, le nom en deux traits, un voyant.
-            c.frame(Copper);
-            c.panel([1.5, 8.5, 13., 6.5], Black);
-            c.panel([2.5, 1.5, 11., 6.], Linen);
-            c.line((4., 3.5), (12., 3.5), 0.9, Black, 1.);
-            c.line((5., 5.7), (11., 5.7), 0.7, Copper, 1.);
-            c.disk(8., 11.7, 1.4, Signal, 1.);
+            let load = kind == "dock_loader";
+            let paint = if load { Enamel } else { Oxide };
+            c.rect([0., 0., 16., 16.], paint, 0.91);
+            if top {
+                c.rect([3., 0., 2., 6.], Iron, 0.99);
+                c.rect([11., 0., 2., 6.], Iron, 0.99);
+                c.panel([4., 6., 8., 6.], CastIron);
+                c.rect([5.4, 6.3, 0.9, 4.9], Brass, 0.87);
+                c.rect([9.7, 6.3, 0.9, 4.9], Brass, 0.87);
+                c.bolt(8., 7.3);
+                c.bolt(8., 10.9);
+            } else {
+                c.rect([0., 1.0, 16., 2.2], CastIron, 0.93);
+                c.rect([3., 4.0, 10., 0.72], Brass, 0.84);
+                c.rect([6.7, 6.0, 2.6, 6.2], CastIron, 1.08);
+                c.rect([7.1, 6.2, 1.8, 5.35], Iron, 0.89);
+                c.disk(8., 5., 1.05, Iron, 1.);
+                for x in [3.75, 12.25] {
+                    c.disk(x, 5.25, 0.65, CastIron, 0.83);
+                }
+            }
         }
         "halt" => {
-            c.frame(Copper);
-            c.panel([2., 2., 12., 12.], Wood);
-            c.disk(8., 8., 2.5, Iron, 1.1);
-            c.disk(8., 8., 1., Black, 1.);
-        }
-        "train_controls" if !top => {
-            c.frame(Copper);
-            // Le bandeau des cadrans, sur le dosseret : trois petits, pour ne pas faire un visage.
-            c.panel([1.5, 1.5, 13., 3.5], Black);
-            for (x, lean) in [(4., -0.6), (8., 0.2), (12., 0.7)] {
-                c.disk(x, 3.25, 1.2, Linen, 1.1);
-                c.line((x, 3.25), (x + lean, 2.4), 0.3, Hot, 1.);
+            c.rect([0., 0., 16., 16.], CastIron, 1.0);
+            if top {
+                c.rect([1., 6., 14., 4.], Enamel, 0.93);
+                c.rect([1., 6., 14., 0.65], Brass, 0.91);
+            } else {
+                c.panel([1.45, 1.2, 13.1, 5.7], Enamel);
+                c.rect([2.2, 2.1, 11.6, 0.45], Brass, 0.93);
+                c.rect([2.2, 5.68, 11.6, 0.45], Brass, 0.93);
+                c.rect([3.7, 3.65, 6.7, 1.02], Linen, 0.96);
+                c.bolt(12.85, 4.13);
+                c.rect([7.2, 7., 1.6, 7.1], Iron, 0.87);
             }
-            // Les voyants du pupitre, d'un seul côté, puis la colonne.
-            for (x, mat) in [(9.5, Signal), (11.2, Signal), (12.9, Hot)] {
-                c.disk(x, 6.5, 0.55, mat, 1.);
-            }
-            c.line((8., 9.), (8., 13.5), 0.9, Steel, 1.);
         }
         "train_controls" => {
-            c.frame(Copper);
-            c.panel([2., 2., 12., 12.], Wood);
-            // Deux leviers dans leurs glissières, poussés différemment, et un bouton.
-            for (x, grip, mat) in [(4.5, 10., Hot), (7.5, 6., Iron)] {
-                c.panel([x - 0.4, 4., 0.8, 9.], Black);
-                c.rect([x - 1.1, grip, 2.2, 1.4], mat, 1.);
+            c.rect([0., 0., 16., 16.], CastIron, 1.08);
+            if top {
+                c.panel([1., 4., 14., 10.], Enamel);
+                c.panel([5., 4.8, 3., 3.2], CastIron);
+                c.rect([6.05, 5.3, 0.9, 2.4], Iron, 0.95);
+                c.rect([4., 3., 5., 3.], Oxide, 1.15);
+                c.disk(11.25, 10.9, 1.35, Brass, 1.04);
+                c.disk(11.25, 10.9, 0.93, Black, 1.13);
+            } else {
+                c.rect([4., 0., 5., 2.], Oxide, 1.22);
+                c.rect([6., 2., 1.35, 4.8], Iron, 1.23);
+                c.rect([2.2, 2.2, 11.6, 3.8], Enamel, 0.98);
+                c.disk(11.4, 3.55, 1.25, Brass, 1.08);
+                c.disk(11.4, 3.55, 0.94, Linen, 1.10);
+                c.line((11.4, 3.78), (11.75, 3.0), 0.3, Black, 1.05);
+                c.rect([2., 7.2, 12., 1.3], Enamel, 1.02);
+                c.rect([5.1, 9., 5.8, 6.2], CastIron, 1.19);
             }
-            c.disk(11.5, 9., 1.1, Signal, 1.);
         }
         "builder" | "builder_panel" => {
-            c.frame(Copper);
+            c.rect([0., 0., 16., 16.], CastIron, 0.98);
             if top {
-                // La tourelle : un anneau et sa buse.
-                c.disk(8., 8., 4.8, Black, 1.);
-                c.disk(8., 8., 4., Iron, 1.1);
-                c.disk(8., 8., 1.6, Hot, 1.);
-                for (x, y) in [(3.2, 3.2), (12.8, 3.2), (3.2, 12.8), (12.8, 12.8)] {
-                    c.bolt(x, y);
+                c.panel([1.6, 1.6, 12.8, 12.8], Enamel);
+                c.panel([4.9, 4.9, 6.2, 6.2], CastIron);
+                c.disk(8., 8., 2.15, Iron, 0.99);
+                c.disk(8., 8., 1.35, Black, 0.91);
+                for x in [3., 13.] {
+                    c.rect([x - 0.5, 2., 1., 12.], Iron, 0.91);
+                    c.bolt(x, 4.);
+                    c.bolt(x, 12.);
                 }
             } else if kind == "builder_panel" {
-                // Le pupitre : l'écran quadrillé et ses boutons.
-                c.panel([3., 2.5, 10., 7.5], Black);
-                for x in [5.5, 8., 10.5] {
-                    c.line((x, 3.5), (x, 9.), 0.25, Signal, 1.);
+                c.rect([4., 4., 8., 7.], Enamel, 0.89);
+                c.panel([4.9, 4.9, 6.2, 4.2], Black);
+                for (x, y) in [(6., 6.9), (7.2, 6.9), (7.2, 5.65), (8.4, 6.9)] {
+                    c.rect([x, y, 0.88, 0.91], Green, 0.82);
                 }
-                for y in [5., 7.5] {
-                    c.line((4., y), (12., y), 0.25, Signal, 1.);
-                }
-                c.disk(5.5, 12.5, 1.2, Signal, 1.);
-                c.disk(10.5, 12.5, 1.2, Hot, 1.);
+                c.rect([5.1, 9.5, 3.25, 0.55], Brass, 0.93);
+                c.disk(9.9, 9.8, 0.53, Signal, 0.87);
             } else {
-                // Trois blocs empilés.
-                c.panel([3., 9., 4.5, 4.5], Linen);
-                c.panel([8.5, 9., 4.5, 4.5], Iron);
-                c.panel([5.75, 4., 4.5, 4.5], Wood);
+                c.rect([0., 0., 16., 3.], Enamel, 0.94);
+                c.rect([0., 13., 16., 3.], Enamel, 0.94);
+                c.panel([3.4, 4., 9.2, 8.1], CastIron);
+                c.rect([4.3, 5., 7.4, 1.0], Iron, 0.93);
+                c.rect([5.1, 6.45, 5.8, 2.55], Brass, 0.88);
+                c.bolt(4.4, 10.5);
+                c.bolt(11.6, 10.5);
             }
         }
         "depot" => {

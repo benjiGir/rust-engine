@@ -56,6 +56,13 @@ pub(crate) const NEIGHBOURS: [IVec3; 6] = [
     IVec3::NEG_Z,
 ];
 
+/// La pile réellement déplacée et les deux inventaires concernés.
+pub struct ItemTransfer {
+    pub source: GridPos,
+    pub target: GridPos,
+    pub item: ItemStack,
+}
+
 /// Ce qu'une machine demande au jeu, et que le moteur ne sait pas faire lui-même.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MachineAction {
@@ -418,9 +425,17 @@ impl MachineContext<'_> {
     /// bloc de `to` accepte, selon les règles des tubes. Une courroie ne reçoit que si elle est
     /// libre. Renvoie le nombre d'objets déplacés.
     pub fn move_items(&mut self, from: &[GridPos], to: &[GridPos], max: u32) -> u32 {
-        let Some(registry) = self.registry() else {
-            return 0;
-        };
+        self.transfer_items(from, to, max)
+            .map_or(0, |event| event.item.count)
+    }
+
+    fn transfer_items(
+        &mut self,
+        from: &[GridPos],
+        to: &[GridPos],
+        max: u32,
+    ) -> Option<ItemTransfer> {
+        let registry = self.registry()?;
         let belt = |ctx: &Self, at: GridPos| {
             registry.def(ctx.block(at)).behavior.as_deref() == Some(crate::tech::belt::BELT)
         };
@@ -458,7 +473,7 @@ impl MachineContext<'_> {
                     else {
                         continue;
                     };
-                    let moved = taken.count;
+                    let item = taken.clone();
                     if on_belt {
                         self.grids
                             .write_or_create(target, |e| belt_put(e, taken).is_ok());
@@ -468,11 +483,15 @@ impl MachineContext<'_> {
                     // Les machines endormies ont de nouveau de quoi faire, ou de la place.
                     self.schedule(source, 1);
                     self.reschedule(target, 1);
-                    return moved;
+                    return Some(ItemTransfer {
+                        source,
+                        target,
+                        item,
+                    });
                 }
             }
         }
-        0
+        None
     }
 
     /// Une copie de l'état actif du bloc (la grille n'est empruntée que le temps de copier).
@@ -840,6 +859,18 @@ impl Machines {
         actions: &mut Vec<MachineAction>,
     ) -> u32 {
         self.context(grids, actions).move_items(from, to, max)
+    }
+
+    /// Transfert hors tick avec la provenance et la destination, pour le dessin à quai.
+    pub fn transfer_items(
+        &mut self,
+        grids: Grids,
+        from: &[GridPos],
+        to: &[GridPos],
+        max: u32,
+        actions: &mut Vec<MachineAction>,
+    ) -> Option<ItemTransfer> {
+        self.context(grids, actions).transfer_items(from, to, max)
     }
 
     /// Le joueur clique sur le bloc `at` d'une grille quelconque. `true` si un comportement

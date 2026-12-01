@@ -102,8 +102,8 @@ fn truck(
     const FRAME: Vec3 = Vec3::new(0.75, 0.79, 0.85);
     const STEEL: Vec3 = Vec3::new(0.32, 0.36, 0.41);
     const CAST: Vec3 = Vec3::new(0.15, 0.17, 0.20);
-    const TREAD: Vec3 = Vec3::new(0.36, 0.40, 0.44);
-    const SPRING: Vec3 = Vec3::new(0.24, 0.27, 0.31);
+    const TREAD: Vec3 = Vec3::new(0.26, 0.29, 0.32);
+    const SPRING: Vec3 = Vec3::new(0.16, 0.19, 0.22);
 
     // Seules les pièces longues en travers (essieux, traverse) se raccourcissent avec la voie.
     let across = |size: Vec3| {
@@ -114,6 +114,9 @@ fn truck(
             if long { size.z * truck.squeeze } else { size.z },
         )
     };
+    // Les pièces d'un même essieu gardent leur déport par rapport au bandage
+    // et leur épaisseur. Seule la distance entre les deux roues diminue.
+    let wheel_side = |side, offset| (engine_voxel::HALF_GAUGE + offset / truck.squeeze) * side;
     let mut beam = |center, size: Vec3, tint, tilt| {
         let size = across(size);
         out.push(
@@ -124,70 +127,64 @@ fn truck(
                 .with_light(light[0], light[1]),
         );
     };
-    // La crapaudine rattache le bogie à la caisse ; la traverse porte sur les ressorts.
+    // La selle et sa traverse reprennent la largeur du cadre juste sous le pivot.
     beam(
-        Vec3::new(0.0, 0.085, 0.0),
-        Vec3::new(0.65, 0.17, 0.64),
-        FRAME,
-        0.0,
-    );
-    beam(
-        Vec3::new(0.0, -0.055, 0.0),
-        Vec3::new(0.58, 0.16, 0.57),
-        FRAME,
-        0.0,
-    );
-    beam(
-        Vec3::new(0.0, -0.17, 0.0),
-        Vec3::new(0.56, 0.15, 1.97),
+        Vec3::new(0.0, 0.015, 0.0),
+        Vec3::new(0.85, 0.27, 1.94),
         FRAME,
         0.0,
     );
     for side in [-1.0, 1.0] {
         let z = side * HALF_FRAME;
+        // Longerons au-dessus des bandages. Seules les fusées descendent devant les roues.
         beam(
-            Vec3::new(0.0, -0.265, z),
-            Vec3::new(2.04, 0.16, 0.17),
+            Vec3::new(0.0, -0.122, z),
+            Vec3::new(2.16, 0.19, 0.17),
             FRAME,
             0.0,
         );
         beam(
-            Vec3::new(0.0, -0.179, z),
-            Vec3::new(2.06, 0.034, 0.22),
+            Vec3::new(0.0, -0.019, z),
+            Vec3::new(2.19, 0.045, 0.21),
             Vec3::ONE,
             0.0,
         );
         beam(
-            Vec3::new(0.0, -0.58, z),
-            Vec3::new(0.54, 0.09, 0.20),
+            Vec3::new(0.0, -0.247, z),
+            Vec3::new(0.62, 0.10, 0.23),
+            FRAME,
+            0.0,
+        );
+        beam(
+            Vec3::new(0.0, -0.566, z),
+            Vec3::new(0.57, 0.075, 0.19),
             FRAME,
             0.0,
         );
         for end in [-1.0, 1.0] {
             let x = end * HALF_WHEELBASE;
-            // Contrefiches laissant voir le vide et les ressorts sous la traverse.
             beam(
-                Vec3::new(0.455 * end, -0.455, z),
-                Vec3::new(0.50, 0.103, 0.155),
+                Vec3::new(0.40 * end, -0.356, z),
+                Vec3::new(0.50, 0.08, 0.105),
                 FRAME,
-                end * 0.50,
+                end * 0.80,
             );
             beam(
-                Vec3::new(x, -0.35, z),
-                Vec3::new(0.33, 0.09, 0.21),
+                Vec3::new(x, -0.275, z),
+                Vec3::new(0.20, 0.17, 0.16),
                 FRAME,
                 0.0,
             );
             beam(
-                Vec3::new(x, WHEEL_Y, 0.915 * side),
-                Vec3::new(0.28, 0.208, 0.18),
+                Vec3::new(x, WHEEL_Y + 0.06, wheel_side(side, 0.165)),
+                Vec3::new(0.21, 0.24, 0.18),
                 Vec3::ONE,
                 0.0,
             );
             // Patin de frein au bord du bandage, juste à l'intérieur du châssis.
             beam(
-                Vec3::new(x - end * 0.268, WHEEL_Y + 0.10, 0.76 * side),
-                Vec3::new(0.068, 0.16, 0.145),
+                Vec3::new(x - end * 0.265, WHEEL_Y + 0.10, wheel_side(side, 0.01)),
+                Vec3::new(0.064, 0.13, 0.13),
                 FRAME,
                 end * -0.35,
             );
@@ -209,16 +206,15 @@ fn truck(
         round(
             Vec3::new(x, WHEEL_Y, 0.0),
             0.072,
-            1.68,
+            2.0 * wheel_side(1.0, 0.173),
             CAST,
             [0; 3],
             -truck.roll,
         );
         for side in [-1.0, 1.0] {
             // Le boudin, côté intérieur, descend le long du rail sans entrer dans son champignon.
-            let z = engine_voxel::HALF_GAUGE;
             round(
-                Vec3::new(x, WHEEL_Y, z * side),
+                Vec3::new(x, WHEEL_Y, wheel_side(side, 0.0)),
                 WHEEL_RADIUS,
                 0.148,
                 TREAD,
@@ -226,7 +222,7 @@ fn truck(
                 -truck.roll,
             );
             round(
-                Vec3::new(x, WHEEL_Y, (z - 0.086) * side),
+                Vec3::new(x, WHEEL_Y, wheel_side(side, -0.086)),
                 WHEEL_RADIUS + 0.022,
                 0.034,
                 STEEL,
@@ -234,7 +230,7 @@ fn truck(
                 -truck.roll,
             );
             round(
-                Vec3::new(x, WHEEL_Y, (z + 0.076) * side),
+                Vec3::new(x, WHEEL_Y, wheel_side(side, 0.076)),
                 WHEEL_RADIUS - 0.037,
                 0.027,
                 Vec3::ONE,
@@ -242,7 +238,7 @@ fn truck(
                 -truck.roll,
             );
             round(
-                Vec3::new(x, WHEEL_Y, (z - 0.104) * side),
+                Vec3::new(x, WHEEL_Y, wheel_side(side, -0.104)),
                 WHEEL_RADIUS - 0.047,
                 0.016,
                 FRAME,
@@ -250,7 +246,7 @@ fn truck(
                 -truck.roll,
             );
             round(
-                Vec3::new(x, WHEEL_Y, 1.014 * side),
+                Vec3::new(x, WHEEL_Y, wheel_side(side, 0.264)),
                 0.093,
                 0.044,
                 CAST,
@@ -258,7 +254,7 @@ fn truck(
                 0.0,
             );
             round(
-                Vec3::new(x, WHEEL_Y, 1.038 * side),
+                Vec3::new(x, WHEEL_Y, wheel_side(side, 0.288)),
                 0.057,
                 0.018,
                 STEEL,
@@ -271,13 +267,14 @@ fn truck(
     for side in [-1.0, 1.0] {
         for x in [-0.134, 0.134] {
             let at = Vec3::new(x, -0.531, HALF_FRAME * side);
+            const SPRING_HEIGHT: f32 = 0.24;
             if details {
-                coil(truck, at, SPRING, light, out);
+                coil(truck, at, SPRING_HEIGHT, SPRING, light, out);
             } else {
                 out.push(
                     CubeInstance::new(
-                        truck.point(at + Vec3::Y * 0.106),
-                        Vec3::new(0.13, 0.23, 0.13),
+                        truck.point(at + Vec3::Y * (SPRING_HEIGHT * 0.5)),
+                        Vec3::new(0.13, SPRING_HEIGHT, 0.13),
                         SPRING,
                     )
                     .with_yaw(truck.yaw)
@@ -290,13 +287,26 @@ fn truck(
 }
 
 /// Le fil du ressort est visible entre la traverse et sa semelle.
-fn coil(truck: &Truck, base: Vec3, color: Vec3, light: [f32; 2], out: &mut Vec<CubeInstance>) {
+fn coil(
+    truck: &Truck,
+    base: Vec3,
+    height: f32,
+    color: Vec3,
+    light: [f32; 2],
+    out: &mut Vec<CubeInstance>,
+) {
     const PER_TURN: usize = 6;
     const SEGMENTS: usize = 3 * PER_TURN;
     let point = |i| {
         let angle = std::f32::consts::TAU * i as f32 / PER_TURN as f32;
         let (sin, cos) = angle.sin_cos();
-        truck.point(base + Vec3::new(cos * 0.077, 0.21 * i as f32 / SEGMENTS as f32, sin * 0.077))
+        truck.point(
+            base + Vec3::new(
+                cos * 0.077,
+                height * i as f32 / SEGMENTS as f32,
+                sin * 0.077,
+            ),
+        )
     };
     let mut start = point(0);
     for i in 1..=SEGMENTS {
@@ -398,25 +408,47 @@ mod tests {
 
     #[test]
     fn the_wheels_sit_on_the_rails() {
-        let mut out = Vec::new();
-        let level = Truck {
-            anchor: Vec3::new(0.5, 11.0, 0.5),
-            yaw: 0.0,
-            pitch: 0.0,
-            roll: 0.0,
-            squeeze: 1.0,
-        };
-        truck(&level, [1, 2], [1.0, 0.0], true, &mut out);
-        let wheels: Vec<_> = out
-            .iter()
-            .filter(|p| p.is_cylinder() && p.size[0] == 2.0 * WHEEL_RADIUS)
-            .collect();
-        assert_eq!(wheels.len(), 4);
-        for wheel in wheels {
-            let rail = 10.0 + engine_voxel::RAIL_TOP;
-            let lowest = wheel.center[1] - WHEEL_RADIUS;
-            assert!((lowest - rail).abs() < 1e-5, "{lowest} contre {rail}");
-            assert!(((wheel.center[2] - 0.5).abs() - engine_voxel::HALF_GAUGE).abs() < 1e-5);
+        let path = engine_voxel::segment_path(IVec3::new(0, 10, 0), 2).unwrap();
+        for narrow in [false, true] {
+            let gauge = if narrow {
+                engine_voxel::NARROW_HALF_GAUGE
+            } else {
+                engine_voxel::HALF_GAUGE
+            };
+            let mut pieces = Vec::new();
+            let level = Truck {
+                anchor: Vec3::new(0.5, 11.0, 0.5),
+                yaw: 0.0,
+                pitch: 0.0,
+                roll: 0.0,
+                squeeze: gauge / engine_voxel::HALF_GAUGE,
+            };
+            truck(&level, [1, 2], [1.0, 0.0], true, &mut pieces);
+            let mut track = Vec::new();
+            engine_voxel::track_boxes(&path, narrow, &mut track);
+            let rail = track
+                .iter()
+                .find(|piece| piece.rail && piece.center.z > level.anchor.z)
+                .unwrap();
+            let rail_top = rail.center.y + rail.size.y / 2.0;
+            let rail_inner_edge = rail.center.z - level.anchor.z - rail.size.z / 2.0;
+            let offset = |piece: &CubeInstance| (piece.center[2] - level.anchor.z).abs();
+
+            let wheels = pieces
+                .iter()
+                .filter(|p| p.is_cylinder() && p.size[0] == 2.0 * WHEEL_RADIUS);
+            assert_eq!(wheels.clone().count(), 4);
+            for wheel in wheels {
+                assert!((wheel.center[1] - WHEEL_RADIUS - rail_top).abs() < 1e-5);
+                assert!((offset(wheel) - gauge).abs() < 1e-5);
+            }
+            let flanges = pieces
+                .iter()
+                .filter(|p| p.is_cylinder() && p.size[0] > 2.0 * WHEEL_RADIUS);
+            assert_eq!(flanges.clone().count(), 4);
+            for flange in flanges {
+                assert!(offset(flange) + flange.size[2] / 2.0 < rail_inner_edge);
+            }
         }
     }
 }

@@ -163,6 +163,10 @@ impl Spinning {
     fn instances(&self, registry: &BlockRegistry, now: f64) -> BTreeMap<u32, Vec<SpinInstance>> {
         let mut groups: BTreeMap<u32, Vec<SpinInstance>> = BTreeMap::new();
         for spinner in self.chunks.values().flatten() {
+            let def = registry.def(spinner.block);
+            if def.has_animated_dock_arm() {
+                continue;
+            }
             let (angle, speed, travel) = self
                 .parts
                 .get(&spinner.cell)
@@ -175,7 +179,6 @@ impl Spinning {
                     ))
                 })
                 .unwrap_or_default();
-            let def = registry.def(spinner.block);
             let belt = def.belt.as_ref().map_or([0.; 2], |belt| {
                 let per_radian = 60.0 / (TAU * f64::from(belt.speed));
                 [

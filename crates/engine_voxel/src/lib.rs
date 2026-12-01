@@ -171,8 +171,8 @@ pub use tech::kinetics::shape::{SpinShape, SpinVertex, Spinner, spin_shape, toot
 pub use tech::kinetics::stroke::{direction as stroke_direction, posed_boxes as stroke_boxes};
 pub use tech::kinetics::{KineticNetwork, KineticState, KineticStatus, Kinetics, MAX_SPEED};
 pub use tech::machines::{
-    BlockBehavior, Clock, Lamp, MACHINE_TICKS_PER_SECOND, MAX_POWER, MachineAction, MachineContext,
-    Machines, Scheduler, TickReport, received_power,
+    BlockBehavior, Clock, ItemTransfer, Lamp, MACHINE_TICKS_PER_SECOND, MAX_POWER, MachineAction,
+    MachineContext, Machines, Scheduler, TickReport, received_power,
 };
 pub use tech::networks::{
     ENERGY_RATE, Endpoint, FLUID_RATE, Network, NetworkKind, NetworkStats, Networks,

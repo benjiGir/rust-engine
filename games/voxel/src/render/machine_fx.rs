@@ -9,6 +9,9 @@ use glam::{IVec3, Vec3};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod dock_fx;
+use dock_fx::DockMotion;
+
 fn smooth(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     t * t * (3. - 2. * t)
@@ -58,11 +61,31 @@ struct Machine {
 #[derive(Default)]
 pub struct MachineFx {
     machines: HashMap<IVec3, Machine>,
+    docks: HashMap<IVec3, DockMotion>,
     models: HashMap<ItemId, Vec<CubeInstance>>,
     registry: Option<Arc<BlockRegistry>>,
     last: Option<f64>,
 }
 impl MachineFx {
+    pub fn dock_transfer(
+        &mut self,
+        cell: IVec3,
+        source: Vec3,
+        target: Vec3,
+        item: String,
+        now: f64,
+    ) {
+        self.docks.insert(
+            cell,
+            DockMotion {
+                source,
+                target,
+                item,
+                start: now,
+            },
+        );
+    }
+
     fn model(
         &mut self,
         item: ItemId,
@@ -132,6 +155,8 @@ impl MachineFx {
         }
         let dt = (now - self.last.replace(now).unwrap_or(now - 1. / 60.)).clamp(0., 0.1) as f32;
         let limit = out.len() + 4096;
+        self.docks
+            .retain(|_, motion| now - motion.start < dock_fx::DURATION);
         let mut seen = HashSet::new();
         for spinner in spinning.animated_cells() {
             let cell = spinner.cell;
@@ -141,12 +166,35 @@ impl MachineFx {
                 continue;
             }
             let def = registry.def(spinner.block);
-            let Some(kinetic) = def.kinetic.as_ref().filter(|k| !k.stroke.is_empty()) else {
-                continue;
-            };
             if out.len() >= limit {
                 break;
             }
+            if def.has_animated_dock_arm() {
+                let motion = self.docks.get(&cell);
+                let pose = dock_fx::pose(cell, motion, now);
+                let item = motion
+                    .filter(|_| pose.holding)
+                    .and_then(|motion| items.id(&motion.item));
+                let light = spinner.light.map(|l| f32::from(l) / 15.);
+                dock_fx::draw(def, cell, &pose, light, out);
+                if let Some(item) = item {
+                    let model = self.model(item, items, registry);
+                    let height = model
+                        .iter()
+                        .map(|p| p.center[1] + p.size[1] * 0.5)
+                        .fold(0., f32::max);
+                    let at = pose.grip - Vec3::Y * height * 0.5;
+                    out.extend(model.iter().copied().map(|mut p| {
+                        p.center = (at + Vec3::from_array(p.center)).to_array();
+                        p.light = light;
+                        p
+                    }));
+                }
+                continue;
+            }
+            let Some(kinetic) = def.kinetic.as_ref().filter(|k| !k.stroke.is_empty()) else {
+                continue;
+            };
             seen.insert(cell);
             let entity = world.block_entity(cell);
             let progress = entity.map_or(0., processor_progress);

@@ -5,7 +5,10 @@ use engine_voxel::{BlockAccess, GridId, ItemStack};
 use glam::{IVec3, Vec3};
 
 use super::cars::{assemble, block, build, click_on, feet_to, step};
-use crate::net::protocol::{ClientMsg, ScreenAction};
+use crate::net::{
+    player_view::Feedback,
+    protocol::{ClientMsg, ScreenAction, ServerMsg},
+};
 use crate::server::VoxelServer;
 use crate::server::screens::Screen;
 use crate::vehicles::trains::Departure;
@@ -66,6 +69,22 @@ fn in_world(server: &VoxelServer, pos: IVec3) -> u32 {
     inventory.map_or(0, |i| i.slots.iter().flatten().map(|s| s.count).sum())
 }
 
+fn transfer_feedback(server: &VoxelServer, arm: IVec3) -> Vec<(Vec3, Vec3, &str)> {
+    server
+        .replies
+        .iter()
+        .filter_map(|(_, msg)| match msg {
+            ServerMsg::Feedback(Feedback::DockTransfer {
+                arm: cell,
+                source,
+                target,
+                item,
+            }) if *cell == arm => Some((*source, *target, item.as_str())),
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
 fn a_dock_arm_fills_a_stopped_car_then_signals_and_another_empties_it() {
     let mut server = crate::server::boot::tests::headless();
@@ -78,6 +97,15 @@ fn a_dock_arm_fills_a_stopped_car_then_signals_and_another_empties_it() {
     step(&mut server, 60);
     assert_eq!(aboard(&server, id, cell), 40);
     assert_eq!(in_world(&server, store), 0);
+    let (source, target, item) = transfer_feedback(&server, arm)[0];
+    assert_eq!(item, "core:stone");
+    assert_eq!(source.floor().as_ivec3().with_y(store.y), store);
+    assert!(target.z > arm.z as f32);
+    assert_eq!(
+        transfer_feedback(&server, arm).len(),
+        1,
+        "un geste pour les lots rapprochés"
+    );
     let power = |server: &VoxelServer| server.streamer().block_entity(arm).map_or(0, |e| e.power);
     assert_eq!(power(&server), 15, "fini");
 
@@ -85,6 +113,13 @@ fn a_dock_arm_fills_a_stopped_car_then_signals_and_another_empties_it() {
     step(&mut server, 60);
     assert_eq!(aboard(&server, id, cell), 0);
     assert_eq!(in_world(&server, store), 40);
+    assert_eq!(
+        transfer_feedback(&server, arm),
+        [
+            (source, target, "core:stone"),
+            (target, source, "core:stone")
+        ]
+    );
     assert_eq!(power(&server), 15);
 
     server.dismantle_train(id).expect("démontée");

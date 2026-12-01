@@ -264,6 +264,14 @@ impl BlockDef {
             .unwrap_or(0)
     }
 
+    /// Les trois premières boîtes forment le socle fixe de ces bras de quai.
+    pub fn has_animated_dock_arm(&self) -> bool {
+        matches!(
+            self.key.as_str(),
+            "mecanique:dock_loader" | "mecanique:dock_unloader"
+        )
+    }
+
     pub fn has_end_textures(&self) -> bool {
         self.end_textures.iter().any(Option::is_some)
     }

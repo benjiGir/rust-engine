@@ -15,7 +15,7 @@ use engine_voxel::{
 use glam::{IVec3, Vec3};
 
 use super::{Railway, driving};
-use crate::net::protocol::ServerMsg;
+use crate::net::{player_view::Feedback, protocol::ServerMsg};
 use crate::player::players::{OpenContainer, PlayerId};
 use crate::server::VoxelServer;
 use crate::server::screens::Screen;
@@ -27,6 +27,10 @@ const DOCKS: u64 = 5;
 const BATCH: u32 = 16;
 /// La portée d'un bras, de centre à centre : un bloc de vide au plus entre lui et la voiture.
 const REACH: f32 = 2.1;
+// Les inventaires travaillent à leur cadence habituelle. Le geste montre un transfert
+// représentatif lorsque plusieurs lots passent pendant la même course.
+const ANIMATION_STEPS: u64 = 40;
+const ANIMATION_REACH: f32 = 64.0;
 
 /// Le bloc range-t-il des objets comme un coffre ?
 fn is_chest(registry: &BlockRegistry, block: BlockId) -> bool {
@@ -91,6 +95,27 @@ pub(crate) fn cargo_ready(
             })
         })
     })
+}
+
+fn transfer_end(
+    grids: &Grids,
+    subs: &SubGrids,
+    registry: &BlockRegistry,
+    at: GridPos,
+) -> Option<Vec3> {
+    let def = registry.def(grids.block(at));
+    let height = def
+        .boxes
+        .iter()
+        .map(|b| b.max.y)
+        .reduce(f32::max)
+        .unwrap_or(1.0);
+    let point = at.pos.as_vec3() + Vec3::new(0.5, height, 0.5);
+    if at.grid == GridId::WORLD {
+        Some(point)
+    } else {
+        Some(subs.get(at.grid)?.borrow().to_world(point))
+    }
 }
 
 impl VoxelServer {
@@ -216,6 +241,9 @@ impl VoxelServer {
         if !self.sim_step.is_multiple_of(DOCKS) || self.ecs.get_resource::<Railway>().is_none() {
             return;
         }
+        let step = self.sim_step;
+        let mut active = std::mem::take(&mut self.ecs.resource_mut::<Railway>().dock_animation);
+        active.retain(|_, start| step.saturating_sub(*start) < ANIMATION_STEPS);
         let mut finished = HashSet::new();
         for (cell, (load, car)) in self.docks() {
             let pos = IVec3::from_array(cell);
@@ -226,18 +254,47 @@ impl VoxelServer {
                 (&car, &beside)
             };
             let mut actions = Vec::new();
-            let moved = {
+            let (moved, feedback) = {
                 let subs = self.mods.subgrids.borrow();
                 let grids = Grids::with_subgrids(&self.world, &subs);
-                self.mods
-                    .machines
-                    .move_items(grids, from, to, BATCH, &mut actions)
+                let transfer =
+                    self.mods
+                        .machines
+                        .transfer_items(grids, from, to, BATCH, &mut actions);
+                let feedback = transfer
+                    .as_ref()
+                    .filter(|_| !active.contains_key(&pos))
+                    .and_then(|event| {
+                        let source = transfer_end(&grids, &subs, &self.registry, event.source)?;
+                        let target = transfer_end(&grids, &subs, &self.registry, event.target)?;
+                        Some(Feedback::DockTransfer {
+                            arm: pos,
+                            source,
+                            target,
+                            item: event.item.item.clone(),
+                        })
+                    });
+                (transfer.is_some(), feedback)
             };
             self.apply_machine_actions(actions);
-            if moved == 0 {
+            if let Some(feedback) = feedback {
+                active.insert(pos, step);
+                let center = pos.as_vec3() + Vec3::splat(0.5);
+                self.replies.extend(
+                    self.players
+                        .iter()
+                        .filter(|p| {
+                            crate::player::eye(&self.ecs, p.entity, 1.0).distance_squared(center)
+                                < ANIMATION_REACH * ANIMATION_REACH
+                        })
+                        .map(|p| (p.id, ServerMsg::Feedback(feedback.clone()))),
+                );
+            }
+            if !moved {
                 finished.insert(pos);
             }
         }
+        self.ecs.resource_mut::<Railway>().dock_animation = active;
         // Le signal : allumé quand le travail est fini, éteint sinon (ou si le train est parti).
         let previous = std::mem::take(&mut self.ecs.resource_mut::<Railway>().docked);
         for &pos in finished.difference(&previous) {

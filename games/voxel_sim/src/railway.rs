@@ -68,6 +68,8 @@ pub struct Railway {
     pub(crate) traffic: signals::Traffic,
     /// Les bras de chargement qui n'ont plus rien à déplacer, et qui le signalent.
     pub(crate) docked: HashSet<IVec3>,
+    /// Dernier transfert montré à chaque bras, pour éviter de superposer les cycles.
+    pub(crate) dock_animation: HashMap<IVec3, u64>,
     /// Les sifflets qui viennent de siffler.
     pub(crate) whistles: whistle::Whistles,
 }

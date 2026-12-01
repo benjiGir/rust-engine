@@ -1119,6 +1119,7 @@ fn model_boxes(
     if hood.spinning && def.behavior.as_deref() == Some(crate::motion::track::TRACK) {
         return;
     }
+    let articulated_dock = hood.spinning && def.has_animated_dock_arm();
     let (block, own_sky, own_light) = hood.cell(p);
     let spinning = if hood.spinning {
         crate::tech::kinetics::shape::spinning_boxes(def)
@@ -1130,7 +1131,7 @@ fn model_boxes(
         .as_ref()
         .filter(|_| hood.spinning)
         .map_or(&[][..], |belt| belt.surface.as_slice());
-    if spinning != 0 || !belt_surface.is_empty() {
+    if spinning != 0 || !belt_surface.is_empty() || articulated_dock {
         // La plus forte lumière autour : la pièce n'a qu'une lumière pour toutes ses faces.
         let light = Face::ALL.iter().fold([own_sky, own_light], |best, face| {
             let (_, sky, light) = hood.cell(p + face.normal());
@@ -1164,7 +1165,9 @@ fn model_boxes(
             .map(|(other, _)| other - p)
     });
     for (box_index, b) in solid.iter().chain(windows).enumerate() {
-        if box_index < 64 && spinning & (1 << box_index) != 0 {
+        if (box_index < 64 && spinning & (1 << box_index) != 0)
+            || (articulated_dock && box_index >= 3)
+        {
             continue;
         }
         let pane = def.glazing == Some(box_index);
