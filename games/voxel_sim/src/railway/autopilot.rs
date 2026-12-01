@@ -269,23 +269,27 @@ impl Scene<'_> {
 
 impl VoxelServer {
     /// Chaque pas, avant que les voitures roulent : les ordres des trains en horaire. Un train
-    /// qui quitte sa gare siffle.
+    /// arrivé à quai ouvre ses portes ; en partant, il les ferme et siffle.
     pub(crate) fn run_timetables(&mut self, dt: f32) {
-        for car in self.order_trains(dt) {
-            self.whistle_train(car);
+        for (car, arrived) in self.order_trains(dt) {
+            self.set_train_doors(car, arrived);
+            if !arrived {
+                self.whistle_train(car);
+            }
         }
     }
 
-    /// Donne leurs ordres aux trains en horaire. Renvoie ceux qui quittent leur gare.
-    fn order_trains(&mut self, dt: f32) -> Vec<GridId> {
-        let mut departed = Vec::new();
+    /// Donne leurs ordres aux trains en horaire. Renvoie ceux qui viennent d'arriver à quai
+    /// (`true`) ou de le quitter.
+    fn order_trains(&mut self, dt: f32) -> Vec<(GridId, bool)> {
+        let mut stopping = Vec::new();
         let shared = self.world.clone();
         let streamer = shared.borrow();
         let grids = self.mods.subgrids.clone();
         let grids = grids.borrow();
         let items = self.content.items.clone();
         let Some(mut railway) = self.ecs.get_resource_mut::<Railway>() else {
-            return departed;
+            return stopping;
         };
         let railway = &mut *railway;
         let atlas = &railway.atlas;
@@ -306,12 +310,13 @@ impl VoxelServer {
                 let waiting = timetable.waited.is_some();
                 let order = scene.drive(car, timetable, &mut railway.traffic, dt);
                 orders.insert(car, order);
-                if waiting && timetable.waited.is_none() {
-                    departed.push(car);
+                let now = timetable.waited.is_some();
+                if waiting != now {
+                    stopping.push((car, now));
                 }
             }
         }
         railway.orders = orders;
-        departed
+        stopping
     }
 }

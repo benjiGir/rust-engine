@@ -39,6 +39,8 @@ pub const TRAIN_UNLOADER: &str = "core:train_unloader";
 pub const TRAIN_WHISTLE: &str = "core:train_whistle";
 /// La cheminée : elle fume quand sa voiture roule.
 pub const TRAIN_CHIMNEY: &str = "core:train_chimney";
+/// La porte coulissante, fermée ou ouverte.
+pub const SLIDING_DOOR: &str = "core:sliding_door";
 
 /// Le plus long trajet entre les deux bogies d'une voiture, le long de la voie.
 const MAX_SPAN: f32 = 80.0;

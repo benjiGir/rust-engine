@@ -413,7 +413,7 @@ impl crate::server::VoxelServer {
         if car && self.open_car_chest(id, hit.block_pos) {
             return true;
         }
-        if self.use_car_whistle(id, hit.block_pos) {
+        if self.use_car_whistle(id, hit.block_pos) || self.use_car_door(id, hit.block_pos) {
             self.punch();
             return true;
         }

@@ -918,6 +918,10 @@ voie.
   quitte sa gare. Le son est `core:train_whistle`.
 - `behavior: "core:train_chimney"` : une **cheminée**. À bord d'une voiture, elle fume, plus fort
   quand elle roule (un effet de la fenêtre, sans rien dans la simulation).
+- `behavior: "core:sliding_door"` : une **porte coulissante** (`states: [Facing4]`). Un clic
+  remplace le bloc par `<id>_open` (même comportement, `placeable: false`) et inversement, avec
+  les portes du même côté qui la touchent. À bord d'un train en horaire, elles s'ouvrent à quai et
+  se ferment au départ.
 - `behavior: "core:train_loader"` et `"core:train_unloader"` : les **bras de quai**. À un bloc de
   vide au plus d'une voiture arrêtée, le premier range dans ses coffres ce que donnent les blocs
   qui le touchent, le second fait l'inverse, selon les règles des tubes. Un bras qui n'a plus rien

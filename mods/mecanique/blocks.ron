@@ -1247,6 +1247,36 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La porte coulissante, pour les voitures : au clic, ses battants rentrent dans les
+    // montants (`sliding_door_open`), avec les portes du même côté qui la touchent.
+    (
+        id: "mecanique:sliding_door", name: "Porte coulissante", color: (0.1700, 0.1100, 0.0650), textures: (top: "sliding_door_top", side: "sliding_door", bottom: "sliding_door_top"),
+        boxes: [
+            (from: (0, 0, 0), to: (3, 16, 3)),
+            (from: (13, 0, 0), to: (16, 16, 3)),
+            (from: (3, 0, 0), to: (13, 5, 3)),
+            (from: (3, 13, 0), to: (13, 16, 3)),
+            (from: (3, 5, 1), to: (13, 13, 2)),
+        ],
+        states: [Facing4],
+        behavior: "core:sliding_door",
+        glazing: Some(4),
+        transparent: true, light_opacity: 0,
+        hardness: 1.5, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    (
+        id: "mecanique:sliding_door_open", name: "Porte coulissante", color: (0.1700, 0.1100, 0.0650), textures: (top: "sliding_door_top", side: "sliding_door", bottom: "sliding_door_top"),
+        boxes: [
+            (from: (0, 0, 0), to: (2, 16, 3)),
+            (from: (14, 0, 0), to: (16, 16, 3)),
+        ],
+        states: [Facing4],
+        behavior: "core:sliding_door",
+        placeable: false, transparent: true, light_opacity: 0,
+        hardness: 1.5, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
     // La cheminée : à bord d'une voiture, elle fume, plus fort quand le train roule.
     (
         id: "mecanique:chimney", name: "Cheminée de locomotive", color: (0.1000, 0.1050, 0.1150), textures: (top: "chimney_top", side: "chimney", bottom: "chimney_top"),

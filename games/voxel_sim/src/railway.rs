@@ -19,10 +19,12 @@
 //! - [`autopilot`] : les conduire d'une gare à l'autre ;
 //! - [`cargo`] : les coffres des voitures et les bras de chargement ;
 //! - [`whistle`] : le sifflet ;
+//! - [`doors`] : les portes coulissantes ;
 //! - [`signals`] : les cantons, les réservations et les signaux.
 
 pub mod autopilot;
 pub mod cargo;
+pub(crate) mod doors;
 pub mod driving;
 pub mod halts;
 pub mod hitching;

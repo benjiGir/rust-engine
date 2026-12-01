@@ -466,6 +466,16 @@
                 rewards: [Xp(30)],
             ),
             (
+                id: "mecanique:rotation/sliding_door",
+                title: "En voiture !",
+                subtitle: "Des portes coulissantes",
+                text: "Bâtissez des portes coulissantes dans les parois d'une voiture, l'une sur l'autre pour passer debout. Un clic les ouvre ensemble ; en horaire, elles s'ouvrent à quai et se ferment au départ.",
+                x: 62.5, y: 2.0, shape: Square, size: 1.5,
+                after: ["mecanique:rotation/timetable"],
+                tasks: [Item(item: "sliding_door", count: 2)],
+                rewards: [Xp(30)],
+            ),
+            (
                 id: "mecanique:rotation/nickel_silver",
                 title: "Le maillechort",
                 subtitle: "Un alliage de précision",

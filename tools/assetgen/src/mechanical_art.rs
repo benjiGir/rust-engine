@@ -69,6 +69,7 @@ pub const BLOCKS: &[&str] = &[
     "chimney",
     "buffer_stop",
     "buffer",
+    "sliding_door",
     "applicator",
     "speed_controller",
     "programmer",
@@ -942,6 +943,20 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 c.disk(x, 8., 1.9, Iron, 0.9);
                 c.disk(x, 8., 0.8, Black, 1.);
             }
+        }
+        "sliding_door" if top => {
+            c.rect([0., 0., 16., 16.], Steel, 0.7);
+            c.rect([0., 0., 16., 3.], Wood, 0.8);
+        }
+        "sliding_door" => {
+            // Le battant de bois à moulures, sa vitre cerclée de laiton et sa poignée.
+            c.rect([0., 0., 16., 16.], Wood, 0.95);
+            c.rect([0., 0., 3., 16.], Wood, 0.75);
+            c.rect([13., 0., 3., 16.], Wood, 0.75);
+            c.rect([2.5, 2.5, 11., 9.], Copper, 1.);
+            c.rect([3., 3., 10., 8.], Linen, 0.9);
+            c.rect([4.5, 12.5, 7., 2.], Wood, 0.65);
+            c.rect([10.5, 11.7, 2., 0.8], Steel, 1.4);
         }
         "dock_loader" | "dock_unloader" if !top => {
             // Une flèche sur une plaque : vers le haut, vers la voiture ; vers le bas, hors d'elle.

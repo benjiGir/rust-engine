@@ -201,6 +201,23 @@ Que des blocs, sans code propre. Limites :
 - un train qui bute s'arrête net, sans amortir ;
 - pas d'attelage au contact : les tampons ne remplacent pas la barre d'attelage.
 
+### Portes coulissantes
+
+- Un clic ouvre ou ferme la porte, avec celles du même côté qui la touchent (au-dessus, en dessous,
+  à côté). Ouverte, ses battants rentrent dans les montants : il reste un passage de trois quarts
+  de bloc.
+- Un train en horaire ouvre toutes ses portes à l'arrivée en gare et les ferme au départ.
+
+Le code : `voxel_sim/src/railway/doors.rs`. La porte ouverte est un second bloc
+(`sliding_door_open`). Les sons sont les prises de porte des coffres.
+
+Limites :
+
+- les portes des deux côtés s'ouvrent, quel que soit le côté du quai ;
+- le battant ne glisse pas à l'écran : il change d'un coup ;
+- aucune vérification qu'un joueur n'est pas dans l'embrasure à la fermeture ;
+- la porte ne répond pas à un signal.
+
 ## Les bogies
 
 Leur apparence a été refaite à part avec Codex. Ce qui n'est qu'à eux : le dessin

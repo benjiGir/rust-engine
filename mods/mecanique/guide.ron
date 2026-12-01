@@ -212,6 +212,11 @@
                     items: ["buffer_stop", "buffer"],
                 ),
                 (
+                    title: "Les portes",
+                    text: "La porte coulissante s'ouvre d'un clic, avec les portes du même côté qui la touchent : deux l'une sur l'autre font un passage, côte à côte une large ouverture. À bord d'un train en horaire, toutes s'ouvrent à l'arrivée en gare et se ferment au départ.",
+                    items: ["sliding_door"],
+                ),
+                (
                     title: "Démonter",
                     text: "Arrêtez ses bogies sur des tronçons droits, à plat et dans le même axe qu'au montage, lâchez les commandes, puis clic droit sur un poste de montage proche : la voiture redevient des blocs. Si un autre bogie libre est plus près du poste, c'est lui qui est monté.",
                     items: ["railyard", "bogie"],
