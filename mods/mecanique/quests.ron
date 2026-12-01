@@ -456,6 +456,16 @@
                 rewards: [Xp(40)],
             ),
             (
+                id: "mecanique:rotation/buffers",
+                title: "Bout de ligne",
+                subtitle: "Heurtoirs et tampons",
+                text: "Un heurtoir posé sur le dernier tronçon, face à la voie, arrête les trains au contact. Les tampons se bâtissent aux bouts d'une voiture.",
+                x: 55.0, y: 2.0, shape: Square, size: 1.5,
+                after: ["mecanique:rotation/bogie"],
+                tasks: [Item(item: "buffer_stop"), Item(item: "buffer", count: 2)],
+                rewards: [Xp(30)],
+            ),
+            (
                 id: "mecanique:rotation/nickel_silver",
                 title: "Le maillechort",
                 subtitle: "Un alliage de précision",

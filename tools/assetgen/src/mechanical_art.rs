@@ -67,6 +67,8 @@ pub const BLOCKS: &[&str] = &[
     "dock_unloader",
     "whistle",
     "chimney",
+    "buffer_stop",
+    "buffer",
     "applicator",
     "speed_controller",
     "programmer",
@@ -911,6 +913,34 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
             c.rect([0., 13.5, 16., 2.5], Black, 1.4);
             for x in [4.5, 8., 11.5] {
                 c.bolt(x, 10.5);
+            }
+        }
+        "buffer_stop" if top => {
+            c.rect([0., 0., 16., 16.], Hot, 0.85);
+            c.rect([0., 0., 16., 2.], Black, 1.2);
+            c.rect([0., 14., 16., 2.], Black, 1.2);
+        }
+        "buffer_stop" => {
+            // La traverse peinte en bandes rouges et blanches, son sabot noir au milieu (un
+            // seul, pour ne pas faire un visage), et les montants de fer.
+            c.rect([0., 0., 16., 16.], Steel, 0.55);
+            c.rect([0., 4., 16., 6.], Linen, 1.05);
+            for x in [-1., 5., 11., 17.] {
+                c.line((x, 10.), (x + 3., 4.), 1.4, Hot, 1.);
+            }
+            c.rect([4., 5., 8., 4.], Black, 1.1);
+            c.rect([4.5, 6.6, 7., 0.8], Iron, 1.1);
+            c.rect([0., 15., 16., 1.], Black, 1.2);
+        }
+        "buffer" => {
+            // La plaque d'attache et les deux plateaux d'acier poli.
+            c.rect([0., 0., 16., 16.], Steel, 0.6);
+            c.rect([0., 4., 16., 1.], Copper, 1.);
+            c.rect([0., 11., 16., 1.], Copper, 0.8);
+            for x in [4., 12.] {
+                c.disk(x, 8., 3., Iron, 1.25);
+                c.disk(x, 8., 1.9, Iron, 0.9);
+                c.disk(x, 8., 0.8, Black, 1.);
             }
         }
         "dock_loader" | "dock_unloader" if !top => {

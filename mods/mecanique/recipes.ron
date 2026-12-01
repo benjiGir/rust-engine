@@ -60,6 +60,8 @@
         (pattern: ["t t", "pgp", "###"], key: {"t": "tinplate", "p": "iron_plate", "g": "gear", "#": "#planks"}, result: ("dock_loader", 1)),
         (pattern: ["###", "pgp", "t t"], key: {"t": "tinplate", "p": "iron_plate", "g": "gear", "#": "#planks"}, result: ("dock_unloader", 1)),
         (pattern: [" c ", " c ", " t "], key: {"c": "copper_plate", "t": "tinplate"}, result: ("whistle", 1)),
+        (pattern: ["ppp", "i i"], key: {"p": "iron_plate", "i": "core:iron_ingot"}, result: ("buffer_stop", 1)),
+        (pattern: ["p p", "ttt"], key: {"p": "iron_plate", "t": "tinplate"}, result: ("buffer", 2)),
         (pattern: ["i i", "i i", "pcp"], key: {"i": "iron_plate", "p": "tinplate", "c": "copper_plate"}, result: ("chimney", 1)),
     ],
     shapeless: [

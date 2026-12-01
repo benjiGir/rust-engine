@@ -188,6 +188,19 @@ Limites :
 - la fumée traverse les blocs (un tunnel ne la retient pas) ;
 - un sifflet au sol ne réagit pas à un signal.
 
+### Heurtoirs et tampons
+
+- Le **heurtoir** se pose sur la voie, dans son axe. Sa traverse est au milieu de la case : une
+  voiture s'arrête au contact, comme devant tout bloc, sans entrer dans son dessin.
+- Les **tampons** se bâtissent aux bouts d'une voiture. Ce sont des blocs comme les autres : ils
+  comptent dans les collisions.
+
+Que des blocs, sans code propre. Limites :
+
+- le heurtoir ne s'oriente pas d'après la voie mais d'après le joueur ;
+- un train qui bute s'arrête net, sans amortir ;
+- pas d'attelage au contact : les tampons ne remplacent pas la barre d'attelage.
+
 ## Les bogies
 
 Leur apparence a été refaite à part avec Codex. Ce qui n'est qu'à eux : le dessin

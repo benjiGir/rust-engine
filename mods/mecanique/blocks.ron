@@ -1217,6 +1217,36 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le heurtoir, au bout d'une voie : sa traverse, au milieu de la case, arrête les trains
+    // juste au contact. Et les tampons, qu'on bâtit aux bouts d'une voiture.
+    (
+        id: "mecanique:buffer_stop", name: "Heurtoir", color: (0.3000, 0.0900, 0.0600), textures: (top: "buffer_stop_top", side: "buffer_stop", bottom: "buffer_stop_top"),
+        boxes: [
+            (from: (1, 0, 7), to: (3, 6, 9)),
+            (from: (13, 0, 7), to: (15, 6, 9)),
+            (from: (0, 6, 7), to: (16, 12, 9)),
+            (from: (4, 7, 6), to: (12, 11, 7)),
+            (from: (4, 7, 9), to: (12, 11, 10)),
+        ],
+        states: [Facing4],
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:buffer", name: "Tampons", color: (0.1000, 0.1050, 0.1150), textures: (top: "buffer_top", side: "buffer", bottom: "buffer_top"),
+        boxes: [
+            (from: (1, 4, 13), to: (15, 12, 16)),
+            (from: (3, 7, 5), to: (5, 9, 13)),
+            (from: (11, 7, 5), to: (13, 9, 13)),
+            (from: (1, 5, 2), to: (7, 11, 5)),
+            (from: (9, 5, 2), to: (15, 11, 5)),
+        ],
+        states: [Facing4],
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // La cheminée : à bord d'une voiture, elle fume, plus fort quand le train roule.
     (
         id: "mecanique:chimney", name: "Cheminée de locomotive", color: (0.1000, 0.1050, 0.1150), textures: (top: "chimney_top", side: "chimney", bottom: "chimney_top"),

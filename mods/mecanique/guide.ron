@@ -207,6 +207,11 @@
                     items: ["whistle", "chimney"],
                 ),
                 (
+                    title: "Bout de ligne",
+                    text: "Un heurtoir se pose sur la voie, en vous tenant dans son axe : sa traverse arrête les trains au contact. Les tampons se bâtissent aux bouts d'une voiture, face vers l'extérieur ; posez-les en visant le bout de la caisse.",
+                    items: ["buffer_stop", "buffer"],
+                ),
+                (
                     title: "Démonter",
                     text: "Arrêtez ses bogies sur des tronçons droits, à plat et dans le même axe qu'au montage, lâchez les commandes, puis clic droit sur un poste de montage proche : la voiture redevient des blocs. Si un autre bogie libre est plus près du poste, c'est lui qui est monté.",
                     items: ["railyard", "bogie"],

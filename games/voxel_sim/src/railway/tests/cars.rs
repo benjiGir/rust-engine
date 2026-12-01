@@ -326,3 +326,22 @@ fn two_cars_are_coupled_driven_as_one_train_and_parted() {
     assert!(server.mods.subgrids.borrow().couplings.is_empty());
     assert_eq!(server.driving_speed(player), None);
 }
+
+#[test]
+fn a_buffer_stop_halts_a_car_right_against_its_beam() {
+    let mut server = headless();
+    let origin = build(&mut server);
+    let id = assemble(&mut server, origin);
+    // Posé face à la voie, sur un tronçon.
+    let buffer = block(&server, "mecanique:buffer_stop", &[1]);
+    server.edit(origin + IVec3::new(12, 1, 0), buffer);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let (here, speed) = car(&server, id);
+    assert_eq!(speed, 0.0);
+    // Le nez de la voiture (2,5 blocs devant le milieu) touche la traverse, au milieu de sa case.
+    let nose = here.x - origin.x as f32 + 2.5;
+    assert!((12.3..=12.51).contains(&nose), "{nose}");
+}
