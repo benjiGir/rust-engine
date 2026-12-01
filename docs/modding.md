@@ -911,7 +911,8 @@ voie.
 - `behavior: "core:signal"` : un **signal** de grande voie, posé comme un panneau de gare. Il coupe
   la voie en cantons : un train en horaire attend devant tant que le canton suivant est pris. Son
   aspect fermé est le bloc `<id>_stop` (même comportement, `placeable: false`), que le jeu pose à
-  sa place quand la voie qu'il touche est occupée.
+  sa place quand la voie qu'il touche est occupée et qu'aucun train en horaire n'a le droit de le
+  passer.
 - `behavior: "core:train_loader"` et `"core:train_unloader"` : les **bras de quai**. À un bloc de
   vide au plus d'une voiture arrêtée, le premier range dans ses coffres ce que donnent les blocs
   qui le touchent, le second fait l'inverse, selon les règles des tubes. Un bras qui n'a plus rien

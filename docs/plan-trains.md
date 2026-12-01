@@ -123,7 +123,9 @@ Limites :
 - Le **signal** se pose comme un panneau de gare. Son tronçon coupe la voie en **cantons**.
 - Un train en horaire ne franchit un signal que si le canton qui suit est libre : il le réserve en
   approchant, sinon il attend au signal. Sans signal, il n'y a qu'un canton et rien ne retient.
-- Vert : les cantons que le signal touche sont libres. Rouge : un train s'y trouve ou en réserve un.
+- Rouge : un train occupe ou réserve un des cantons que le signal touche. Vert : ils sont libres, ou
+  un train en horaire s'approche et la voie après le signal est libre pour lui. Il redevient rouge
+  derrière lui.
 - Le pilote préfère un chemin sans autre train, et en recherche un après cinq secondes d'arrêt.
   Avec deux panneaux de même nom, un train prend ainsi le quai libre.
 - Les trains conduits à la main occupent la voie sans obéir aux signaux.
@@ -134,8 +136,8 @@ signals.rs` (occupation, réservations, couleur). La carte des signaux est dans 
 
 Limites :
 
-- les signaux n'ont pas de sens : celui qu'un train approche passe au rouge avec lui, même quand il
-  a le droit de passer ;
+- les signaux n'ont pas de sens : le vert donné à un train qui arrive d'un côté se voit aussi de
+  l'autre ;
 - sur une voie unique sans évitement, deux trains face à face s'attendent sans fin ;
 - l'attente est au tronçon du signal pour le bogie de tête : l'avant de la voiture le dépasse ;
 - un changement de voie n'est vu qu'au bout de deux secondes.

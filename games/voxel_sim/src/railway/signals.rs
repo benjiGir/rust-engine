@@ -29,6 +29,8 @@ pub(crate) struct Traffic {
     /// Ce que chaque train en horaire a réservé devant lui, à ce pas et au précédent.
     claims: HashMap<CantonId, u32>,
     previous: HashMap<CantonId, u32>,
+    /// Les tronçons des signaux ouverts, à ce pas, à un train en horaire qui s'en approche.
+    open: HashSet<IVec3>,
 }
 
 /// Le numéro d'un train : le plus petit de ses voitures.
@@ -51,6 +53,7 @@ impl Traffic {
         }
         self.previous = std::mem::take(&mut self.claims);
         self.occupied.clear();
+        self.open.clear();
         for id in grids.ids() {
             let Some(grid) = grids.get(id).map(std::cell::RefCell::borrow) else {
                 continue;
@@ -86,8 +89,9 @@ impl Traffic {
     }
 
     /// Le train `train`, dont le bogie de tête a parcouru `done` blocs du premier morceau de
-    /// `path`, réserve les cantons libres jusqu'à `look` blocs devant lui. Renvoie la distance
-    /// jusqu'au signal où il doit s'arrêter, s'il y en a un.
+    /// `path`, réserve les cantons libres jusqu'à `look` blocs devant lui. Les signaux qu'il a le
+    /// droit de passer s'ouvrent pour lui, dont le prochain même s'il est encore loin. Renvoie la
+    /// distance jusqu'au signal où il doit s'arrêter, s'il y en a un.
     pub fn clearance(
         &mut self,
         train: u32,
@@ -96,39 +100,56 @@ impl Traffic {
         look: f32,
     ) -> Option<f32> {
         let mut start = -done;
-        // Le milieu du dernier signal rencontré : là où l'on peut attendre.
+        // Le dernier signal rencontré : son tronçon, et son milieu, là où l'on peut attendre.
         let mut gate = None;
+        // Un signal devant lui a déjà été ouvert.
+        let mut opened = false;
         for run in path {
-            if start > look {
+            let near = start <= look;
+            if !near && opened {
                 break;
             }
             let length = run.length();
             match self.cantons.of(run) {
-                None if run.link.is_none() => gate = Some(start + length / 2.0),
+                None if run.link.is_none() => gate = Some((run.cell, start + length / 2.0)),
                 None => {}
                 Some(canton) => {
-                    let inside = self.occupied.get(&canton);
-                    let mine = inside.is_some_and(|p| p.contains(&train));
-                    if !mine {
-                        let other = |held: &HashMap<CantonId, u32>| {
-                            held.get(&canton).is_some_and(|&t| t != train)
-                        };
-                        let taken = inside.is_some_and(|p| !p.is_empty())
-                            || other(&self.claims)
-                            || other(&self.previous);
-                        // Le signal déjà dépassé ne retient plus.
-                        match gate.filter(|&g: &f32| g > -0.05) {
-                            Some(stop) if taken => return Some(stop.max(0.0)),
-                            _ => {
-                                self.claims.insert(canton, train);
-                            }
+                    // Le signal déjà dépassé ne retient plus.
+                    let ahead = gate.filter(|&(_, middle): &(IVec3, f32)| middle > -0.05);
+                    if self.free_for(train, canton) {
+                        if let Some((signal, _)) = ahead {
+                            self.open.insert(signal);
+                            opened = true;
                         }
+                    } else if let Some((_, middle)) = ahead {
+                        return near.then_some(middle.max(0.0));
+                    }
+                    // Au loin, il regarde sans rien réserver.
+                    if near {
+                        self.claims.insert(canton, train);
                     }
                 }
             }
             start += length;
         }
         None
+    }
+
+    /// Le canton est-il à `train` (il s'y trouve), ou à personne d'autre ?
+    fn free_for(&self, train: u32, canton: CantonId) -> bool {
+        match self.occupied.get(&canton) {
+            Some(present) if present.contains(&train) => true,
+            Some(present) if !present.is_empty() => false,
+            _ => [&self.claims, &self.previous]
+                .iter()
+                .all(|held| held.get(&canton).is_none_or(|&t| t == train)),
+        }
+    }
+
+    /// Le signal du tronçon `cell` est-il fermé ? Il l'est quand un des cantons qu'il touche est
+    /// occupé ou réservé, sauf s'il est ouvert à un train qui s'approche.
+    fn closed(&self, cell: IVec3) -> bool {
+        !self.open.contains(&cell) && self.busy(cell)
     }
 
     /// Un des cantons qui touchent le tronçon `cell` est-il occupé ou réservé ?
@@ -160,12 +181,12 @@ impl VoxelServer {
                     if def.behavior.as_deref() != Some(engine_voxel::TRACK_SIGNAL) {
                         return None;
                     }
-                    let busy = railway
+                    let closed = railway
                         .atlas
                         .platform(&streamer, signal)
-                        .is_some_and(|cell| railway.traffic.busy(cell));
+                        .is_some_and(|cell| railway.traffic.closed(cell));
                     let open = def.key.strip_suffix(CLOSED).unwrap_or(&def.key);
-                    let wanted = if busy {
+                    let wanted = if closed {
                         self.registry.id(&format!("{open}{CLOSED}"))
                     } else {
                         self.registry.id(open)

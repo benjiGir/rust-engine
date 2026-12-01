@@ -248,6 +248,39 @@ fn a_scheduled_train_waits_at_a_signal_until_the_line_is_free() {
 }
 
 #[test]
+fn a_signal_stays_green_for_the_scheduled_train_allowed_to_pass_it() {
+    let mut server = crate::server::boot::tests::headless();
+    let origin = build(&mut server);
+    let id = assemble(&mut server, origin);
+    halt(&mut server, origin, 22, "Est");
+    let post = origin + IVec3::new(11, 0, -2);
+    server.edit(post, block(&server, "mecanique:signal", &[]));
+    let aspect = |server: &VoxelServer| {
+        let found = server.streamer().world().block(post);
+        server.registry.def(found).key.clone()
+    };
+    step(&mut server, 150);
+    // Conduit à la main, le train n'a pas d'autorisation : il occupe la voie, le feu est rouge.
+    assert_eq!(aspect(&server), "mecanique:signal_stop");
+
+    write_timetable(&mut server, &["Est"], 600);
+    server.install_timetable(id, 1.0);
+    // Tant que son bogie de tête n'a pas passé le milieu du tronçon du signal, le feu est vert.
+    let mut greens = 0;
+    for _ in 0..600 {
+        step(&mut server, 1);
+        let head = car(&server, id).0.x - origin.x as f32 + 2.0;
+        if (8.5..11.0).contains(&head) {
+            assert_eq!(aspect(&server), "mecanique:signal", "tête en {head}");
+            greens += 1;
+        }
+    }
+    assert!(greens > 20, "{greens}");
+    // Derrière lui, il redevient rouge.
+    assert_eq!(aspect(&server), "mecanique:signal_stop");
+}
+
+#[test]
 fn a_train_stopped_just_short_of_a_signal_by_the_next_one_says_it_waits_for_it() {
     let mut server = crate::server::boot::tests::headless();
     let origin = build(&mut server);
