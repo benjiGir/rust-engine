@@ -146,7 +146,7 @@ pub use tech::belt::{
 };
 pub use tech::blueprint::{
     BUILDER, CaptureError, Captured, DRAWING_TABLE, Planned, TEMPLATE_SIDE, Template,
-    TemplateBlock, build_delay, copy_of, would_stay,
+    TemplateBlock, build_delay, copy_of, seed_of, would_stay,
 };
 pub use tech::capabilities::{
     Capabilities, EnergyStorage, Face, FluidTank, Inventory, Io, ItemStack, Kinetic, MAX_STACK,

@@ -8,8 +8,9 @@
 //! coffres, ni l'énergie, ni les fluides, ni les réglages. Une machine rebâtie est neuve.
 //!
 //! Un bloc n'est copié que s'il peut être **payé** : il a un objet qui le pose. Un fil allumé ou
-//! une herse ouverte se copient éteint ou fermée ; une porte ouverte, fermée. Les liquides, le
-//! socle, les cultures et les têtes de piston sont laissés de côté et comptés ([`Captured`]).
+//! une herse ouverte se copient éteint ou fermée ; une porte ouverte, fermée. Une culture se copie
+//! à son premier stade, payée d'une graine. Les liquides, le socle et les têtes de piston sont
+//! laissés de côté et comptés ([`Captured`]).
 //!
 //! # Les blocs
 //!
@@ -121,6 +122,9 @@ pub fn copy_of(registry: &BlockRegistry, items: &ItemRegistry, block: BlockId) -
     if crate::shaped::is_shaped_block(def) {
         return Some(block);
     }
+    if def.behavior.as_deref() == Some("core:crop") {
+        return seedling(registry, items, block);
+    }
     let rest = at_rest(registry, block);
     if items.of_block(rest).is_some() {
         return Some(rest);
@@ -134,6 +138,26 @@ pub fn copy_of(registry: &BlockRegistry, items: &ItemRegistry, block: BlockId) -
         && registry.def(off).behavior == def.behavior
         && items.of_block(off).is_some())
     .then_some(off)
+}
+
+/// Une culture se copie à son premier stade : on la paie d'une graine, et elle repousse.
+fn seedling(registry: &BlockRegistry, items: &ItemRegistry, block: BlockId) -> Option<BlockId> {
+    let (stem, stage) = registry.def(block).key.rsplit_once('_')?;
+    stage.parse::<u32>().ok()?;
+    let first = registry.id(&format!("{stem}_0"))?;
+    seed_of(registry, items, first).map(|_| first)
+}
+
+/// La graine qui plante ce bloc de culture.
+pub fn seed_of(
+    registry: &BlockRegistry,
+    items: &ItemRegistry,
+    block: BlockId,
+) -> Option<crate::items::ItemId> {
+    let key = &registry.def(block).key;
+    items
+        .iter()
+        .find_map(|(id, def)| (def.plants.as_deref() == Some(key.as_str())).then_some(id))
 }
 
 /// La variante d'un bloc fermée et seule : une porte close, un coffre non raccordé.

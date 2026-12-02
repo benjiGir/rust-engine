@@ -172,7 +172,10 @@ impl VoxelServer {
     fn cost(&self, planned: &Planned) -> Option<Cost> {
         let items = &self.content.items;
         if !shaped::is_shaped_block(self.registry.def(planned.block)) {
-            return Some(vec![(items.of_block(planned.block)?, 0, 1)]);
+            let item = items.of_block(planned.block).or_else(|| {
+                engine_voxel::seed_of(&self.registry, items, planned.block)
+            })?;
+            return Some(vec![(item, 0, 1)]);
         }
         // Une case de formes coûte exactement les pièces qu'elle rendrait cassée.
         let cell = shaped::Shaped::decode(&planned.data)?;

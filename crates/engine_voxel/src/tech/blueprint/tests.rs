@@ -72,17 +72,25 @@ fn only_what_can_be_paid_for_is_copied_and_never_a_content() {
 
     let copy = rig.capture(IVec3::ZERO, IVec3::new(2, 0, 1)).unwrap();
     assert_eq!(copy.template.extent(), IVec3::new(3, 1, 2));
-    assert_eq!(copy.template.filled(), 3);
-    assert_eq!(copy.skipped.values().sum::<u32>(), 2, "{:?}", copy.skipped);
+    assert_eq!(copy.template.filled(), 4);
+    assert_eq!(copy.skipped.values().sum::<u32>(), 1, "{:?}", copy.skipped);
     let registry = rig.s.world().registry().clone();
     let plan = copy.template.plan(&registry, 0);
     let keys: Vec<String> = plan.iter().map(|p| rig.key(p.block)).collect();
-    assert_eq!(keys, ["core:stone", "core:chest", "core:power_lamp"]);
+    // Le blé mûr repart de sa graine.
+    assert_eq!(
+        keys,
+        ["core:stone", "core:chest", "core:power_lamp", "core:wheat_0"]
+    );
     assert!(
         plan.iter().all(|p| p.data.is_empty()),
         "ni contenu ni état de coffre"
     );
-    assert!(plan.iter().all(|p| rig.items.of_block(p.block).is_some()));
+    let seed = seed_of(&registry, &rig.items, rig.id("core:wheat_0")).unwrap();
+    assert_eq!(rig.items.get(seed).plants.as_deref(), Some("core:wheat_0"));
+    assert!(plan.iter().all(|p| {
+        rig.items.of_block(p.block).is_some() || seed_of(&registry, &rig.items, p.block).is_some()
+    }));
 }
 
 #[test]
