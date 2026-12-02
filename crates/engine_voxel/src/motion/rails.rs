@@ -536,6 +536,24 @@ impl BlockBehavior for RailSide {
     }
 }
 
+/// Un bloc de bord de voie qui obéit aussi aux signaux (l'aiguilleur) : le jeu est prévenu quand
+/// il est posé et quand un voisin change.
+pub struct PoweredSide;
+
+impl BlockBehavior for PoweredSide {
+    fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            RailSide::tell(ctx, at);
+        }
+    }
+
+    fn neighbor_changed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            RailSide::tell(ctx, at);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;

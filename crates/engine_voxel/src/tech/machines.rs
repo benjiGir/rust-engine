@@ -653,6 +653,7 @@ impl Machines {
         let berry_bush: Rc<dyn BlockBehavior> = Rc::new(crate::blocks::farming::BerryBush);
         let rail: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailBehavior);
         let rail_side: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::RailSide);
+        let powered_side: Rc<dyn BlockBehavior> = Rc::new(crate::motion::rails::PoweredSide);
         let parcels: Rc<dyn BlockBehavior> = Rc::new(crate::tech::parcels::Depots::new(registry));
         let actuator: Rc<dyn BlockBehavior> = Rc::new(crate::motion::drive::Actuator);
         let builder: Rc<dyn BlockBehavior> = Rc::new(crate::tech::blueprint::Builder);
@@ -711,6 +712,9 @@ impl Machines {
                     | crate::motion::track::atlas::HALT
                     | crate::motion::track::atlas::SIGNAL,
                 ) => machines.register(id, rail_side.clone()),
+                Some(crate::motion::track::TRACK_SWITCH) => {
+                    machines.register(id, powered_side.clone())
+                }
                 Some(
                     crate::tech::parcels::PACKER
                     | crate::tech::parcels::UNPACKER

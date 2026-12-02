@@ -80,6 +80,8 @@ pub struct Railway {
     pub(crate) whistles: whistle::Whistles,
     /// Les voitures des trains dont toutes les chaudières sont éteintes : ils ne roulent pas.
     pub(crate) dry: HashSet<GridId>,
+    /// L'embranchement déjà annoncé à chaque conducteur, et la voie annoncée.
+    pub(crate) announced: HashMap<PlayerId, (IVec3, engine_voxel::Switch)>,
 }
 
 /// Le conducteur d'une voiture.

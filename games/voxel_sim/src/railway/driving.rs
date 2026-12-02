@@ -167,7 +167,7 @@ impl Railway {
     }
 
     /// `1` quand le conducteur regarde vers la tête du train, `-1` vers sa queue.
-    fn facing(&self, train: &Consist) -> f32 {
+    pub(crate) fn facing(&self, train: &Consist) -> f32 {
         self.driver_of(train).map_or(1.0, |d| d.1)
     }
 

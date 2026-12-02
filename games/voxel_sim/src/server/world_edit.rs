@@ -313,6 +313,7 @@ impl crate::server::VoxelServer {
                 MachineAction::Watched { pos } => {
                     self.observe_rails(pos);
                     self.observe_track(pos);
+                    self.watch_switch(pos);
                     self.observe_depot(pos);
                 }
                 action @ (MachineAction::PlayerHeal { .. }

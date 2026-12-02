@@ -358,6 +358,7 @@ impl crate::server::VoxelServer {
             || block_pos.is_some_and(|pos| {
                 self.use_door(pos) || self.use_sliding_door(pos) || self.use_bed(pos)
             })
+            || (sneaking && self.lock_track_switch())
             || (sneaking && self.use_mod_item())
             || (!sneaking
                 && (self.use_station()

@@ -183,7 +183,7 @@
                 ),
                 (
                     title: "L'aiguilleur",
-                    text: "Un aiguilleur se pose à trois blocs au plus de la voie. Un clic droit fait passer l'embranchement du tronçon le plus proche de « au plus droit » à « à gauche », puis « à droite ». Il règle les trains que personne ne guide à l'embranchement ; un conducteur qui tient gauche ou droite, ou un train en horaire qui suit son chemin, ne lui obéit pas.",
+                    text: "Un aiguilleur se pose à trois blocs au plus de la voie. Un clic droit fait passer l'embranchement du tronçon le plus proche de « au plus droit » à « à gauche », puis « à droite ». Il règle les trains que personne ne guide à l'embranchement ; un conducteur qui tient gauche ou droite, ou un train en horaire qui suit son chemin, ne lui obéit pas. Chaque signal qu'il reçoit le fait aussi passer au choix suivant. Accroupi, un clic droit le verrouille contre les mains (pas contre les signaux). Un conducteur est prévenu de l'embranchement qui vient et de la voie qu'il va prendre.",
                     items: ["track_switch"],
                 ),
                 (

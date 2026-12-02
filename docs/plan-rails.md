@@ -109,6 +109,23 @@ Limites : la fumée de la cheminée ne dépend pas de la chaudière ; le feu ne 
 carburant liquide ; la puissance ne dépend pas du nombre de chaudières ; un train en horaire à sec
 affiche « Arrêté devant un obstacle » faute d'un état dédié.
 
+## Deuxième série (benji : « go »)
+
+| Phase | Ce que le joueur gagne | État |
+|---|---|---|
+| S1. Aiguilleur sur signal | un signal le tourne, un verrou arrête les mains, le conducteur est prévenu | faite |
+| S2. Sifflet d'appel | faire venir un train à une gare | à faire |
+| S3. Heurtoir qui freine | le train ralentit avant le contact | à faire |
+| S4. Draisine | un petit véhicule à pédales posé sur la voie | à faire |
+
+### S1
+
+L'arrivée d'un signal (front montant) fait avancer le choix ; le levier note dans son entité son
+verrou et l'état du signal (`PoweredSide` prévient le jeu quand un voisin change). L'annonce
+regarde 24 blocs devant le bogie de tête (`switches.rs`, `next_fork`), une fois par embranchement.
+Limites : le levier ne change pas d'aspect ; deux signaux rapprochés dans le même pas comptent
+pour un.
+
 ## Ce que le dépôt officiel ajoute (Layers-of-Railways/Railway)
 
 Lu après R5 (README, wiki, journal des versions ; le wiki se dit incomplet). Rien n'est commencé ;
