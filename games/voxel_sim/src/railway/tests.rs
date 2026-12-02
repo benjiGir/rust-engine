@@ -187,4 +187,5 @@ mod cargo;
 mod cars;
 mod doors;
 mod schedules;
+mod switches;
 mod whistle;

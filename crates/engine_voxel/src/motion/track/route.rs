@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use super::geometry::TrackPath;
 use super::{
-    Heading, TrackLink, segment_path, track_axis, track_end, track_is_narrow, track_links,
+    Heading, Switch, TrackLink, segment_path, track_axis, track_end, track_is_narrow, track_links,
+    track_switch,
 };
 use crate::streaming::ChunkStreamer;
 
@@ -25,6 +26,8 @@ pub struct Section {
     pub links: Vec<TrackLink>,
     /// Voie étroite : elle ne se joint qu'à de la voie étroite.
     pub narrow: bool,
+    /// Ce que l'aiguilleur de ce tronçon demande aux trains sans consigne.
+    pub switch: Switch,
 }
 
 /// Le tronçon en `cell` (`None` : pas de voie là, ou pas chargée).
@@ -35,6 +38,7 @@ pub fn section_at(streamer: &ChunkStreamer, cell: IVec3) -> Option<Section> {
         axis,
         links: track_links(streamer.block_entity(cell)),
         narrow: track_is_narrow(world.registry(), world.block(cell)),
+        switch: track_switch(streamer.block_entity(cell)),
     })
 }
 
@@ -103,6 +107,11 @@ impl Run {
     /// droit.
     pub fn next(&self, sections: Sections, turn: f32) -> Option<Run> {
         let mut best: Option<(f32, f32, Run)> = None;
+        // Sans consigne du conducteur, l'aiguilleur du tronçon décide.
+        let turn = match (turn == 0.0, self.link, sections(self.cell)) {
+            (true, None, Some(section)) => section.switch.turn(),
+            _ => turn,
+        };
         for way in self.onward(sections) {
             // À égalité, le premier proposé l'emporte : le tronçon posé à côté.
             let side = if turn == 0.0 {

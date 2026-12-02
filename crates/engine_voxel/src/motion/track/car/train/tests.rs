@@ -8,10 +8,10 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::super::tests::{EAST, Layout, cell};
 use super::*;
 use crate::grid::GridId;
-use crate::motion::track::Heading;
 use crate::motion::track::cantons::Cantons;
 use crate::motion::track::route::{Section, Steering};
 use crate::motion::track::routing::find_route;
+use crate::motion::track::{Heading, Switch};
 use crate::registry::BlockRegistry;
 
 /// Une voie vers l'est de 0 à 40, d'où part en 20 un quart de tour à gauche, puis une ligne vers
@@ -100,6 +100,29 @@ fn the_driver_picks_the_branch() {
         let front = car.point(car.front).0;
         assert_eq!(front.z < -1.0, left, "{turn} : {front}");
     }
+}
+
+/// Où la tête d'une voiture arrive après 20 s à 6 m/s dans `fork`, avec cet aiguilleur et cette
+/// demande du conducteur : `true` si elle a pris la branche de gauche.
+fn takes_left(switch: Switch, turn: f32) -> bool {
+    let mut layout = fork();
+    layout.switch(cell(20, 5, 0), switch);
+    let sections = layout.sections();
+    let mut car = TrainCar::between(cell(10, 5, 0), cell(14, 5, 0), &sections).expect("relié");
+    for _ in 0..200 {
+        car.steer(0.1, &sections, Steering::Turn(turn), [0.0; 2]);
+    }
+    car.point(car.front).0.z < -1.0
+}
+
+#[test]
+fn a_switch_decides_when_the_driver_does_not() {
+    assert!(!takes_left(Switch::Straight, 0.0));
+    assert!(takes_left(Switch::Left, 0.0));
+    assert!(!takes_left(Switch::Right, 0.0));
+    // Le conducteur qui tient un côté l'emporte.
+    assert!(!takes_left(Switch::Left, 1.0));
+    assert!(takes_left(Switch::Right, -1.0));
 }
 
 #[test]

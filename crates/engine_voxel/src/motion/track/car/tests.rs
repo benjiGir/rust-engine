@@ -8,8 +8,8 @@ use glam::{IVec3, Vec3};
 
 use super::*;
 use crate::motion::subgrid::{load_grids, save_grids};
-use crate::motion::track::TrackLink;
 use crate::motion::track::route::Section;
+use crate::motion::track::{Switch, TrackLink};
 
 pub(super) const EAST: Heading = Heading::ALONG_X;
 
@@ -29,7 +29,13 @@ impl Layout {
             axis,
             links: Vec::new(),
             narrow: false,
+            switch: Switch::Straight,
         });
+    }
+
+    /// Pose l'aiguilleur du tronçon `cell`.
+    pub(super) fn switch(&mut self, cell: IVec3, switch: Switch) {
+        self.0.get_mut(&cell).expect("un tronçon").switch = switch;
     }
 
     pub(super) fn link(&mut self, from: IVec3, leave: Heading, to: IVec3, arrive: Heading) {

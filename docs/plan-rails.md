@@ -1,0 +1,62 @@
+# Plan : rails, à la manière de Steam 'n' Rails
+
+Rédigé le 2 décembre 2026. benji a donné le lien de Steam 'n' Rails, l'addon ferroviaire de Create.
+On en prend des **mécaniques**, jamais du code, des textures, des sons ni des noms. Les sources
+lues : la page Modrinth et un guide tiers (les chiffres du guide ne sont pas vérifiés en jeu). Tout
+vit dans le mod Mécanique et dans le moteur de voie ; tout marche à plusieurs. Le rendu visuel est
+à Codex : on ne retouche pas les modèles existants, on réutilise les textures déjà là.
+
+## Ce que fait l'addon, et ce que nous avons déjà
+
+| Fonction de l'addon | Chez nous | Phase |
+|---|---|---|
+| Rails de bois/pierre variés (apparence) | une seule voie, apparence au rendu (Codex) | — |
+| Écartement étroit | fait (`track_narrow`) | — |
+| Écartement large | manquait | R3 |
+| Voie sans traverses, voie fantôme, monorail | rendu et bogies dédiés, hors périmètre | — |
+| Bogies variés, menu des bogies | bogie unique ; accord attendu de benji (rendu) | — |
+| Aiguillage posé, commandé à la main ou par signal | manquait : seul le conducteur choisit | R1 |
+| Attelage automatique (coupleur de voie) | attelage à la barre seulement | R2 |
+| Tampons de bout de voie | fait (heurtoir, tampons) | — |
+| Signaux, sémaphores | signaux faits ; sémaphore = rendu | — |
+| Gares, horaires, limite de quai, portes de quai | faits (quais multiples par nom, portes) | — |
+| Horaire : passer devant une gare sans s'arrêter | manquait | R4 |
+| Horaire : émettre un signal | « départ au signal » existe, pas l'émission | R4 |
+| Locomotive à vapeur, chaudière, carburant | cheminée et fumée faites, pas de moteur ni carburant | R5 |
+| Conducteurs (habitants qui conduisent) | manquait ; trop gros, remplacé par le pilote d'horaire | — |
+| Sifflet d'appel du train | manquait | — |
+| Draisine, wagonnets à établi/juke-box | hors périmètre | — |
+| Peinture, déneigement, habillage de voie | rendu et monde, hors périmètre | — |
+
+| Phase | Ce que le joueur gagne | État |
+|---|---|---|
+| R1. Aiguilleur | un levier près de la voie fixe la direction aux embranchements | faite |
+| R2. Coupleur de voie | un bloc près de la voie attelle ou détache les trains qui s'y arrêtent, sur un signal | à faire |
+| R3. Voie large | un troisième écartement, qui ne se joint qu'à lui-même | à faire |
+| R4. Horaires : passage et signal | « passer sans s'arrêter » ; émettre un signal en gare | à faire |
+| R5. Chaudière et carburant | une chaudière à bord fait rouler le train tant qu'il a du combustible dans ses coffres | à faire |
+
+## R1 : l'aiguilleur
+
+- Un bloc **aiguilleur** se pose à trois blocs de la voie, comme un signal. Un clic droit le fait
+  tourner : *au plus droit* (par défaut), *à gauche*, *à droite*. Le choix est noté sur le tronçon le
+  plus proche, pas sur le levier : casser le levier ne le défait pas, un nouveau clic le change.
+- Qui obéit : un train **sans conducteur qui tourne** (le pilote d'horaire suit son propre chemin et
+  l'emporte). Un conducteur qui tient gauche ou droite l'emporte aussi sur l'aiguilleur.
+- Le côté se lit dans le sens de la marche, comme pour le conducteur.
+
+Le code : `Section.switch` dans `motion/track/route.rs`, la donnée en queue de l'entité du tronçon
+(`track.rs`), le geste dans `voxel_sim/src/railway/switches.rs`.
+
+Limites : le levier ne change pas d'aspect (un message dit le choix) ; pas encore de commande par
+signal ; le choix est au tronçon, pas à un bout précis : un tronçon qui s'embranche des deux côtés
+applique le même côté aux deux.
+
+## R2 à R5
+
+Détails écrits au fur et à mesure, à la fin de chaque phase.
+
+## Contraintes
+
+Un commit par phase, aucun push, au plus 20 fichiers `.rs` par dossier, 2 500 lignes par fichier,
+contenu original, rendu de Codex intact.

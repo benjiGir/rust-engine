@@ -18,7 +18,9 @@ impl VoxelServer {
     }
 
     fn set_links(&mut self, pos: IVec3, links: &[TrackLink]) -> bool {
-        let entity = engine_voxel::track_entity(links);
+        // L'aiguilleur du tronçon survit aux liaisons qu'on tend ou défait.
+        let switch = engine_voxel::track_switch(self.streamer().block_entity(pos));
+        let entity = engine_voxel::track_entity_with(links, switch);
         self.streamer_mut().set_block_entity(pos, Some(entity))
     }
 

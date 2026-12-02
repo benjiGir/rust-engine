@@ -20,7 +20,8 @@
 //! - [`cargo`] : les coffres des voitures et les bras de chargement ;
 //! - [`whistle`] : le sifflet ;
 //! - [`doors`] : les portes coulissantes ;
-//! - [`signals`] : les cantons, les réservations et les signaux.
+//! - [`signals`] : les cantons, les réservations et les signaux ;
+//! - [`switches`] : les aiguilleurs.
 
 pub mod autopilot;
 pub mod cargo;
@@ -31,6 +32,7 @@ pub mod hitching;
 pub mod placing;
 pub mod schedule;
 pub mod signals;
+pub(crate) mod switches;
 #[cfg(test)]
 mod tests;
 pub(crate) mod whistle;

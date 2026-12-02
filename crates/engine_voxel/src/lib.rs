@@ -119,9 +119,10 @@ pub use motion::track::geometry::{
 pub use motion::track::route::{Run as TrackRun, Section as TrackSection, Steering, section_at};
 pub use motion::track::routing::{MAX_ROUTE, TrackRoute, find_route};
 pub use motion::track::{
-    Heading, TRACK, TRACK_MAX_GRADE, TRACK_MAX_LENGTH, TRACK_MAX_LINKS, TRACK_MIN_RADIUS,
-    TrackError, TrackLink, TrackPlan, plan_track, segment_path, track_axis, track_end,
-    track_entity, track_is_narrow, track_links, track_target,
+    Heading, Switch, TRACK, TRACK_MAX_GRADE, TRACK_MAX_LENGTH, TRACK_MAX_LINKS, TRACK_MIN_RADIUS,
+    TRACK_SWITCH, TrackError, TrackLink, TrackPlan, plan_track, segment_path, track_axis,
+    track_end, track_entity, track_entity_with, track_is_narrow, track_links, track_switch,
+    track_target,
 };
 pub use physics::{GRAVITY, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerBody};
 pub use raycast::{RayHit, ray_aabb, raycast};

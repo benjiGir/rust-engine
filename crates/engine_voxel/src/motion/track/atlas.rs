@@ -14,9 +14,9 @@ use glam::IVec3;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
-use super::TrackLink;
 use super::cantons::Cantons;
 use super::route::{Section, section_at};
+use super::{Switch, TrackLink};
 use crate::grid::BlockAccess;
 use crate::motion::rail_atlas::station_name;
 use crate::streaming::ChunkStreamer;
@@ -32,6 +32,9 @@ const DEPTH: i32 = 2;
 const FILE: &str = "tracks.bin";
 /// Le bit de l'axe sauvegardé qui marque un tronçon de voie étroite.
 const NARROW_BIT: u8 = 0x80;
+/// Les bits de l'axe sauvegardé qui notent le choix d'un aiguilleur (0 : tout droit).
+const SWITCH_SHIFT: u8 = 4;
+const SWITCH_BITS: u8 = 0x30;
 
 #[derive(Debug, Default)]
 pub struct TrackAtlas {
@@ -50,6 +53,22 @@ struct Saved {
     sections: Vec<([i32; 3], u8, Vec<TrackLink>)>,
     halts: Vec<([i32; 3], String)>,
     signals: Vec<[i32; 3]>,
+}
+
+fn switch_code(switch: Switch) -> u8 {
+    match switch {
+        Switch::Straight => 0,
+        Switch::Left => 1,
+        Switch::Right => 2,
+    }
+}
+
+fn switch_from(code: u8) -> Switch {
+    match code {
+        1 => Switch::Left,
+        2 => Switch::Right,
+        _ => Switch::Straight,
+    }
 }
 
 fn known(streamer: &ChunkStreamer, cell: IVec3) -> bool {
@@ -219,7 +238,9 @@ impl TrackAtlas {
                 .map(|(p, s)| {
                     (
                         p,
-                        s.axis | if s.narrow { NARROW_BIT } else { 0 },
+                        s.axis
+                            | if s.narrow { NARROW_BIT } else { 0 }
+                            | (switch_code(s.switch) << SWITCH_SHIFT),
                         s.links.clone(),
                     )
                 })
@@ -249,9 +270,10 @@ impl TrackAtlas {
                 .into_iter()
                 .map(|(p, axis, links)| {
                     let section = Section {
-                        axis: axis & !NARROW_BIT,
+                        axis: axis & 0x0f,
                         links,
                         narrow: axis & NARROW_BIT != 0,
+                        switch: switch_from((axis & SWITCH_BITS) >> SWITCH_SHIFT),
                     };
                     (IVec3::from_array(p), section)
                 })

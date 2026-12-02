@@ -31,6 +31,8 @@ use geometry::TrackPath;
 
 /// Le comportement d'un tronçon de grande voie.
 pub const TRACK: &str = "core:track";
+/// Le comportement d'un aiguilleur : un levier posé près de la voie.
+pub const TRACK_SWITCH: &str = "core:track_switch";
 /// La plus longue liaison, en blocs (à plat).
 pub const TRACK_MAX_LENGTH: f32 = 64.0;
 /// Le plus petit rayon d'une courbe.
@@ -167,14 +169,85 @@ pub fn track_links(entity: Option<&BlockEntity>) -> Vec<TrackLink> {
 /// L'entité d'un tronçon qui porte ces liaisons. Un tronçon en a toujours une, même vide : c'est
 /// elle qui le signale à la fenêtre pour le dessin.
 pub fn track_entity(links: &[TrackLink]) -> BlockEntity {
+    track_entity_with(links, Switch::Straight)
+}
+
+/// Comme [`track_entity`], avec le choix d'un aiguilleur. Il est noté après les liaisons : un
+/// octet de plus que [`track_links`] n'a pas besoin de lire, donc les anciens mondes se relisent.
+pub fn track_entity_with(links: &[TrackLink], switch: Switch) -> BlockEntity {
+    let mut data = Vec::new();
+    if !links.is_empty() || switch != Switch::Straight {
+        data = postcard::to_allocvec(links).unwrap_or_default();
+        if switch != Switch::Straight {
+            data.push(switch.code());
+        }
+    }
     BlockEntity {
-        data: if links.is_empty() {
-            Vec::new()
-        } else {
-            postcard::to_allocvec(links).unwrap_or_default()
-        },
+        data,
         ..BlockEntity::default()
     }
+}
+
+/// Ce qu'un aiguilleur demande aux trains qui n'ont pas d'autre consigne, à un embranchement.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Switch {
+    /// Le chemin le plus droit.
+    #[default]
+    Straight,
+    Left,
+    Right,
+}
+
+impl Switch {
+    fn code(self) -> u8 {
+        match self {
+            Self::Straight => 0,
+            Self::Left => 1,
+            Self::Right => 2,
+        }
+    }
+
+    fn from_code(code: u8) -> Self {
+        match code {
+            1 => Self::Left,
+            2 => Self::Right,
+            _ => Self::Straight,
+        }
+    }
+
+    /// Le côté que `Run::next` attend : négatif à gauche, positif à droite, nul tout droit.
+    pub fn turn(self) -> f32 {
+        match self {
+            Self::Straight => 0.0,
+            Self::Left => -1.0,
+            Self::Right => 1.0,
+        }
+    }
+
+    /// Le choix suivant quand on clique l'aiguilleur : tout droit, gauche, droite, tout droit...
+    pub fn cycled(self) -> Self {
+        match self {
+            Self::Straight => Self::Left,
+            Self::Left => Self::Right,
+            Self::Right => Self::Straight,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Straight => "au plus droit",
+            Self::Left => "à gauche",
+            Self::Right => "à droite",
+        }
+    }
+}
+
+/// Le choix de l'aiguilleur noté dans l'entité d'un tronçon.
+pub fn track_switch(entity: Option<&BlockEntity>) -> Switch {
+    entity
+        .and_then(|e| postcard::take_from_bytes::<Vec<TrackLink>>(&e.data).ok())
+        .and_then(|(_, rest)| rest.first().copied())
+        .map_or(Switch::Straight, Switch::from_code)
 }
 
 /// Le suffixe de la clé d'un tronçon de voie étroite : même comportement, rails plus rapprochés.

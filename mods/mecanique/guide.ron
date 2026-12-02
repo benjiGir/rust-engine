@@ -177,6 +177,11 @@
                     items: ["track", "train_controls"],
                 ),
                 (
+                    title: "L'aiguilleur",
+                    text: "Un aiguilleur se pose à trois blocs au plus de la voie. Un clic droit fait passer l'embranchement du tronçon le plus proche de « au plus droit » à « à gauche », puis « à droite ». Il règle les trains que personne ne guide à l'embranchement ; un conducteur qui tient gauche ou droite, ou un train en horaire qui suit son chemin, ne lui obéit pas.",
+                    items: ["track_switch"],
+                ),
+                (
                     title: "Atteler",
                     text: "La barre d'attelage en main, clic droit sur la moitié d'une voiture : ce bout s'attelle à la voiture la plus proche de ce côté, à l'arrêt, si leurs bogies sont à 12 blocs au plus. Un seul poste de conduite mène tout le train. Le même clic détache.",
                     items: ["drawbar"],

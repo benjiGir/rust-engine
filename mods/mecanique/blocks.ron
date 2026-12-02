@@ -1320,6 +1320,21 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // L'aiguilleur : un levier posé près de la voie. Un clic droit fait passer l'embranchement du
+    // tronçon le plus proche de « au plus droit » à « à gauche », puis « à droite ».
+    (
+        id: "mecanique:track_switch", name: "Aiguilleur", color: (0.4100, 0.2600, 0.0900), textures: (top: "whistle_top", side: "whistle", bottom: "whistle_top"),
+        boxes: [
+            (from: (3, 0, 4), to: (13, 3, 12)),
+            (from: (7, 3, 7), to: (9, 11, 9)),
+            (from: (6, 11, 6), to: (10, 14, 10)),
+            (from: (4, 5, 7), to: (7, 6, 9)),
+        ],
+        behavior: "core:track_switch",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // Le heurtoir, au bout d'une voie : sa traverse, au milieu de la case, arrête les trains
     // juste au contact. Et les tampons, qu'on bâtit aux bouts d'une voiture.
     (
