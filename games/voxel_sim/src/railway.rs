@@ -25,7 +25,8 @@
 //! - [`couplers`] : les coupleurs de voie ;
 //! - [`steam`] : les chaudières et leur combustible ;
 //! - [`calls`] : le sifflet d'appel ;
-//! - [`buffers`] : l'approche des heurtoirs.
+//! - [`buffers`] : l'approche des heurtoirs ;
+//! - [`handcar`] : la draisine.
 
 pub mod autopilot;
 pub(crate) mod buffers;
@@ -35,6 +36,7 @@ pub(crate) mod couplers;
 pub(crate) mod doors;
 pub mod driving;
 pub mod halts;
+pub(crate) mod handcar;
 pub mod hitching;
 pub mod placing;
 pub mod schedule;

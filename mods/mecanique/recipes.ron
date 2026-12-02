@@ -71,6 +71,7 @@
         (pattern: ["tg", "tg", "tp"], key: {"t": "tinplate", "g": "core:glass", "p": "iron_plate"}, result: ("sliding_door", 2)),
         (pattern: ["i i", "i i", "pcp"], key: {"i": "iron_plate", "p": "tinplate", "c": "copper_plate"}, result: ("chimney", 1)),
         (pattern: ["ppp", "pcp", "ppp"], key: {"p": "iron_plate", "c": "copper_plate"}, result: ("boiler", 1)),
+        (pattern: [" s ", "#g#", "p p"], key: {"s": "shaft", "g": "gear", "#": "#planks", "p": "iron_plate"}, result: ("handcar", 1)),
     ],
     shapeless: [
         (ingredients: ["core:stick", "tinplate"], result: ("peg", 1)),

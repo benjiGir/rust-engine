@@ -61,6 +61,7 @@ impl VoxelServer {
         self.tick_eating(dt);
         self.tend_boilers(dt);
         self.announce_forks();
+        self.tire_pedallers(dt);
         self.drop_mob_loot();
         self.update_adventure(dt);
         self.update_charms(dt);

@@ -187,6 +187,7 @@ mod cargo;
 mod cars;
 mod couplers;
 mod doors;
+mod handcar;
 mod schedules;
 mod steam;
 mod switches;

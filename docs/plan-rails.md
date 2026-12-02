@@ -116,7 +116,7 @@ affiche « Arrêté devant un obstacle » faute d'un état dédié.
 | S1. Aiguilleur sur signal | un signal le tourne, un verrou arrête les mains, le conducteur est prévenu | faite |
 | S2. Sifflet d'appel | faire venir un train à une gare | faite |
 | S3. Heurtoir qui freine | le train ralentit avant le contact | faite |
-| S4. Draisine | un petit véhicule à pédales posé sur la voie | à faire |
+| S4. Draisine | un petit véhicule à pédales posé sur la voie | faite |
 
 ### S1
 
@@ -140,6 +140,15 @@ Le heurtoir a le comportement `core:buffer_stop`. Un train qui roule vers lui li
 √(2 × 2 × distance), jusqu'au pas (0,8 bloc/s) au contact (`railway/buffers.rs`, 24 blocs de
 regard). Les heurtoirs déjà posés en profitent. Limites : la recherche suit la voie sans consigne
 d'aiguillage ; les autres obstacles arrêtent toujours net.
+
+### S4
+
+La draisine (`mecanique:handcar`) en main, un clic droit sur un tronçon nord-sud ou est-ouest bâtit
+une voiture de trois blocs (bogie, planche, pupitre à pédales) dans le sens du regard et l'assemble.
+Elle va à 4 blocs/s au plus, pédaler fatigue le conducteur (0,05 par bloc), et un clic accroupi sur
+son pupitre, à l'arrêt et détachée, la reprend. Code : `railway/handcar.rs`. Limites : il faut du
+vide autour pour la poser ; pas de voie en diagonale ; elle use le dessin d'un bogie et d'une planche
+(à reprendre par Codex).
 
 ## Ce que le dépôt officiel ajoute (Layers-of-Railways/Railway)
 

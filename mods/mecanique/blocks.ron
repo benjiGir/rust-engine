@@ -1452,6 +1452,23 @@
         hardness: 1.5, tool: Axe,
         sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
     ),
+    // La draisine : son pupitre à pédales. La poser sur un tronçon bâtit toute la petite
+    // voiture (bogie, planche et pupitre) ; il se mène comme un poste de conduite.
+    (
+        id: "mecanique:handcar", name: "Draisine", color: (0.3000, 0.2000, 0.0900), textures: (top: "train_controls_top", side: "train_controls", bottom: "train_controls_top"),
+        boxes: [
+            (from: (4, 0, 4), to: (12, 2, 12)),
+            (from: (7, 2, 7), to: (9, 9, 9)),
+            (from: (2, 9, 7), to: (14, 11, 9)),
+            (from: (1, 8, 6), to: (3, 12, 10)),
+            (from: (13, 8, 6), to: (15, 12, 10)),
+        ],
+        states: [Facing4],
+        behavior: "core:train_controls",
+        transparent: true, light_opacity: 0,
+        hardness: 1.5, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
     // La chaudière : à bord d'une voiture, elle fait la vapeur qui la fait rouler. Elle brûle le
     // combustible des coffres du train ; sans feu ni combustible, le train ne roule plus.
     (

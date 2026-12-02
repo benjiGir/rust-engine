@@ -217,6 +217,11 @@
                     items: ["call_whistle", "halt", "timetable"],
                 ),
                 (
+                    title: "La draisine",
+                    text: "La draisine en main, clic droit sur un tronçon nord-sud ou est-ouest : un petit véhicule s'y bâtit, dans le sens du regard. Montez sur la planche, clic droit sur le pupitre, puis avancez et reculez. Elle va à quatre blocs par seconde au plus et pédaler donne faim. Accroupi, un clic droit sur le pupitre d'une draisine arrêtée la reprend.",
+                    items: ["handcar"],
+                ),
+                (
                     title: "Les signaux",
                     text: "Un signal se pose comme un panneau de gare, à trois blocs au plus de la voie. Il la coupe en cantons : un train en horaire n'en franchit un que si la suite est libre, et attend au signal sinon. Il est rouge quand un train occupe ou réserve la voie qu'il touche, et passe au vert pour un train en horaire qui a le droit de passer. Un conducteur, lui, passe quand il veut.",
                     items: ["signal"],

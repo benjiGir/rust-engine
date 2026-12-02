@@ -348,6 +348,7 @@ impl crate::server::VoxelServer {
     fn handle_use(&mut self, sneaking: bool) {
         let block_pos = self.aim().hit.map(|hit| hit.block_pos);
         let used = self.use_call_whistle()
+            || (sneaking && self.take_handcar())
             || self.use_route_on_cart()
             || self.use_cart()
             || self.use_drawbar()
@@ -370,6 +371,7 @@ impl crate::server::VoxelServer {
                     || self.use_template_block()))
             || (sneaking && self.use_address_filter())
             || self.use_template(sneaking)
+            || self.use_handcar()
             || self.use_track(sneaking)
             || self.open_container()
             || self.use_machine()
