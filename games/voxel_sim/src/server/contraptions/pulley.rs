@@ -8,12 +8,12 @@ use crate::server::VoxelServer;
 
 impl VoxelServer {
     /// La corde de la poulie en `at`, si c'en est une.
-    pub(super) fn rope_of(&self, at: IVec3) -> Option<BlockId> {
+    pub(crate) fn rope_of(&self, at: IVec3) -> Option<BlockId> {
         Pulley::at(&self.streamer(), at).map(|p| p.rope)
     }
 
     /// Tend la corde sur `length` cases sous la poulie, et reprend ce qui dépasse.
-    pub(super) fn reel(&mut self, anchor: IVec3, rope: BlockId, length: i32) {
+    pub(crate) fn reel(&mut self, anchor: IVec3, rope: BlockId, length: i32) {
         let mut changes = Vec::new();
         {
             let streamer = self.streamer();

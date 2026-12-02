@@ -95,6 +95,8 @@ impl crate::server::VoxelServer {
         // autre bloc perd ses chevilles (une porte qu'on ouvre les garde).
         let replaced = self.registry.base(old) != self.registry.base(block);
         let rod = replaced.then(|| self.hidden_rod(pos)).flatten();
+        // Une poulie qu'on casse reprend sa corde : elle ne reste pas pendue dans le vide.
+        let rope = replaced.then(|| self.rope_of(pos)).flatten();
         // Un tronçon de grande voie qui disparaît défait ses liaisons.
         let links = replaced
             .then(|| engine_voxel::track_links(self.streamer().block_entity(pos)))
@@ -117,6 +119,9 @@ impl crate::server::VoxelServer {
             }
             if let Some(rod) = rod {
                 self.drop_stack(pos, inventory::ItemStack::new(rod, 1));
+            }
+            if let Some(rope) = rope {
+                self.reel(pos, rope, 0);
             }
             for stack in contents {
                 self.drop_stack(pos, stack);

@@ -523,3 +523,16 @@ fn a_rope_pulley_lowers_its_load_to_the_ground_and_hauls_it_back() {
     }
     assert_eq!(key_at(&server, cell(1) + IVec3::X), "core:oak_planks");
 }
+
+#[test]
+fn breaking_a_rope_pulley_takes_its_rope_back() {
+    let mut server = headless();
+    let at = hoist(&mut server);
+    for n in 1..=3 {
+        put(&mut server, at - IVec3::Y * n, "mecanique:rope");
+    }
+    put(&mut server, at, "core:air");
+    for n in 1..=3 {
+        assert!(key_at(&server, at - IVec3::Y * n).ends_with("air"), "case {n}");
+    }
+}
