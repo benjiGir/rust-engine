@@ -219,6 +219,7 @@ fn stop_editor(
             (Departure::Full, full),
             (Departure::Empty, empty),
             (Departure::Signal, "au signal"),
+            (Departure::Pass, "sans arrêt"),
         ] {
             if ui
                 .selectable_label(stop.departure == departure, text)

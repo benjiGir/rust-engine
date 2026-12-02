@@ -310,3 +310,44 @@ fn a_train_stopped_just_short_of_a_signal_by_the_next_one_says_it_waits_for_it()
     let line = server.scheduled_view(first.0).expect("un horaire").status;
     assert!(line.contains("signal"), "{line}");
 }
+
+#[test]
+fn a_scheduled_train_goes_through_a_pass_through_halt_without_stopping() {
+    let mut server = crate::server::boot::tests::headless();
+    let origin = build(&mut server);
+    let id = assemble(&mut server, origin);
+    halt(&mut server, origin, 11, "Milieu");
+    halt(&mut server, origin, 20, "Bout");
+    write_timetable(&mut server, &["Milieu", "Bout"], 2);
+    // La gare du milieu se passe sans arrêt ; celle du bout est le terminus.
+    act(
+        &mut server,
+        TrainAction::SetDeparture {
+            stop: 0,
+            departure: Departure::Pass,
+        },
+    );
+    feet_to(&mut server, origin.as_vec3() + Vec3::new(5.5, 0.0, 3.0));
+    click_on(&mut server, origin.as_vec3() + Vec3::new(5.5, 2.6, 0.95));
+    assert_eq!(server.timetable_of(id), Some(id));
+
+    let mut top: f32 = 0.0;
+    let mut stopped_at_middle = false;
+    for _ in 0..1500 {
+        step(&mut server, 1);
+        let timetable = &server.ecs.resource::<crate::railway::Railway>().timetables[&id.0];
+        let (at, speed) = car(&server, id);
+        top = top.max(speed.abs());
+        if timetable.stop == 0 && timetable.waited.is_some() && speed == 0.0 {
+            stopped_at_middle = true;
+        }
+        if timetable.stop == 1 && timetable.waited.is_some() {
+            assert!(at.x - origin.x as f32 > 18.0, "{at}");
+            assert!(!stopped_at_middle, "il s'est arrêté au milieu");
+            assert!(top > 3.0, "il a pris de la vitesse : {top}");
+            return;
+        }
+    }
+    let line = server.scheduled_view(id.0).expect("un horaire").status;
+    panic!("jamais arrivé au bout : {line}");
+}

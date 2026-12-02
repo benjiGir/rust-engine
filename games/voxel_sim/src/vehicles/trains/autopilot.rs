@@ -357,6 +357,7 @@ fn may_leave(
                 })
             })
         }
+        Departure::Pass => true,
         Departure::Signal => atlas
             .stations()
             .filter(|(_, name)| *name == stop.station)

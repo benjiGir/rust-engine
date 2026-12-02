@@ -207,6 +207,11 @@
                     items: ["timetable", "halt", "train_controls"],
                 ),
                 (
+                    title: "Passer sans s'arrêter",
+                    text: "Sur l'écran de l'horaire, la condition de départ « sans arrêt » fait passer le train devant cette gare sans ralentir : il vise tout de suite la suivante. Les signaux le retiennent quand même. Pratique pour un express qui ne dessert pas toutes les gares.",
+                    items: ["timetable", "halt"],
+                ),
+                (
                     title: "Les signaux",
                     text: "Un signal se pose comme un panneau de gare, à trois blocs au plus de la voie. Il la coupe en cantons : un train en horaire n'en franchit un que si la suite est libre, et attend au signal sinon. Il est rouge quand un train occupe ou réserve la voie qu'il touche, et passe au vert pour un train en horaire qui a le droit de passer. Un conducteur, lui, passe quand il veut.",
                     items: ["signal"],

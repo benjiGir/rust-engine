@@ -33,7 +33,7 @@ vit dans le mod Mécanique et dans le moteur de voie ; tout marche à plusieurs.
 | R1. Aiguilleur | un levier près de la voie fixe la direction aux embranchements | faite |
 | R2. Coupleur de voie | un bloc près de la voie attelle ou détache les trains qui s'y arrêtent, sur un signal | faite |
 | R3. Voie large | un troisième écartement, qui ne se joint qu'à lui-même | faite |
-| R4. Horaires : passage et signal | « passer sans s'arrêter » ; émettre un signal en gare | à faire |
+| R4. Horaires : sans arrêt | « sans arrêt » comme condition de départ d'une gare | faite |
 | R5. Chaudière et carburant | une chaudière à bord fait rouler le train tant qu'il a du combustible dans ses coffres | à faire |
 
 ## R1 : l'aiguilleur
@@ -78,9 +78,22 @@ deux voitures également proches.
 Limites : un wagon bâti pour une voie garde sa largeur sur une autre ; pas d'aiguillage ni de
 croisement entre écartements.
 
-## R4 et R5
+## R4 : une gare sans arrêt
 
-Détails écrits au fur et à mesure, à la fin de chaque phase.
+- Une nouvelle condition de départ, `Departure::Pass` (« sans arrêt »), à choisir comme les autres
+  sur l'écran de l'horaire. Le train de grande voie qui vise ce quai le passe sans freiner et
+  cherche déjà la gare suivante ; si elle est dans l'autre sens, il s'arrête et la cherche à
+  l'arrêt. Les signaux le retiennent toujours.
+- Un train de wagonnets qui reçoit cette condition s'arrête le temps minimum, puis repart.
+- Le code : `railway/autopilot.rs` (`drive`), `vehicles/trains.rs` (la condition) ; le dernier
+  variant de l'énumération : les horaires sauvegardés se relisent.
+
+L'idée d'émettre un signal en gare n'est pas reprise : un panneau de gare reçoit déjà un signal
+pour partir, et un bras de chargement en émet un.
+
+## R5
+
+Détails écrits à la fin de la phase.
 
 ## Contraintes
 

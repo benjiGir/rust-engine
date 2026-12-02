@@ -45,6 +45,9 @@ pub enum Departure {
     Empty,
     /// La gare reçoit un signal de circuit.
     Signal,
+    /// Ne pas s'arrêter : le train passe la gare sans ralentir (grands trains seulement ; un
+    /// train de wagonnets ne s'y arrête qu'un instant).
+    Pass,
 }
 
 impl Default for Departure {
@@ -60,6 +63,7 @@ impl Departure {
             Self::Full => "wagons pleins".to_string(),
             Self::Empty => "wagons vides".to_string(),
             Self::Signal => "au signal".to_string(),
+            Self::Pass => "sans arrêt".to_string(),
         }
     }
 }

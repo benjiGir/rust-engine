@@ -182,6 +182,8 @@ impl Scene<'_> {
                     .halt
                     .is_some_and(|halt| received_power(self.streamer, halt) > 0),
                 Departure::Wait(seconds) => waited >= f32::from(seconds),
+                // Un train à l'arrêt sur un quai « sans arrêt » repart aussitôt.
+                Departure::Pass => true,
                 Departure::Full | Departure::Empty => {
                     waited >= SETTLE
                         && cargo::cargo_ready(self.grids, self.items, car, stop.departure)
@@ -216,6 +218,21 @@ impl Scene<'_> {
             timetable.plan = None;
             return stand;
         };
+        let current = (speed * dir).max(0.0);
+        // Sans arrêt : il passe le quai sans ralentir et vise déjà la gare suivante, si elle est
+        // dans son sens de marche ; sinon il s'arrête et cherche son chemin à l'arrêt.
+        if stop.departure == Departure::Pass && left <= ARRIVED.max(2.0 * current * dt) {
+            timetable.stop = (timetable.stop + 1) % stops.len();
+            timetable.plan = None;
+            self.plan(car, timetable, &stops[timetable.stop].station, traffic);
+            return match &timetable.plan {
+                Some((route, next)) if *next == dir => Order {
+                    speed: dir * current,
+                    path: route.ahead().to_vec(),
+                },
+                _ => stand,
+            };
+        }
         if left <= ARRIVED {
             let platform = route.goal();
             timetable.plan = None;
@@ -225,14 +242,18 @@ impl Scene<'_> {
             // Il arrive au pas : il s'arrête net.
             return Order::stop(0.0, dt);
         }
-        let current = (speed * dir).max(0.0);
         let look = current * current / (2.0 * APPROACH) + SIGHT;
         let train = train_number(self.grids, car);
         // Jusqu'où il peut avancer : le quai, ou un signal fermé avant lui.
         let signal = traffic
             .clearance(train, route.ahead(), done, look)
             .filter(|&stop| stop < left);
-        let room = signal.unwrap_or(left);
+        // Un quai « sans arrêt » ne freine pas le train.
+        let room = signal.unwrap_or(if stop.departure == Departure::Pass {
+            f32::MAX
+        } else {
+            left
+        });
         let wanted = if room <= ARRIVED {
             0.0
         } else {
