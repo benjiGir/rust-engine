@@ -105,8 +105,7 @@ pour partir, et un bras de chargement en émet un.
   toutes les trois secondes.
 - Le code : `voxel_sim/src/railway/steam.rs` ; `driving.rs` freine les trains de `Railway::dry`.
 
-Limites : la fumée de la cheminée ne dépend pas de la chaudière ; le feu ne se voit pas ; pas de
-carburant liquide ; la puissance ne dépend pas du nombre de chaudières ; un train en horaire à sec
+Limites : la fumée de la cheminée ne dépend pas de la chaudière ; le feu ne se voit pas ; la puissance ne dépend pas du nombre de chaudières ; un train en horaire à sec
 affiche « Arrêté devant un obstacle » faute d'un état dédié.
 
 ## Deuxième série (benji : « go »)
@@ -164,6 +163,23 @@ pas de code ni d'assets repris (licence LGPL-3.0).
 | Draisine à pédales, posée directement sur la voie | rien | S4 |
 | Passage à niveau (voie habillée d'une dalle), croisements | rendu et collisions de voie | — |
 | Conducteurs PNJ, monorail, voies fantômes, carburant liquide | gros morceaux | plus tard |
+
+## Troisième série : les gros morceaux (benji : « On peut continuer a avancer »)
+
+| Phase | Ce que le joueur gagne | État |
+|---|---|---|
+| T1. Carburant liquide | la lave d'un réservoir à bord nourrit la chaudière | faite |
+| T2. Voie fantôme | une voie qu'on ne voit que lorsqu'on tient une voie | à faire |
+| T3. Monorail | une voie à rail unique avec ses propres bogies | à faire |
+| T4. Contrôleur à bord | un personnage posé dans le train, qui annonce et répond au sifflet | à faire |
+
+### T1
+
+La lave d'un réservoir (`core:tank`) bâti dans le train passe avant les combustibles des coffres :
+la chaudière en puise 100 mB, soit 100 s de feu. Le réservoir peut être rempli au sol (pompe,
+tuyaux) avant d'assembler, ou à bord au seau, train arrêté ; la main vide dit son contenu. Code :
+`railway/steam.rs`. Limites : la lave seule ; pas de remplissage automatique en gare ; le niveau ne
+se voit pas à bord.
 
 ## Contraintes
 

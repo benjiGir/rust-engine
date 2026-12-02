@@ -243,7 +243,7 @@
                 ),
                 (
                     title: "La vapeur",
-                    text: "Une chaudière bâtie dans une voiture fait rouler le train : elle brûle le combustible des coffres du train (charbon, bois, planches...), à plein régime en roulant, à petit feu à l'arrêt. Quand il n'y a plus ni feu ni combustible, le train freine et ne repart pas : un message le dit au conducteur. Un train sans chaudière roule comme avant ; une seconde chaudière sert de rechange.",
+                    text: "Une chaudière bâtie dans une voiture fait rouler le train : elle brûle le combustible des coffres du train (charbon, bois, planches...), à plein régime en roulant, à petit feu à l'arrêt. Quand il n'y a plus ni feu ni combustible, le train freine et ne repart pas : un message le dit au conducteur. La lave marche aussi : un réservoir bâti à bord la garde, un seau s'y verse ou y puise (train arrêté), et la chaudière la prend avant les coffres, 100 secondes de feu par dixième de seau. Un train sans chaudière roule comme avant ; une seconde chaudière sert de rechange.",
                     items: ["boiler", "chimney"],
                 ),
                 (

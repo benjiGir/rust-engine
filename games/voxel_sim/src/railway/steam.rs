@@ -8,6 +8,8 @@
 //!   fourneau : charbon, bois...) et ajoute ses secondes de feu. Plus de combustible, plus de
 //!   vapeur : le train freine jusqu'à l'arrêt et ne repart pas.
 //! - Elle brûle à plein régime quand le train roule, et à petit feu (veilleuse) quand il est arrêté.
+//! - La **lave** des réservoirs du train sert de carburant liquide : elle passe avant les coffres.
+//!   Un seau sur un réservoir à bord le remplit ou le vide.
 
 use std::collections::HashSet;
 
@@ -15,7 +17,9 @@ use engine_voxel::{BlockAccess, GridId, SubGrids};
 use glam::IVec3;
 
 use super::{Railway, cargo, driving};
+use crate::player::inventory;
 use crate::server::VoxelServer;
+use crate::world::sound_ids as audio;
 
 /// Le comportement d'une chaudière.
 pub const TRAIN_BOILER: &str = "core:train_boiler";
@@ -25,6 +29,15 @@ const PILOT: f32 = 0.1;
 const TICKS_PER_SECOND: f32 = 20.0;
 /// Tous les combien de pas le conducteur d'un train éteint est averti.
 const REMINDER: u64 = 180;
+
+/// Le comportement d'un réservoir.
+const TANK: &str = "core:tank";
+/// Les carburants liquides : le fluide et ses secondes de feu par millibucket.
+const LIQUID_FUELS: [(&str, f32); 1] = [("core:lava", 1.0)];
+/// Combien de millibuckets une chaudière puise d'un coup.
+const DOSE: u32 = 100;
+/// La contenance d'un seau.
+const BUCKET_VOLUME: u32 = 1000;
 
 /// Les secondes de feu qu'il reste dans la chaudière en `cell`.
 fn reserve(grid: &engine_voxel::SubGrid, cell: IVec3) -> f32 {
@@ -39,16 +52,35 @@ fn set_reserve(grid: &mut engine_voxel::SubGrid, cell: IVec3, seconds: f32) {
     }
 }
 
-/// Les chaudières d'une voiture, par ordre de case.
-fn boilers_of(grid: &engine_voxel::SubGrid) -> Vec<IVec3> {
+/// Les blocs d'une voiture qui ont ce comportement, par ordre de case.
+fn cells_of(grid: &engine_voxel::SubGrid, behavior: &str) -> Vec<IVec3> {
     let mut found: Vec<IVec3> = grid
         .cells()
-        .filter(|&cell| {
-            grid.registry().def(grid.block(cell)).behavior.as_deref() == Some(TRAIN_BOILER)
-        })
+        .filter(|&cell| grid.registry().def(grid.block(cell)).behavior.as_deref() == Some(behavior))
         .collect();
     found.sort_unstable_by_key(IVec3::to_array);
     found
+}
+
+/// Puise une dose de carburant liquide dans un réservoir du train et renvoie ses secondes de feu.
+fn take_liquid(grids: &SubGrids, train: &engine_voxel::Consist) -> Option<f32> {
+    for &(car, _) in &train.cars {
+        let Some(mut grid) = grids.get(car).map(std::cell::RefCell::borrow_mut) else {
+            continue;
+        };
+        for cell in cells_of(&grid, TANK) {
+            let Some(caps) = grid.block_entity_mut(cell).and_then(|e| e.caps.as_mut()) else {
+                continue;
+            };
+            for (fluid, seconds) in LIQUID_FUELS {
+                let taken = caps.drain(None, Some(fluid), DOSE, false);
+                if taken > 0 {
+                    return Some(taken as f32 * seconds);
+                }
+            }
+        }
+    }
+    None
 }
 
 impl VoxelServer {
@@ -70,7 +102,11 @@ impl VoxelServer {
                 .iter()
                 .filter_map(|&(car, _)| {
                     let grid = grids.get(car)?.borrow();
-                    Some(boilers_of(&grid).into_iter().map(move |cell| (car, cell)))
+                    Some(
+                        cells_of(&grid, TRAIN_BOILER)
+                            .into_iter()
+                            .map(move |cell| (car, cell)),
+                    )
                 })
                 .flatten()
                 .collect();
@@ -119,12 +155,101 @@ impl VoxelServer {
         };
         let mut left = reserve(&cell_grid.borrow(), cell) - seconds;
         if left <= 0.0
-            && let Some(fuel) = self.take_fuel(grids, train)
+            && let Some(fuel) = take_liquid(grids, train).or_else(|| self.take_fuel(grids, train))
         {
             left += fuel;
         }
         set_reserve(&mut cell_grid.borrow_mut(), cell, left);
         left > 0.0
+    }
+
+    /// Un clic droit sur un réservoir d'une voiture arrêtée : un seau plein s'y verse, un seau
+    /// vide y puise, la main dit son contenu. `false` si le bloc visé n'est pas un réservoir.
+    pub(crate) fn use_car_tank(&mut self, car: GridId, pos: IVec3) -> bool {
+        let shared = self.mods.subgrids.clone();
+        let content = {
+            let grids = shared.borrow();
+            let Some(grid) = grids.get(car).map(std::cell::RefCell::borrow) else {
+                return false;
+            };
+            if grid.registry().def(grid.block(pos)).behavior.as_deref() != Some(TANK) {
+                return false;
+            }
+            let tank = grid
+                .block_entity(pos)
+                .and_then(|e| e.caps.as_ref()?.tanks.first());
+            tank.map(|t| (t.fluid.clone(), t.amount, t.capacity))
+        };
+        let Some((fluid, amount, capacity)) = content else {
+            return false;
+        };
+        let items = self.content.items.clone();
+        let held = self.players.me().inventory.selected_stack();
+        let key = held.map(|s| items.get(s.item).key.clone());
+        let grids = shared.borrow();
+        let Some(grid) = grids.get(car) else {
+            return false;
+        };
+        let change = match (held, key.as_deref()) {
+            // Seau vide : on puise jusqu'à un seau.
+            (Some(_), Some(engine_voxel::BUCKET)) => fluid.as_deref().and_then(|fluid| {
+                let full = items.id(&format!("{fluid}_bucket"))?;
+                let taken = grid
+                    .borrow_mut()
+                    .block_entity_mut(pos)
+                    .and_then(|e| e.caps.as_mut())
+                    .map_or(0, |c| c.drain(None, Some(fluid), BUCKET_VOLUME, false));
+                (taken > 0).then_some(inventory::ItemStack {
+                    item: full,
+                    count: 1,
+                    damage: taken,
+                })
+            }),
+            // Seau plein : on verse ce qui rentre ; le reste reste dans le seau.
+            (Some(stack), Some(key)) if key.ends_with("_bucket") => {
+                let fluid = key.trim_end_matches("_bucket");
+                let poured = grid
+                    .borrow_mut()
+                    .block_entity_mut(pos)
+                    .and_then(|e| e.caps.as_mut())
+                    .map_or(0, |c| c.fill(None, fluid, stack.damage, false));
+                let left = stack.damage.saturating_sub(poured);
+                match (poured, left) {
+                    (0, _) => None,
+                    (_, 0) => items
+                        .id(engine_voxel::BUCKET)
+                        .map(|empty| inventory::ItemStack::new(empty, 1)),
+                    _ => Some(inventory::ItemStack {
+                        damage: left,
+                        ..stack
+                    }),
+                }
+            }
+            _ => None,
+        };
+        drop(grids);
+        match change {
+            Some(next) => {
+                let slot = self.players.me().inventory.selected;
+                let several = held.is_some_and(|s| s.count > 1);
+                if several {
+                    // Une pile de seaux vides : on en use un, le plein va ailleurs.
+                    self.players.me_mut().inventory.consume_selected();
+                    self.players.me_mut().inventory.add_stack(next, &items);
+                } else {
+                    self.players.me_mut().inventory.slots[slot] = Some(next);
+                }
+                self.sound(audio::SPLASH);
+            }
+            None => {
+                let name = fluid
+                    .as_deref()
+                    .map_or("vide", |f| if f == "core:lava" { "lave" } else { f });
+                self.toast(&format!("Réservoir : {name}, {amount}/{capacity} mB"));
+            }
+        }
+        self.punch();
+        true
     }
 
     /// Retire un combustible des coffres du train et renvoie ses secondes de feu.
@@ -178,7 +303,7 @@ impl VoxelServer {
         };
         for player in players {
             let acting = self.players.set_acting(Some(player));
-            self.toast("Plus de vapeur : mets du combustible dans un coffre du train");
+            self.toast("Plus de vapeur : mets du charbon ou du bois dans un coffre, ou de la lave dans un réservoir");
             self.players.set_acting(acting);
         }
     }

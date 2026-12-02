@@ -93,3 +93,62 @@ fn a_car_without_a_boiler_runs_as_before() {
     step(&mut server, 240);
     assert!(car(&server, id).0.x - start.x > 3.0);
 }
+
+#[test]
+fn lava_in_a_tank_aboard_feeds_the_boiler() {
+    let mut server = headless();
+    let origin = build(&mut server);
+    let tank = block(&server, "core:tank", &[]);
+    server.edit(origin + IVec3::new(3, 2, 0), tank);
+    let boiler = block(&server, "mecanique:boiler", &[]);
+    server.edit(origin + IVec3::new(4, 2, 0), boiler);
+    let id = assemble(&mut server, origin);
+    let cell = cell_of(&server, id, "core:tank");
+
+    // Un seau de lave versé dans le réservoir à bord : il redevient un seau vide.
+    let items = server.content.items.clone();
+    let lava = items.id("core:lava_bucket").expect("le seau de lave");
+    let slot = server.players.me().inventory.selected;
+    server.players.me_mut().inventory.slots[slot] = Some(crate::player::inventory::ItemStack {
+        item: lava,
+        count: 1,
+        damage: 1000,
+    });
+    assert!(server.use_car_tank(id, cell));
+    let held = server.players.me().inventory.slots[slot].expect("un seau");
+    assert_eq!(items.get(held.item).key, "core:bucket");
+    assert_eq!(tank_amount(&server, id, cell), 1000);
+
+    // Le train roule et puise une dose de 100 mB à la fois.
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    let start = car(&server, id).0;
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 240);
+    assert!(car(&server, id).0.x - start.x > 3.0);
+    assert_eq!(tank_amount(&server, id, cell), 900);
+
+    // Le seau vide reprend ce qui reste, un seau au plus.
+    assert!(server.use_car_tank(id, cell));
+    let held = server.players.me().inventory.slots[slot].expect("un seau");
+    assert_eq!(items.get(held.item).key, "core:lava_bucket");
+    assert_eq!(held.damage, 900);
+    assert_eq!(tank_amount(&server, id, cell), 0);
+}
+
+fn cell_of(server: &VoxelServer, id: GridId, key: &str) -> IVec3 {
+    let subs = server.mods.subgrids.borrow();
+    let grid = subs.get(id).expect("la voiture").borrow();
+    let wanted = server.registry.id(key);
+    grid.cells()
+        .find(|&c| Some(server.registry.base(grid.block(c))) == wanted)
+        .expect("le bloc à bord")
+}
+
+fn tank_amount(server: &VoxelServer, id: GridId, cell: IVec3) -> u32 {
+    let subs = server.mods.subgrids.borrow();
+    let grid = subs.get(id).expect("la voiture").borrow();
+    let entity = grid.block_entity(cell).expect("un réservoir");
+    let tank = entity.caps.as_ref().and_then(|c| c.tanks.first());
+    tank.map_or(0, |t| t.amount)
+}
