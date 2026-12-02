@@ -80,7 +80,12 @@ fn only_what_can_be_paid_for_is_copied_and_never_a_content() {
     // Le blé mûr repart de sa graine.
     assert_eq!(
         keys,
-        ["core:stone", "core:chest", "core:power_lamp", "core:wheat_0"]
+        [
+            "core:stone",
+            "core:chest",
+            "core:power_lamp",
+            "core:wheat_0"
+        ]
     );
     assert!(
         plan.iter().all(|p| p.data.is_empty()),

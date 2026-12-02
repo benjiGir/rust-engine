@@ -27,23 +27,24 @@ vraiment.
 | Foreuses, scies, faucheuses sur wagonnet | fait | 07f0fdc |
 | Chariot de portique qui charge le réseau | fait | 07f0fdc |
 
-## Ce qui reste vraiment
+## Ce qui restait, et ce qui a été fait
 
-Classés du plus utile au moins utile. La phase 1 est faite dans cette étape.
-
-1. **Poulie : la corde reste pendue quand on casse la poulie.** Corrigé : casser la poulie
-   reprend sa corde (`world_edit.rs`, test `breaking_a_rope_pulley_takes_its_rope_back`).
-2. **Colis** : la déballeuse vide le colis dans ses propres cases et non « derrière elle » ;
-   une emballeuse ne sert une commande que si elle est vide ; la fiche d'un colis détruit sans
-   être ouvert reste dans le monde (pas de ramasse-miettes).
-3. **Gabarits** : cultures (stade de pousse), têtes de piston et réglages des machines non
-   copiés ; l'aperçu montre une case taillée comme un cube plein.
-4. **Anciens objets** : `mechanism_pressed` et `mechanism_fitted` des sauvegardes anciennes sont
-   devenus inconnus ; il n'y a pas de table de renommage d'objets.
-5. **Courroie sur une structure mobile** : dessinée avec ses boîtes fixes ; une pente ne montre
-   pas d'arbre de côté. Ces deux points sont du rendu : ils relèvent de Codex.
-6. **Essais en jeu manquants** : wagonnet foreur et verseur alimenté (les tests passent, mais ils
-   n'ont pas été vus à l'écran).
+1. **Poulie** : casser la poulie reprend sa corde (`world_edit.rs`). Fait.
+2. **Colis** : une emballeuse sert une commande dès que sa **sortie** est libre, même si ses
+   cases d'entrée tiennent des objets en vrac. Fait. La déballeuse vide dans ses propres cases
+   (que trémies et tubes reprennent) : c'est voulu, pas un manque. La fiche d'un colis détruit
+   sans être ouvert reste dans le monde : un ramasse-miettes devrait parcourir tous les
+   inventaires, coffres, wagons et objets au sol, et une erreur ferait perdre un colis. Non fait.
+3. **Gabarits** : une culture (blé, carotte…) se copie à son premier stade et se paie d'une
+   graine (`seed_of`). Fait. Les têtes de piston restent écartées (le piston se copie rétracté) ;
+   les réglages de machines ne sont pas copiés ; l'aperçu d'une case taillée reste un cube plein
+   (rendu, côté Codex).
+4. **Anciens objets** : `formerly:` dans `items.ron` fait lire une vieille clé comme l'objet qui
+   la remplace ; `mechanism_pressed` et `mechanism_fitted` valent maintenant `mechanism_blank`
+   (ils repartent de la première étape). Fait.
+5. **Courroie sur une structure mobile** et **arbre de côté d'une pente** : du rendu, relevant
+   de Codex. Non fait.
+6. **Essais en jeu** du wagonnet foreur et du verseur alimenté : à faire quand benji est au Mac.
 
 ## Contraintes
 

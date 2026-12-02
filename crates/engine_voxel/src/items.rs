@@ -170,6 +170,10 @@ struct ItemEntry {
     durability: Option<u32>,
     #[serde(default)]
     plants: Option<String>,
+    /// Les anciennes clés de cet objet : une pile qui les porte encore (une vieille sauvegarde)
+    /// se lit comme lui.
+    #[serde(default)]
+    formerly: Vec<String>,
     #[serde(default)]
     places: Option<String>,
     #[serde(default)]
@@ -337,7 +341,18 @@ impl ItemRegistry {
             }
             let (r, g, b) = e.color;
             let stackable = e.durability.is_none() && !e.parcel && !e.template;
-            self.push(ItemDef {
+            for old in &e.formerly {
+                if self.by_key.contains_key(old)
+                    || old.split_once(':').map(|(n, _)| n) != Some(namespace)
+                {
+                    bail!(
+                        "{origin} : « {old} » ne peut pas être une ancienne clé de « {} »",
+                        e.id
+                    );
+                }
+            }
+            let formerly = e.formerly.clone();
+            let id = self.push(ItemDef {
                 name: e.name,
                 category: e.category,
                 max_stack: e.max_stack.unwrap_or(if stackable { 64 } else { 1 }),
@@ -359,6 +374,9 @@ impl ItemRegistry {
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,
             });
+            for old in formerly {
+                self.by_key.insert(old, id);
+            }
         }
         for (tag, members) in file.tags {
             let ids = members
@@ -447,6 +465,24 @@ mod tests {
         let blocks = BlockRegistry::builtin();
         let items = ItemRegistry::builtin(&blocks).unwrap();
         (blocks, items)
+    }
+
+    #[test]
+    fn a_former_key_reads_as_the_item_that_replaced_it() {
+        let (blocks, mut items) = registries();
+        let source = r#"(items: [
+            (id: "t:new", name: "Neuf", category: Material, color: (1.0, 1.0, 1.0), icon: "x",
+             formerly: ["t:old"]),
+        ])"#;
+        items.add_source("t", source, "test").unwrap();
+        assert_eq!(items.id("t:old"), items.id("t:new"));
+        assert!(items.id("t:old").is_some());
+        let twice = r#"(items: [
+            (id: "t:other", name: "Autre", category: Material, color: (1.0, 1.0, 1.0), icon: "x",
+             formerly: ["t:old"]),
+        ])"#;
+        assert!(items.add_source("t", twice, "test").is_err());
+        drop(blocks);
     }
 
     #[test]

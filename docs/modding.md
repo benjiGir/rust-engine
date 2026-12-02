@@ -795,6 +795,9 @@ Trois comportements natifs suffisent à ajouter ses propres gares ou sa propre f
   gares de même nom sont deux quais au choix.
 - Un bloc `behavior: "core:semaphore"` contre un rail fait de ce rail une **limite de canton** : un
   train en horaire n'entre pas dans un canton qu'un autre occupe.
+- Un objet renommé garde ses vieilles piles : `formerly: ["mon_mod:ancien"]` dans sa définition
+  fait lire l'ancienne clé comme lui (une sauvegarde ancienne ne perd rien). Une clé déjà prise,
+  ou d'un autre mod, est refusée.
 - Un objet `route: true` (avec `max_stack: 1`) est une **feuille de route** : au plus 16 arrêts,
   chacun avec une condition de départ (attendre 1 à 600 s, wagons pleins, wagons vides, signal reçu
   par la gare). Un clic droit sur une locomotive la range dedans.

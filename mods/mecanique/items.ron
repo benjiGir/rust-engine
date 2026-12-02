@@ -31,7 +31,8 @@
         (id: "mecanique:nickel_silver_plate", name: "Plaque de maillechort", category: Material, color: (0.2769, 0.2531, 0.1449), icon: "nickel_silver_plate"),
         // Le mécanisme de précision s'assemble par étapes sur une courroie : entre deux étapes,
         // c'est ce mécanisme inachevé (voir `sequences:` dans `machine_recipes.ron`).
-        (id: "mecanique:mechanism_blank", name: "Mécanisme inachevé", category: Material, color: (0.1967, 0.1885, 0.1172), icon: "mechanism_blank"),
+        (id: "mecanique:mechanism_blank", name: "Mécanisme inachevé", category: Material, color: (0.1967, 0.1885, 0.1172), icon: "mechanism_blank",
+         formerly: ["mecanique:mechanism_pressed", "mecanique:mechanism_fitted"]),
         (id: "mecanique:precision_mechanism", name: "Mécanisme de précision", category: Material, color: (0.2529, 0.1783, 0.1184), icon: "precision_mechanism"),
     ],
 )
