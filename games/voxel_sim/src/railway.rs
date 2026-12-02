@@ -21,10 +21,12 @@
 //! - [`whistle`] : le sifflet ;
 //! - [`doors`] : les portes coulissantes ;
 //! - [`signals`] : les cantons, les réservations et les signaux ;
-//! - [`switches`] : les aiguilleurs.
+//! - [`switches`] : les aiguilleurs ;
+//! - [`couplers`] : les coupleurs de voie.
 
 pub mod autopilot;
 pub mod cargo;
+pub(crate) mod couplers;
 pub(crate) mod doors;
 pub mod driving;
 pub mod halts;

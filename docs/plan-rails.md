@@ -31,7 +31,7 @@ vit dans le mod Mécanique et dans le moteur de voie ; tout marche à plusieurs.
 | Phase | Ce que le joueur gagne | État |
 |---|---|---|
 | R1. Aiguilleur | un levier près de la voie fixe la direction aux embranchements | faite |
-| R2. Coupleur de voie | un bloc près de la voie attelle ou détache les trains qui s'y arrêtent, sur un signal | à faire |
+| R2. Coupleur de voie | un bloc près de la voie attelle ou détache les trains qui s'y arrêtent, sur un signal | faite |
 | R3. Voie large | un troisième écartement, qui ne se joint qu'à lui-même | à faire |
 | R4. Horaires : passage et signal | « passer sans s'arrêter » ; émettre un signal en gare | à faire |
 | R5. Chaudière et carburant | une chaudière à bord fait rouler le train tant qu'il a du combustible dans ses coffres | à faire |
@@ -52,7 +52,21 @@ Limites : le levier ne change pas d'aspect (un message dit le choix) ; pas encor
 signal ; le choix est au tronçon, pas à un bout précis : un tronçon qui s'embranche des deux côtés
 applique le même côté aux deux.
 
-## R2 à R5
+## R2 : le coupleur de voie
+
+- Deux blocs, **coupleur** et **découpleur**, posés à trois blocs au plus d'un bout de voiture
+  arrêtée (au plus deux blocs au-dessus de sa voie). Dès qu'ils reçoivent un signal, ils font ce que
+  fait la barre d'attelage sur ce bout : le coupleur attelle un bout libre, le découpleur détache un
+  bout attelé. Mêmes règles qu'à la main : train arrêté, bogies à 12 blocs au plus, pas deux trains
+  en horaire.
+- Le code : `voxel_sim/src/railway/couplers.rs` (un coup d'œil toutes les dix pas aux bouts des
+  voitures arrêtées). Rien n'est sauvegardé en plus : l'état est dans les attelages.
+
+Limites : le bloc ne change pas d'aspect ; il agit sur les deux bouts d'une voiture proches de lui ;
+un coupleur alimenté en continu rattelle un train détaché à la main ; il ne sait pas choisir entre
+deux voitures également proches.
+
+## R3 à R5
 
 Détails écrits au fur et à mesure, à la fin de chaque phase.
 

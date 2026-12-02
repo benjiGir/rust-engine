@@ -1335,6 +1335,32 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le coupleur et le découpleur de voie : posés près de la voie, ils attellent ou détachent un
+    // train arrêté à leur hauteur dès qu'ils reçoivent un signal.
+    (
+        id: "mecanique:track_coupler", name: "Coupleur de voie", color: (0.4100, 0.2600, 0.0900), textures: (top: "buffer_top", side: "buffer", bottom: "buffer_top"),
+        boxes: [
+            (from: (2, 0, 4), to: (14, 3, 12)),
+            (from: (5, 3, 5), to: (11, 7, 11)),
+            (from: (3, 7, 6), to: (13, 9, 10)),
+        ],
+        behavior: "core:track_coupler",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:track_uncoupler", name: "Découpleur de voie", color: (0.4100, 0.2600, 0.0900), textures: (top: "buffer_top", side: "buffer", bottom: "buffer_top"),
+        boxes: [
+            (from: (2, 0, 4), to: (14, 3, 12)),
+            (from: (5, 3, 5), to: (11, 7, 11)),
+            (from: (7, 7, 3), to: (9, 9, 13)),
+        ],
+        behavior: "core:track_uncoupler",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // Le heurtoir, au bout d'une voie : sa traverse, au milieu de la case, arrête les trains
     // juste au contact. Et les tampons, qu'on bâtit aux bouts d'une voiture.
     (

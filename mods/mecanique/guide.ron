@@ -182,6 +182,11 @@
                     items: ["track_switch"],
                 ),
                 (
+                    title: "Les coupleurs de voie",
+                    text: "Un coupleur se pose à trois blocs au plus d'un bout de voiture arrêtée, au plus deux blocs au-dessus de sa voie. Dès qu'il reçoit un signal (levier, bouton, bras de chargement qui a fini), il attelle ce bout à la voiture la plus proche de ce côté, comme la barre d'attelage. Le découpleur détache ce qui est attelé à ce bout. Il faut que le train soit arrêté, et un train en horaire ne s'attelle pas à un autre.",
+                    items: ["track_coupler", "track_uncoupler", "drawbar"],
+                ),
+                (
                     title: "Atteler",
                     text: "La barre d'attelage en main, clic droit sur la moitié d'une voiture : ce bout s'attelle à la voiture la plus proche de ce côté, à l'arrêt, si leurs bogies sont à 12 blocs au plus. Un seul poste de conduite mène tout le train. Le même clic détache.",
                     items: ["drawbar"],
