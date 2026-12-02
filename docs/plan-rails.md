@@ -170,7 +170,7 @@ pas de code ni d'assets repris (licence LGPL-3.0).
 |---|---|---|
 | T1. Carburant liquide | la lave d'un réservoir à bord nourrit la chaudière | faite |
 | T2. Voie fantôme | une voie qu'on ne voit que lorsqu'on tient une voie | faite |
-| T3. Monorail | une voie à rail unique avec ses propres bogies | à faire |
+| T3. Monorail | une voie à rail unique, les bogies s'y resserrent | faite |
 | T4. Contrôleur à bord | un personnage posé dans le train, qui annonce et répond au sifflet | à faire |
 
 ### T1
@@ -188,6 +188,15 @@ simulation, c'est de la grande voie. La seule différence est au dessin (`client
 ajout de quelques lignes) : le tronçon et ses liaisons ne sont dessinés, translucides, que pour qui
 tient une voie. Limites : pas de variante étroite ou large ; le contour du bloc visé et les bruits
 de pas la trahissent.
+
+### T3
+
+`mecanique:track_mono`, clé en `_mono` : un quatrième écartement, `Gauge::Mono`. La simulation est
+celle des autres voies, et il ne se joint qu'à lui-même. `boxes` ne pose qu'une poutre de 0,42 de
+large et des patins espacés ; la carte des voies le note dans un bit libre de l'axe (les anciens
+fichiers se relisent). Le bogie n'a pas de modèle à lui : il se resserre (`MONO_HALF_GAUGE`).
+Limites, à reprendre par Codex : les roues et le cadre resserrés se chevauchent ; le monorail ne
+pend pas sous une poutre ; il se pose au sol comme les autres.
 
 ## Contraintes
 

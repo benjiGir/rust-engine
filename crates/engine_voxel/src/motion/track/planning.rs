@@ -41,7 +41,9 @@ impl TrackError {
             Self::Blocked(_) => "Un bloc barre le chemin",
             Self::Linked => "Déjà reliés",
             Self::Full => "Ce tronçon a déjà trop de liaisons",
-            Self::Gauge => "Voie étroite et voie large ne se joignent pas",
+            Self::Gauge => {
+                "Ces deux voies ne sont pas du même écartement : elles ne se joignent pas"
+            }
         }
     }
 }

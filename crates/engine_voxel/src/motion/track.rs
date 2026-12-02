@@ -255,6 +255,9 @@ pub const NARROW_SUFFIX: &str = "_narrow";
 /// Le suffixe de la clé d'un tronçon de voie large : rails plus écartés.
 pub const WIDE_SUFFIX: &str = "_wide";
 
+/// Le suffixe de la clé d'un tronçon de monorail : un seul rail, au milieu.
+pub const MONO_SUFFIX: &str = "_mono";
+
 /// L'écartement d'une voie. Deux voies d'écartements différents ne se joignent pas.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Gauge {
@@ -262,6 +265,8 @@ pub enum Gauge {
     #[default]
     Standard,
     Wide,
+    /// Le monorail : pas deux rails écartés, un seul au milieu.
+    Mono,
 }
 
 /// L'écartement du tronçon `block` (la grande voie ordinaire pour tout autre bloc).
@@ -273,6 +278,8 @@ pub fn track_gauge(registry: &BlockRegistry, block: BlockId) -> Gauge {
         Gauge::Narrow
     } else if def.key.ends_with(WIDE_SUFFIX) {
         Gauge::Wide
+    } else if def.key.ends_with(MONO_SUFFIX) {
+        Gauge::Mono
     } else {
         Gauge::Standard
     }

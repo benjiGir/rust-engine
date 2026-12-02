@@ -244,6 +244,8 @@ pub struct TrackBox {
 pub const HALF_GAUGE: f32 = 0.75;
 pub const NARROW_HALF_GAUGE: f32 = 0.45;
 pub const WIDE_HALF_GAUGE: f32 = 1.05;
+/// Sur le monorail, les deux roues d'un essieu se serrent sur la même poutre.
+pub const MONO_HALF_GAUGE: f32 = 0.12;
 
 /// La demi-distance entre les rails d'une voie.
 pub fn half_gauge(gauge: Gauge) -> f32 {
@@ -251,6 +253,7 @@ pub fn half_gauge(gauge: Gauge) -> f32 {
         Gauge::Narrow => NARROW_HALF_GAUGE,
         Gauge::Standard => HALF_GAUGE,
         Gauge::Wide => WIDE_HALF_GAUGE,
+        Gauge::Mono => MONO_HALF_GAUGE,
     }
 }
 /// La hauteur du dessus des rails au-dessus de la case : là où rouleront les bogies.
@@ -260,6 +263,9 @@ const TIE_SIZE: Vec3 = Vec3::new(0.28, 0.1, 2.3);
 const TIE_OVERHANG: f32 = 0.4;
 /// La hauteur et la largeur d'un rail : il repose sur les traverses.
 const RAIL_SIZE: Vec2 = Vec2::new(0.15, 0.12);
+/// La largeur de la poutre du monorail, et la taille de ses patins, deux fois plus espacés.
+const BEAM_WIDTH: f32 = 0.42;
+const PAD_SIZE: Vec3 = Vec3::new(0.34, 0.1, 0.9);
 
 fn oriented(center: Vec3, along: Vec3, size: Vec3, rail: bool) -> TrackBox {
     TrackBox {
@@ -271,12 +277,19 @@ fn oriented(center: Vec3, along: Vec3, size: Vec3, rail: bool) -> TrackBox {
     }
 }
 
-/// Les traverses et les deux rails d'un tracé.
+/// Les traverses et les rails d'un tracé : deux files, ou la seule poutre du monorail.
 pub fn boxes(path: &TrackPath, gauge: Gauge, out: &mut Vec<TrackBox>) {
-    let half = half_gauge(gauge);
-    let tie_size = Vec3::new(TIE_SIZE.x, TIE_SIZE.y, 2.0 * (half + TIE_OVERHANG));
+    let mono = gauge == Gauge::Mono;
+    let half = if mono { 0.0 } else { half_gauge(gauge) };
+    let (tie_size, spacing) = if mono {
+        (PAD_SIZE, 1.24)
+    } else {
+        let width = 2.0 * (half + TIE_OVERHANG);
+        (Vec3::new(TIE_SIZE.x, TIE_SIZE.y, width), 0.62)
+    };
+    let rail_width = if mono { BEAM_WIDTH } else { RAIL_SIZE.y };
     let length = path.length();
-    let ties = (length / 0.62).round().max(1.0) as u32;
+    let ties = (length / spacing).round().max(1.0) as u32;
     for tie in 0..ties {
         let (at, along) = path.point(length * (tie as f32 + 0.5) / ties as f32);
         out.push(oriented(
@@ -297,10 +310,12 @@ pub fn boxes(path: &TrackPath, gauge: Gauge, out: &mut Vec<TrackBox>) {
     for part in 0..parts {
         let from = rails(length * part as f32 / parts as f32);
         let to = rails(length * (part + 1) as f32 / parts as f32);
-        for (a, b) in from.into_iter().zip(to) {
+        // La poutre du monorail n'est dessinée qu'une fois.
+        let files = if mono { 1 } else { 2 };
+        for (a, b) in from.into_iter().zip(to).take(files) {
             let along = b - a;
             // Un peu plus long que sa corde : pas de jour entre deux morceaux d'une courbe.
-            let size = Vec3::new(along.length() + 0.03, RAIL_SIZE.x, RAIL_SIZE.y);
+            let size = Vec3::new(along.length() + 0.03, RAIL_SIZE.x, rail_width);
             out.push(oriented((a + b) / 2.0, along.normalize(), size, true));
         }
     }

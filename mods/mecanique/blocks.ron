@@ -1150,6 +1150,20 @@
         hardness: 1.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le monorail : un seul rail, au milieu (la clé finit par `_mono`). Il ne se joint qu'à du
+    // monorail.
+    (
+        id: "mecanique:track_mono", name: "Monorail", color: (0.3000, 0.3200, 0.3500), textures: (top: "track_tie", side: "track_rail", bottom: "track_tie"),
+        boxes: [
+            (from: (0, 0, 5), to: (16, 1, 11)),
+            (from: (0, 1, 5), to: (16, 4, 11)),
+        ],
+        states: [TrackAxis],
+        behavior: "core:track",
+        solid: false, transparent: true, light_opacity: 0,
+        hardness: 1.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // La voie fantôme : une voie ordinaire que la fenêtre ne montre qu'à qui tient une voie (la
     // clé finit par `_phantom`).
     (

@@ -30,9 +30,12 @@ pub const SIGNAL: &str = "core:signal";
 const REACH: i32 = 3;
 const DEPTH: i32 = 2;
 const FILE: &str = "tracks.bin";
-/// Les bits de l'axe sauvegardé qui marquent un tronçon de voie étroite ou large.
+/// Les bits de l'axe sauvegardé qui marquent un tronçon étroit, large ou de monorail.
 const NARROW_BIT: u8 = 0x80;
 const WIDE_BIT: u8 = 0x40;
+const MONO_BIT: u8 = 0x08;
+/// Les bits qui restent à l'axe lui-même (quatre directions).
+const AXIS_BITS: u8 = 0x03;
 /// Les bits de l'axe sauvegardé qui notent le choix d'un aiguilleur (0 : tout droit).
 const SWITCH_SHIFT: u8 = 4;
 const SWITCH_BITS: u8 = 0x30;
@@ -243,6 +246,7 @@ impl TrackAtlas {
                             | match s.gauge {
                                 Gauge::Narrow => NARROW_BIT,
                                 Gauge::Wide => WIDE_BIT,
+                                Gauge::Mono => MONO_BIT,
                                 Gauge::Standard => 0,
                             }
                             | (switch_code(s.switch) << SWITCH_SHIFT),
@@ -275,12 +279,14 @@ impl TrackAtlas {
                 .into_iter()
                 .map(|(p, axis, links)| {
                     let section = Section {
-                        axis: axis & 0x0f,
+                        axis: axis & AXIS_BITS,
                         links,
                         gauge: if axis & NARROW_BIT != 0 {
                             Gauge::Narrow
                         } else if axis & WIDE_BIT != 0 {
                             Gauge::Wide
+                        } else if axis & MONO_BIT != 0 {
+                            Gauge::Mono
                         } else {
                             Gauge::Standard
                         },

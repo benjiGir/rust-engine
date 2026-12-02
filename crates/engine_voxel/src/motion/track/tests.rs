@@ -1,7 +1,7 @@
 use glam::{IVec3, Vec2, Vec3};
 
 use super::geometry::{
-    HALF_GAUGE, NARROW_HALF_GAUGE, TrackPath, Unfit, WIDE_HALF_GAUGE, boxes, solve,
+    HALF_GAUGE, NARROW_HALF_GAUGE, TrackBox, TrackPath, Unfit, WIDE_HALF_GAUGE, boxes, solve,
 };
 use super::*;
 
@@ -127,6 +127,21 @@ fn both_ends_of_a_link_draw_the_same_track() {
     let entity = track_entity(&[link, link.mirrored()]);
     assert_eq!(track_links(Some(&entity)), vec![link, link.mirrored()]);
     assert!(track_links(Some(&track_entity(&[]))).is_empty());
+}
+
+#[test]
+fn a_monorail_has_a_single_rail_in_the_middle() {
+    let path = solve(at(0.0, 0.0), EAST, at(10.0, -10.0), NORTH).unwrap();
+    let mut mono = Vec::new();
+    boxes(&path, Gauge::Mono, &mut mono);
+    let mut standard = Vec::new();
+    boxes(&path, Gauge::Standard, &mut standard);
+    let rails = |all: &[TrackBox]| all.iter().filter(|b| b.rail).count();
+    assert_eq!(2 * rails(&mono), rails(&standard));
+    for rail in mono.iter().filter(|b| b.rail) {
+        let from_center = Vec2::new(rail.center.x, rail.center.z).distance(Vec2::new(0.0, -10.0));
+        assert!((from_center - 10.0).abs() < 0.06, "{from_center}");
+    }
 }
 
 #[test]

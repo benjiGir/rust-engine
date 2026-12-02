@@ -113,8 +113,8 @@ pub use motion::track::car::{
 };
 pub use motion::track::consist::{CarEnd, Consist, Coupling, Couplings};
 pub use motion::track::geometry::{
-    HALF_GAUGE, NARROW_HALF_GAUGE, Piece as TrackPiece, RAIL_TOP, TrackBox, TrackPath, Unfit,
-    WIDE_HALF_GAUGE, boxes as track_boxes, half_gauge,
+    HALF_GAUGE, MONO_HALF_GAUGE, NARROW_HALF_GAUGE, Piece as TrackPiece, RAIL_TOP, TrackBox,
+    TrackPath, Unfit, WIDE_HALF_GAUGE, boxes as track_boxes, half_gauge,
 };
 pub use motion::track::route::{Run as TrackRun, Section as TrackSection, Steering, section_at};
 pub use motion::track::routing::{MAX_ROUTE, TrackRoute, find_route};

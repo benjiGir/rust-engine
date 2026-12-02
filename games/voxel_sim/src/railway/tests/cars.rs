@@ -444,3 +444,33 @@ fn phantom_track_is_standard_track_to_the_trains() {
     let (here, _) = car(&server, id);
     assert!(here.x - origin.x as f32 > 16.0, "{here}");
 }
+
+#[test]
+fn a_car_runs_on_a_monorail_which_joins_only_monorail() {
+    let mut server = headless();
+    let origin = build_on(&mut server, |_| "mecanique:track_mono");
+    let id = assemble(&mut server, origin);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let (here, _) = car(&server, id);
+    assert!(here.x - origin.x as f32 > 16.0, "{here}");
+
+    let mut server = headless();
+    let origin = build_on(&mut server, |x| {
+        if x <= 11 {
+            "mecanique:track_mono"
+        } else {
+            "mecanique:track"
+        }
+    });
+    let id = assemble(&mut server, origin);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let (here, speed) = car(&server, id);
+    assert_eq!(speed, 0.0);
+    assert!(here.x - origin.x as f32 + 2.0 < 12.0, "{here}");
+}

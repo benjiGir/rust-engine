@@ -158,13 +158,18 @@
                 ),
                 (
                     title: "La voie étroite",
-                    text: "Même pose, même tracé, mais des rails plus rapprochés : une voiture sur voie étroite a ses bogies plus serrés. Elle ne se joint pas à la grande voie : un clic droit entre les deux dit « Voie étroite et voie large ne se joignent pas ». Prenez la même voie en main que celle du tronçon choisi.",
+                    text: "Même pose, même tracé, mais des rails plus rapprochés : une voiture sur voie étroite a ses bogies plus serrés. Elle ne se joint pas à la grande voie : un clic droit entre les deux le refuse. Prenez la même voie en main que celle du tronçon choisi.",
                     items: ["track_narrow"],
                 ),
                 (
                     title: "La voie large",
                     text: "L'inverse de la voie étroite : des rails plus écartés, pour de larges voitures. Trois écartements, donc, qui ne se joignent jamais entre eux : un clic droit d'une voie à l'autre dit « Voie étroite et voie large ne se joignent pas ». Les bogies s'écartent ou se resserrent selon la voie qui les porte.",
                     items: ["track_wide", "track", "track_narrow"],
+                ),
+                (
+                    title: "Le monorail",
+                    text: "Un seul rail, large, au milieu : les bogies s'y resserrent pour le chevaucher. Gares, signaux, aiguillages, horaires et chaudière marchent comme ailleurs. Le monorail ne se joint qu'à du monorail.",
+                    items: ["track_mono", "bogie"],
                 ),
                 (
                     title: "La voie fantôme",
