@@ -24,9 +24,11 @@
 //! - [`switches`] : les aiguilleurs ;
 //! - [`couplers`] : les coupleurs de voie ;
 //! - [`steam`] : les chaudières et leur combustible ;
-//! - [`calls`] : le sifflet d'appel.
+//! - [`calls`] : le sifflet d'appel ;
+//! - [`buffers`] : l'approche des heurtoirs.
 
 pub mod autopilot;
+pub(crate) mod buffers;
 pub(crate) mod calls;
 pub mod cargo;
 pub(crate) mod couplers;

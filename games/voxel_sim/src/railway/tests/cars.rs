@@ -343,7 +343,18 @@ fn a_buffer_stop_halts_a_car_right_against_its_beam() {
     board_and_drive(&mut server, origin, id);
     let player = server.players.current_id();
     server.handle(player, ClientMsg::Throttle(1.0));
-    step(&mut server, 400);
+    let (mut top, mut last): (f32, f32) = (0.0, 0.0);
+    for _ in 0..600 {
+        step(&mut server, 1);
+        let speed = car(&server, id).1;
+        top = top.max(speed);
+        if speed > 0.0 {
+            last = speed;
+        }
+    }
+    // Il a pris de la vitesse, puis il est arrivé au pas.
+    assert!(top > 2.5, "{top}");
+    assert!(last < 1.2, "arrivé à {last}");
     let (here, speed) = car(&server, id);
     assert_eq!(speed, 0.0);
     // Le nez de la voiture (2,5 blocs devant le milieu) touche la traverse, au milieu de sa case.

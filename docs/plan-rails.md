@@ -115,7 +115,7 @@ affiche « Arrêté devant un obstacle » faute d'un état dédié.
 |---|---|---|
 | S1. Aiguilleur sur signal | un signal le tourne, un verrou arrête les mains, le conducteur est prévenu | faite |
 | S2. Sifflet d'appel | faire venir un train à une gare | faite |
-| S3. Heurtoir qui freine | le train ralentit avant le contact | à faire |
+| S3. Heurtoir qui freine | le train ralentit avant le contact | faite |
 | S4. Draisine | un petit véhicule à pédales posé sur la voie | à faire |
 
 ### S1
@@ -133,6 +133,13 @@ plus proche (à vol d'oiseau) y vient, quitte son quai s'il attendait, y reste 2
 l'arrêt qu'il visait. Un clic ailleurs annule les appels. Code : `railway/calls.rs`, `Timetable::call`
 (non sauvegardé). Limites : pas de choix du train ; un train sans horaire ne vient pas ; si la gare
 est inatteignable, l'appel est abandonné.
+
+### S3
+
+Le heurtoir a le comportement `core:buffer_stop`. Un train qui roule vers lui limite sa vitesse à
+√(2 × 2 × distance), jusqu'au pas (0,8 bloc/s) au contact (`railway/buffers.rs`, 24 blocs de
+regard). Les heurtoirs déjà posés en profitent. Limites : la recherche suit la voie sans consigne
+d'aiguillage ; les autres obstacles arrêtent toujours net.
 
 ## Ce que le dépôt officiel ajoute (Layers-of-Railways/Railway)
 

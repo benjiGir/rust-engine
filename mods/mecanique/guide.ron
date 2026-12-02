@@ -243,7 +243,7 @@
                 ),
                 (
                     title: "Bout de ligne",
-                    text: "Un heurtoir se pose sur la voie, en vous tenant dans son axe : sa traverse arrête les trains au contact. Les tampons se bâtissent aux bouts d'une voiture, face vers l'extérieur ; posez-les en visant le bout de la caisse.",
+                    text: "Un heurtoir se pose sur la voie, en vous tenant dans son axe : un train qui arrive ralentit à son approche, puis sa traverse l'arrête au contact. Les tampons se bâtissent aux bouts d'une voiture, face vers l'extérieur ; posez-les en visant le bout de la caisse.",
                     items: ["buffer_stop", "buffer"],
                 ),
                 (

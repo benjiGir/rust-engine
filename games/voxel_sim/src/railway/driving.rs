@@ -107,6 +107,8 @@ pub(crate) fn step(
     } else {
         speed
     };
+    // Un heurtoir devant : il ralentit avant le contact.
+    let speed = super::buffers::approach(streamer, grids, &train, speed);
     let mut guards: Vec<RefMut<SubGrid>> = train
         .cars
         .iter()
