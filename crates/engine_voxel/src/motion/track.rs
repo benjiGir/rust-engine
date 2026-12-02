@@ -278,6 +278,16 @@ pub fn track_gauge(registry: &BlockRegistry, block: BlockId) -> Gauge {
     }
 }
 
+/// Le suffixe de la clé d'un tronçon de voie fantôme : la fenêtre ne la montre qu'au joueur qui
+/// tient une voie. Pour le reste, c'est une voie ordinaire.
+pub const PHANTOM_SUFFIX: &str = "_phantom";
+
+/// Le tronçon `block` est-il de la voie fantôme ?
+pub fn track_phantom(registry: &BlockRegistry, block: BlockId) -> bool {
+    let def = registry.def(registry.base(block));
+    def.behavior.as_deref() == Some(TRACK) && def.key.ends_with(PHANTOM_SUFFIX)
+}
+
 /// L'axe du tronçon `block` (`None` : ce n'est pas un tronçon de grande voie).
 pub fn track_axis(registry: &BlockRegistry, block: BlockId) -> Option<u8> {
     let def = registry.def(block);

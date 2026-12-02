@@ -167,6 +167,11 @@
                     items: ["track_wide", "track", "track_narrow"],
                 ),
                 (
+                    title: "La voie fantôme",
+                    text: "Une voie ordinaire, de grand écartement, qui disparaît dès qu'on ne tient plus de voie en main : pour un métro sans trace, ou un train qui traverse une place. Les trains y roulent comme ailleurs. Une liaison est fantôme dès que l'un de ses bouts l'est. Invisible n'est pas absente : on peut toujours la viser et la miner.",
+                    items: ["track_phantom", "track"],
+                ),
+                (
                     title: "Bâtir une voiture",
                     text: "Un bogie en main, clic droit sur un tronçon : il s'y pose. Une voiture en a un ou deux. Bâtissez autour à partir d'eux, puis clic droit sur un poste de montage à moins de 12 blocs : la voiture se détache. Posez donc la voie bloc par bloc là où vous montez vos voitures : au milieu d'une longue courbe, rien ne se vise.",
                     items: ["bogie", "railyard"],

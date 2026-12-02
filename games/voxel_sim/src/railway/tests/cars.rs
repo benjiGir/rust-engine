@@ -422,3 +422,25 @@ fn a_car_runs_on_wide_track_and_wide_track_does_not_join_the_others() {
     assert_eq!(speed, 0.0);
     assert!(here.x - origin.x as f32 + 2.0 < 12.0, "{here}");
 }
+
+#[test]
+fn phantom_track_is_standard_track_to_the_trains() {
+    let mut server = headless();
+    let phantom = server.registry.id("mecanique:track_phantom").expect("voie");
+    assert!(engine_voxel::track_phantom(&server.registry, phantom));
+    // Moitié voie ordinaire, moitié fantôme : elles se joignent.
+    let origin = build_on(&mut server, |x| {
+        if x <= 11 {
+            "mecanique:track"
+        } else {
+            "mecanique:track_phantom"
+        }
+    });
+    let id = assemble(&mut server, origin);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let (here, _) = car(&server, id);
+    assert!(here.x - origin.x as f32 > 16.0, "{here}");
+}

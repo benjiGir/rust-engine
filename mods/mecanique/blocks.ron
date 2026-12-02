@@ -1150,6 +1150,23 @@
         hardness: 1.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La voie fantôme : une voie ordinaire que la fenêtre ne montre qu'à qui tient une voie (la
+    // clé finit par `_phantom`).
+    (
+        id: "mecanique:track_phantom", name: "Voie fantôme", color: (0.4200, 0.4800, 0.5600), textures: (top: "track_tie", side: "track_rail", bottom: "track_tie"),
+        boxes: [
+            (from: (0, 0, 0), to: (16, 1, 16)),
+            (from: (0, 1, 2), to: (16, 2, 5)),
+            (from: (0, 1, 11), to: (16, 2, 14)),
+            (from: (2, 2, 0), to: (4, 4, 16)),
+            (from: (12, 2, 0), to: (14, 4, 16)),
+        ],
+        states: [TrackAxis],
+        behavior: "core:track",
+        solid: false, transparent: true, light_opacity: 0,
+        hardness: 1.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // La voie étroite : même comportement que la grande voie, rails plus rapprochés (la clé finit
     // par `_narrow`). Elle ne se joint qu'à de la voie étroite.
     (

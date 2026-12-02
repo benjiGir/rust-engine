@@ -169,7 +169,7 @@ pas de code ni d'assets repris (licence LGPL-3.0).
 | Phase | Ce que le joueur gagne | État |
 |---|---|---|
 | T1. Carburant liquide | la lave d'un réservoir à bord nourrit la chaudière | faite |
-| T2. Voie fantôme | une voie qu'on ne voit que lorsqu'on tient une voie | à faire |
+| T2. Voie fantôme | une voie qu'on ne voit que lorsqu'on tient une voie | faite |
 | T3. Monorail | une voie à rail unique avec ses propres bogies | à faire |
 | T4. Contrôleur à bord | un personnage posé dans le train, qui annonce et répond au sifflet | à faire |
 
@@ -180,6 +180,14 @@ la chaudière en puise 100 mB, soit 100 s de feu. Le réservoir peut être rempl
 tuyaux) avant d'assembler, ou à bord au seau, train arrêté ; la main vide dit son contenu. Code :
 `railway/steam.rs`. Limites : la lave seule ; pas de remplissage automatique en gare ; le niveau ne
 se voit pas à bord.
+
+### T2
+
+`mecanique:track_phantom`, clé en `_phantom` (`track_phantom` dans `motion/track.rs`). Pour la
+simulation, c'est de la grande voie. La seule différence est au dessin (`client/world/tracks.rs`,
+ajout de quelques lignes) : le tronçon et ses liaisons ne sont dessinés, translucides, que pour qui
+tient une voie. Limites : pas de variante étroite ou large ; le contour du bloc visé et les bruits
+de pas la trahissent.
 
 ## Contraintes
 

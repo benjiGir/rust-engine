@@ -8,6 +8,7 @@ use engine_render::{CubeInstance, egui::Color32};
 use engine_voxel::{
     BlockId, BlockRegistry, CHUNK_SIZE, Chunk, Gauge, TrackBox, TrackError, TrackLink, TrackPath,
     TrackPlan, World, segment_path, track_axis, track_boxes, track_gauge, track_links,
+    track_phantom,
 };
 use glam::{IVec3, Vec3};
 
@@ -21,6 +22,8 @@ const LIMIT: usize = 40_000;
 const GOOD: Vec3 = Vec3::new(0.35, 1.0, 0.45);
 const BAD: Vec3 = Vec3::new(1.0, 0.3, 0.25);
 const CHOSEN: Vec3 = Vec3::new(1.0, 0.82, 0.25);
+/// L'opacité de la voie fantôme, quand une voie en main la fait voir.
+const GHOST: f32 = 0.45;
 
 /// Un tronçon d'un chunk reçu.
 struct Section {
@@ -33,6 +36,8 @@ struct Section {
 struct Run {
     middle: Vec3,
     radius: f32,
+    /// De la voie fantôme : dessinée seulement pour qui tient une voie.
+    phantom: bool,
     parts: Vec<CubeInstance>,
 }
 
@@ -91,6 +96,11 @@ impl Tracks {
         confirmed && cell.to_array() < other.to_array()
     }
 
+    /// La case `cell` porte-t-elle de la voie fantôme ?
+    fn phantom_at(world: &World, cell: IVec3) -> bool {
+        track_phantom(world.registry(), world.block(cell))
+    }
+
     fn rebuild(&mut self, world: &World) {
         let registry = world.registry();
         let mut runs = Vec::new();
@@ -101,28 +111,39 @@ impl Tracks {
             };
             let textures = registry.def(section.block).face_textures;
             let gauge = track_gauge(registry, section.block);
+            let phantom = track_phantom(registry, section.block);
+            // Une liaison est fantôme dès que l'un de ses bouts l'est.
             let links = section
                 .links
                 .iter()
                 .filter(|link| self.drawn_from(world, section.cell, link))
-                .filter_map(|link| link.path(section.cell));
-            for path in segment_path(section.cell, axis).into_iter().chain(links) {
+                .filter_map(|link| {
+                    let other = Self::phantom_at(world, section.cell + link.other());
+                    Some((link.path(section.cell)?, phantom || other))
+                });
+            let straight = segment_path(section.cell, axis).map(|path| (path, phantom));
+            for (path, phantom) in straight.into_iter().chain(links) {
                 boxes.clear();
                 track_boxes(&path, gauge, &mut boxes);
-                runs.push(run(world, textures, &path, &boxes));
+                let mut run = run(world, textures, &path, &boxes);
+                if phantom {
+                    run.phantom = true;
+                    run.parts.iter_mut().for_each(|part| part.opacity = GHOST);
+                }
+                runs.push(run);
             }
         }
         self.runs = runs;
         self.stale = false;
     }
 
-    fn draw(&mut self, world: &World, eye: Vec3, out: &mut Vec<CubeInstance>) {
+    fn draw(&mut self, world: &World, eye: Vec3, reveal: bool, out: &mut Vec<CubeInstance>) {
         if self.stale {
             self.rebuild(world);
         }
         let limit = out.len() + LIMIT;
         for run in &self.runs {
-            if run.middle.distance(eye) - run.radius > REACH {
+            if (run.phantom && !reveal) || run.middle.distance(eye) - run.radius > REACH {
                 continue;
             }
             if out.len() >= limit {
@@ -157,6 +178,7 @@ fn run(world: &World, textures: [u32; 3], path: &TrackPath, boxes: &[TrackBox]) 
     Run {
         middle,
         radius: length / 2.0 + 2.0,
+        phantom: false,
         parts,
     }
 }
@@ -227,6 +249,16 @@ impl VoxelGame {
         Some((target, planned))
     }
 
+    /// Le joueur tient-il une voie ? C'est ce qui fait voir la voie fantôme.
+    fn holds_track(&self) -> bool {
+        let held = self.client.view.me.inventory.selected_stack();
+        held.and_then(|stack| self.client.content.items.get(stack.item).block)
+            .is_some_and(|block| {
+                let def = self.client.registry.def(block);
+                def.behavior.as_deref() == Some(engine_voxel::TRACK)
+            })
+    }
+
     /// L'écartement de la voie en main.
     fn held_track_gauge(&self) -> Gauge {
         let held = self.client.view.me.inventory.selected_stack();
@@ -263,8 +295,9 @@ impl VoxelGame {
     pub(crate) fn draw_tracks(&mut self, out: &mut Vec<CubeInstance>) {
         let eye = self.client.camera.position;
         let planned = self.track_preview();
+        let reveal = self.holds_track();
         let view = &mut self.client.view;
-        view.tracks.draw(view.replica.world(), eye, out);
+        view.tracks.draw(view.replica.world(), eye, reveal, out);
         if let Some(anchor) = self.client.view.tracks.anchor {
             let center = anchor.as_vec3() + Vec3::new(0.5, 0.34, 0.5);
             out.push(marker(center, Vec3::new(0.45, 0.08, 0.45), CHOSEN, 0.85));
