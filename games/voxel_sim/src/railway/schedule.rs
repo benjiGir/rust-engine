@@ -36,6 +36,8 @@ pub struct Timetable {
     pub status: Status,
     /// La gare où le sifflet d'appel l'a fait venir, le temps d'y passer (pas sauvegardé).
     pub(crate) call: Option<String>,
+    /// L'horaire de passage d'un contrôleur : il finit avec l'appel et ne se sauvegarde pas.
+    pub(crate) guest: bool,
     /// Le chemin suivi, et le sens dans lequel la voiture le parcourt (`1` : vers son avant).
     pub(crate) plan: Option<(TrackRoute, f32)>,
     /// Secondes avant de rechercher un chemin.
@@ -52,6 +54,7 @@ impl Timetable {
             halt: None,
             status: Status::NoStops,
             call: None,
+            guest: false,
             plan: None,
             retry: 0.0,
         }
@@ -111,7 +114,7 @@ pub fn status_line(timetable: &Timetable) -> String {
 /// Écrit `timetables.bin` (le fichier disparaît quand aucun train n'a d'horaire).
 pub(super) fn write(dir: &Path, timetables: &BTreeMap<u32, Timetable>) -> Result<()> {
     let path = dir.join(FILE);
-    if timetables.is_empty() {
+    if timetables.values().all(|t| t.guest) {
         if path.exists() {
             std::fs::remove_file(&path)?;
         }
@@ -121,6 +124,7 @@ pub(super) fn write(dir: &Path, timetables: &BTreeMap<u32, Timetable>) -> Result
         version: 1,
         timetables: timetables
             .iter()
+            .filter(|(_, t)| !t.guest)
             .map(|(&car, t)| SavedTimetable {
                 car,
                 sheet: t.sheet.clone(),

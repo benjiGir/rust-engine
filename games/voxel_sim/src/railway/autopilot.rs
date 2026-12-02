@@ -169,11 +169,12 @@ impl Scene<'_> {
             .unwrap_or(0.0);
         let stand = Order::stop(speed, dt);
         let stops = route_of(timetable.sheet.damage).stops;
-        if stops.is_empty() {
+        // Sans arrêt écrit, seul un appel le fait rouler.
+        if stops.is_empty() && timetable.call.is_none() {
             timetable.status = Status::NoStops;
             return stand;
         }
-        timetable.stop %= stops.len();
+        timetable.stop %= stops.len().max(1);
         // Un appel au sifflet passe devant l'arrêt prévu.
         let stop = match &timetable.call {
             Some(station) => Stop {
@@ -201,7 +202,7 @@ impl Scene<'_> {
             if leave {
                 // Après un appel, il reprend l'arrêt qu'il visait.
                 if timetable.call.take().is_none() {
-                    timetable.stop = (timetable.stop + 1) % stops.len();
+                    timetable.stop = (timetable.stop + 1) % stops.len().max(1);
                 }
                 timetable.waited = None;
                 timetable.halt = None;
@@ -310,10 +311,12 @@ impl VoxelServer {
     pub(crate) fn run_timetables(&mut self, dt: f32) {
         for (car, arrived) in self.order_trains(dt) {
             self.set_train_doors(car, arrived);
+            self.announce_halt(car, arrived);
             if !arrived {
                 self.whistle_train(car);
             }
         }
+        self.retire_conductors();
     }
 
     /// Donne leurs ordres aux trains en horaire. Renvoie ceux qui viennent d'arriver à quai

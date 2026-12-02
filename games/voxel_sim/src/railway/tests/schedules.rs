@@ -404,3 +404,41 @@ fn until_called_waiting(server: &mut VoxelServer, car: u32) {
     let line = server.scheduled_view(car).expect("un horaire").status;
     panic!("jamais à quai pour l'appel : {line}");
 }
+
+#[test]
+fn a_conductor_takes_an_idle_train_to_the_whistle_then_hands_it_back() {
+    let mut server = crate::server::boot::tests::headless();
+    let origin = build(&mut server);
+    let figure = block(&server, "mecanique:conductor", &[0]);
+    server.edit(origin + IVec3::new(3, 2, 0), figure);
+    let id = assemble(&mut server, origin);
+    halt(&mut server, origin, 20, "Est");
+    step(&mut server, 150);
+
+    let whistle = server
+        .content
+        .items
+        .id("mecanique:call_whistle")
+        .expect("le sifflet");
+    let items = server.content.items.clone();
+    server.players.me_mut().inventory.slots = [None; crate::player::inventory::SLOTS];
+    server.players.me_mut().inventory.selected = 0;
+    server.players.me_mut().inventory.add(whistle, 1, &items);
+    let sign = origin + IVec3::new(20, 0, -2);
+    feet_to(&mut server, origin.as_vec3() + Vec3::new(20.5, 0.0, -4.5));
+    click_on(&mut server, sign.as_vec3() + Vec3::new(0.5, 0.5, 0.5));
+    assert_eq!(server.timetable_of(id), Some(id), "confié au contrôleur");
+    until_called_waiting(&mut server, id.0);
+    assert!(car(&server, id).0.x - origin.x as f32 > 15.0);
+
+    // La course finie, le train est de nouveau libre, là où il est.
+    step(&mut server, 21 * 60);
+    assert_eq!(server.timetable_of(id), None);
+    assert_eq!(car(&server, id).1, 0.0);
+
+    // Appelé de nouveau, prendre le poste congédie le contrôleur.
+    click_on(&mut server, sign.as_vec3() + Vec3::new(0.5, 0.5, 0.5));
+    assert_eq!(server.timetable_of(id), Some(id));
+    server.dismiss_conductor(id);
+    assert_eq!(server.timetable_of(id), None);
+}

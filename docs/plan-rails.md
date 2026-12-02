@@ -171,7 +171,7 @@ pas de code ni d'assets repris (licence LGPL-3.0).
 | T1. Carburant liquide | la lave d'un réservoir à bord nourrit la chaudière | faite |
 | T2. Voie fantôme | une voie qu'on ne voit que lorsqu'on tient une voie | faite |
 | T3. Monorail | une voie à rail unique, les bogies s'y resserrent | faite |
-| T4. Contrôleur à bord | un personnage posé dans le train, qui annonce et répond au sifflet | à faire |
+| T4. Contrôleur à bord | un personnage posé dans le train, qui annonce et répond au sifflet | faite |
 
 ### T1
 
@@ -197,6 +197,17 @@ large et des patins espacés ; la carte des voies le note dans un bit libre de l
 fichiers se relisent). Le bogie n'a pas de modèle à lui : il se resserre (`MONO_HALF_GAUGE`).
 Limites, à reprendre par Codex : les roues et le cadre resserrés se chevauchent ; le monorail ne
 pend pas sous une poutre ; il se pose au sol comme les autres.
+
+### T4
+
+Les conducteurs de l'addon sont des personnages qui s'assoient aux commandes. Chez nous,
+`mecanique:conductor` est un **bloc** en forme de personnage, pas une créature : le pilote
+d'horaire conduit déjà, et faire marcher un habitant sur une structure mobile relève du rendu.
+À bord d'un train en horaire, il annonce l'arrivée et la gare suivante aux joueurs à 24 blocs. Un
+train libre qui l'emporte (avec un poste de conduite) répond au sifflet d'appel par un horaire de
+passage (`Timetable::guest`, non sauvegardé) qui finit après l'arrêt. Code :
+`railway/conductor.rs`. Limites : il ne marche pas, ne parle que par messages, ne ramène pas le
+train d'où il vient ; modèle fait de textures existantes (à reprendre par Codex).
 
 ## Contraintes
 

@@ -213,6 +213,8 @@ impl VoxelServer {
     /// lâcher.
     pub(crate) fn use_controls(&mut self, id: GridId, local: glam::IVec3) {
         let player = self.players.current_id();
+        // Prendre le poste congédie le contrôleur qui menait le train.
+        self.dismiss_conductor(id);
         if self.held_timetable().is_some() {
             if let Some(sign) = self.post_sign(id, local) {
                 self.install_timetable(id, sign);
@@ -260,7 +262,7 @@ impl VoxelServer {
 
     /// De quel côté de la voiture `id` regarde le poste de conduite en `local` : `1` vers son
     /// avant, `-1` vers son arrière (`None` : ce n'est pas un poste).
-    fn post_sign(&self, id: GridId, local: glam::IVec3) -> Option<f32> {
+    pub(super) fn post_sign(&self, id: GridId, local: glam::IVec3) -> Option<f32> {
         let subs = self.mods.subgrids.borrow();
         let grid = subs.get(id)?.borrow();
         let def = self.registry.def(grid.world().block(local));

@@ -2,8 +2,8 @@
 //! horaire le plus proche, sans conducteur. Il y reste le temps d'embarquer, puis reprend son
 //! horaire là où il en était. Un clic en l'air annule les appels.
 //!
-//! Seul un train en horaire vient : c'est lui qui sait se conduire. L'appel n'est pas
-//! sauvegardé.
+//! Seul vient un train en horaire, ou un train libre qui a un contrôleur (`conductor.rs`).
+//! L'appel n'est pas sauvegardé.
 
 use engine_voxel::{GridId, HALT, station_name};
 use glam::{IVec3, Vec3};
@@ -29,7 +29,7 @@ impl VoxelServer {
         };
         self.observe_track(halt);
         let name = station_name(&*self.streamer(), halt);
-        let Some(car) = self.nearest_scheduled(halt.as_vec3() + Vec3::splat(0.5)) else {
+        let Some(car) = self.nearest_callable(halt.as_vec3() + Vec3::splat(0.5)) else {
             self.toast("Aucun train en horaire à appeler");
             return true;
         };
@@ -39,21 +39,32 @@ impl VoxelServer {
         true
     }
 
-    /// La voiture qui porte l'horaire du train le plus proche de `at` qui n'a pas déjà été appelé.
-    fn nearest_scheduled(&self, at: Vec3) -> Option<GridId> {
-        let subs = self.mods.subgrids.borrow();
-        let railway = self.ecs.get_resource::<Railway>()?;
-        railway
-            .timetables
-            .iter()
-            .filter(|(_, timetable)| timetable.call.is_none())
-            .filter_map(|(&car, _)| {
-                let grid = subs.get(GridId(car))?.borrow();
-                grid.rail.as_ref()?;
-                Some((grid.position.distance_squared(at), car))
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-            .map(|(_, car)| GridId(car))
+    /// La voiture à appeler, la plus proche de `at` : celle qui porte un horaire pas déjà appelé,
+    /// ou le poste d'un train libre à contrôleur, qu'on lui confie alors.
+    fn nearest_callable(&mut self, at: Vec3) -> Option<GridId> {
+        let idle = self.idle_conducted_trains();
+        let (car, sign) = {
+            let subs = self.mods.subgrids.borrow();
+            let railway = self.ecs.get_resource::<Railway>()?;
+            let scheduled = railway
+                .timetables
+                .iter()
+                .filter(|(_, timetable)| timetable.call.is_none())
+                .map(|(&car, _)| (GridId(car), None));
+            scheduled
+                .chain(idle.into_iter().map(|(car, sign)| (car, Some(sign))))
+                .filter_map(|(car, sign)| {
+                    let grid = subs.get(car)?.borrow();
+                    grid.rail.as_ref()?;
+                    Some((grid.position.distance_squared(at), car, sign))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.0.cmp(&b.1.0)))
+                .map(|(_, car, sign)| (car, sign))?
+        };
+        if let Some(sign) = sign {
+            self.hire_conductor(car, sign);
+        }
+        Some(car)
     }
 
     /// Fait venir le train qui porte l'horaire de `car` à la gare `station`.

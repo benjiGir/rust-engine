@@ -167,6 +167,11 @@
                     items: ["track_wide", "track", "track_narrow"],
                 ),
                 (
+                    title: "Le contrôleur",
+                    text: "Un personnage à poser dans une voiture. Dans un train en horaire, il annonce à qui est près la gare où l'on arrive et la suivante. Un train sans horaire ni conducteur qui l'emporte répond au sifflet d'appel : il vient à la gare, attend vingt secondes, puis reste là. Un clic droit sur lui dit où va le train ; prendre le poste de conduite le congédie.",
+                    items: ["conductor", "call_whistle"],
+                ),
+                (
                     title: "Le monorail",
                     text: "Un seul rail, large, au milieu : les bogies s'y resserrent pour le chevaucher. Gares, signaux, aiguillages, horaires et chaudière marchent comme ailleurs. Le monorail ne se joint qu'à du monorail.",
                     items: ["track_mono", "bogie"],

@@ -24,6 +24,7 @@
 //! - [`switches`] : les aiguilleurs ;
 //! - [`couplers`] : les coupleurs de voie ;
 //! - [`steam`] : les chaudières et leur combustible ;
+//! - [`conductor`] : le contrôleur à bord, ses annonces et ses courses ;
 //! - [`calls`] : le sifflet d'appel ;
 //! - [`buffers`] : l'approche des heurtoirs ;
 //! - [`handcar`] : la draisine.
@@ -32,6 +33,7 @@ pub mod autopilot;
 pub(crate) mod buffers;
 pub(crate) mod calls;
 pub mod cargo;
+pub(crate) mod conductor;
 pub(crate) mod couplers;
 pub(crate) mod doors;
 pub mod driving;
