@@ -8,6 +8,7 @@
         (id: "mecanique:peg", name: "Cheville d'assemblage", category: Tool, color: (0.2010, 0.0955, 0.0492), icon: "peg", max_stack: 1, usable: true),
         // La barre d'attelage des grands trains : un clic droit sur la moitié d'une voiture
         // attelle ce bout à la voiture voisine, ou le détache.
+        (id: "mecanique:call_whistle", name: "Sifflet d'appel", category: Tool, color: (0.4100, 0.2600, 0.0900), icon: "peg", max_stack: 1, train_call: true),
         (id: "mecanique:drawbar", name: "Barre d'attelage", category: Tool, color: (0.2000, 0.2100, 0.2200), icon: "drawbar", max_stack: 1, drawbar: true),
         // L'horaire des grands trains : on y écrit des gares, puis on le range dans un poste de
         // conduite, et le train roule seul.

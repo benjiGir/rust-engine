@@ -347,7 +347,8 @@ impl crate::server::VoxelServer {
     /// utilisable passe avant les conteneurs et les machines : son script sait ce qui est visé.
     fn handle_use(&mut self, sneaking: bool) {
         let block_pos = self.aim().hit.map(|hit| hit.block_pos);
-        let used = self.use_route_on_cart()
+        let used = self.use_call_whistle()
+            || self.use_route_on_cart()
             || self.use_cart()
             || self.use_drawbar()
             || self.use_ship()

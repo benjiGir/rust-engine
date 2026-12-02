@@ -151,6 +151,9 @@ pub struct ItemDef {
     /// Un **horaire** de grand train (`timetable: true`) : ses arrêts s'écrivent en main et se
     /// rangent dans un poste de conduite.
     pub timetable: bool,
+    /// Un **sifflet d'appel** (`train_call: true`) : sur un panneau de gare, il fait venir un
+    /// train en horaire.
+    pub train_call: bool,
     /// Sa couleur, pour l'objet posé au sol.
     pub color: [f32; 3],
     pub icon: Icon,
@@ -196,6 +199,8 @@ struct ItemEntry {
     drawbar: bool,
     #[serde(default)]
     timetable: bool,
+    #[serde(default)]
+    train_call: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -291,6 +296,7 @@ impl ItemRegistry {
                 template: false,
                 drawbar: false,
                 timetable: false,
+                train_call: false,
                 color: def.color,
                 icon: Icon::Block(id),
             };
@@ -370,6 +376,7 @@ impl ItemRegistry {
                 template: e.template,
                 drawbar: e.drawbar,
                 timetable: e.timetable,
+                train_call: e.train_call,
                 color: [r, g, b],
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,

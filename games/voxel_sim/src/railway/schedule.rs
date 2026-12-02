@@ -34,6 +34,8 @@ pub struct Timetable {
     pub waited: Option<f32>,
     pub halt: Option<IVec3>,
     pub status: Status,
+    /// La gare où le sifflet d'appel l'a fait venir, le temps d'y passer (pas sauvegardé).
+    pub(crate) call: Option<String>,
     /// Le chemin suivi, et le sens dans lequel la voiture le parcourt (`1` : vers son avant).
     pub(crate) plan: Option<(TrackRoute, f32)>,
     /// Secondes avant de rechercher un chemin.
@@ -49,6 +51,7 @@ impl Timetable {
             waited: None,
             halt: None,
             status: Status::NoStops,
+            call: None,
             plan: None,
             retry: 0.0,
         }
@@ -85,6 +88,12 @@ pub fn status_line(timetable: &Timetable) -> String {
     let route = route_of(timetable.sheet.damage);
     let stop = route.stops.get(timetable.stop % route.stops.len().max(1));
     let name = stop.map_or("", |s| s.station.as_str());
+    if let Some(called) = &timetable.call {
+        return match timetable.status {
+            Status::Waiting => format!("Appelé : à quai à {called}"),
+            _ => format!("Appelé à {called}"),
+        };
+    }
     match timetable.status {
         Status::NoStops => "L'horaire n'a aucun arrêt".to_string(),
         Status::Waiting => {

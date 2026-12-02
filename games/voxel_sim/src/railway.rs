@@ -23,9 +23,11 @@
 //! - [`signals`] : les cantons, les réservations et les signaux ;
 //! - [`switches`] : les aiguilleurs ;
 //! - [`couplers`] : les coupleurs de voie ;
-//! - [`steam`] : les chaudières et leur combustible.
+//! - [`steam`] : les chaudières et leur combustible ;
+//! - [`calls`] : le sifflet d'appel.
 
 pub mod autopilot;
+pub(crate) mod calls;
 pub mod cargo;
 pub(crate) mod couplers;
 pub(crate) mod doors;

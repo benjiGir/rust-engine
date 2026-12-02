@@ -351,3 +351,56 @@ fn a_scheduled_train_goes_through_a_pass_through_halt_without_stopping() {
     let line = server.scheduled_view(id.0).expect("un horaire").status;
     panic!("jamais arrivé au bout : {line}");
 }
+
+#[test]
+fn a_call_whistle_brings_a_scheduled_train_then_it_resumes_its_route() {
+    let mut server = crate::server::boot::tests::headless();
+    let origin = build(&mut server);
+    let id = assemble(&mut server, origin);
+    halt(&mut server, origin, 3, "Ouest");
+    halt(&mut server, origin, 11, "Milieu");
+    halt(&mut server, origin, 20, "Est");
+    write_timetable(&mut server, &["Est", "Ouest"], 60);
+    server.install_timetable(id, 1.0);
+    until_waiting(&mut server, id.0, 0);
+    assert!((car(&server, id).0.x - origin.x as f32 - 18.5).abs() < 1.0);
+
+    // Appelé au milieu pendant son attente à l'est, il y vient sans attendre son départ.
+    let whistle = server
+        .content
+        .items
+        .id("mecanique:call_whistle")
+        .expect("le sifflet");
+    let items = server.content.items.clone();
+    let inventory = &mut server.players.me_mut().inventory;
+    inventory.slots = [None; crate::player::inventory::SLOTS];
+    inventory.selected = 0;
+    inventory.add(whistle, 1, &items);
+    let sign = origin + IVec3::new(11, 0, -2);
+    feet_to(&mut server, origin.as_vec3() + Vec3::new(11.5, 0.0, -4.5));
+    click_on(&mut server, sign.as_vec3() + Vec3::new(0.5, 0.5, 0.5));
+    let line = server.scheduled_view(id.0).expect("un horaire").status;
+    assert!(line.contains("Appelé"), "{line}");
+    until_called_waiting(&mut server, id.0);
+    let (here, speed) = car(&server, id);
+    assert_eq!(speed, 0.0);
+    assert!((here.x - origin.x as f32 - 13.5).abs() < 1.0, "{here}");
+
+    // Vingt secondes plus tard il reprend l'arrêt qu'il visait (l'est).
+    step(&mut server, 21 * 60);
+    until_waiting(&mut server, id.0, 0);
+    assert!(car(&server, id).0.x - origin.x as f32 > 15.0);
+}
+
+/// Avance jusqu'à ce que le train appelé attende à quai.
+fn until_called_waiting(server: &mut VoxelServer, car: u32) {
+    for _ in 0..1200 {
+        step(server, 1);
+        let timetable = &server.ecs.resource::<crate::railway::Railway>().timetables[&car];
+        if timetable.call.is_some() && timetable.waited.is_some() {
+            return;
+        }
+    }
+    let line = server.scheduled_view(car).expect("un horaire").status;
+    panic!("jamais à quai pour l'appel : {line}");
+}

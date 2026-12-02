@@ -62,6 +62,7 @@
         (pattern: ["t t", "pgp", "###"], key: {"t": "tinplate", "p": "iron_plate", "g": "gear", "#": "#planks"}, result: ("dock_loader", 1)),
         (pattern: ["###", "pgp", "t t"], key: {"t": "tinplate", "p": "iron_plate", "g": "gear", "#": "#planks"}, result: ("dock_unloader", 1)),
         (pattern: [" c ", " c ", " t "], key: {"c": "copper_plate", "t": "tinplate"}, result: ("whistle", 1)),
+        (pattern: ["ct", " s"], key: {"c": "copper_plate", "t": "tinplate", "s": "core:stick"}, result: ("call_whistle", 1)),
         (pattern: [" g ", " s ", "ppp"], key: {"g": "gear", "s": "shaft", "p": "iron_plate"}, result: ("track_switch", 1)),
         (pattern: ["pdp", "ppp"], key: {"p": "iron_plate", "d": "drawbar"}, result: ("track_coupler", 1)),
         (pattern: ["p p", "pdp"], key: {"p": "iron_plate", "d": "drawbar"}, result: ("track_uncoupler", 1)),

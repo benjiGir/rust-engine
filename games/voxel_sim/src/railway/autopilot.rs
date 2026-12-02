@@ -13,7 +13,7 @@ use super::schedule::Timetable;
 use super::signals::{Traffic, train_number};
 use super::{Railway, cargo, driving};
 use crate::server::VoxelServer;
-use crate::vehicles::trains::{Departure, Status, route_of};
+use crate::vehicles::trains::{Departure, Status, Stop, route_of};
 
 /// Le freinage qu'il prévoit pour s'arrêter à quai, plus doux que celui d'un conducteur.
 const APPROACH: f32 = 2.5;
@@ -30,6 +30,8 @@ const AT_SIGNAL: f32 = 3.0;
 const PATIENCE: f32 = 5.0;
 /// Secondes à quai avant de regarder les coffres : le temps que les bras commencent.
 const SETTLE: f32 = 2.0;
+/// Les secondes qu'un train appelé au sifflet reste à quai.
+pub(crate) const CALL_WAIT: u16 = 20;
 
 /// Ce que le pilote commande à un train pour ce pas.
 #[derive(Debug, Clone)]
@@ -172,7 +174,14 @@ impl Scene<'_> {
             return stand;
         }
         timetable.stop %= stops.len();
-        let stop = &stops[timetable.stop];
+        // Un appel au sifflet passe devant l'arrêt prévu.
+        let stop = match &timetable.call {
+            Some(station) => Stop {
+                station: station.clone(),
+                departure: Departure::Wait(CALL_WAIT),
+            },
+            None => stops[timetable.stop].clone(),
+        };
         if let Some(waited) = timetable.waited {
             let waited = waited + dt;
             timetable.waited = Some(waited);
@@ -190,7 +199,10 @@ impl Scene<'_> {
                 }
             };
             if leave {
-                timetable.stop = (timetable.stop + 1) % stops.len();
+                // Après un appel, il reprend l'arrêt qu'il visait.
+                if timetable.call.take().is_none() {
+                    timetable.stop = (timetable.stop + 1) % stops.len();
+                }
                 timetable.waited = None;
                 timetable.halt = None;
                 timetable.status = Status::Travelling;
@@ -205,6 +217,10 @@ impl Scene<'_> {
                 return stand;
             }
             self.plan(car, timetable, &stop.station, traffic);
+            // Une gare d'appel qu'il ne peut pas atteindre : il reprend son horaire.
+            if matches!(timetable.status, Status::NoStation | Status::NoPath) {
+                timetable.call = None;
+            }
         }
         let Some((route, dir)) = timetable.plan.as_mut() else {
             return stand;

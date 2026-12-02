@@ -114,7 +114,7 @@ affiche « Arrêté devant un obstacle » faute d'un état dédié.
 | Phase | Ce que le joueur gagne | État |
 |---|---|---|
 | S1. Aiguilleur sur signal | un signal le tourne, un verrou arrête les mains, le conducteur est prévenu | faite |
-| S2. Sifflet d'appel | faire venir un train à une gare | à faire |
+| S2. Sifflet d'appel | faire venir un train à une gare | faite |
 | S3. Heurtoir qui freine | le train ralentit avant le contact | à faire |
 | S4. Draisine | un petit véhicule à pédales posé sur la voie | à faire |
 
@@ -125,6 +125,14 @@ verrou et l'état du signal (`PoweredSide` prévient le jeu quand un voisin chan
 regarde 24 blocs devant le bogie de tête (`switches.rs`, `next_fork`), une fois par embranchement.
 Limites : le levier ne change pas d'aspect ; deux signaux rapprochés dans le même pas comptent
 pour un.
+
+### S2
+
+L'objet `mecanique:call_whistle` (`train_call: true`). Sur un panneau de gare, le train en horaire le
+plus proche (à vol d'oiseau) y vient, quitte son quai s'il attendait, y reste 20 s, puis reprend
+l'arrêt qu'il visait. Un clic ailleurs annule les appels. Code : `railway/calls.rs`, `Timetable::call`
+(non sauvegardé). Limites : pas de choix du train ; un train sans horaire ne vient pas ; si la gare
+est inatteignable, l'appel est abandonné.
 
 ## Ce que le dépôt officiel ajoute (Layers-of-Railways/Railway)
 
