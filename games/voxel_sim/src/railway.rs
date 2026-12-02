@@ -22,7 +22,8 @@
 //! - [`doors`] : les portes coulissantes ;
 //! - [`signals`] : les cantons, les réservations et les signaux ;
 //! - [`switches`] : les aiguilleurs ;
-//! - [`couplers`] : les coupleurs de voie.
+//! - [`couplers`] : les coupleurs de voie ;
+//! - [`steam`] : les chaudières et leur combustible.
 
 pub mod autopilot;
 pub mod cargo;
@@ -34,6 +35,7 @@ pub mod hitching;
 pub mod placing;
 pub mod schedule;
 pub mod signals;
+pub(crate) mod steam;
 pub(crate) mod switches;
 #[cfg(test)]
 mod tests;
@@ -76,6 +78,8 @@ pub struct Railway {
     pub(crate) dock_animation: HashMap<IVec3, u64>,
     /// Les sifflets qui viennent de siffler.
     pub(crate) whistles: whistle::Whistles,
+    /// Les voitures des trains dont toutes les chaudières sont éteintes : ils ne roulent pas.
+    pub(crate) dry: HashSet<GridId>,
 }
 
 /// Le conducteur d'une voiture.

@@ -101,6 +101,12 @@ pub(crate) fn step(
             (speed, Steering::Turn(steer * (speed * facing).signum()))
         }
     };
+    // Un train dont les chaudières sont éteintes ne fait que freiner.
+    let speed = if railway.is_some_and(|r| train.cars.iter().any(|c| r.dry.contains(&c.0))) {
+        next_speed(train_speed(grids, &train), 0.0, dt)
+    } else {
+        speed
+    };
     let mut guards: Vec<RefMut<SubGrid>> = train
         .cars
         .iter()

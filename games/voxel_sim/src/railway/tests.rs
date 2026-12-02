@@ -188,5 +188,6 @@ mod cars;
 mod couplers;
 mod doors;
 mod schedules;
+mod steam;
 mod switches;
 mod whistle;

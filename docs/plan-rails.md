@@ -34,7 +34,7 @@ vit dans le mod Mécanique et dans le moteur de voie ; tout marche à plusieurs.
 | R2. Coupleur de voie | un bloc près de la voie attelle ou détache les trains qui s'y arrêtent, sur un signal | faite |
 | R3. Voie large | un troisième écartement, qui ne se joint qu'à lui-même | faite |
 | R4. Horaires : sans arrêt | « sans arrêt » comme condition de départ d'une gare | faite |
-| R5. Chaudière et carburant | une chaudière à bord fait rouler le train tant qu'il a du combustible dans ses coffres | à faire |
+| R5. Chaudière et carburant | une chaudière à bord fait rouler le train tant qu'il a du combustible dans ses coffres | faite |
 
 ## R1 : l'aiguilleur
 
@@ -91,9 +91,23 @@ croisement entre écartements.
 L'idée d'émettre un signal en gare n'est pas reprise : un panneau de gare reçoit déjà un signal
 pour partir, et un bras de chargement en émet un.
 
-## R5
+## R5 : la chaudière
 
-Détails écrits à la fin de la phase.
+- Le bloc **chaudière** (`core:train_boiler`). Un train qui en porte une ne roule que tant qu'elle a
+  de la vapeur ; un train sans chaudière roule comme avant, donc rien ne change pour les mondes
+  existants.
+- Une chaudière garde des secondes de feu dans l'entité de son bloc (sauvegardée avec la voiture).
+  À vide, elle prend un combustible dans les coffres du train (les combustibles du fourneau, de
+  `smelting.ron`) : charbon 80 s, bois 15 s... Une seule chaudière brûle à la fois, la plus petite
+  case d'abord ; les autres sont de rechange.
+- Elle brûle à plein régime quand le train roule, au dixième à l'arrêt (veilleuse). Sans feu ni
+  combustible, le train freine jusqu'à l'arrêt et ne repart pas ; le conducteur reçoit un message
+  toutes les trois secondes.
+- Le code : `voxel_sim/src/railway/steam.rs` ; `driving.rs` freine les trains de `Railway::dry`.
+
+Limites : la fumée de la cheminée ne dépend pas de la chaudière ; le feu ne se voit pas ; pas de
+carburant liquide ; la puissance ne dépend pas du nombre de chaudières ; un train en horaire à sec
+affiche « Arrêté devant un obstacle » faute d'un état dédié.
 
 ## Contraintes
 
