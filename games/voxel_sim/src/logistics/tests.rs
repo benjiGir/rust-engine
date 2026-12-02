@@ -352,3 +352,27 @@ fn orders_wait_for_the_packer_and_the_stock_and_survive_a_reload() {
     assert!(server.ecs.resource::<Depots>().orders.is_empty());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_packer_with_loose_items_still_serves_an_order() {
+    let mut server = headless();
+    let at = ground(&mut server, IVec2::new(6, 2));
+    let (chest, packer, desk) = warehouse(&mut server, at);
+    set_slot(&mut server, chest, 0, stack(PLATE, 10));
+    set_slot(&mut server, packer, 0, stack("core:stone", 3));
+    steps(&mut server, 20);
+    server.open_screen(Screen::Depot(desk));
+    server.parcel_action(ParcelAction::Order {
+        item: PLATE.to_string(),
+        damage: 0,
+        count: 10,
+    });
+    steps(&mut server, 30);
+    let parcel = slots(&server, packer)[PACKER_OUTPUT]
+        .clone()
+        .expect("le colis");
+    assert_eq!(
+        parcel_of(parcel.damage).unwrap().contents,
+        vec![stack(PLATE, 10)]
+    );
+}

@@ -189,7 +189,7 @@ impl VoxelServer {
             .collect()
     }
 
-    /// Chaque emballeuse libre prépare un colis de commande, si un coffre contre elle le permet.
+    /// Chaque emballeuse dont la sortie est libre prépare un colis de commande, si un coffre contre elle le permet.
     fn serve_orders(&mut self) {
         let Some(depots) = self.ecs.get_resource::<Depots>() else {
             return;
@@ -203,7 +203,7 @@ impl VoxelServer {
             let free = self.depot_kind(packer).is_some()
                 && self
                     .slots_at(packer)
-                    .is_some_and(|s| s.iter().all(Option::is_none));
+                    .is_some_and(|s| s.get(PACKER_OUTPUT).is_some_and(Option::is_none));
             if free {
                 self.serve_with(packer);
             }

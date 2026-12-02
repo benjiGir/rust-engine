@@ -128,7 +128,7 @@ impl Depots {
             within_reach >= order.remaining.min(stack_size)
         });
         if ready {
-            "en préparation (l'emballeuse doit être vide)"
+            "en préparation (la sortie de l'emballeuse doit être libre)"
         } else {
             "en attente de stock près d'une emballeuse"
         }
