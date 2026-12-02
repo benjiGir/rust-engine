@@ -331,13 +331,11 @@ fn light_at(world: &World, at: Vec3) -> [f32; 2] {
     [f32::from(sky) / 15.0, f32::from(block) / 15.0]
 }
 
-/// Le bogie dont le bloc est en `cell` roule-t-il sur la voie étroite ? Alors il se resserre.
+/// Le bogie dont le bloc est en `cell` roule-t-il sur une voie d'un autre écartement ? Alors il se
+/// resserre (voie étroite) ou s'élargit (voie large).
 fn squeeze_on(world: &World, cell: IVec3) -> f32 {
-    if engine_voxel::track_is_narrow(world.registry(), world.block(cell - IVec3::Y)) {
-        engine_voxel::NARROW_HALF_GAUGE / engine_voxel::HALF_GAUGE
-    } else {
-        1.0
-    }
+    let gauge = engine_voxel::track_gauge(world.registry(), world.block(cell - IVec3::Y));
+    engine_voxel::half_gauge(gauge) / engine_voxel::HALF_GAUGE
 }
 
 impl VoxelGame {
@@ -409,12 +407,12 @@ mod tests {
     #[test]
     fn the_wheels_sit_on_the_rails() {
         let path = engine_voxel::segment_path(IVec3::new(0, 10, 0), 2).unwrap();
-        for narrow in [false, true] {
-            let gauge = if narrow {
-                engine_voxel::NARROW_HALF_GAUGE
-            } else {
-                engine_voxel::HALF_GAUGE
-            };
+        for kind in [
+            engine_voxel::Gauge::Standard,
+            engine_voxel::Gauge::Narrow,
+            engine_voxel::Gauge::Wide,
+        ] {
+            let gauge = engine_voxel::half_gauge(kind);
             let mut pieces = Vec::new();
             let level = Truck {
                 anchor: Vec3::new(0.5, 11.0, 0.5),
@@ -425,7 +423,7 @@ mod tests {
             };
             truck(&level, [1, 2], [1.0, 0.0], true, &mut pieces);
             let mut track = Vec::new();
-            engine_voxel::track_boxes(&path, narrow, &mut track);
+            engine_voxel::track_boxes(&path, kind, &mut track);
             let rail = track
                 .iter()
                 .find(|piece| piece.rail && piece.center.z > level.anchor.z)

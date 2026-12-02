@@ -1,6 +1,8 @@
 use glam::{IVec3, Vec2, Vec3};
 
-use super::geometry::{HALF_GAUGE, NARROW_HALF_GAUGE, TrackPath, Unfit, boxes, solve};
+use super::geometry::{
+    HALF_GAUGE, NARROW_HALF_GAUGE, TrackPath, Unfit, WIDE_HALF_GAUGE, boxes, solve,
+};
 use super::*;
 
 const NORTH: Vec2 = Vec2::new(0.0, -1.0);
@@ -130,9 +132,13 @@ fn both_ends_of_a_link_draw_the_same_track() {
 #[test]
 fn rails_keep_their_gauge_in_a_curve() {
     let path = solve(at(0.0, 0.0), EAST, at(10.0, -10.0), NORTH).unwrap();
-    for (narrow, gauge) in [(false, HALF_GAUGE), (true, NARROW_HALF_GAUGE)] {
+    for (kind, gauge) in [
+        (Gauge::Standard, HALF_GAUGE),
+        (Gauge::Narrow, NARROW_HALF_GAUGE),
+        (Gauge::Wide, WIDE_HALF_GAUGE),
+    ] {
         let mut out = Vec::new();
-        boxes(&path, narrow, &mut out);
+        boxes(&path, kind, &mut out);
         let rails: Vec<_> = out.iter().filter(|b| b.rail).collect();
         assert!(rails.len() >= 30 && out.len() > rails.len() + 20);
         let center = Vec2::new(0.0, -10.0);

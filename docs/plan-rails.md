@@ -32,7 +32,7 @@ vit dans le mod Mécanique et dans le moteur de voie ; tout marche à plusieurs.
 |---|---|---|
 | R1. Aiguilleur | un levier près de la voie fixe la direction aux embranchements | faite |
 | R2. Coupleur de voie | un bloc près de la voie attelle ou détache les trains qui s'y arrêtent, sur un signal | faite |
-| R3. Voie large | un troisième écartement, qui ne se joint qu'à lui-même | à faire |
+| R3. Voie large | un troisième écartement, qui ne se joint qu'à lui-même | faite |
 | R4. Horaires : passage et signal | « passer sans s'arrêter » ; émettre un signal en gare | à faire |
 | R5. Chaudière et carburant | une chaudière à bord fait rouler le train tant qu'il a du combustible dans ses coffres | à faire |
 
@@ -66,7 +66,19 @@ Limites : le bloc ne change pas d'aspect ; il agit sur les deux bouts d'une voit
 un coupleur alimenté en continu rattelle un train détaché à la main ; il ne sait pas choisir entre
 deux voitures également proches.
 
-## R3 à R5
+## R3 : la voie large
+
+- `mecanique:track_wide`, clé en `_wide` : rails à 2,1 blocs l'un de l'autre (0,9 pour l'étroite, 1,5
+  pour la grande voie). Le booléen `narrow` du moteur devient un `Gauge` à trois valeurs
+  (`Narrow`, `Standard`, `Wide`) : cantons, route, tracé à la main et voie en main refusent de
+  joindre deux écartements différents (`TrackError::Gauge`).
+- La carte des voies garde l'écartement dans deux bits de l'axe (même format de fichier).
+- Côté fenêtre, le bogie s'écarte ou se resserre selon la voie (`squeeze_on`), c'est tout.
+
+Limites : un wagon bâti pour une voie garde sa largeur sur une autre ; pas d'aiguillage ni de
+croisement entre écartements.
+
+## R4 et R5
 
 Détails écrits au fur et à mesure, à la fin de chaque phase.
 

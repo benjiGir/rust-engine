@@ -4,7 +4,7 @@
 
 use glam::{Vec2, Vec3};
 
-use super::{TRACK_MAX_GRADE, TRACK_MAX_LENGTH, TRACK_MIN_RADIUS};
+use super::{Gauge, TRACK_MAX_GRADE, TRACK_MAX_LENGTH, TRACK_MIN_RADIUS};
 
 /// En deçà, une longueur est nulle.
 const EPSILON: f32 = 1e-3;
@@ -240,16 +240,17 @@ pub struct TrackBox {
     pub rail: bool,
 }
 
-/// La demi-distance entre les deux rails, et celle de la voie étroite.
+/// La demi-distance entre les deux rails, et celles des voies étroite et large.
 pub const HALF_GAUGE: f32 = 0.75;
 pub const NARROW_HALF_GAUGE: f32 = 0.45;
+pub const WIDE_HALF_GAUGE: f32 = 1.05;
 
 /// La demi-distance entre les rails d'une voie.
-pub fn half_gauge(narrow: bool) -> f32 {
-    if narrow {
-        NARROW_HALF_GAUGE
-    } else {
-        HALF_GAUGE
+pub fn half_gauge(gauge: Gauge) -> f32 {
+    match gauge {
+        Gauge::Narrow => NARROW_HALF_GAUGE,
+        Gauge::Standard => HALF_GAUGE,
+        Gauge::Wide => WIDE_HALF_GAUGE,
     }
 }
 /// La hauteur du dessus des rails au-dessus de la case : là où rouleront les bogies.
@@ -271,8 +272,8 @@ fn oriented(center: Vec3, along: Vec3, size: Vec3, rail: bool) -> TrackBox {
 }
 
 /// Les traverses et les deux rails d'un tracé.
-pub fn boxes(path: &TrackPath, narrow: bool, out: &mut Vec<TrackBox>) {
-    let half = half_gauge(narrow);
+pub fn boxes(path: &TrackPath, gauge: Gauge, out: &mut Vec<TrackBox>) {
+    let half = half_gauge(gauge);
     let tie_size = Vec3::new(TIE_SIZE.x, TIE_SIZE.y, 2.0 * (half + TIE_OVERHANG));
     let length = path.length();
     let ties = (length / 0.62).round().max(1.0) as u32;

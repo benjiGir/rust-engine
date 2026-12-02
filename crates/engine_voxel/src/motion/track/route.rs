@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use super::geometry::TrackPath;
 use super::{
-    Heading, Switch, TrackLink, segment_path, track_axis, track_end, track_is_narrow, track_links,
-    track_switch,
+    Gauge, Heading, Switch, TrackLink, segment_path, track_axis, track_end, track_gauge,
+    track_links, track_switch,
 };
 use crate::streaming::ChunkStreamer;
 
@@ -24,8 +24,8 @@ const SIGHT: f32 = 6.0;
 pub struct Section {
     pub axis: u8,
     pub links: Vec<TrackLink>,
-    /// Voie étroite : elle ne se joint qu'à de la voie étroite.
-    pub narrow: bool,
+    /// L'écartement : une voie ne se joint qu'à une voie du même écartement.
+    pub gauge: Gauge,
     /// Ce que l'aiguilleur de ce tronçon demande aux trains sans consigne.
     pub switch: Switch,
 }
@@ -37,7 +37,7 @@ pub fn section_at(streamer: &ChunkStreamer, cell: IVec3) -> Option<Section> {
     Some(Section {
         axis,
         links: track_links(streamer.block_entity(cell)),
-        narrow: track_is_narrow(world.registry(), world.block(cell)),
+        gauge: track_gauge(world.registry(), world.block(cell)),
         switch: track_switch(streamer.block_entity(cell)),
     })
 }
@@ -144,9 +144,9 @@ impl Run {
             } else {
                 (self.cell, link.leave)
             };
-            let narrow = sections(self.cell).is_some_and(|s| s.narrow);
+            let gauge = sections(self.cell).map(|s| s.gauge);
             return sections(cell)
-                .filter(|section| side.axis() == section.axis && section.narrow == narrow)
+                .filter(|section| side.axis() == section.axis && Some(section.gauge) == gauge)
                 .map(|section| straight(Run::segment(cell, section.axis, side.back())))
                 .into_iter()
                 .collect();
@@ -156,10 +156,10 @@ impl Run {
         let mut ways = Vec::new();
         // Le tronçon posé juste à côté, dans le même axe, d'abord.
         let beside = self.cell + end.step();
-        let narrow = sections(self.cell).is_some_and(|s| s.narrow);
+        let gauge = sections(self.cell).map(|s| s.gauge);
         if let Some(section) = sections(beside)
             && section.axis == end.axis()
-            && section.narrow == narrow
+            && Some(section.gauge) == gauge
         {
             ways.push(straight(Run::segment(beside, section.axis, end)));
         }

@@ -1167,6 +1167,23 @@
         hardness: 1.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La voie large : même comportement que la grande voie, rails plus écartés (la clé finit par
+    // `_wide`). Elle ne se joint qu'à de la voie large.
+    (
+        id: "mecanique:track_wide", name: "Voie large", color: (0.2800, 0.3000, 0.3300), textures: (top: "track_tie", side: "track_rail", bottom: "track_tie"),
+        boxes: [
+            (from: (0, 0, 0), to: (16, 1, 16)),
+            (from: (0, 1, 1), to: (16, 2, 4)),
+            (from: (0, 1, 12), to: (16, 2, 15)),
+            (from: (0, 2, 0), to: (2, 4, 16)),
+            (from: (14, 2, 0), to: (16, 4, 16)),
+        ],
+        states: [TrackAxis],
+        behavior: "core:track",
+        solid: false, transparent: true, light_opacity: 0,
+        hardness: 1.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // Le bogie : posé sur un tronçon, il porte une voiture de grand train. Le bloc est son pivot,
     // coiffé d'une tôle au niveau du plancher ; la fenêtre dessine dessous le châssis et les
     // roues, jusqu'aux rails.

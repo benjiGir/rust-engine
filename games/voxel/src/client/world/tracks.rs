@@ -6,8 +6,8 @@ use std::collections::HashMap;
 
 use engine_render::{CubeInstance, egui::Color32};
 use engine_voxel::{
-    BlockId, BlockRegistry, CHUNK_SIZE, Chunk, TrackBox, TrackError, TrackLink, TrackPath,
-    TrackPlan, World, segment_path, track_axis, track_boxes, track_is_narrow, track_links,
+    BlockId, BlockRegistry, CHUNK_SIZE, Chunk, Gauge, TrackBox, TrackError, TrackLink, TrackPath,
+    TrackPlan, World, segment_path, track_axis, track_boxes, track_gauge, track_links,
 };
 use glam::{IVec3, Vec3};
 
@@ -100,7 +100,7 @@ impl Tracks {
                 continue;
             };
             let textures = registry.def(section.block).face_textures;
-            let narrow = track_is_narrow(registry, section.block);
+            let gauge = track_gauge(registry, section.block);
             let links = section
                 .links
                 .iter()
@@ -108,7 +108,7 @@ impl Tracks {
                 .filter_map(|link| link.path(section.cell));
             for path in segment_path(section.cell, axis).into_iter().chain(links) {
                 boxes.clear();
-                track_boxes(&path, narrow, &mut boxes);
+                track_boxes(&path, gauge, &mut boxes);
                 runs.push(run(world, textures, &path, &boxes));
             }
         }
@@ -177,16 +177,16 @@ fn marker(center: Vec3, size: Vec3, color: Vec3, opacity: f32) -> CubeInstance {
 fn preview(
     target: IVec3,
     planned: &Result<TrackPlan, TrackError>,
-    narrow: bool,
+    gauge: Gauge,
     out: &mut Vec<CubeInstance>,
 ) {
     let flat = |cell: IVec3| cell.as_vec3() + Vec3::new(0.5, 0.06, 0.5);
     match planned {
         Ok(plan) => {
             let mut boxes = Vec::new();
-            track_boxes(&plan.path, narrow, &mut boxes);
+            track_boxes(&plan.path, gauge, &mut boxes);
             if let Some(path) = plan.new_end.and_then(|axis| segment_path(target, axis)) {
-                track_boxes(&path, narrow, &mut boxes);
+                track_boxes(&path, gauge, &mut boxes);
             }
             out.extend(boxes.iter().map(|part| {
                 let mut part = *part;
@@ -227,11 +227,13 @@ impl VoxelGame {
         Some((target, planned))
     }
 
-    /// La voie en main est-elle de la voie étroite ?
-    fn held_track_is_narrow(&self) -> bool {
+    /// L'écartement de la voie en main.
+    fn held_track_gauge(&self) -> Gauge {
         let held = self.client.view.me.inventory.selected_stack();
         held.and_then(|stack| self.client.content.items.get(stack.item).block)
-            .is_some_and(|block| track_is_narrow(&self.client.registry, block))
+            .map_or(Gauge::Standard, |block| {
+                track_gauge(&self.client.registry, block)
+            })
     }
 
     /// La ligne à ajouter à la fiche du bloc visé pendant un tracé.
@@ -268,8 +270,8 @@ impl VoxelGame {
             out.push(marker(center, Vec3::new(0.45, 0.08, 0.45), CHOSEN, 0.85));
         }
         if let Some((target, planned)) = planned {
-            let narrow = self.held_track_is_narrow();
-            preview(target, &planned, narrow, out);
+            let gauge = self.held_track_gauge();
+            preview(target, &planned, gauge, out);
         }
     }
 }
@@ -281,11 +283,16 @@ mod tests {
     #[test]
     fn a_blocked_preview_shows_the_block_in_the_way() {
         let mut out = Vec::new();
-        preview(IVec3::ZERO, &Err(TrackError::Linked), false, &mut out);
+        preview(
+            IVec3::ZERO,
+            &Err(TrackError::Linked),
+            Gauge::Standard,
+            &mut out,
+        );
         assert_eq!(out.len(), 1);
         out.clear();
         let blocked = Err(TrackError::Blocked(IVec3::new(4, 1, 0)));
-        preview(IVec3::ZERO, &blocked, false, &mut out);
+        preview(IVec3::ZERO, &blocked, Gauge::Standard, &mut out);
         assert_eq!(out.len(), 2);
         assert_eq!(out[1].center, [4.5, 1.5, 0.5]);
     }

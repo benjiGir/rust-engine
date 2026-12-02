@@ -114,14 +114,14 @@ pub use motion::track::car::{
 pub use motion::track::consist::{CarEnd, Consist, Coupling, Couplings};
 pub use motion::track::geometry::{
     HALF_GAUGE, NARROW_HALF_GAUGE, Piece as TrackPiece, RAIL_TOP, TrackBox, TrackPath, Unfit,
-    boxes as track_boxes, half_gauge,
+    WIDE_HALF_GAUGE, boxes as track_boxes, half_gauge,
 };
 pub use motion::track::route::{Run as TrackRun, Section as TrackSection, Steering, section_at};
 pub use motion::track::routing::{MAX_ROUTE, TrackRoute, find_route};
 pub use motion::track::{
-    Heading, Switch, TRACK, TRACK_MAX_GRADE, TRACK_MAX_LENGTH, TRACK_MAX_LINKS, TRACK_MIN_RADIUS,
-    TRACK_SWITCH, TrackError, TrackLink, TrackPlan, plan_track, segment_path, track_axis,
-    track_end, track_entity, track_entity_with, track_is_narrow, track_links, track_switch,
+    Gauge, Heading, Switch, TRACK, TRACK_MAX_GRADE, TRACK_MAX_LENGTH, TRACK_MAX_LINKS,
+    TRACK_MIN_RADIUS, TRACK_SWITCH, TrackError, TrackLink, TrackPlan, plan_track, segment_path,
+    track_axis, track_end, track_entity, track_entity_with, track_gauge, track_links, track_switch,
     track_target,
 };
 pub use physics::{GRAVITY, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerBody};

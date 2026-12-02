@@ -80,7 +80,7 @@ impl VoxelServer {
             }
         };
         // Les rails neufs ont l'écartement de la voie en main : il doit être celui du départ.
-        let gauge = |block| engine_voxel::track_is_narrow(&self.registry, block);
+        let gauge = |block| engine_voxel::track_gauge(&self.registry, block);
         if gauge(base) != gauge(self.streamer().world().block(anchor)) {
             self.toast(TrackError::Gauge.message());
             return true;

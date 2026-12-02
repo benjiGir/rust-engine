@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::cantons::Cantons;
 use super::route::{Section, section_at};
-use super::{Switch, TrackLink};
+use super::{Gauge, Switch, TrackLink};
 use crate::grid::BlockAccess;
 use crate::motion::rail_atlas::station_name;
 use crate::streaming::ChunkStreamer;
@@ -30,8 +30,9 @@ pub const SIGNAL: &str = "core:signal";
 const REACH: i32 = 3;
 const DEPTH: i32 = 2;
 const FILE: &str = "tracks.bin";
-/// Le bit de l'axe sauvegardé qui marque un tronçon de voie étroite.
+/// Les bits de l'axe sauvegardé qui marquent un tronçon de voie étroite ou large.
 const NARROW_BIT: u8 = 0x80;
+const WIDE_BIT: u8 = 0x40;
 /// Les bits de l'axe sauvegardé qui notent le choix d'un aiguilleur (0 : tout droit).
 const SWITCH_SHIFT: u8 = 4;
 const SWITCH_BITS: u8 = 0x30;
@@ -239,7 +240,11 @@ impl TrackAtlas {
                     (
                         p,
                         s.axis
-                            | if s.narrow { NARROW_BIT } else { 0 }
+                            | match s.gauge {
+                                Gauge::Narrow => NARROW_BIT,
+                                Gauge::Wide => WIDE_BIT,
+                                Gauge::Standard => 0,
+                            }
                             | (switch_code(s.switch) << SWITCH_SHIFT),
                         s.links.clone(),
                     )
@@ -272,7 +277,13 @@ impl TrackAtlas {
                     let section = Section {
                         axis: axis & 0x0f,
                         links,
-                        narrow: axis & NARROW_BIT != 0,
+                        gauge: if axis & NARROW_BIT != 0 {
+                            Gauge::Narrow
+                        } else if axis & WIDE_BIT != 0 {
+                            Gauge::Wide
+                        } else {
+                            Gauge::Standard
+                        },
                         switch: switch_from((axis & SWITCH_BITS) >> SWITCH_SHIFT),
                     };
                     (IVec3::from_array(p), section)

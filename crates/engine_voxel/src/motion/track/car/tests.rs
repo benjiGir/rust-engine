@@ -9,7 +9,7 @@ use glam::{IVec3, Vec3};
 use super::*;
 use crate::motion::subgrid::{load_grids, save_grids};
 use crate::motion::track::route::Section;
-use crate::motion::track::{Switch, TrackLink};
+use crate::motion::track::{Gauge, Switch, TrackLink};
 
 pub(super) const EAST: Heading = Heading::ALONG_X;
 
@@ -28,7 +28,7 @@ impl Layout {
         self.0.entry(cell).or_insert(Section {
             axis,
             links: Vec::new(),
-            narrow: false,
+            gauge: Gauge::Standard,
             switch: Switch::Straight,
         });
     }

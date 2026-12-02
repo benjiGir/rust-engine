@@ -38,12 +38,12 @@ fn neighbours(sections: &FxHashMap<IVec3, Section>, cell: IVec3) -> Vec<IVec3> {
     let beside = [along, along.back()].into_iter().filter_map(|end| {
         let next = cell + end.step();
         let other = sections.get(&next)?;
-        (other.axis == section.axis && other.narrow == section.narrow).then_some(next)
+        (other.axis == section.axis && other.gauge == section.gauge).then_some(next)
     });
     let linked = section.links.iter().filter_map(|link| {
         let next = cell + link.other();
         let other = sections.get(&next)?;
-        (other.links.contains(&link.mirrored()) && other.narrow == section.narrow).then_some(next)
+        (other.links.contains(&link.mirrored()) && other.gauge == section.gauge).then_some(next)
     });
     beside.chain(linked).collect()
 }

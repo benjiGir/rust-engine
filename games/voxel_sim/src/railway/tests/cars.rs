@@ -381,3 +381,33 @@ fn a_car_runs_on_narrow_track_but_stops_where_the_gauge_changes() {
     assert_eq!(speed, 0.0);
     assert!(here.x - origin.x as f32 + 2.0 < 12.0, "{here}");
 }
+
+#[test]
+fn a_car_runs_on_wide_track_and_wide_track_does_not_join_the_others() {
+    let mut server = headless();
+    let origin = build_on(&mut server, |_| "mecanique:track_wide");
+    let id = assemble(&mut server, origin);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let (here, _) = car(&server, id);
+    assert!(here.x - origin.x as f32 > 16.0, "{here}");
+    // Voie étroite puis voie large : elles ne se joignent pas non plus.
+    let mut server = headless();
+    let origin = build_on(&mut server, |x| {
+        if x <= 11 {
+            "mecanique:track_wide"
+        } else {
+            "mecanique:track_narrow"
+        }
+    });
+    let id = assemble(&mut server, origin);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(1.0));
+    step(&mut server, 400);
+    let (here, speed) = car(&server, id);
+    assert_eq!(speed, 0.0);
+    assert!(here.x - origin.x as f32 + 2.0 < 12.0, "{here}");
+}
