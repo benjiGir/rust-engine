@@ -109,6 +109,21 @@ Limites : la fumée de la cheminée ne dépend pas de la chaudière ; le feu ne 
 carburant liquide ; la puissance ne dépend pas du nombre de chaudières ; un train en horaire à sec
 affiche « Arrêté devant un obstacle » faute d'un état dédié.
 
+## Ce que le dépôt officiel ajoute (Layers-of-Railways/Railway)
+
+Lu après R5 (README, wiki, journal des versions ; le wiki se dit incomplet). Rien n'est commencé ;
+pas de code ni d'assets repris (licence LGPL-3.0).
+
+| Idée | Ce qu'il nous manque | Rang proposé |
+|---|---|---|
+| Aiguillage commandé par signal et verrouillable, choix annoncé au conducteur | l'aiguilleur ne se tourne qu'au clic | S1 |
+| Sifflet d'appel : faire venir un train à une gare | rien | S2 |
+| Heurtoir qui freine le train avant le contact | arrêt net | S3 |
+| Fumée teintée à la teinture, cheminée coupée au signal | rendu de la fumée, à voir avec Codex | — |
+| Draisine à pédales, posée directement sur la voie | rien | S4 |
+| Passage à niveau (voie habillée d'une dalle), croisements | rendu et collisions de voie | — |
+| Conducteurs PNJ, monorail, voies fantômes, carburant liquide | gros morceaux | plus tard |
+
 ## Contraintes
 
 Un commit par phase, aucun push, au plus 20 fichiers `.rs` par dossier, 2 500 lignes par fichier,
