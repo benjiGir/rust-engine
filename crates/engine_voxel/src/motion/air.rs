@@ -11,6 +11,11 @@
 //! L'air chauffé (en cases) porte chacun le poids d'un bloc de bois. Il porte moins en altitude :
 //! à une flamme donnée correspond une hauteur de croisière.
 
+#[cfg(test)]
+pub(crate) mod testing;
+pub mod wheel;
+pub mod wing;
+
 use glam::{IVec3, Vec3};
 use rustc_hash::FxHashSet as HashSet;
 use serde::{Deserialize, Serialize};
@@ -34,6 +39,22 @@ pub enum FlightPart {
     Deck,
     /// Donne la hauteur.
     Altimeter,
+    /// Porte quand elle avance (voir `air/wing.rs`).
+    Wing,
+    /// Empêche de glisser de côté.
+    Fin,
+    /// La gouverne de profondeur : par elle le pilote cabre et pique.
+    Elevator,
+    /// Redresse et amortit.
+    Gyroscope,
+    /// Le cristal qui porte et tient sa hauteur.
+    Aerolith,
+    /// La roue, à état `Facing4` (voir `air/wheel.rs`).
+    Wheel,
+    /// Le treuil : sa corde prend ce qui est en dessous (voir `motion/link.rs`).
+    Winch,
+    /// Le pivot de bord : ce qui est bâti dessus devient un bras qui tourne.
+    Swivel,
 }
 
 /// La flamme à fond.
@@ -79,6 +100,8 @@ pub struct Flight {
     pub heat: f32,
     /// Le combustible en réserve, en ticks de four.
     pub fuel: f32,
+    /// La hauteur que tiennent les aérolithes (`None` : pas encore prise).
+    pub hold: Option<f32>,
 }
 
 impl Flight {
@@ -231,6 +254,24 @@ fn front(grid: &SubGrid, cell: IVec3) -> IVec3 {
         IVec3::Y,
         IVec3::NEG_Y,
     ][usize::from(value) % 6]
+}
+
+/// Le sens de roulement de la roue en `cell`, si c'en est une.
+pub fn wheel_heading(grid: &SubGrid, cell: IVec3) -> Option<IVec3> {
+    (part(grid, cell) == Some(FlightPart::Wheel)).then(|| -front(grid, cell))
+}
+
+/// La surface que fait le bloc en `cell`, s'il en fait une.
+pub fn surface(grid: &SubGrid, cell: IVec3) -> Option<wing::Surface> {
+    let kind = match part(grid, cell)? {
+        FlightPart::Wing => wing::SurfaceKind::Wing,
+        FlightPart::Fin => wing::SurfaceKind::Fin,
+        FlightPart::Elevator => wing::SurfaceKind::Elevator,
+        _ => return None,
+    };
+    // Comme un rotor : l'avant du bloc regarde le constructeur, le bord d'attaque est au dos.
+    let forward = -front(grid, cell);
+    Some(wing::Surface { kind, forward })
 }
 
 /// Un rotor vu par la physique.

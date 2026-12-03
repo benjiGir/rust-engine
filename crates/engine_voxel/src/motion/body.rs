@@ -15,6 +15,7 @@
 //! Rapier ne sort pas de ce module : il utilise une autre version de `glam` que le moteur, et les
 //! conversions sont ici.
 
+mod joints;
 mod shapes;
 mod terrain;
 #[cfg(test)]
@@ -30,13 +31,15 @@ use rapier3d::prelude::{
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::grid::GridId;
+use crate::motion::link::Links;
 use crate::motion::ship::{
-    AIR_DRAG, Forces, GRAVITY, MAX_SPEED, MAX_SPIN, ShipInput, StepReport, TUMBLE_DRAG, WATER_DRAG,
-    YAW_DRAG, forces,
+    AIR_DRAG, Fittings, Forces, GRAVITY, MAX_SPEED, MAX_SPIN, ShipInput, StepReport, TUMBLE_DRAG,
+    WATER_DRAG, WINGED_DRAG, YAW_DRAG, forces,
 };
 use crate::motion::subgrid::SubGrid;
 use crate::world::World;
 
+use joints::Joints;
 use shapes::Shape;
 use terrain::Terrain;
 
@@ -108,6 +111,7 @@ pub(crate) struct ShipBodies {
     physics: Option<Box<PhysicsWorld>>,
     bodies: HashMap<GridId, Body>,
     terrain: Terrain,
+    joints: Joints,
 }
 
 impl std::fmt::Debug for ShipBodies {
@@ -123,6 +127,7 @@ impl ShipBodies {
         &mut self,
         grids: &std::collections::HashMap<GridId, RefCell<SubGrid>, impl std::hash::BuildHasher>,
         world: &World,
+        links: &mut Links,
         loaded: &dyn Fn(IVec3) -> bool,
         input: &dyn Fn(GridId) -> ShipInput,
         dt: f32,
@@ -204,6 +209,8 @@ impl ShipBodies {
         }
         self.terrain.sync(physics, world, &needed);
 
+        self.joints.sync(physics, &self.bodies, grids, links, dt);
+
         // Les forces et les frottements.
         let mut fastest: f32 = 0.0;
         let mut submerged: HashMap<GridId, usize> = HashMap::default();
@@ -221,7 +228,14 @@ impl ShipBodies {
             let pilot = input(id);
             let applied = forces(
                 &grid,
-                (&body.shape.parts, &body.shape.pocket),
+                Fittings {
+                    parts: &body.shape.parts,
+                    pocket: &body.shape.pocket,
+                    gyros: body.shape.gyros,
+                    wheels: body.shape.wheels,
+                    mass: body.shape.mass,
+                    winged: body.shape.winged,
+                },
                 world,
                 attitude,
                 center,
@@ -246,7 +260,12 @@ impl ShipBodies {
                 continue;
             }
             let wet = (applied.submerged as f32 / body.shape.parts.len().max(1) as f32).min(1.0);
-            let drag = AIR_DRAG + (WATER_DRAG - AIR_DRAG) * wet;
+            let air = if body.shape.winged {
+                WINGED_DRAG
+            } else {
+                AIR_DRAG
+            };
+            let drag = air + (WATER_DRAG - air) * wet;
             let tumble = TUMBLE_DRAG.0 + (TUMBLE_DRAG.1 - TUMBLE_DRAG.0) * wet;
             let velocity = from_rapier(rigid.linvel()) * (1.0 - drag * dt).max(0.0);
             let spin = from_rapier(rigid.angvel())

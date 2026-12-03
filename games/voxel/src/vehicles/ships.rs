@@ -23,6 +23,19 @@ impl VoxelGame {
             self.client.steer_sent = steer;
             self.send_now(voxel_sim::net::protocol::ClientMsg::Steer(steer));
         }
+        // La manche, tenue : saut et accroupi à un poste qui a des gouvernes et pas de flamme.
+        let holds_stick = self.client.view.piloting.is_some_and(|g| g.stick);
+        let stick = if holds_stick && !self.client.ui.inventory_open {
+            let keys = &self.settings.keys;
+            f32::from(ctx.input.key_held(keys.key(Action::Jump)) as u8)
+                - f32::from(ctx.input.key_held(keys.key(Action::Descend)) as u8)
+        } else {
+            0.0
+        };
+        if stick != self.client.stick_sent {
+            self.client.stick_sent = stick;
+            self.send_now(voxel_sim::net::protocol::ClientMsg::Stick(stick));
+        }
         if self.client.view.piloting.is_some() {
             self.push_levers(ctx);
         }
@@ -50,7 +63,11 @@ impl VoxelGame {
             i8::from(ctx.input.key_pressed(keys.key(up)))
                 - i8::from(ctx.input.key_pressed(keys.key(down)))
         };
-        let flame = pushed(Action::Jump, Action::Descend);
+        let flame = if self.client.view.piloting.is_some_and(|g| g.stick) {
+            0
+        } else {
+            pushed(Action::Jump, Action::Descend)
+        };
         let power = pushed(Action::Forward, Action::Back);
         if flame != 0 || power != 0 {
             self.send_now(voxel_sim::net::protocol::ClientMsg::Lever { flame, power });
@@ -73,17 +90,27 @@ impl VoxelGame {
         } else {
             format!("air chaud {} % de {}", gauge.heat, gauge.volume)
         };
+        let lever = if gauge.stick {
+            String::new()
+        } else {
+            format!("flamme {}/{} · ", gauge.flame, engine_voxel::MAX_FLAME)
+        };
+        let hold = gauge
+            .hold
+            .map(|h| format!(" · aérolithe à {h}"))
+            .unwrap_or_default();
         let instruments = format!(
-            "Hauteur {} ({climb:+.1}/s) · vitesse {speed:.1} · flamme {}/{} · allure {:+} · {air} · \
+            "Hauteur {} ({climb:+.1}/s) · vitesse {speed:.1} · {lever}allure {:+} · {air}{hold} · \
              feu {} s",
-            gauge.altitude,
-            gauge.flame,
-            engine_voxel::MAX_FLAME,
-            gauge.power,
-            gauge.fuel
+            gauge.altitude, gauge.power, gauge.fuel
         );
+        let vertical = if gauge.stick {
+            "cabrer / piquer"
+        } else {
+            "flamme"
+        };
         let help = format!(
-            "{} / {} flamme · {} / {} allure · {} / {} cap · clic droit sur le poste : lâcher",
+            "{} / {} {vertical} · {} / {} allure · {} / {} cap · clic droit sur le poste : lâcher",
             label(Action::Jump),
             label(Action::Descend),
             label(Action::Forward),

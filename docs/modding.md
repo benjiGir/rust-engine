@@ -961,6 +961,20 @@ Un bloc peut tenir un rôle sur un vaisseau (le mod `envol` ne contient que des 
   par bras au plus) et la vitesse reçue.
 - `Deck` : le poste de pilotage (flamme, allure, cap, instruments).
 - `Altimeter` : émet un signal d'un cran tous les 16 blocs au-dessus de la mer.
+- `Wing`, `Fin`, `Elevator` : des surfaces à état `Facing4`, la face disant l'avant. L'aile porte avec
+  la vitesse, la dérive garde le cap, la gouverne cabre et pique au poste de pilotage.
+- `Gyroscope` : redresse le vaisseau et amortit ses rotations (deux comptent au plus).
+- `Aerolith` : tient une hauteur sans combustible. Il garde celle où il se trouve ; un signal
+  d'altimètre lui en donne une autre (64 blocs plus 16 par cran).
+- `Wheel` : à état `Facing4`, à `kinetic:` et sans collision (`solid: false`). La suspension se règle
+  sur la masse, les roues avant braquent, et la rotation reçue d'un moteur fait avancer.
+- `Winch` : clic droit, la corde prend la structure ou le sol à la verticale (32 blocs au plus) puis
+  s'enroule de deux blocs par clic ; accroupi elle se déroule, et se décroche quand elle est molle.
+- `Swivel` : clic droit, ce qui est bâti dessus sans toucher le reste devient un bras ; chaque clic le
+  tourne de 45°, dans l'autre sens accroupi.
+
+Sur un avion (des gouvernes, aucun brasero ni rotor couché), saut et accroupi tiennent la manche au
+lieu de la flamme. Un rotor debout pousse vers son arbre : il se place à l'arrière.
 
 La réserve se remplit d'un clic droit sur un brasero ou un moteur, un combustible en main ; basse,
 elle puise dans les coffres du bord.

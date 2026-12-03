@@ -727,6 +727,13 @@ impl crate::server::VoxelServer {
                 }
             }
             ClientMsg::Lever { flame, power } => self.push_levers(flame, power),
+            ClientMsg::Stick(stick) => {
+                self.players.me_mut().stick = if stick.is_finite() {
+                    stick.clamp(-1.0, 1.0)
+                } else {
+                    0.0
+                };
+            }
             ClientMsg::Throttle(throttle) => {
                 let mut railway = self.ecs.resource_mut::<crate::railway::Railway>();
                 if railway.driven_by(player).is_some() && throttle.is_finite() {

@@ -14,6 +14,8 @@
 //! - **l'air chaud** : la poche retenue au-dessus des braseros porte en son centre, moins en
 //!   altitude (voir `motion/air.rs`) ; le vent la pousse ;
 //! - **rotors** : la poussée suit leurs pales, leur rotation et les manettes ;
+//! - **ailes, dérives, gouvernes, gyroscopes et aérolithes** (voir `motion/air/wing.rs`) ;
+//! - **roues** : suspension, adhérence, moteur et braquage (voir `motion/air/wheel.rs`) ;
 //! - **la barre** : un couple de lacet choisi par le pilote ;
 //! - **le redresseur** : un léger rappel vers l'horizontale, pour qu'un vaisseau un peu
 //!   déséquilibré penche sans se retourner ;
@@ -21,6 +23,8 @@
 
 use glam::{IVec3, Mat3, Quat, Vec3};
 
+use crate::motion::air::wheel::{self, Drive, Wheel};
+use crate::motion::air::wing::{self, Surface, SurfaceKind};
 use crate::motion::air::{self, Pocket};
 use crate::motion::subgrid::SubGrid;
 use crate::world::World;
@@ -37,6 +41,8 @@ pub const STEER_ACCEL: f32 = 1.2;
 /// Le rappel vers l'horizontale, en rad/s² pour une structure couchée sur le flanc.
 pub const RIGHTING_ACCEL: f32 = 2.0;
 pub(crate) const AIR_DRAG: f32 = 0.25;
+/// Le frottement d'un appareil qui a des ailes : il file mieux qu'une barge.
+pub(crate) const WINGED_DRAG: f32 = 0.1;
 pub(crate) const WATER_DRAG: f32 = 1.8;
 pub(crate) const YAW_DRAG: f32 = 1.4;
 /// L'amortissement du roulis et du tangage, dans l'air et dans l'eau.
@@ -53,6 +59,8 @@ pub struct ShipInput {
     pub steer: f32,
     /// La vitesse du vent, en blocs par seconde.
     pub wind: Vec3,
+    /// La manche, de -1 (piquer) à 1 (cabrer).
+    pub pitch: f32,
 }
 
 /// Ce qui s'est passé pendant un pas.
@@ -82,6 +90,20 @@ pub(crate) struct Part {
     pub lift: f32,
     pub propeller: bool,
     pub rotor: Option<air::Rotor>,
+    pub surface: Option<Surface>,
+    pub aerolith: bool,
+    /// Le sens de roulement d'une roue.
+    pub wheel: Option<IVec3>,
+}
+
+/// Ce que porte une structure pour voler, hors de ses cases une à une.
+pub(crate) struct Fittings<'a> {
+    pub parts: &'a [Part],
+    pub pocket: &'a Pocket,
+    pub gyros: usize,
+    pub wheels: usize,
+    pub mass: f32,
+    pub winged: bool,
 }
 
 /// Le bloc est-il de l'eau ?
@@ -112,15 +134,19 @@ fn thrust(grid: &SubGrid, cell: IVec3) -> Vec3 {
     crate::tech::circuits::facing_of(entity).as_vec3() * (speed / 64.0) * THRUST_AT_64
 }
 
-/// La poussée locale du rotor en `cell`, selon sa rotation et les manettes.
-fn rotor_thrust(grid: &SubGrid, cell: IVec3, rotor: air::Rotor) -> Vec3 {
+/// La rotation que reçoit le bloc en `cell`, en tr/min.
+fn shaft_speed(grid: &SubGrid, cell: IVec3) -> f32 {
     let (chunk, [x, y, z]) = World::split(cell);
-    let speed = grid
-        .world()
+    grid.world()
         .chunk(chunk)
         .and_then(|c| c.block_entity(x, y, z))
         .and_then(|e| e.caps.as_ref()?.kinetic.as_ref().map(|k| k.speed))
-        .unwrap_or(0.0);
+        .unwrap_or(0.0)
+}
+
+/// La poussée locale du rotor en `cell`, selon sa rotation et les manettes.
+fn rotor_thrust(grid: &SubGrid, cell: IVec3, rotor: air::Rotor) -> Vec3 {
+    let speed = shaft_speed(grid, cell);
     let lever = if rotor.lifting() {
         f32::from(grid.flight.flame) / f32::from(air::MAX_FLAME)
     } else {
@@ -134,7 +160,7 @@ fn rotor_thrust(grid: &SubGrid, cell: IVec3, rotor: air::Rotor) -> Vec3 {
 /// `inertia` : son inertie dans le repère local.
 pub(crate) fn forces(
     grid: &SubGrid,
-    (parts, pocket): (&[Part], &Pocket),
+    fittings: Fittings<'_>,
     world: &World,
     attitude: Quat,
     center: Vec3,
@@ -142,6 +168,20 @@ pub(crate) fn forces(
     input: ShipInput,
 ) -> Forces {
     let mut out = Forces::default();
+    let Fittings {
+        parts,
+        pocket,
+        gyros,
+        wheels,
+        mass,
+        winged,
+    } = fittings;
+    let mut grounded = false;
+    // L'axe de roulis d'un appareil à ailes.
+    let mut spine: Option<Vec3> = None;
+    let up = attitude * Vec3::Y;
+    let spin = Vec3::new(grid.tumble.x, -grid.yaw_rate, grid.tumble.y);
+    let mut elevators: Vec<(Vec3, f32)> = Vec::new();
     for part in parts {
         let at = grid.position + attitude * (part.cell.as_vec3() + Vec3::splat(0.5) - grid.pivot);
         let wet = wet_fraction(world, at);
@@ -156,8 +196,66 @@ pub(crate) fn forces(
         if let Some(rotor) = part.rotor {
             force += attitude * rotor_thrust(grid, part.cell, rotor) * air::air_density(at.y);
         }
+        let arm = at - center;
+        let velocity = grid.velocity + spin.cross(arm);
+        if part.aerolith {
+            // Chaque cristal vise sa propre place sous la consigne : l'îlot se remet d'aplomb.
+            let hold = grid.flight.hold.unwrap_or(grid.position.y);
+            let local = part.cell.as_vec3() + Vec3::splat(0.5) - grid.pivot;
+            force += wing::aerolith_force(hold + local.y - at.y, velocity);
+        }
         out.force += force;
-        out.torque += (at - center).cross(force);
+        out.torque += arm.cross(force);
+        if let Some(heading) = part.wheel {
+            let rolling = attitude * heading.as_vec3();
+            let flat = Vec3::new(rolling.x, 0.0, rolling.z).normalize_or_zero();
+            let wheel = Wheel {
+                center: at,
+                velocity,
+                forward: flat,
+                front: arm.dot(flat) > 0.25,
+                speed: shaft_speed(grid, part.cell),
+            };
+            let drive = Drive {
+                steer: input.steer,
+                throttle: f32::from(grid.flight.power) / f32::from(air::MAX_CRUISE),
+                share: mass / wheels.max(1) as f32,
+                winged,
+            };
+            if let Some((load, drag)) = wheel::wheel_forces(world, wheel, drive) {
+                grounded = true;
+                out.force += load + drag;
+                out.torque += arm.cross(load) + (arm - up * arm.dot(up)).cross(drag);
+            }
+        }
+        if let Some(surface) = part.surface {
+            // Le lacet ne compte pas pour une aile : sinon celle de l'extérieur d'un virage, plus
+            // rapide, ferait verser l'appareil en spirale.
+            let point = if surface.kind == SurfaceKind::Wing {
+                grid.velocity + (spin - up * spin.dot(up)).cross(arm)
+            } else {
+                velocity
+            };
+            let flow = point - input.wind;
+            let (plate, camber) = wing::surface_forces(surface, attitude, flow);
+            let thin = air::air_density(at.y);
+            let ahead = attitude * surface.forward.as_vec3();
+            out.force += (plate + camber) * thin;
+            // Une aile ne fait ni cabrer ni piquer, où qu'elle soit posée : seules les dérives et
+            // les gouvernes, à la queue, tiennent le nez dans le vent.
+            let level = arm - ahead * arm.dot(ahead);
+            let at_plate = if surface.kind == SurfaceKind::Wing {
+                level
+            } else {
+                arm
+            };
+            out.torque += (at_plate.cross(plate) + level.cross(camber)) * thin;
+            match surface.kind {
+                SurfaceKind::Elevator => elevators.push((ahead, flow.dot(ahead))),
+                SurfaceKind::Wing => spine = Some(ahead),
+                SurfaceKind::Fin => {}
+            }
+        }
     }
     // L'air chaud porte au centre de la poche, et offre sa surface au vent.
     let warm = grid.flight.heat.min(pocket.cells as f32);
@@ -177,8 +275,13 @@ pub(crate) fn forces(
     let turn = Mat3::from_quat(attitude);
     let world_inertia = turn * inertia * turn.transpose();
     // `rotate_y` (le lacet du jeu) tourne à l'envers du sens direct autour de +Y.
-    let wanted = Vec3::Y * (-input.steer * STEER_ACCEL)
-        + (attitude * Vec3::Y).cross(Vec3::Y) * RIGHTING_ACCEL;
+    // Posé sur ses roues, un véhicule tourne par elles et non par la barre.
+    let helm = if grounded { 0.0 } else { STEER_ACCEL };
+    let wanted = Vec3::Y * (-input.steer * helm)
+        + up.cross(Vec3::Y) * RIGHTING_ACCEL
+        + wing::elevator_accel(input.pitch, &elevators, up)
+        + wing::gyro_accel(gyros, up, spin)
+        + spine.map_or(Vec3::ZERO, |axis| wing::level_accel(axis, up));
     out.torque += world_inertia * wanted;
     out
 }

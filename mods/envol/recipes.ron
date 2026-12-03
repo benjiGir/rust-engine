@@ -8,5 +8,13 @@
         (pattern: ["ss", "pp"], key: {"s": "core:stick", "p": "#planks"}, result: ("blade", 4)),
         (pattern: ["g g", "ppp", "p p"], key: {"g": "mecanique:gear", "p": "#planks"}, result: ("flight_deck", 1)),
         (pattern: [" g ", "cpc", " c "], key: {"g": "core:glass", "p": "mecanique:gear", "c": "mecanique:copper_plate"}, result: ("altimeter", 1)),
+        (pattern: ["ccc", "sss"], key: {"c": "canvas", "s": "core:stick"}, result: ("wing", 4)),
+        (pattern: ["cs", "cs"], key: {"c": "canvas", "s": "core:stick"}, result: ("fin", 4)),
+        (pattern: ["ccc", "sgs"], key: {"c": "canvas", "s": "core:stick", "g": "mecanique:gear"}, result: ("elevator", 2)),
+        (pattern: ["ccc", "cgc", "ccc"], key: {"c": "mecanique:copper_plate", "g": "mecanique:gear"}, result: ("gyroscope", 1)),
+        (pattern: [" p ", "psp", " p "], key: {"p": "#planks", "s": "mecanique:shaft"}, result: ("wheel", 2)),
+        (pattern: ["ppp", "sgs", " s "], key: {"p": "#planks", "s": "core:stick", "g": "mecanique:gear"}, result: ("winch", 1)),
+        (pattern: ["ppp", " g ", "ppp"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear"}, result: ("swivel", 1)),
+        (pattern: [" s ", "sis", " s "], key: {"s": "aerolith_shard", "i": "core:iron_ingot"}, result: ("aerolith", 1)),
     ],
 )

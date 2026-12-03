@@ -15,7 +15,7 @@ fn id(server: &VoxelServer, key: &str) -> BlockId {
 }
 
 /// Un vaisseau de ces blocs, haut dans le ciel, à côté du joueur.
-fn ship(server: &mut VoxelServer, cells: &[(IVec3, String)]) -> GridId {
+pub(crate) fn ship(server: &mut VoxelServer, cells: &[(IVec3, String)]) -> GridId {
     for _ in 0..2000 {
         server.stream_world();
         if server.streamer().is_idle() {

@@ -215,6 +215,10 @@ pub struct FlightGauge {
     pub volume: u16,
     /// Les secondes de combustible au régime actuel.
     pub fuel: u16,
+    /// Saut et accroupi tiennent la manche (des gouvernes, ni brasero ni rotor couché).
+    pub stick: bool,
+    /// La hauteur que tiennent les aérolithes du bord.
+    pub hold: Option<i16>,
 }
 
 /// Ce que le client demande au simulateur.
@@ -282,6 +286,8 @@ pub enum ClientMsg {
     /// elle change. Le serveur l'ignore si le joueur ne conduit pas.
     Throttle(f32),
     /// Un cran sur les manettes du poste de pilotage tenu : la flamme (monter, descendre) et
+    /// La manche d'un poste de pilotage : 1 pour cabrer, -1 pour piquer.
+    Stick(f32),
     /// l'allure (avancer, reculer). Seul le signe compte.
     Lever {
         flame: i8,
@@ -404,6 +410,8 @@ pub enum ServerMsg {
     Piloting(Option<FlightGauge>),
     /// Les attelages des grands trains, pour les dessiner.
     Couplings(Vec<crate::net::player_view::NetCoupling>),
+    /// Les cordes des treuils, pour les dessiner.
+    Ropes(Vec<crate::net::player_view::NetRope>),
     /// Un son, un message à l'écran, le bras qui frappe (voir `net/player_view.rs`).
     Feedback(Feedback),
     /// Le joueur est mort : l'écran de mort, avec sa cause.

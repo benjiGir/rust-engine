@@ -235,6 +235,11 @@ coûte rien, comme une machine qui dort. Une pompe ou un seau convertit entre bl
   rotors, moteur de bord, poste de pilotage et altimètre ; le rôle des blocs est déclaré par
   `flight:`.
 
+- **Ailes, roues et liens** (`motion/air/{wing,wheel}.rs`, `motion/link.rs`, `motion/body/joints.rs`,
+  `games/voxel_sim/src/vehicles/links.rs`) : portance et gouvernes, suspension des roues, cordes de
+  treuil et pivots de bord. Les liens sont sauvegardés dans `links.bin`, à côté de `grids.bin` ; le
+  réseau n'envoie que les deux bouts de chaque corde.
+
 Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons) ; leur lumière est celle du
 plein ciel (pas d'ombres) ; pas de fluides dans une structure.
 

@@ -6,6 +6,7 @@ use glam::{IVec3, Mat3, Vec3};
 use rapier3d::prelude::{ColliderBuilder, IVector, MassProperties, Pose, SharedShape, Vector};
 use rustc_hash::FxHasher;
 
+use crate::motion::air::wing::SurfaceKind;
 use crate::motion::air::{self, FlightPart, Pocket};
 use crate::motion::body::{to_rapier, to_rapier_matrix};
 use crate::motion::ship::{BALLOON_LIFT, Part};
@@ -88,6 +89,9 @@ pub(super) struct Shape {
     pub parts: Vec<Part>,
     /// L'air chaud qu'elle peut retenir.
     pub pocket: Pocket,
+    pub gyros: usize,
+    pub winged: bool,
+    pub wheels: usize,
     pub mass: f32,
     /// Le centre de masse (le pivot est le centre des cases : un bloc lourd les sépare).
     pub center: Vec3,
@@ -119,6 +123,9 @@ impl Shape {
                 },
                 propeller: def.behavior.as_deref() == Some("core:propeller"),
                 rotor: (def.flight == Some(FlightPart::Rotor)).then(|| air::rotor(grid, cell)),
+                surface: air::surface(grid, cell),
+                aerolith: def.flight == Some(FlightPart::Aerolith),
+                wheel: air::wheel_heading(grid, cell),
             };
             masses.push((cell.as_vec3() + Vec3::splat(0.5) - grid.pivot, def.mass));
             parts.push(part);
@@ -141,12 +148,19 @@ impl Shape {
             (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
             |(lo, hi), &(at, _)| (lo.min(at - 0.5), hi.max(at + 0.5)),
         );
+        let winged = parts
+            .iter()
+            .any(|p| p.surface.is_some_and(|s| s.kind == SurfaceKind::Wing));
+        let wheels = parts.iter().filter(|p| p.wheel.is_some()).count();
         Self {
+            wheels,
+            winged,
             signature: hasher.finish(),
             pivot: grid.pivot,
             solids,
             parts,
             pocket: air::pocket(grid),
+            gyros: air::parts_of(grid, FlightPart::Gyroscope).len(),
             mass,
             center,
             inertia,

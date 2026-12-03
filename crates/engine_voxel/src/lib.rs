@@ -84,6 +84,9 @@ pub use motion::drive::{
 };
 pub use motion::gantry::{Gantry, beam_along};
 pub use motion::hull::{DECK_GRIP, boarding, carries, deck_gap, push_out_of_hulls, stays_aboard};
+pub use motion::link::{
+    Link, LinkEnd, LinkKind, Links, MAX_CABLE, MIN_ROPE, REEL_STEP, SWIVEL_STEP,
+};
 pub use motion::pathfind::{Path, PathRules, find_path};
 pub use motion::pegs::{MAX_PEG_BOX, Peg, PegChange, Pegs, between as peg_between};
 pub use motion::piston::{MAX_STROKE, Piston, block_facing, turntable_cells};

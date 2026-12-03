@@ -3,8 +3,8 @@
 (
     id: "envol",
     name: "Envol",
-    version: "0.1.0",
+    version: "0.2.0",
     authors: ["benji"],
-    description: "Voilure, brasero, rotor et poste de pilotage pour des dirigeables qu'on bâtit soi-même.",
+    description: "Dirigeables, avions et îlots qui flottent, à bâtir soi-même.",
     dependencies: [(id: "core", version: "^0.1"), (id: "mecanique", version: "^0.3")],
 )

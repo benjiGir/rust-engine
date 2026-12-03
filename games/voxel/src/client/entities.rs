@@ -312,6 +312,7 @@ impl ClientEntities {
             | ServerMsg::Driving(_)
             | ServerMsg::Piloting(_)
             | ServerMsg::Couplings(_)
+            | ServerMsg::Ropes(_)
             | ServerMsg::Feedback(_)
             | ServerMsg::Died { .. }
             | ServerMsg::Respawned

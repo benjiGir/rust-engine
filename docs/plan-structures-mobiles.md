@@ -384,3 +384,82 @@ Limites :
 - les coffres d'un vaisseau ne s'ouvrent pas : on les remplit avant d'assembler ;
 - les réglages (portance, vitesses, consommation) n'ont été sentis que sur un seul dirigeable.
 
+## 13. Phase 5 : résultats (ailes et aérolithe)
+
+Ailes, dérive, gouvernes, gyroscope, aérolithe et son minerai, avec recettes, quêtes, pages de guide
+et textures provisoires. Protocole réseau 21, sauvegarde des structures marquée `g7`.
+
+- **Surfaces** (`motion/air/wing.rs`) : chaque surface résiste en travers, une aile porte avec la
+  vitesse et tient ses ailes à plat. Les ailes ne cabrent ni ne piquent : la queue s'en charge.
+- **Manche** : sur un avion, saut et accroupi cabrent et piquent (commande `stick`).
+- **Aérolithe** : tient la hauteur où il est, ou celle qu'un altimètre lui signale.
+
+En jeu, un avion à 12 pales (hélice à l'arrière, trois roues) a décollé d'une piste de pierre, est
+monté vers 166, a fait demi-tour et est revenu au-dessus de la piste à 161, le passager à bord tout du
+long. Au second tour il a décroché dans un virage lent et amerri en douceur. L'essai a fait revoir
+deux fois le modèle : des ailes à l'avant rendaient l'avion instable, et après un virage il restait
+penché et tournait sans fin.
+
+| Critère de fin | Vérification |
+|---|---|
+| Un avion décolle d'une piste et revient | décollage et retour en vue de la piste ; **jamais reposé dessus** |
+
+Non essayés en jeu : minerai généré, îlot d'aérolithe (testé en simulation), gyroscope, touches de la
+manche (essayée par la console).
+
+## 14. Phase 6 : résultats (roues)
+
+Une roue (`motion/air/wheel.rs`) : suspension réglée sur la masse, adhérence latérale, entraînement
+par le moteur à braise, roues avant directrices.
+
+| Critère de fin | Vérification |
+|---|---|
+| Une voiture monte une pente d'un bloc avec un escalier ou une rampe | oui : à deux fenêtres, 150 ms, l'invité a conduit une charrette de 22 blocs sur une rampe en dalles et un palier, puis a braqué en marche arrière |
+
+Les roues ne tournent ni ne braquent à l'écran.
+
+## 15. Phase 7 : résultats (liens)
+
+Treuil et corde (`motion/link.rs`), pivot de bord et bras (`motion/body/joints.rs`), liens sauvegardés
+dans `links.bin`, cordes dessinées chez l'hôte et chez l'invité.
+
+| Critère de fin | Vérification |
+|---|---|
+| Une grue embarquée soulève une caisse | oui : sur une plateforme à l'ancre, caisse accrochée, levée de 4 blocs, tournée d'un quart de tour et reposée ; actionnée par l'hôte, la corde vue par l'invité |
+
+L'amarrage se fait par une corde vers le sol (essayé en simulation seulement). **Les transferts entre
+grilles (arrimage, objets, fluides, énergie) ne sont pas faits.**
+
+## À reprendre (passe dédiée)
+
+Demandé par benji le 3 décembre : les phases s'enchaînent jusqu'à la fin du plan, et ce qui reste de
+côté est noté ici.
+
+| Origine | Ce qui manque |
+|---|---|
+| 4 | les rotors et les pales ne tournent pas à l'écran |
+| 4 | le brasero n'a ni flamme ni lueur |
+| 4 | quitter à bord d'un vaisseau qui bouge fait réapparaître dans le vide |
+| 3, 4 | les coffres d'un vaisseau ne s'ouvrent pas à bord |
+| 4 | rien n'a été joué depuis zéro en survie (recettes, quêtes) |
+| 4 | pas essayés en jeu : rotor couché (sans test dédié), touches du poste, pilotage par un invité |
+| 4 | réglages de vol sentis sur un seul dirigeable |
+| 3 | à bord : ni case taillée, ni rail ni bogie, ni seau ni fiole ; pas de fissure de minage ni de chaîne d'ancre dessinée |
+| 3 | quêtes et mods ne voient pas les blocs cassés ou posés à bord ; chevilles et pose accroupie pas essayées en jeu |
+| 2 | wagons et objets au sol ne butent pas contre les coques ; contact approché au-delà de 35° ; `VOXEL_CHECK_MOVES` ignore le bord |
+| 1 | effets des conduits sur un vaisseau penché ; coût avec beaucoup de vaisseaux sur terrain généré ; Windows |
+| tout | un test échoue déjà avant ce chantier (`new_worlds_are_v3_old_ones_stay_v1…`) |
+| 4, 5, 6, 7 | textures du mod Envol provisoires |
+| 5 | l'avion n'a jamais été reposé sur la piste ; il ondule en hauteur et décroche dans un virage lent |
+| 5 | manche tout ou rien au clavier ; pas d'ailerons ; un rotor ne fait que pousser (il va à l'arrière) |
+| 5 | pas d'instrument de cap |
+| 5 | pas essayés en jeu : minerai généré, îlot d'aérolithe, gyroscope, touches de la manche |
+| 6 | les roues ne tournent ni ne braquent à l'écran |
+| 6 | au poste d'une charrette, l'écran parle encore de flamme et d'enveloppe |
+| 7 | transferts entre grilles (arrimage, objets, fluides, énergie) non faits |
+| 7 | corde lancée seulement à la verticale et dessinée droite, même molle ; amarrage au sol pas essayé en jeu |
+| 7 | pivot à axe vertical seulement, par crans de 45° ; ni rotation ni signal ne passent par l'articulation ; pas de rotor orientable |
+| 7 | une grue non ancrée pendant l'assemblage tombe avant qu'on atteigne l'ancre |
+| 7 | grue et corde pas actionnées par un invité ; accroché, la charge garde son cap et ne suit pas exactement le bras |
+| 5, 6, 7 | recettes et quêtes des nouveaux blocs jamais jouées |
+

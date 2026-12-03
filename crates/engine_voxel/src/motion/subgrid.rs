@@ -37,6 +37,7 @@ use crate::grid::{BlockAccess, GridId};
 use crate::motion::air::Flight;
 use crate::motion::body::ShipBodies;
 use crate::motion::drive::StructureDrive;
+use crate::motion::link::Links;
 use crate::motion::pegs::{Peg, Pegs, between, other_end};
 use crate::motion::ship::{ShipInput, StepReport};
 use crate::motion::track::car::TrainCar;
@@ -511,6 +512,8 @@ pub struct SubGrids {
     registry: Arc<BlockRegistry>,
     /// Les voitures attelées entre elles.
     pub couplings: Couplings,
+    /// Les cordes et les pivots entre structures.
+    pub links: Links,
     /// Les corps rigides des structures (rien à sauvegarder : ils se reconstruisent).
     bodies: ShipBodies,
 }
@@ -522,6 +525,7 @@ impl SubGrids {
             next: 1,
             registry,
             couplings: Couplings::default(),
+            links: Links::default(),
             bodies: ShipBodies::default(),
         }
     }
@@ -579,7 +583,8 @@ impl SubGrids {
         dt: f32,
     ) -> Vec<(GridId, StepReport)> {
         let mut bodies = std::mem::take(&mut self.bodies);
-        let reports = bodies.step(&self.grids, world, loaded, input, dt);
+        self.prune_links();
+        let reports = bodies.step(&self.grids, world, &mut self.links, loaded, input, dt);
         self.bodies = bodies;
         reports
     }
@@ -905,6 +910,7 @@ struct SavedGrid {
 const GRIDS_FILE: &str = "grids.bin";
 /// Les attelages entre voitures, à côté des structures.
 const COUPLINGS_FILE: &str = "couplings.bin";
+const LINKS_FILE: &str = "links.bin";
 /// La marque d'un fichier qui range aussi les mouvements imposés. Un ancien fichier commence par
 /// un nombre de structures, que ces octets ne peuvent pas former.
 const DRIVEN_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'2'];
@@ -934,7 +940,19 @@ struct SavedAttitude {
 const FASTENING_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'5'];
 
 /// La marque d'un fichier qui range aussi l'état de vol des structures.
-const FLIGHT_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'6'];
+const FLIGHT_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'7'];
+
+/// La marque d'un fichier d'avant les aérolithes : un état de vol sans hauteur tenue.
+const BALLOON_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'6'];
+
+/// L'état de vol d'un fichier `g6`.
+#[derive(Debug, Serialize, Deserialize)]
+struct SavedBalloon {
+    flame: u8,
+    power: i8,
+    heat: f32,
+    fuel: f32,
+}
 
 /// Les chevilles d'une structure et son ancre.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -947,6 +965,7 @@ struct SavedFastening {
 /// Les blocs sont rangés par nom : la sauvegarde reste valable quand la liste des mods change.
 pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
     save_couplings(dir, &grids.couplings)?;
+    save_links(dir, &grids.links)?;
     let path = dir.join(GRIDS_FILE);
     if grids.is_empty() {
         if path.exists() {
@@ -1031,6 +1050,30 @@ fn save_couplings(dir: &Path, couplings: &Couplings) -> Result<()> {
     Ok(())
 }
 
+fn save_links(dir: &Path, links: &Links) -> Result<()> {
+    let path = dir.join(LINKS_FILE);
+    if links.0.is_empty() {
+        if path.exists() {
+            std::fs::remove_file(&path)?;
+        }
+        return Ok(());
+    }
+    let bytes = postcard::to_allocvec(links).context("encodage des liens")?;
+    let temp = dir.join("links.bin.tmp");
+    std::fs::write(&temp, bytes)?;
+    std::fs::rename(&temp, &path)?;
+    Ok(())
+}
+
+fn load_links(dir: &Path) -> Result<Links> {
+    let path = dir.join(LINKS_FILE);
+    if !path.exists() {
+        return Ok(Links::default());
+    }
+    let bytes = std::fs::read(&path).with_context(|| format!("lecture de {}", path.display()))?;
+    postcard::from_bytes(&bytes).context("décodage des liens")
+}
+
 /// Les attelages d'un monde, sans ceux d'une voiture qui n'est plus là.
 fn load_couplings(dir: &Path, grids: &SubGrids) -> Result<Couplings> {
     let path = dir.join(COUPLINGS_FILE);
@@ -1074,6 +1117,23 @@ fn decode_grids(bytes: &[u8]) -> Result<Vec<Saved>> {
     let context = "décodage des structures";
     if let Some(rest) = bytes.strip_prefix(FLIGHT_MARK) {
         return postcard::from_bytes(rest).context(context);
+    }
+    if let Some(rest) = bytes.strip_prefix(BALLOON_MARK) {
+        let balloons: Vec<(Fastened, SavedBalloon)> =
+            postcard::from_bytes(rest).context(context)?;
+        return Ok(balloons
+            .into_iter()
+            .map(|((g, d, c, a, f), b)| {
+                let flight = Flight {
+                    flame: b.flame,
+                    power: b.power,
+                    heat: b.heat,
+                    fuel: b.fuel,
+                    hold: None,
+                };
+                (g, d, c, a, f, flight)
+            })
+            .collect());
     }
     let cold = Flight::default;
     if let Some(rest) = bytes.strip_prefix(FASTENING_MARK) {
@@ -1174,6 +1234,8 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
         grids.insert(grid);
     }
     grids.couplings = load_couplings(dir, &grids)?;
+    grids.links = load_links(dir)?;
+    grids.prune_links();
     Ok(grids)
 }
 

@@ -46,7 +46,7 @@ pub const DEFAULT_PORT: u16 = 7878;
 
 /// L'aide renvoyée par `help`.
 const HELP: &str = "state | goto x y z | look yaw pitch | lookat x y z \
-| walk secondes [forward|back|left|right] [sprint] [jump] | jump | stop | wait secondes | lever flamme allure \
+| walk secondes [forward|back|left|right] [sprint] [jump] | jump | stop | wait secondes | lever flamme allure | stick structure valeur \
 | block x y z | break [x y z] | place [x y z bloc] | give objet [nombre] | select 1-36 \
 | inventory | mode walk|fly | time 0-1 | culling on|off | damage n [perce] | eat | hold left|right|off | hunger n | mobs | attack | swing | use | mods | swing | travel dimension | carts | cart sorte x y z | ride [numéro] | dismount | couple a b | cartstock numéro objet [nombre] | console [texte] | texts | click x y [right] | drag x y x y... [right] | clicktext texte [right] | type texte | key Nom [ctrl] [shift] [alt] | respawn | pause | resume | modoptions mod | optionsevent button|toggle|slider id [valeur] | backpack | placebag | deposit | topup | takeall | sort | quickmove 1-36 | container x y z | bag [numéro] | drops | capture on|off | xp n | summon créature [race] | screenshot fichier.png [largeur hauteur] | enchant sorte niveau [sorte niveau...] | attributes [open|close|modified on|off] | affix attribut fixe [part] | hover x y | equip n | sheet | throw | loot [rareté] [objet] | gem sorte qualité [n] | tier n | tiers | progress kills|bosses|rarity|depth n | elite [créature] | invader [créature] | elites | slay [all] | cursor n|clear | open tiers|salvage|reforge | sockets n | clearinv | pending x y z objet [rareté_min] | table x y z | shelves x y z [étagère] [n] | offers x y z | screen enchant x y z|anvil|library x y z|guide | book sorte niveau [...] | libadd x y z sorte niveau | library x y z | points n | charms | quests [chapitre] | quest done|claim|check|handin|choose|scan|reset|pin|select|ui|view|close ... | questpin id | screen quests [chapitre] | shape forme [n|all] | rebuild [all] | shaping | pieces x y z | chisel [strike [reverse]|mode nom|pick bloc|forget famille] | ghost [nom] [x y z] | ghost remove [nom] | ghost list | host [port] | players | quit";
 
@@ -184,6 +184,7 @@ pub enum Command {
     Steer(u32, f32),
     /// Un cran sur les manettes du poste de pilotage tenu : flamme, allure.
     Lever(i8, i8),
+    Stick(u32, f32),
     /// Les capacités d'un bloc actif (énergie, fluides, rotation).
     Inspect(IVec3),
     /// Le bilan des réseaux de câbles, de tuyaux et d'arbres.
@@ -511,6 +512,15 @@ pub fn parse(line: &str) -> Result<Command> {
                 args[0]
                     .parse()
                     .context("steer : le numéro d'une structure (voir ships)")?,
+                number(1)?.clamp(-1.0, 1.0),
+            )
+        }
+        "stick" => {
+            count(&[2])?;
+            Command::Stick(
+                args[0]
+                    .parse()
+                    .context("stick : le numéro d'une structure (voir ships)")?,
                 number(1)?.clamp(-1.0, 1.0),
             )
         }
@@ -1296,6 +1306,17 @@ impl VoxelGame {
                     .get_resource_mut::<voxel_sim::vehicles::ships::ShipControl>()
                 {
                     control.forced = (value != 0.0).then_some((engine_voxel::GridId(id), value));
+                }
+                Ok(ok())
+            }
+            Command::Stick(id, value) => {
+                if let Some(mut control) = self
+                    .server
+                    .ecs
+                    .get_resource_mut::<voxel_sim::vehicles::ships::ShipControl>()
+                {
+                    control.forced_stick =
+                        (value != 0.0).then_some((engine_voxel::GridId(id), value));
                 }
                 Ok(ok())
             }

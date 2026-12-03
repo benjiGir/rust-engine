@@ -195,6 +195,13 @@ des corps **cinématiques**, qui poussent les vaisseaux sans être déviés.
    braseros porte en son centre et offre sa surface au vent ; l'air porte moins en altitude, donc une
    flamme donne une hauteur de croisière, et l'enveloppe freine à la verticale. Les rotors poussent
    selon leurs pales et la rotation d'un moteur à braise. Une réserve de combustible par vaisseau.
+9. **Ailes et roues** (`motion/air/wing.rs`, `motion/air/wheel.rs`) : une surface est une plaque qui
+   résiste en travers, une aile ajoute une portance avec la vitesse. Les ailes ne donnent pas de
+   couple de tangage : la dérive et les gouvernes, à la queue, tiennent le nez. Une roue est un
+   ressort vertical réglé sur sa part de masse, qui lit le sol sous elle et un peu devant.
+10. **Liens** (`motion/link.rs`, `motion/body/joints.rs`) : une corde est une articulation de
+    longueur maximale vers un autre vaisseau ou le sol ; un pivot découpe ce qui est bâti dessus en un
+    second vaisseau, tenu par une articulation à axe vertical et à moteur.
 
 Sauvegarde : `grids.bin`. Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons), leurs
 coffres ne s'ouvrent pas à bord, pas de

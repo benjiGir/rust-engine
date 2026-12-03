@@ -98,6 +98,8 @@ pub struct PlayerState {
     pub at_deck: bool,
     /// Le côté qu'il tient (`ClientMsg::Steer`), de -1 à 1.
     pub steer: f32,
+    /// La manche qu'il tient à un poste de pilotage (`ClientMsg::Stick`), de -1 à 1.
+    pub stick: f32,
     /// Le dernier mouvement accepté, pour contrôler le suivant (voir `player/movement.rs`).
     pub last_move: Option<crate::player::movement::MoveSample>,
     /// Les pieds sur lesquels le serveur et la fenêtre de ce joueur sont d'accord (le dernier
@@ -187,6 +189,7 @@ impl PlayerState {
             helm: None,
             at_deck: false,
             steer: 0.0,
+            stick: 0.0,
             last_move: None,
             synced: None,
             deck: None,

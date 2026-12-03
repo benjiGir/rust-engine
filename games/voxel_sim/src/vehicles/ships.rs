@@ -37,11 +37,21 @@ pub struct ShipControl {
     pub pilots: HashMap<GridId, f32>,
     /// Un braquage imposé de l'extérieur (la commande `steer`), qui passe avant le clavier.
     pub forced: Option<(GridId, f32)>,
+    /// La manche tenue (1 pour cabrer, -1 pour piquer), et celle imposée par la commande `stick`.
+    pub sticks: HashMap<GridId, f32>,
+    pub forced_stick: Option<(GridId, f32)>,
     /// La vitesse du vent, en blocs par seconde.
     pub wind: Vec3,
 }
 
 impl ShipControl {
+    fn stick(&self, id: GridId) -> f32 {
+        match self.forced_stick {
+            Some((forced, stick)) if forced == id => stick,
+            _ => self.sticks.get(&id).copied().unwrap_or(0.0),
+        }
+    }
+
     fn steer(&self, id: GridId) -> f32 {
         match self.forced {
             Some((forced, steer)) if forced == id => steer,
@@ -159,6 +169,7 @@ pub fn update(world: &mut Ecs) {
         &|id| ShipInput {
             steer: control.steer(id),
             wind: control.wind,
+            pitch: control.stick(id),
         },
         dt,
     );
@@ -229,6 +240,7 @@ impl crate::server::VoxelServer {
     /// joueur porté qui tourne avec elle (`ServerMsg::Turn`).
     pub fn update_helm(&mut self) {
         let mut pilots: HashMap<GridId, f32> = HashMap::new();
+        let mut sticks: HashMap<GridId, f32> = HashMap::new();
         let ids: Vec<_> = self.players.iter().map(|p| p.id).collect();
         for player in ids {
             let Some(state) = self.players.get(player) else {
@@ -247,6 +259,9 @@ impl crate::server::VoxelServer {
             };
             if near {
                 *pilots.entry(id).or_default() += state.steer;
+                if state.at_deck {
+                    *sticks.entry(id).or_default() += state.stick;
+                }
             } else {
                 state.helm = None;
                 state.at_deck = false;
@@ -259,6 +274,7 @@ impl crate::server::VoxelServer {
                 *steer = steer.clamp(-1.0, 1.0);
             }
             control.pilots = pilots;
+            control.sticks = sticks;
             control.wind = Vec3::new(wind.x, 0.0, wind.y);
         }
         let turns = self
@@ -457,7 +473,7 @@ impl crate::server::VoxelServer {
             self.place_aboard(id, hit);
             return true;
         }
-        if self.use_flight_part(id, hit) {
+        if self.use_flight_part(id, hit, sneaking) {
             self.punch();
             return true;
         }

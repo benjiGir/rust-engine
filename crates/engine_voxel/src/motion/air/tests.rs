@@ -100,7 +100,11 @@ fn fly(grids: &mut SubGrids, world: &World, wind: Vec3, seconds: f32) {
         grids.step_physics(
             world,
             &|_| true,
-            &|_| ShipInput { steer: 0.0, wind },
+            &|_| ShipInput {
+                steer: 0.0,
+                wind,
+                pitch: 0.0,
+            },
             1.0 / 60.0,
         );
     }

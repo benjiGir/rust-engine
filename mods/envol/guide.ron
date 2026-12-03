@@ -16,6 +16,26 @@
                     text: "Un rotor tourne grâce à un arbre arrivé par son dos : le moteur à braise brûle la même réserve que les braseros, qu'on garnit à la main ou depuis les coffres du bord. Un rotor debout pousse là où regardait celui qui l'a posé ; un rotor couché porte vers le haut. Les pales se rangent en ligne autour de lui, quatre par bras au plus.",
                     items: ["rotor", "ember_engine", "blade"],
                 ),
+                (
+                    title: "Les ailes",
+                    text: "Une aile porte dès qu'elle avance et freine la chute. La dérive empêche de glisser de côté, la gouverne obéit à la manche (saut et accroupissement au poste, s'il n'y a ni brasero ni rotor couché), le gyroscope redresse. Comptez environ une aile pour deux blocs lourds, et de la vitesse.",
+                    items: ["wing", "fin", "elevator", "gyroscope"],
+                ),
+                (
+                    title: "Les roues",
+                    text: "Une roue porte le véhicule sur sa suspension, tient sa trace et gravit dalles et escaliers. Celles de devant braquent. Reliée par ses flancs à l'arbre d'un moteur à braise, elle pousse selon l'allure ; libre, elle roule et laisse faire le rotor.",
+                    items: ["wheel"],
+                ),
+                (
+                    title: "Treuil et pivot",
+                    text: "Le treuil laisse descendre sa corde jusqu'à la première chose à sa verticale : une structure assemblée, qu'il soulèvera, ou le sol, qui amarre le vaisseau. Clic droit : enrouler ; accroupi : dérouler, puis décrocher quand la corde est molle. Un pivot fait un bras de ce qui est bâti sur lui : chaque clic le tourne d'un huitième de tour.",
+                    items: ["winch", "swivel"],
+                ),
+                (
+                    title: "L'aérolithe",
+                    text: "Chaque cristal porte six blocs de masse ordinaire et tient la hauteur où il était à l'assemblage. S'il reçoit un signal de force n, il vise la hauteur 64 + 16 n. Il amortit tout : un îlot ne tangue guère.",
+                    items: ["aerolith", "aerolith_ore", "aerolith_shard"],
+                ),
             ],
         ),
     ],

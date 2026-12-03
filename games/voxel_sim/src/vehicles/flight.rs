@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use engine_voxel::{
     BlockAccess, ENGINE_BURN, FlightPart, GridId, GridPos, Grids, MAX_CRUISE, MAX_FLAME, RayHit,
-    flight_parts, hot_pocket, rotor_at,
+    SubGrid, flight_parts, hot_pocket, received_power, rotor_at,
 };
 use glam::IVec3;
 
@@ -33,12 +33,23 @@ pub struct FlightPlan {
     /// Un rotor couché répond à la flamme.
     lifting: bool,
     altimeters: Vec<IVec3>,
+    aeroliths: Vec<IVec3>,
+    elevators: bool,
     volume: usize,
 }
 
 impl FlightPlan {
     fn idle(&self) -> bool {
-        self.braziers == 0 && self.engines.is_empty() && self.altimeters.is_empty()
+        self.braziers == 0
+            && self.engines.is_empty()
+            && self.altimeters.is_empty()
+            && self.aeroliths.is_empty()
+            && !self.elevators
+    }
+
+    /// Saut et accroupi tiennent la manche : des gouvernes, et rien à quoi la flamme servirait.
+    fn stick(&self) -> bool {
+        self.elevators && self.braziers == 0 && !self.lifting
     }
 }
 
@@ -74,6 +85,8 @@ impl VoxelServer {
                         .into_iter()
                         .any(|c| rotor_at(&grid, c).lifting()),
                     altimeters: flight_parts(&grid, FlightPart::Altimeter),
+                    aeroliths: flight_parts(&grid, FlightPart::Aerolith),
+                    elevators: !flight_parts(&grid, FlightPart::Elevator).is_empty(),
                     volume: hot_pocket(&grid).cells,
                 };
             }
@@ -108,6 +121,7 @@ impl VoxelServer {
                     flight.fuel =
                         (flight.fuel - ENGINE_BURN * plan.engines.len() as f32 * dt).max(0.0);
                 }
+                flight.hold = held_height(&grid, &plan.aeroliths);
                 grid.flight = flight;
                 (running, grid.position.y)
             };
@@ -185,7 +199,7 @@ impl VoxelServer {
     }
 
     /// Un clic droit sur un bloc de vol d'un vaisseau. `false` : ce n'en est pas un.
-    pub(crate) fn use_flight_part(&mut self, id: GridId, hit: RayHit) -> bool {
+    pub(crate) fn use_flight_part(&mut self, id: GridId, hit: RayHit, sneaking: bool) -> bool {
         if !self.is_ship(id) {
             return false;
         }
@@ -197,6 +211,8 @@ impl VoxelServer {
         match part {
             Some(FlightPart::Brazier | FlightPart::Engine) => self.feed(id),
             Some(FlightPart::Deck) => self.take_deck(id),
+            Some(FlightPart::Winch) => self.use_winch(id, hit.block_pos, sneaking),
+            Some(FlightPart::Swivel) => self.use_swivel(id, hit.block_pos, sneaking),
             Some(FlightPart::Altimeter) => {
                 let height = self
                     .mods
@@ -294,6 +310,8 @@ impl VoxelServer {
             heat: (heat * 100.0).round().clamp(0.0, 100.0) as u8,
             volume: volume.min(usize::from(u16::MAX)) as u16,
             // Sans rien qui brûle, la durée d'un brasero à fond.
+            stick: plan.is_some_and(FlightPlan::stick),
+            hold: flight.hold.map(|h| h.round() as i16),
             fuel: (flight.fuel
                 / if burn > 0.0 {
                     burn
@@ -305,10 +323,28 @@ impl VoxelServer {
     }
 }
 
+/// La hauteur que doivent tenir les aérolithes d'une structure : celle qu'annonce le signal le plus
+/// fort qu'ils reçoivent, sinon la dernière tenue (au premier pas, la hauteur du moment).
+fn held_height(grid: &SubGrid, aeroliths: &[IVec3]) -> Option<f32> {
+    if aeroliths.is_empty() {
+        return None;
+    }
+    let signal = aeroliths
+        .iter()
+        .map(|&c| received_power(grid, c))
+        .max()
+        .unwrap_or(0);
+    Some(if signal > 0 {
+        SEA + SIGNAL_STEP * f32::from(signal)
+    } else {
+        grid.flight.hold.unwrap_or(grid.position.y)
+    })
+}
+
 /// Les moteurs ont-ils quelque chose à entraîner : l'allure, ou la flamme pour un rotor couché ?
 fn engines_wanted(plan: &FlightPlan, power: i8, flame: u8) -> bool {
     !plan.engines.is_empty() && (power != 0 || (plan.lifting && flame > 0))
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

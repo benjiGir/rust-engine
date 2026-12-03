@@ -50,6 +50,42 @@ impl Journal {
 type WireCell = (IVec3, u16, Option<BlockEntity>);
 
 impl SubGrid {
+    /// Les cases bâties sur le dessus de `pivot` et reliées entre elles. `None` : il n'y en a pas,
+    /// ou elles touchent aussi le reste de la structure.
+    pub(crate) fn arm_above(&self, pivot: IVec3) -> Option<Vec<IVec3>> {
+        let foot = pivot + IVec3::Y;
+        if self.block(foot).is_air() {
+            return None;
+        }
+        let mut arm = vec![foot];
+        let mut seen: HashSet<IVec3> = [foot].into_iter().collect();
+        let mut next = 0;
+        while next < arm.len() {
+            let cell = arm[next];
+            next += 1;
+            for step in [
+                IVec3::X,
+                IVec3::NEG_X,
+                IVec3::Y,
+                IVec3::NEG_Y,
+                IVec3::Z,
+                IVec3::NEG_Z,
+            ] {
+                let beside = cell + step;
+                if beside == pivot || self.block(beside).is_air() || !seen.insert(beside) {
+                    continue;
+                }
+                // Le bras contourne le pivot et rejoint la structure : il ne peut pas tourner.
+                if beside.y <= pivot.y {
+                    return None;
+                }
+                arm.push(beside);
+            }
+        }
+        arm.sort_by_key(|c| c.to_array());
+        Some(arm)
+    }
+
     /// Les cases changées depuis la révision `since` ; `None` si la structure ne s'en souvient
     /// plus.
     pub fn changed_since(&self, since: u64) -> Option<Vec<IVec3>> {
@@ -200,6 +236,68 @@ impl SubGrid {
 }
 
 impl SubGrids {
+    /// Une structure neuve faite des cases `part` de `whole`, avec son attitude et la vitesse
+    /// qu'avait cet endroit. `whole` n'est pas touchée.
+    fn piece_of(&mut self, whole: &SubGrid, part: &[IVec3]) -> GridId {
+        let center = whole.to_world(whole.mass_center());
+        // La rotation dans le monde (le lacet du jeu tourne à l'envers autour de +Y).
+        let spin = Vec3::new(whole.tumble.x, -whole.yaw_rate, whole.tumble.y);
+        let velocity_of = |grid: &SubGrid| {
+            whole.velocity + spin.cross(grid.to_world(grid.mass_center()) - center)
+        };
+        let new = self.create();
+        let mut piece = self.remove(new).expect("grille créée");
+        piece.position = whole.position;
+        piece.pivot = whole.pivot;
+        piece.yaw = whole.yaw;
+        piece.axis = whole.axis;
+        piece.tilt = whole.tilt;
+        piece.yaw_rate = whole.yaw_rate;
+        piece.tumble = whole.tumble;
+        // Le combustible reste au plus gros morceau.
+        piece.flight = Flight {
+            fuel: 0.0,
+            ..whole.flight
+        };
+        let inside: HashSet<IVec3> = part.iter().copied().collect();
+        for &c in part {
+            piece.put(c, whole.block(c), whole.block_entity(c).cloned());
+        }
+        for &peg in &whole.pegs {
+            if inside.contains(&peg.0) && inside.contains(&other_end(peg)) {
+                piece.pegs.push(peg);
+            }
+        }
+        piece.velocity = velocity_of(&piece);
+        if whole.anchor.is_some_and(|a| inside.contains(&a)) {
+            piece.set_anchor(whole.anchor);
+        } else if whole.anchor.is_some() {
+            piece.velocity = Vec3::ZERO;
+        }
+        piece.recenter_in_place();
+        self.insert(piece);
+        new
+    }
+
+    /// Détache les cases `part` de la structure `id` en une structure à part, au même endroit.
+    pub(crate) fn carve(&mut self, id: GridId, part: &[IVec3]) -> Option<GridId> {
+        let whole = {
+            let grid = self.get(id)?.borrow();
+            if grid.drive.is_some() || grid.rail.is_some() {
+                return None;
+            }
+            grid.clone()
+        };
+        let new = self.piece_of(&whole, part);
+        self.links.follow(id, part, new);
+        let mut kept = self.get(id)?.borrow_mut();
+        for &c in part {
+            kept.unfasten(c);
+            kept.put(c, BlockId::AIR, None);
+        }
+        Some(new)
+    }
+
     /// Sépare en autant de structures les morceaux d'un vaisseau qui ne se touchent plus. Le plus
     /// gros garde son numéro et son pivot ; les autres sont rendus, avec le même penchant et la
     /// vitesse qu'avait leur endroit. Une structure entraînée ou une voiture ne se découpe pas.
@@ -226,37 +324,8 @@ impl SubGrids {
         };
         let mut pieces = Vec::new();
         for part in &parts[1..] {
-            let new = self.create();
-            let mut piece = self.remove(new).expect("grille créée");
-            piece.position = whole.position;
-            piece.pivot = whole.pivot;
-            piece.yaw = whole.yaw;
-            piece.axis = whole.axis;
-            piece.tilt = whole.tilt;
-            piece.yaw_rate = whole.yaw_rate;
-            piece.tumble = whole.tumble;
-            // Le combustible reste au plus gros morceau.
-            piece.flight = Flight {
-                fuel: 0.0,
-                ..whole.flight
-            };
-            let inside: HashSet<IVec3> = part.iter().copied().collect();
-            for &c in part {
-                piece.put(c, whole.block(c), whole.block_entity(c).cloned());
-            }
-            for &peg in &whole.pegs {
-                if inside.contains(&peg.0) && inside.contains(&other_end(peg)) {
-                    piece.pegs.push(peg);
-                }
-            }
-            piece.velocity = velocity_of(&piece);
-            if whole.anchor.is_some_and(|a| inside.contains(&a)) {
-                piece.set_anchor(whole.anchor);
-            } else if whole.anchor.is_some() {
-                piece.velocity = Vec3::ZERO;
-            }
-            piece.recenter_in_place();
-            self.insert(piece);
+            let new = self.piece_of(&whole, part);
+            self.links.follow(id, part, new);
             pieces.push(new);
         }
         let mut kept = self.get(id).expect("gardée").borrow_mut();

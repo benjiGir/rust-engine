@@ -55,6 +55,7 @@ pub struct ClientWorld {
     pub piloting: Option<voxel_sim::net::protocol::FlightGauge>,
     /// Les attelages des grands trains (`ServerMsg::Couplings`).
     pub couplings: Vec<voxel_sim::net::player_view::NetCoupling>,
+    pub ropes: Vec<voxel_sim::net::player_view::NetRope>,
     /// Les aperçus des chantiers proches (`ServerMsg::Previews`).
     pub previews: Vec<voxel_sim::templates::Preview>,
 }
@@ -76,6 +77,7 @@ impl ClientWorld {
             driving: None,
             piloting: None,
             couplings: Vec::new(),
+            ropes: Vec::new(),
             previews: Vec::new(),
         }
     }
@@ -124,6 +126,7 @@ impl ClientWorld {
             ServerMsg::Driving(speed) => self.driving = speed,
             ServerMsg::Piloting(gauge) => self.piloting = gauge,
             ServerMsg::Couplings(couplings) => self.couplings = couplings,
+            ServerMsg::Ropes(ropes) => self.ropes = ropes,
             ServerMsg::QuestBook(book) => self.me.quest_book = Some(book),
             // Les retours (son, message, bras) et `Correct` sont appliqués par le jeu.
             ServerMsg::Correct { .. }

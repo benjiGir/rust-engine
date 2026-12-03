@@ -1,0 +1,6 @@
+// Les objets d'Envol.
+(
+    items: [
+        (id: "envol:aerolith_shard", name: "Éclat d'aérolithe", category: Material, color: (0.2100, 0.6400, 0.7100), icon: "aerolith_shard"),
+    ],
+)

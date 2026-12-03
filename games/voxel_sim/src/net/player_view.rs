@@ -249,6 +249,7 @@ pub struct PlayerViews {
     driving: HashMap<PlayerId, u8>,
     piloting: HashMap<PlayerId, FlightGauge>,
     couplings: HashMap<PlayerId, Vec<NetCoupling>>,
+    ropes: HashMap<PlayerId, Vec<NetRope>>,
 }
 
 /// Les vues d'un joueur à une fin d'image, avant de voir ce qui a changé.
@@ -268,11 +269,17 @@ pub struct PlayerUpdate<'a> {
     pub piloting: Option<FlightGauge>,
     /// Les attelages de sa dimension.
     pub couplings: Vec<NetCoupling>,
+    /// Les cordes de sa dimension.
+    pub ropes: Vec<NetRope>,
 }
 
 /// Un attelage tel que la fenêtre le dessine : la voiture et le bout (avant : `true`) de chaque
 /// côté.
 pub type NetCoupling = [(u32, bool); 2];
+
+/// Une corde telle que la fenêtre la dessine : la structure du treuil et le point dans son repère,
+/// puis l'autre bout (`None` : un point du monde).
+pub type NetRope = ((u32, [f32; 3]), (Option<u32>, [f32; 3]));
 
 #[cfg(test)]
 impl PlayerUpdate<'_> {
@@ -289,6 +296,7 @@ impl PlayerUpdate<'_> {
             driving: None,
             piloting: None,
             couplings: Vec::new(),
+            ropes: Vec::new(),
         }
     }
 }
@@ -307,7 +315,12 @@ impl PlayerViews {
             driving,
             piloting,
             couplings,
+            ropes,
         } = update;
+        if self.ropes.get(&id).map_or(&[][..], Vec::as_slice) != ropes.as_slice() {
+            out.push(ServerMsg::Ropes(ropes.clone()));
+            self.ropes.insert(id, ropes);
+        }
         if self.couplings.get(&id).map_or(&[][..], Vec::as_slice) != couplings.as_slice() {
             out.push(ServerMsg::Couplings(couplings.clone()));
             self.couplings.insert(id, couplings);
@@ -388,6 +401,7 @@ impl PlayerViews {
         self.driving.remove(&id);
         self.piloting.remove(&id);
         self.couplings.remove(&id);
+        self.ropes.remove(&id);
     }
 }
 
@@ -517,6 +531,7 @@ impl crate::server::VoxelServer {
                 driving: self.driving_speed(id),
                 piloting: self.flight_gauge(id),
                 couplings: self.net_couplings(),
+                ropes: self.net_ropes(),
             };
             self.sends.player_views.step(id, update, &mut out);
             self.replies.extend(out.drain(..).map(|msg| (id, msg)));
