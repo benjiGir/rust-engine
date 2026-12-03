@@ -727,7 +727,12 @@ impl crate::server::VoxelServer {
                     railway.turns.insert(player, steer.clamp(-1.0, 1.0));
                 }
             }
-            ClientMsg::Lever { flame, power } => self.push_levers(flame, power),
+            ClientMsg::Lever { flame, power } => {
+                if !self.push_train_lever(power) {
+                    self.push_levers(flame, power);
+                }
+            }
+            ClientMsg::TrainBrake(held) => self.hold_train_brake(held),
             ClientMsg::Stick(stick) => {
                 self.players.me_mut().stick = if stick.is_finite() {
                     stick.clamp(-1.0, 1.0)

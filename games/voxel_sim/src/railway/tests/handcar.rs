@@ -80,7 +80,7 @@ fn a_handcar_is_placed_pedalled_and_taken_back() {
     step(&mut server, 5);
     click_on(&mut server, origin.as_vec3() + Vec3::new(4.3, 2.5, 0.5));
     let player = server.players.current_id();
-    assert!(server.driving_speed(player).is_some(), "aux commandes");
+    assert!(server.train_gauge(player).is_some(), "aux commandes");
     let before = exhaustion(&server);
     server.handle(player, ClientMsg::Throttle(1.0));
     let mut top: f32 = 0.0;
@@ -99,6 +99,7 @@ fn a_handcar_is_placed_pedalled_and_taken_back() {
 
     // Arrêtée, un clic accroupi sur le pupitre la reprend.
     server.handle(player, ClientMsg::Throttle(0.0));
+    server.handle(player, ClientMsg::TrainBrake(true));
     step(&mut server, 120);
     let controls = {
         let subs = server.mods.subgrids.borrow();

@@ -60,6 +60,7 @@ pub struct EntityView {
     swing_started: Option<f32>,
     /// Les blocs d'une structure mobile, posée à sa dernière pose.
     grid: Option<SubGrid>,
+    instruments: voxel_sim::net::protocol::TrainInstruments,
     rotor_speeds: Vec<(glam::IVec3, f32)>,
 }
 
@@ -247,6 +248,15 @@ impl ClientEntities {
         })
     }
 
+    pub fn instrument_models(
+        &self,
+    ) -> impl Iterator<Item = (&SubGrid, &voxel_sim::net::protocol::TrainInstruments)> {
+        self.views.values().filter_map(|view| {
+            let grid = view.grid()?;
+            Some((grid, &view.instruments))
+        })
+    }
+
     /// Range un message d'entité du serveur (les autres messages ne sont pas pour lui).
     pub fn receive(&mut self, msg: &ServerMsg) {
         match msg {
@@ -273,6 +283,7 @@ impl ClientEntities {
                         swing_started: None,
                         grid: None,
                         rotor_speeds: Vec::new(),
+                        instruments: Default::default(),
                     },
                 );
             }
@@ -290,6 +301,11 @@ impl ClientEntities {
                         view.swing_started = Some(self.tick as f32);
                     }
                     view.look = *look;
+                }
+            }
+            ServerMsg::GridInstruments { id, instruments } => {
+                if let Some(view) = self.views.get_mut(id) {
+                    view.instruments.clone_from(instruments);
                 }
             }
             ServerMsg::GridRotors { id, speeds } => {

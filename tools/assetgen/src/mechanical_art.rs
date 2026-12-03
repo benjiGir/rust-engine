@@ -2,6 +2,8 @@
 //! L'atlas source a été créé pour ce projet ; aucun pixel de Create n'est utilisé.
 use std::{io::Cursor, sync::LazyLock};
 type Pixel = [u8; 4];
+mod rail_contact;
+mod train_cab;
 
 pub const BLOCKS: &[&str] = &[
     "shaft",
@@ -65,7 +67,6 @@ pub const BLOCKS: &[&str] = &[
     "bogie",
     "bogie_wheel",
     "railyard",
-    "train_controls",
     "halt",
     "signal",
     "signal_stop",
@@ -74,7 +75,6 @@ pub const BLOCKS: &[&str] = &[
     "whistle",
     "chimney",
     "buffer_stop",
-    "buffer",
     "sliding_door",
     "applicator",
     "speed_controller",
@@ -135,7 +135,13 @@ pub fn texture_names() -> Vec<String> {
     BLOCKS
         .iter()
         .flat_map(|n| [n.to_string(), format!("{n}_top")])
-        .chain(EXTRA_FACES.iter().map(|name| (*name).to_owned()))
+        .chain(
+            EXTRA_FACES
+                .iter()
+                .chain(train_cab::FACES)
+                .chain(rail_contact::FACES)
+                .map(|name| (*name).to_owned()),
+        )
         .collect()
 }
 
@@ -1212,23 +1218,7 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 c.bolt(11.2, 7.9);
             }
         }
-        "buffer" => {
-            c.rect([0., 0., 16., 16.], CastIron, 0.97);
-            if top {
-                c.rect([1., 13., 14., 3.], Oxide, 0.94);
-                for x in [3., 11.] {
-                    c.rect([x, 5., 2., 8.], Iron, 0.99);
-                }
-            } else {
-                c.rect([1., 5., 14., 6.], Oxide, 0.86);
-                for x in [4., 12.] {
-                    c.rect([x - 3., 5., 6., 6.], CastIron, 0.86);
-                    c.disk(x, 8., 2.86, Iron, 1.06);
-                    c.disk(x, 8., 2.31, CastIron, 0.95);
-                    c.line((x - 1.4, 7.1), (x + 1.4, 7.1), 0.37, CastIron, 1.31);
-                }
-            }
-        }
+
         "sliding_door" => {
             c.rect([0., 0., 16., 16.], Enamel, 0.89);
             if top {
@@ -1281,26 +1271,6 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 c.rect([3.7, 3.65, 6.7, 1.02], Linen, 0.96);
                 c.bolt(12.85, 4.13);
                 c.rect([7.2, 7., 1.6, 7.1], Iron, 0.87);
-            }
-        }
-        "train_controls" => {
-            c.rect([0., 0., 16., 16.], CastIron, 1.08);
-            if top {
-                c.panel([1., 4., 14., 10.], Enamel);
-                c.panel([5., 4.8, 3., 3.2], CastIron);
-                c.rect([6.05, 5.3, 0.9, 2.4], Iron, 0.95);
-                c.rect([4., 3., 5., 3.], Oxide, 1.15);
-                c.disk(11.25, 10.9, 1.35, Brass, 1.04);
-                c.disk(11.25, 10.9, 0.93, Black, 1.13);
-            } else {
-                c.rect([4., 0., 5., 2.], Oxide, 1.22);
-                c.rect([6., 2., 1.35, 4.8], Iron, 1.23);
-                c.rect([2.2, 2.2, 11.6, 3.8], Enamel, 0.98);
-                c.disk(11.4, 3.55, 1.25, Brass, 1.08);
-                c.disk(11.4, 3.55, 0.94, Linen, 1.10);
-                c.line((11.4, 3.78), (11.75, 3.0), 0.3, Black, 1.05);
-                c.rect([2., 7.2, 12., 1.3], Enamel, 1.02);
-                c.rect([5.1, 9., 5.8, 6.2], CastIron, 1.19);
             }
         }
         "builder" | "builder_panel" => {
@@ -1705,6 +1675,12 @@ fn item(name: &str, side: usize) -> Vec<Pixel> {
 pub fn draw(name: &str, side: usize, is_item: bool) -> Option<Vec<Pixel>> {
     if is_item {
         return ITEMS.contains(&name).then(|| item(name, side));
+    }
+    if train_cab::FACES.contains(&name) {
+        return Some(train_cab::draw(name, side));
+    }
+    if rail_contact::FACES.contains(&name) {
+        return Some(rail_contact::draw(name, side));
     }
     let (kind, face) = if let Some(n) = name.strip_suffix("_top") {
         (n, "top")

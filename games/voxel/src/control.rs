@@ -184,6 +184,8 @@ pub enum Command {
     Steer(u32, f32),
     /// Un cran sur les manettes du poste de pilotage tenu : flamme, allure.
     Lever(i8, i8),
+    /// Le frein du grand train conduit : serré ou lâché.
+    Brake(bool),
     Stick(u32, f32),
     /// Les capacités d'un bloc actif (énergie, fluides, rotation).
     Inspect(IVec3),
@@ -531,6 +533,10 @@ pub fn parse(line: &str) -> Result<Command> {
                 number(1)?.clamp(-1.0, 1.0) as i8,
             )
         }
+        "brake" => {
+            count(&[1])?;
+            Command::Brake(number(0)? != 0.0)
+        }
         "structures" => {
             count(&[0, 1])?;
             let radius = if args.is_empty() { 600.0 } else { number(0)? };
@@ -739,11 +745,6 @@ pub struct Remote {
 }
 
 impl Remote {
-    /// L'avant (+) ou l'arrière (-) de la marche commandée en cours : 0 sans elle.
-    pub(crate) fn walk_forward(&self) -> f32 {
-        self.walk.map_or(0.0, |walk| walk.forward)
-    }
-
     /// La droite (+) ou la gauche (-) de cette marche.
     pub(crate) fn walk_right(&self) -> f32 {
         self.walk.map_or(0.0, |walk| walk.right)
@@ -854,6 +855,7 @@ impl VoxelGame {
                 | Command::Use(_)
                 | Command::Hold(_)
                 | Command::Lever(..)
+                | Command::Brake(_)
                 | Command::Select(_)
                 | Command::Quit
         );
@@ -1322,6 +1324,10 @@ impl VoxelGame {
             }
             Command::Lever(flame, power) => {
                 self.send_now(ClientMsg::Lever { flame, power });
+                Ok(ok())
+            }
+            Command::Brake(held) => {
+                self.send_now(ClientMsg::TrainBrake(held));
                 Ok(ok())
             }
             Command::Carts => Ok(self.carts_json()),

@@ -411,7 +411,7 @@ impl VoxelGame {
                 air_swing: false,
                 steer_sent: 0.0,
                 stick_sent: 0.0,
-                throttle_sent: 0.0,
+                brake_sent: false,
                 day: server.day.clone(),
                 weather: weather::Weather::follower(
                     seed,
@@ -764,6 +764,19 @@ impl VoxelGame {
             &mut mob_boxes,
         );
         self.client.grid_meshes.draw_flight(
+            &self.client.view.entities,
+            self.client.view.world(),
+            self.client.camera.position,
+            self.client.renderer.time,
+            &mut mob_boxes,
+        );
+        crate::vehicles::ships::draw_parked_cab(
+            &self.client.view.spinning,
+            self.client.view.world(),
+            self.client.camera.position,
+            &mut mob_boxes,
+        );
+        self.client.grid_meshes.draw_train_cabs(
             &self.client.view.entities,
             self.client.view.world(),
             self.client.camera.position,

@@ -62,6 +62,20 @@ fn cells_of(grid: &engine_voxel::SubGrid, behavior: &str) -> Vec<IVec3> {
     found
 }
 
+/// Les secondes de feu que gardent les chaudières du train (`None` : il n'en a pas).
+pub(crate) fn fire_left(grids: &SubGrids, train: &engine_voxel::Consist) -> Option<f32> {
+    let mut left = None;
+    for &(car, _) in &train.cars {
+        let Some(grid) = grids.get(car).map(std::cell::RefCell::borrow) else {
+            continue;
+        };
+        for cell in cells_of(&grid, TRAIN_BOILER) {
+            *left.get_or_insert(0.0) += reserve(&grid, cell);
+        }
+    }
+    left
+}
+
 /// Puise une dose de carburant liquide dans un réservoir du train et renvoie ses secondes de feu.
 fn take_liquid(grids: &SubGrids, train: &engine_voxel::Consist) -> Option<f32> {
     for &(car, _) in &train.cars {

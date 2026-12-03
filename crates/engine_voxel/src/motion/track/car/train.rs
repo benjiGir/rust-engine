@@ -18,6 +18,9 @@ use crate::motion::track::route::{Run, Sections, Steering};
 pub const MAX_COUPLING: f32 = 12.0;
 /// Ce qu'une voiture garde de route en plus de l'attelage, du côté attelé.
 const SPARE: f32 = 6.0;
+/// Le jeu d'un attelage, en blocs de part et d'autre de sa longueur : au démarrage et au
+/// renversement de marche, chaque voiture attend que le sien soit tendu (ou comprimé).
+pub const COUPLING_PLAY: f32 = 0.12;
 
 /// Une voiture à sa place dans un train, de la tête vers la queue.
 pub struct Member<'a> {
@@ -39,6 +42,10 @@ pub struct TrainStep {
     pub turned: Vec<f32>,
     /// Il s'est arrêté : bout de la voie, ou obstacle.
     pub stopped: bool,
+    /// Ce qu'il a heurté : la voiture qui a touché (sa place dans le train), et le point.
+    pub hit: Option<(usize, Vec3)>,
+    /// Les attelages qui viennent de finir leur jeu (la place de la voiture qui suit).
+    pub clanks: Vec<usize>,
 }
 
 /// La place d'une voiture avant le pas, et ce qu'elle occupait.
@@ -64,11 +71,12 @@ impl Before {
         }
     }
 
-    /// Une des cases de la voiture entre-t-elle dans du plein où elle n'était pas ?
-    fn runs_into(&self, grid: &SubGrid, solid: &dyn Fn(Vec3) -> bool) -> bool {
-        self.cells
-            .iter()
-            .any(|&(local, before)| solid(grid.to_world(local)) && !solid(before))
+    /// Le point où une case de la voiture entre dans du plein où elle n'était pas.
+    fn runs_into(&self, grid: &SubGrid, solid: &dyn Fn(Vec3) -> bool) -> Option<Vec3> {
+        self.cells.iter().find_map(|&(local, before)| {
+            let now = grid.to_world(local);
+            (solid(now) && !solid(before)).then_some(now)
+        })
     }
 
     fn restore(&self, grid: &mut SubGrid) {
@@ -94,12 +102,16 @@ fn margins(train: &[Member], reaches: &[f32], index: usize) -> [f32; 2] {
 }
 
 /// Fait rouler le train à `speed` (blocs par seconde, positive vers la tête) pendant `dt`.
-/// `reaches[i]` : la longueur de l'attelage entre les voitures `i` et `i + 1`. `steering` choisit
+/// `reaches[i]` : la longueur de l'attelage entre les voitures `i` et `i + 1` ; `play[i]` : ce
+/// qu'il s'en écarte en ce moment (voir [`COUPLING_PLAY`] ; une liste vide : aucun jeu).
+/// `steering` choisit
 /// le chemin de la voiture de tête aux aiguillages. `solid` dit si un
 /// point du monde est occupé par autre chose que ce train.
+#[allow(clippy::too_many_arguments)]
 pub fn drive_train(
     train: &mut [Member],
     reaches: &[f32],
+    play: &mut [f32],
     speed: f32,
     steering: Steering,
     sections: Sections,
@@ -122,8 +134,13 @@ pub fn drive_train(
         .map(|m| Before::of(m.grid, speed != 0.0))
         .collect();
     let mut stopped = false;
+    let mut hit = None;
+    let mut clanks = Vec::new();
     let mut rolled = vec![0.0; count];
     if speed != 0.0 {
+        let mut slack = play.to_vec();
+        // Ce qu'a fait la voiture de devant.
+        let mut led;
         let order: Vec<usize> = if speed > 0.0 {
             (0..count).collect()
         } else {
@@ -131,40 +148,61 @@ pub fn drive_train(
         };
         let wanted = speed.abs() * dt;
         let mut done = wanted;
+        led = wanted;
         for (rank, &index) in order.iter().enumerate() {
             let sign = speed.signum() * train[index].sense();
             let keep = margins(train, reaches, index);
             if rank == 0 {
                 let moved = cars[index].steer(sign * wanted, sections, steering, keep);
                 done = moved.abs();
+                led = done;
             } else {
                 let ahead = order[rank - 1];
                 let leader = cars[ahead].clone();
                 let same = train[index].flipped == train[ahead].flipped;
+                let coupling = index.min(ahead);
+                // Le jeu de l'attelage : tendu quand le train avance, comprimé quand il recule.
+                let target = COUPLING_PLAY.copysign(speed);
+                let mut follow = led;
+                let mut offset = 0.0;
+                if let Some(slack) = slack.get_mut(coupling) {
+                    let left = target - *slack;
+                    let taken = left.clamp(-led, led);
+                    *slack += taken;
+                    follow = (led - taken).max(0.0);
+                    if left.abs() > 1e-4 && (target - *slack).abs() <= 1e-4 {
+                        clanks.push(index);
+                    }
+                    offset = *slack;
+                }
                 let hitch = Hitch {
                     leader: &leader,
                     same,
-                    reach: reaches[index.min(ahead)],
+                    reach: reaches[coupling] + offset,
                 };
-                cars[index].follow_car(&hitch, sign, done, sections, keep);
+                cars[index].follow_car(&hitch, sign, follow, sections, keep);
+                led = follow;
             }
-            rolled[index] = sign * done;
+            rolled[index] = sign * led;
         }
         for (member, car) in train.iter_mut().zip(&cars) {
             let place = car.place(member.grid.nose);
             apply(member.grid, &place);
         }
-        let blocked = train
+        hit = train
             .iter()
             .zip(&before)
-            .any(|(member, before)| before.runs_into(member.grid, solid));
-        if blocked {
+            .enumerate()
+            .find_map(|(i, (member, before))| Some((i, before.runs_into(member.grid, solid)?)));
+        if hit.is_some() {
             stopped = true;
+            clanks.clear();
             for (member, before) in train.iter_mut().zip(&before) {
                 before.restore(member.grid);
             }
         } else {
             stopped = done < wanted - 1e-6;
+            play.copy_from_slice(&slack);
             for (member, (car, rolled)) in train.iter_mut().zip(cars.into_iter().zip(rolled)) {
                 member.grid.roll = (member.grid.roll + rolled / WHEEL_RADIUS).rem_euclid(TAU);
                 member.grid.rail = Some(Box::new(car));
@@ -187,7 +225,12 @@ pub fn drive_train(
             turned
         })
         .collect();
-    TrainStep { turned, stopped }
+    TrainStep {
+        turned,
+        stopped,
+        hit,
+        clanks,
+    }
 }
 
 /// L'attelage vu par la voiture qui suit.

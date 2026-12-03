@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::components::{Baby, Collider, Hurt, Mob, MobAnim, Player, Transform};
 use crate::mobs::projectiles::Projectile;
-use crate::net::protocol::ServerMsg;
+use crate::net::protocol::{ServerMsg, TrainInstruments};
 use crate::player::drops::DroppedItem;
 use crate::player::inventory::ItemStack;
 use crate::player::players::PlayerId;
@@ -254,6 +254,7 @@ pub struct Replicated {
     pub blocks: Option<(u64, GridSnapshot)>,
     /// Les vitesses réellement reçues par les moyeux, en tr/min.
     rotors: Vec<(IVec3, f32)>,
+    instruments: TrainInstruments,
 }
 
 /// Décrit toutes les entités répliquées (`NetIds::assign` doit avoir tourné). `player` donne le nom
@@ -324,6 +325,7 @@ pub fn collect(
                 range: MOB_RANGE,
                 blocks: None,
                 rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         });
     world
@@ -342,6 +344,7 @@ pub fn collect(
                 range: ITEM_RANGE,
                 blocks: None,
                 rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         });
     world
@@ -364,6 +367,7 @@ pub fn collect(
                 range: CART_RANGE,
                 blocks: None,
                 rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         });
     world.query::<(&Transform, &Projectile, &NetId)>().for_each(
@@ -382,6 +386,7 @@ pub fn collect(
                 range: PROJECTILE_RANGE,
                 blocks: None,
                 rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         },
     );
@@ -405,9 +410,11 @@ pub fn collect(
                 range: PLAYER_RANGE,
                 blocks: None,
                 rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         });
     let control = world.get_resource::<crate::vehicles::ships::ShipControl>();
+    let railway = world.get_resource::<crate::railway::Railway>();
     let mut ids = world.resource_mut::<NetIds>();
     for grid_id in subs.ids() {
         let net = ids.grid(grid_id);
@@ -448,6 +455,16 @@ pub fn collect(
             look: Look::default(),
             range: GRID_RANGE,
             blocks: Some(snapshot),
+            instruments: railway
+                .as_ref()
+                .map_or_else(TrainInstruments::default, |railway| TrainInstruments {
+                    lever: railway.cab_lever(grid_id),
+                    dials: railway
+                        .dial_readings
+                        .get(&grid_id)
+                        .cloned()
+                        .unwrap_or_default(),
+                }),
             rotors: ids.rotors[&grid_id]
                 .iter()
                 .map(|&cell| (cell, animation_of(&grid, cell)))
@@ -484,6 +501,7 @@ struct Seen {
     /// La révision des blocs d'une structure, la dernière envoyée.
     revision: Option<u64>,
     rotors: Vec<(IVec3, f32)>,
+    instruments: TrainInstruments,
 }
 
 impl EntityTracker {
@@ -565,6 +583,12 @@ impl EntityTracker {
                             speeds: r.rotors.clone(),
                         });
                     }
+                    if r.instruments != TrainInstruments::default() {
+                        out.push(ServerMsg::GridInstruments {
+                            id: r.id,
+                            instruments: r.instruments.clone(),
+                        });
+                    }
                     self.seen.insert(
                         r.id,
                         Seen {
@@ -572,6 +596,7 @@ impl EntityTracker {
                             look: r.look,
                             revision,
                             rotors: r.rotors.clone(),
+                            instruments: r.instruments.clone(),
                         },
                     );
                 }
@@ -581,6 +606,13 @@ impl EntityTracker {
                         out.push(ServerMsg::GridRotors {
                             id: r.id,
                             speeds: r.rotors.clone(),
+                        });
+                    }
+                    if seen.instruments != r.instruments {
+                        seen.instruments.clone_from(&r.instruments);
+                        out.push(ServerMsg::GridInstruments {
+                            id: r.id,
+                            instruments: r.instruments.clone(),
                         });
                     }
                     if seen.look != r.look {

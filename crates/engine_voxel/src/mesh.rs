@@ -455,6 +455,7 @@ pub struct Neighbourhood {
     leaf_culling: bool,
     /// Laisser de côté les boîtes qui tournent et noter leurs pièces dans le maillage.
     spinning: bool,
+    rail_instruments: bool,
     animated_models: Option<Arc<std::collections::HashSet<IVec3>>>,
     /// La plus basse couche de chunks du monde : en dessous, un chunk absent est le vide noir.
     bottom: i32,
@@ -493,6 +494,7 @@ impl Neighbourhood {
             water_tint,
             leaf_culling: true,
             spinning: false,
+            rail_instruments: false,
             animated_models: None,
             bottom: world.vertical().start,
         })
@@ -508,6 +510,12 @@ impl Neighbourhood {
     /// sur une structure mobile, dont les pièces ne tournent pas).
     pub fn with_spinning(mut self, spinning: bool) -> Self {
         self.spinning = spinning;
+        self
+    }
+
+    /// Les commandes ferroviaires de la structure sont dessinées par le client.
+    pub fn with_rail_instruments(mut self) -> Self {
+        self.rail_instruments = true;
         self
     }
 
@@ -1135,6 +1143,11 @@ fn model_boxes(
         return;
     }
     let road_wheel = hood.spinning && def.flight == Some(crate::FlightPart::Wheel);
+    let rail_fitting = if hood.spinning || hood.rail_instruments {
+        def.rail_fitting()
+    } else {
+        None
+    };
     let articulated_dock = hood.spinning && def.has_animated_dock_arm();
     let (block, own_sky, own_light) = hood.cell(p);
     let spinning = if hood.spinning {
@@ -1147,7 +1160,12 @@ fn model_boxes(
         .as_ref()
         .filter(|_| hood.spinning)
         .map_or(&[][..], |belt| belt.surface.as_slice());
-    if spinning != 0 || !belt_surface.is_empty() || articulated_dock || road_wheel {
+    if spinning != 0
+        || !belt_surface.is_empty()
+        || articulated_dock
+        || road_wheel
+        || rail_fitting.is_some()
+    {
         // La plus forte lumière autour : la pièce n'a qu'une lumière pour toutes ses faces.
         let light = Face::ALL.iter().fold([own_sky, own_light], |best, face| {
             let (_, sky, light) = hood.cell(p + face.normal());
@@ -1186,6 +1204,7 @@ fn model_boxes(
     for (box_index, b) in solid.iter().chain(windows).enumerate() {
         if (box_index < 64 && spinning & (1 << box_index) != 0)
             || (articulated_dock && box_index >= 3)
+            || rail_fitting.is_some_and(|part| box_index >= part.base_boxes())
         {
             continue;
         }

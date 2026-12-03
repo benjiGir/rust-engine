@@ -242,6 +242,28 @@ pub struct BlockBox {
     pub max: Vec3,
 }
 
+/// Le nombre de boîtes fixes correspond aux socles des modèles de cabine.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RailFitting {
+    Brake { engaged: bool },
+    Dial,
+    Controls,
+    Coupler { closed: bool },
+    Buffer,
+}
+
+impl RailFitting {
+    pub(crate) fn base_boxes(self) -> usize {
+        match self {
+            Self::Brake { .. } => 3,
+            Self::Dial => 2,
+            Self::Controls => 4,
+            Self::Coupler { .. } => 2,
+            Self::Buffer => 3,
+        }
+    }
+}
+
 impl BlockDef {
     /// Une courroie ou un établi de pose : un bloc qui porte une pile sur son dessus.
     pub fn is_carrier(&self) -> bool {
@@ -274,6 +296,23 @@ impl BlockDef {
             self.key.as_str(),
             "mecanique:dock_loader" | "mecanique:dock_unloader"
         )
+    }
+
+    pub fn rail_fitting(&self) -> Option<RailFitting> {
+        let key = self
+            .key
+            .split_once('[')
+            .map_or(self.key.as_str(), |(key, _)| key);
+        match key {
+            "mecanique:handbrake" => Some(RailFitting::Brake { engaged: false }),
+            "mecanique:handbrake_on" => Some(RailFitting::Brake { engaged: true }),
+            "mecanique:train_dial" => Some(RailFitting::Dial),
+            "mecanique:train_controls" => Some(RailFitting::Controls),
+            "mecanique:auto_coupler" => Some(RailFitting::Coupler { closed: false }),
+            "mecanique:auto_coupler_closed" => Some(RailFitting::Coupler { closed: true }),
+            "mecanique:buffer" => Some(RailFitting::Buffer),
+            _ => None,
+        }
     }
 
     pub fn has_end_textures(&self) -> bool {

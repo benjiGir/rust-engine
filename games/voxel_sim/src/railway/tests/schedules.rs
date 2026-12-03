@@ -185,7 +185,9 @@ fn a_coupled_train_follows_a_timetable_held_by_its_flipped_car() {
             "{back}"
         );
         let now = car(&server, second).0.x - car(&server, first).0.x;
-        assert!((now - apart).abs() < 0.05, "{now} au lieu de {apart}");
+        // L'attelage garde sa longueur, à son jeu près.
+        let slack = 0.05 + 2.0 * engine_voxel::COUPLING_PLAY;
+        assert!((now - apart).abs() < slack, "{now} au lieu de {apart}");
     }
 }
 

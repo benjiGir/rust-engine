@@ -15,9 +15,6 @@ impl VoxelGame {
             - f32::from(ctx.input.key_held(keys.key(Action::Left)) as u8);
         if self.client.view.driving.is_some() || self.client.view.piloting.is_some() {
             steer = (steer + self.remote.walk_right()).clamp(-1.0, 1.0);
-        } else {
-            // En prenant les commandes, le côté tenu est renvoyé.
-            self.client.throttle_sent = 0.0;
         }
         if steer != self.client.steer_sent {
             self.client.steer_sent = steer;
@@ -40,16 +37,29 @@ impl VoxelGame {
             self.push_levers(ctx);
         }
         if self.client.view.driving.is_none() {
+            // En reprenant les commandes, le frein tenu est renvoyé.
+            self.client.brake_sent = false;
             return;
         }
+        self.push_throttle(ctx);
+    }
+
+    /// Aux commandes d'un grand train : chaque appui sur avancer ou reculer pousse la manette
+    /// d'un cran, et accroupi tenu freine.
+    fn push_throttle(&mut self, ctx: &Context) {
+        let free = !self.client.ui.inventory_open;
         let keys = &self.settings.keys;
-        let held = f32::from(ctx.input.key_held(keys.key(Action::Forward)) as u8)
-            - f32::from(ctx.input.key_held(keys.key(Action::Back)) as u8);
-        // La commande `walk` d'un essai conduit comme les touches de marche.
-        let throttle = (held + self.remote.walk_forward()).clamp(-1.0, 1.0);
-        if throttle != self.client.throttle_sent {
-            self.client.throttle_sent = throttle;
-            self.send_now(voxel_sim::net::protocol::ClientMsg::Throttle(throttle));
+        if free && self.client.mouse_captured {
+            let power = i8::from(ctx.input.key_pressed(keys.key(Action::Forward)))
+                - i8::from(ctx.input.key_pressed(keys.key(Action::Back)));
+            if power != 0 {
+                self.send_now(voxel_sim::net::protocol::ClientMsg::Lever { flame: 0, power });
+            }
+        }
+        let braking = free && ctx.input.key_held(self.settings.keys.key(Action::Descend));
+        if braking != self.client.brake_sent {
+            self.client.brake_sent = braking;
+            self.send_now(voxel_sim::net::protocol::ClientMsg::TrainBrake(braking));
         }
     }
 
@@ -154,18 +164,45 @@ impl VoxelGame {
 }
 
 impl VoxelGame {
-    /// Aux commandes d'une voiture : les touches et la vitesse, au-dessus de la barre d'objets.
+    /// Aux commandes d'une voiture : les instruments et les touches, au-dessus de la barre
+    /// d'objets.
     pub(crate) fn draw_driving(&self, ctx: &egui::Context) {
-        let Some(speed) = self.client.view.driving else {
+        let Some(gauge) = self.client.view.driving else {
             return;
         };
         let keys = &self.settings.keys;
         let label = |action| voxel_sim::quests::guide::key_label(keys.name(action));
-        let text = format!(
-            "Aux commandes : {speed} km/h · {} avancer · {} reculer · {} / {} aux aiguillages · \
-             {} siffler",
+        let lever = match gauge.notch {
+            -1 => "marche arrière".to_string(),
+            0 => "point mort".to_string(),
+            n => format!("cran {n}/4"),
+        };
+        let slope = match gauge.slope {
+            0 => "à plat".to_string(),
+            n if n > 0 => format!("monte {n} %"),
+            n => format!("descend {} %", -i16::from(n)),
+        };
+        let fire = match gauge.fire {
+            Some(_) if gauge.dry => " · plus de vapeur".to_string(),
+            Some(seconds) => format!(" · feu {seconds} s"),
+            None => String::new(),
+        };
+        let brake = if gauge.handbrake {
+            " · FREIN À MAIN SERRÉ"
+        } else if gauge.braking {
+            " · frein"
+        } else {
+            ""
+        };
+        let instruments = format!(
+            "{} km/h · {lever} · {slope} · poids {}{fire}{brake}",
+            gauge.speed, gauge.weight
+        );
+        let help = format!(
+            "{} / {} manette · {} freiner · {} / {} aux aiguillages · {} siffler",
             label(Action::Forward),
             label(Action::Back),
+            label(Action::Descend),
             label(Action::Left),
             label(Action::Right),
             label(Action::Jump)
@@ -179,8 +216,10 @@ impl VoxelGame {
                     .stroke(egui::Stroke::new(1.0, crate::ui::skin::COPPER))
                     .inner_margin(egui::Margin::symmetric(12, 6))
                     .show(ui, |ui| {
-                        let text = egui::RichText::new(text).color(crate::ui::skin::TEXT);
-                        ui.add(egui::Label::new(text).extend());
+                        for line in [instruments, help] {
+                            let text = egui::RichText::new(line).color(crate::ui::skin::TEXT);
+                            ui.add(egui::Label::new(text).extend());
+                        }
                     });
             });
     }
@@ -195,11 +234,16 @@ use engine_voxel::{CHUNK_SIZE, GridId, SubGrid};
 mod flight_models;
 use flight_models::FlightModels;
 pub(crate) use flight_models::draw_parked_wheels;
+mod rail_ends;
+mod train_cab;
+use train_cab::CabModels;
+pub(crate) use train_cab::draw_parked_cab;
 
 /// Les maillages des structures mobiles sur le GPU.
 #[derive(Default)]
 pub struct GridMeshes {
     built: HashMap<GridId, Built>,
+    rail_ends: rail_ends::Motion,
 }
 
 struct Built {
@@ -207,6 +251,7 @@ struct Built {
     /// Les chunks locaux : leur origine locale et leur maillage.
     chunks: Vec<(IVec3, MeshId)>,
     flight: FlightModels,
+    cab: CabModels,
 }
 
 impl GridMeshes {
@@ -245,7 +290,7 @@ impl GridMeshes {
                     for (_, mesh) in old.chunks {
                         renderer.remove_mesh(mesh);
                     }
-                    old.flight
+                    (old.flight, old.cab)
                 });
                 self.built.insert(id, build(renderer, grid, previous));
             }
@@ -278,6 +323,56 @@ impl GridMeshes {
             }
         }
     }
+
+    pub fn rail_motion(&mut self, motion: voxel_sim::net::player_view::RailMotion, now: f32) {
+        self.rail_ends.receive(motion, now);
+    }
+
+    /// La face d'un appareil orienté vers le bout concerné, si la voiture en porte un.
+    pub(crate) fn auto_coupler_tip(&self, grid: &SubGrid, front: bool) -> Option<Vec3> {
+        let end = if front { grid.nose } else { -grid.nose };
+        let registry = grid.world().registry();
+        let parts = &self.built.get(&grid.id)?.cab.pieces;
+        parts
+            .iter()
+            .filter_map(|piece| {
+                let def = registry.def(piece.block);
+                if !matches!(
+                    def.rail_fitting(),
+                    Some(engine_voxel::RailFitting::Coupler { closed: true })
+                ) {
+                    return None;
+                }
+                let facing = engine_voxel::block_facing(def)?.as_vec3();
+                let center = piece.cell.as_vec3() + Vec3::splat(0.5);
+                let along = (center - grid.pivot).dot(end);
+                (along >= 0.0 && facing.dot(end) > 0.7).then_some((along, center + facing * 0.44))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, tip)| grid.to_world(tip))
+    }
+
+    pub fn draw_train_cabs(
+        &mut self,
+        entities: &crate::client::entities::ClientEntities,
+        world: &engine_voxel::World,
+        eye: Vec3,
+        now: f32,
+        out: &mut Vec<engine_render::CubeInstance>,
+    ) {
+        self.rail_ends.expire(now);
+        let frame = train_cab::Frame {
+            scene: world,
+            eye,
+            now,
+            ends: &self.rail_ends,
+        };
+        for (grid, instruments) in entities.instrument_models() {
+            if let Some(built) = self.built.get_mut(&grid.id) {
+                built.cab.draw(grid, instruments, &frame, out);
+            }
+        }
+    }
 }
 
 /// Où est l'origine d'un chunk local dans le monde, et sa boîte englobante dans le monde.
@@ -302,8 +397,15 @@ fn place(grid: &SubGrid, chunk_origin: IVec3) -> (Vec3, Aabb) {
     (grid.to_world(base), Aabb::new(min, max))
 }
 
-fn build(renderer: &mut Renderer, grid: &SubGrid, previous: Option<FlightModels>) -> Built {
-    let flight = FlightModels::build(grid, previous);
+fn build(
+    renderer: &mut Renderer,
+    grid: &SubGrid,
+    previous: Option<(FlightModels, CabModels)>,
+) -> Built {
+    let (old_flight, old_cab) =
+        previous.map_or_else(|| (None, CabModels::default()), |(f, c)| (Some(f), c));
+    let flight = FlightModels::build(grid, old_flight);
+    let mut instruments = Vec::new();
     let mut chunks = Vec::new();
     let mut positions: Vec<IVec3> = grid.world().chunk_positions().collect();
     positions.sort_by_key(|p| p.to_array());
@@ -314,7 +416,8 @@ fn build(renderer: &mut Renderer, grid: &SubGrid, previous: Option<FlightModels>
         if !flight.cells.is_empty() {
             hood = hood.without_animated_models(flight.cells.clone());
         }
-        let mesh = engine_voxel::Mesher::Binary.mesh(&hood);
+        let mesh = engine_voxel::Mesher::Binary.mesh(&hood.with_rail_instruments());
+        instruments.extend_from_slice(&mesh.spinners);
         let Some((min, max)) = mesh.bounds() else {
             continue;
         };
@@ -335,5 +438,6 @@ fn build(renderer: &mut Renderer, grid: &SubGrid, previous: Option<FlightModels>
         revision: grid.revision(),
         chunks,
         flight,
+        cab: old_cab.with_parts(instruments),
     }
 }

@@ -334,6 +334,8 @@ pub enum DamageCause {
     Starvation,
     /// Le souffle d'un tonnelet de poudre.
     Explosion,
+    /// Un train qui roule.
+    Train,
 }
 
 impl DamageCause {
@@ -353,6 +355,7 @@ impl DamageCause {
             Self::Command => "Tué par une commande.",
             Self::Starvation => "Mort de faim.",
             Self::Explosion => "Soufflé par une explosion.",
+            Self::Train => "Renversé par un train.",
         }
     }
 
@@ -366,6 +369,7 @@ impl DamageCause {
             Self::Command => "commande",
             Self::Starvation => "faim",
             Self::Explosion => "explosion",
+            Self::Train => "train",
         }
     }
 }

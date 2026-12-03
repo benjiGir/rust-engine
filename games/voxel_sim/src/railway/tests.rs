@@ -184,12 +184,15 @@ fn nothing_is_built_without_enough_track_or_through_a_wall() {
     assert_eq!(owned(&server, item), 44);
 }
 
+mod cab;
 mod cargo;
 mod cars;
+mod contact;
 mod couplers;
 mod doors;
 mod handcar;
 mod schedules;
 mod steam;
 mod switches;
+mod weight;
 mod whistle;

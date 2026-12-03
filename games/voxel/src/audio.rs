@@ -21,6 +21,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 pub use voxel_sim::world::sound_ids::{SPLASH, THUNDER, TRAIN_WHISTLE};
+use voxel_sim::world::sound_ids::{TRAIN_BUFFER_HIT, TRAIN_CLANK, TRAIN_COUPLE, TRAIN_RELEASE};
 
 use anyhow::Result;
 use engine_voxel::{BlockId, BlockRegistry};
@@ -364,6 +365,10 @@ fn load_sounds(registry: &BlockRegistry) -> HashMap<String, SoundBank> {
         RAIN,
         THUNDER,
         TRAIN_WHISTLE,
+        TRAIN_COUPLE,
+        TRAIN_BUFFER_HIT,
+        TRAIN_CLANK,
+        TRAIN_RELEASE,
     ];
     let mut keys: Vec<String> = places
         .into_iter()
@@ -464,6 +469,10 @@ mod tests {
             AMBIENCE_NIGHT,
             SPLASH,
             TRAIN_WHISTLE,
+            TRAIN_COUPLE,
+            TRAIN_BUFFER_HIT,
+            TRAIN_CLANK,
+            TRAIN_RELEASE,
             "core:step_soft",
             "core:break_glass",
         ]

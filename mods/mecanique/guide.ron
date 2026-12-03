@@ -188,8 +188,33 @@
                 ),
                 (
                     title: "Conduire",
-                    text: "Le poste de conduite regarde celui qui le pose : « en avant » est dans son dos. Montez à bord, clic droit dessus, puis avancez et reculez avec vos touches de marche. La voiture s'arrête au bout de la voie ou devant un obstacle.",
+                    text: "Le poste de conduite regarde celui qui le pose : « en avant » est dans son dos. Montez à bord, clic droit dessus : avancer et reculer poussent la manette d'un cran (marche arrière, point mort, quatre crans), qui reste où vous la mettez ; accroupi, tenu, freine. Au point mort, le train roule sur son élan. Lâcher le poste remet la manette à zéro.",
                     items: ["train_controls"],
+                ),
+                (
+                    title: "Le poids",
+                    text: "Un train pèse ses blocs, plus le contenu de ses coffres et réservoirs ; le poste de conduite dit ce poids quand on le prend. Jusqu'à 48, il roule au mieux. Au-delà, il démarre, freine et s'arrête de lui-même moins vite. Une rampe le ralentit en montant et le lance en descendant ; à plein régime il monte toujours, et à l'arrêt, commandes lâchées, il reste en place. Les trains en horaire et les heurtoirs en tiennent compte.",
+                    items: ["train_controls", "buffer_stop"],
+                ),
+                (
+                    title: "Chocs et attelage automatique",
+                    text: "Un train qui en touche un autre lui passe son élan : le plus lourd pousse le plus léger. Si les deux bouts qui se touchent portent un attelage automatique et que l'accostage est doux, les voitures s'accrochent ; trop vite, elles se renvoient. Des tampons à l'un des deux bouts amortissent : on peut accoster plus vite. Clic droit sur un attelage fermé, à l'arrêt : le levier le décroche. Au démarrage, chaque attelage se tend à son tour.",
+                    items: ["auto_coupler", "buffer", "drawbar"],
+                ),
+                (
+                    title: "Sur la voie",
+                    text: "Un train qui roule bouscule et blesse les créatures et les joueurs qu'il rencontre, d'autant plus qu'il va vite. Au pas, il ne fait pas de mal.",
+                    items: ["train_controls"],
+                ),
+                (
+                    title: "Le frein à main",
+                    text: "Un levier à bâtir dans la voiture ; un clic droit le serre ou le desserre. Serré, il retient tout le train. Sans lui, un train que personne ne mène s'arrête de lui-même sur le plat, mais part dans une pente.",
+                    items: ["handbrake"],
+                ),
+                (
+                    title: "Le cadran",
+                    text: "Bâti à bord, il surveille la vitesse, le feu des chaudières ou le remplissage des coffres, et émet un signal au seuil choisi. Clic droit : changer ce qu'il surveille ; accroupi : changer le seuil, par quarts.",
+                    items: ["train_dial"],
                 ),
                 (
                     title: "Aiguillages",

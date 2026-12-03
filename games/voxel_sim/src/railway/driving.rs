@@ -1,6 +1,13 @@
 //! Rouler : la vitesse des trains, leur conducteur, leurs arrêts. Une voiture seule est un train
 //! d'une voiture.
 
+pub mod cab;
+pub(crate) mod contact;
+pub(crate) mod dials;
+pub mod dynamics;
+pub(crate) mod handbrake;
+mod run_over;
+
 use std::cell::RefMut;
 use std::collections::HashMap;
 
@@ -8,6 +15,9 @@ use engine_voxel::{
     ChunkStreamer, Consist, GridId, Steering, SubGrid, SubGrids, TRAIN_CONTROLS, TrainMember,
     drive_train,
 };
+
+use contact::Knock;
+pub use dynamics::{Pull, next_speed};
 
 use super::{Driver, Railway};
 use crate::components::{Driving, OnGrid};
@@ -17,26 +27,12 @@ use crate::server::screens::Screen;
 
 /// La plus grande vitesse d'une voiture, en blocs par seconde.
 pub const TOP_SPEED: f32 = 8.0;
-/// Ce qu'elle gagne par seconde quand on la pousse.
+/// Ce qu'un train léger gagne par seconde quand on le pousse.
 const ACCELERATION: f32 = 2.0;
-/// Ce qu'elle perd par seconde quand on freine (la commande à contresens).
+/// Ce qu'il perd par seconde quand on freine (la commande à contresens).
 const BRAKING: f32 = 5.0;
-/// Ce qu'elle perd par seconde quand on lâche la commande.
+/// Ce qu'il perd par seconde quand on lâche la commande.
 const COASTING: f32 = 3.0;
-
-/// La vitesse un pas plus tard, la commande à `throttle` (de -1, en arrière, à 1).
-pub fn next_speed(speed: f32, throttle: f32, dt: f32) -> f32 {
-    let against = speed != 0.0 && throttle * speed < 0.0;
-    let (target, rate) = if throttle == 0.0 {
-        (0.0, COASTING)
-    } else if against {
-        // Elle s'arrête avant de repartir dans l'autre sens.
-        (0.0, BRAKING)
-    } else {
-        (throttle * TOP_SPEED, ACCELERATION)
-    };
-    speed + (target - speed).clamp(-rate * dt, rate * dt)
-}
 
 /// Les voitures du train de `car` qui roulent encore sur la voie.
 pub(crate) fn train_of(grids: &SubGrids, car: GridId) -> Consist {
@@ -72,13 +68,15 @@ pub(crate) fn train_speed(grids: &SubGrids, train: &Consist) -> f32 {
         })
 }
 
-/// Un pas du train de la voiture `car`. Renvoie l'angle dont chacune de ses voitures a tourné.
+/// Un pas du train de la voiture `car`. Renvoie l'angle dont chacune de ses voitures a tourné ;
+/// ses chocs et ses attelages qui claquent vont dans `knocks`.
 pub(crate) fn step(
     streamer: &ChunkStreamer,
     grids: &SubGrids,
     railway: Option<&Railway>,
     car: GridId,
     dt: f32,
+    knocks: &mut Vec<Knock>,
 ) -> Vec<(GridId, f32)> {
     let train = train_of(grids, car);
     // Un train en horaire obéit au pilote, les autres à leur conducteur.
@@ -88,29 +86,48 @@ pub(crate) fn step(
             .iter()
             .find_map(|&(id, flipped)| Some((r.orders.get(&id)?, flipped)))
     });
+    // Sa masse et la pente, comptées vers sa tête.
+    let pull = railway.map_or_else(
+        || dynamics::pull_of(grids, &train, &Default::default()),
+        |r| r.pull(grids, &train),
+    );
+    // Un train dont les chaudières sont éteintes ne tire plus.
+    let dry = railway.is_some_and(|r| train.cars.iter().any(|c| r.dry.contains(&c.0)));
+    let current = train_speed(grids, &train);
     let (speed, steering) = match order {
         Some((order, flipped)) => {
             let sense = if flipped { -1.0 } else { 1.0 };
-            (order.speed * sense, order.steering())
+            let speed = if dry {
+                dynamics::unattended(current, pull, dt)
+            } else {
+                order.speed * sense
+            };
+            (speed, order.steering())
         }
         None => {
-            let (throttle, steer) = railway.map_or((0.0, 0.0), |r| r.commands(&train));
-            let speed = next_speed(train_speed(grids, &train), throttle, dt);
+            let command = railway.and_then(|r| r.command_of(&train));
+            let (speed, steer) = match command {
+                Some(c) => (
+                    cab::driven(current, c.lever, c.braking, dry, pull, dt),
+                    c.steer,
+                ),
+                None => (dynamics::unattended(current, pull, dt), 0.0),
+            };
             // La gauche et la droite du conducteur s'inversent quand il roule à reculons.
             let facing = railway.map_or(1.0, |r| r.facing(&train));
             (speed, Steering::Turn(steer * (speed * facing).signum()))
         }
     };
-    // Un train dont les chaudières sont éteintes ne fait que freiner.
-    let speed = if railway.is_some_and(|r| train.cars.iter().any(|c| r.dry.contains(&c.0))) {
-        next_speed(train_speed(grids, &train), 0.0, dt)
+    // Un frein à main serré retient tout le train.
+    let speed = if handbrake::engaged(grids, &train) {
+        dynamics::brake(current, pull, dt)
     } else {
         speed
     };
     // Une draisine ne va qu'à la force des jambes.
     let speed = super::handcar::pedalled(grids, &train, speed);
     // Un heurtoir devant : il ralentit avant le contact.
-    let speed = super::buffers::approach(streamer, grids, &train, speed);
+    let speed = super::buffers::approach(streamer, grids, &train, pull, speed);
     let mut guards: Vec<RefMut<SubGrid>> = train
         .cars
         .iter()
@@ -131,21 +148,44 @@ pub(crate) fn step(
         streamer.world().is_solid(cell)
             || others.iter().any(|&other| {
                 let other = grids.get(other).expect("identifiant connu").borrow();
-                let local = other.to_local(point).floor().as_ivec3();
-                other.world().is_solid(local)
+                contact::occupied(&other, point)
             })
     };
     let sections = |cell| engine_voxel::section_at(streamer, cell);
+    let mut play = grids.couplings.play(&train);
     let done = drive_train(
         &mut members,
         &train.reaches,
+        &mut play,
         speed,
         steering,
         &sections,
         &solid,
         dt,
     );
+    grids.couplings.set_play(&train, &play);
+    if let Some((index, point)) = done.hit {
+        let (car, flipped) = train.cars[index];
+        knocks.push(Knock::Hit {
+            car,
+            speed: if flipped { -speed } else { speed },
+            point,
+        });
+    }
+    knocks.extend(
+        done.clanks
+            .iter()
+            .filter_map(|&index| Some(Knock::Clank(members.get(index)?.grid.position))),
+    );
     train.cars.iter().map(|c| c.0).zip(done.turned).collect()
+}
+
+/// Ce que tient un conducteur.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Command {
+    pub lever: f32,
+    pub steer: f32,
+    pub braking: bool,
 }
 
 impl Railway {
@@ -159,15 +199,21 @@ impl Railway {
         })
     }
 
-    /// La commande du train, comptée vers sa tête, et le côté que demande son conducteur.
+    /// La commande du conducteur du train, s'il en a un : la manette comptée vers la tête.
+    pub(crate) fn command_of(&self, train: &Consist) -> Option<Command> {
+        let (driver, facing) = self.driver_of(train)?;
+        let of = |held: &HashMap<PlayerId, f32>| held.get(&driver.player).copied().unwrap_or(0.0);
+        Some(Command {
+            lever: facing * of(&self.inputs),
+            steer: of(&self.turns),
+            braking: self.braking.contains(&driver.player),
+        })
+    }
+
+    /// La manette du train, comptée vers sa tête, et le côté que demande son conducteur.
     pub(crate) fn commands(&self, train: &Consist) -> (f32, f32) {
-        self.driver_of(train)
-            .map_or((0.0, 0.0), |(driver, facing)| {
-                let of = |held: &HashMap<PlayerId, f32>| {
-                    held.get(&driver.player).copied().unwrap_or(0.0)
-                };
-                (facing * of(&self.inputs), of(&self.turns))
-            })
+        self.command_of(train)
+            .map_or((0.0, 0.0), |c| (c.lever, c.steer))
     }
 
     /// `1` quand le conducteur regarde vers la tête du train, `-1` vers sa queue.
@@ -184,14 +230,6 @@ impl Railway {
 }
 
 impl VoxelServer {
-    /// La vitesse de la voiture que conduit `player`, en km/h, pour son affichage.
-    pub(crate) fn driving_speed(&self, player: PlayerId) -> Option<u8> {
-        let id = self.ecs.get_resource::<Railway>()?.driven_by(player)?;
-        let subs = self.mods.subgrids.borrow();
-        let speed = subs.get(id)?.borrow().rail.as_ref()?.speed;
-        Some((speed.abs() * 3.6).round().min(255.0) as u8)
-    }
-
     /// Le joueur lâche les commandes qu'il tient.
     pub(crate) fn release_controls(&mut self, player: PlayerId) {
         let Some(mut railway) = self.ecs.get_resource_mut::<Railway>() else {
@@ -201,6 +239,7 @@ impl VoxelServer {
             return;
         };
         railway.drivers.remove(&id);
+        railway.braking.remove(&player);
         railway.inputs.remove(&player);
         railway.turns.remove(&player);
         drop(railway);
@@ -247,17 +286,26 @@ impl VoxelServer {
         let Some(sign) = self.post_sign(id, local) else {
             return;
         };
+        let weight = self.train_weight(id);
         self.release_controls(player);
         let mut railway = self.ecs.resource_mut::<Railway>();
-        railway.drivers.insert(id, Driver { player, sign });
+        railway.drivers.insert(
+            id,
+            Driver {
+                player,
+                sign,
+                controls: local,
+            },
+        );
         railway.inputs.remove(&player);
         railway.turns.remove(&player);
+        railway.braking.remove(&player);
         drop(railway);
         self.ecs.insert(entity, Driving);
-        self.toast(
-            "Aux commandes : avancer et reculer, gauche et droite aux aiguillages ; \
-             clic droit sur le poste pour lâcher",
-        );
+        self.toast(&format!(
+            "Aux commandes (train de {weight:.0} de poids) : avancer et reculer poussent la \
+             manette d'un cran, accroupi freine ; clic droit sur le poste pour lâcher",
+        ));
     }
 
     /// De quel côté de la voiture `id` regarde le poste de conduite en `local` : `1` vers son

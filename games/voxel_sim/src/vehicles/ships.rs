@@ -139,6 +139,7 @@ pub fn update(world: &mut Ecs) {
 
     // Les structures dont le jeu impose le mouvement avancent d'abord.
     let mut turned: HashMap<GridId, f32> = HashMap::new();
+    let mut knocks = Vec::new();
     for id in subs.ids() {
         // Les voitures roulent par trains entiers, une fois chacun.
         if subs
@@ -150,7 +151,15 @@ pub fn update(world: &mut Ecs) {
         {
             if !turned.contains_key(&id) {
                 let railway = world.get_resource::<Railway>();
-                turned.extend(driving::step(&streamer, &subs, railway.as_deref(), id, dt));
+                let railway = railway.as_deref();
+                turned.extend(driving::step(
+                    &streamer,
+                    &subs,
+                    railway,
+                    id,
+                    dt,
+                    &mut knocks,
+                ));
             }
             continue;
         }
@@ -161,6 +170,9 @@ pub fn update(world: &mut Ecs) {
         }
     }
     drop(subs);
+    if let Some(mut railway) = world.get_resource_mut::<Railway>() {
+        railway.knocks.append(&mut knocks);
+    }
 
     // Puis la physique : les vaisseaux, que les autres structures poussent.
     let reports = shared.borrow_mut().step_physics(
@@ -465,6 +477,13 @@ impl crate::server::VoxelServer {
         }
         if car
             && (self.use_car_tank(id, hit.block_pos) || self.use_car_conductor(id, hit.block_pos))
+        {
+            return true;
+        }
+        if car
+            && (self.use_car_auto_coupler(id, hit.block_pos)
+                || self.use_car_handbrake(id, hit.block_pos)
+                || self.use_car_dial(id, hit.block_pos, sneaking))
         {
             return true;
         }

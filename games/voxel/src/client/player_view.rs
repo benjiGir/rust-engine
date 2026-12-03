@@ -42,6 +42,11 @@ impl VoxelGame {
                     f64::from(self.client.renderer.time),
                 );
             }
+            Feedback::RailMotion(motion) => {
+                self.client
+                    .grid_meshes
+                    .rail_motion(motion, self.client.renderer.time);
+            }
             Feedback::TierUnlocked(name) => {
                 let key = self
                     .settings

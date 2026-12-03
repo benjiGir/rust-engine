@@ -14,6 +14,10 @@ enum Kind {
     Music,
     Chime,
     Whistle,
+    RailCouple,
+    RailBuffer,
+    RailClank,
+    RailRelease,
 }
 #[derive(Debug, Deserialize)]
 struct Recipe {
@@ -237,6 +241,62 @@ fn whistle(source: &Clip) -> Clip {
         samples,
     }
 }
+/// Montage de chocs brefs à partir de la banque métallique enregistrée. Chaque frappe
+/// change de hauteur et de résonance suivant la pièce qui prend le contact.
+fn rail_foley(source: &Clip, kind: Kind) -> Clip {
+    // (délai, vitesse de lecture, gain, coupure, amortissement)
+    let layers: &[(f32, f32, f32, f32, f32)] = match kind {
+        Kind::RailCouple => &[
+            (0., 0.62, 0.93, 870., 0.17),
+            (0.023, 1.09, 0.71, 4200., 0.10),
+            (0.083, 1.44, 0.42, 5000., 0.072),
+        ],
+        Kind::RailBuffer => &[
+            (0., 0.46, 1.06, 600., 0.20),
+            (0.021, 0.74, 0.64, 1350., 0.13),
+            (0.102, 1.22, 0.24, 2400., 0.11),
+        ],
+        Kind::RailClank => &[
+            (0., 0.88, 0.87, 3200., 0.078),
+            (0.035, 1.32, 0.21, 4000., 0.075),
+        ],
+        Kind::RailRelease => &[
+            (0., 1.38, 0.44, 5200., 0.059),
+            (0.071, 0.94, 0.72, 3450., 0.083),
+            (0.168, 1.46, 0.26, 4200., 0.061),
+        ],
+        _ => unreachable!("recette ferroviaire"),
+    };
+    let rate = source.rate as f32;
+    let input: Vec<f32> = source
+        .samples
+        .chunks_exact(source.channels)
+        .map(|frame| frame.iter().sum::<f32>() / source.channels as f32)
+        .collect();
+    let mut samples = vec![0.0; (rate * 0.54) as usize];
+    for &(delay, pitch, gain, cutoff, decay) in layers {
+        let start = (delay * rate) as usize;
+        let alpha = 1.0 - (-std::f32::consts::TAU * cutoff / rate).exp();
+        let mut low = 0.0;
+        for (frame, sample) in samples[start..].iter_mut().enumerate() {
+            let at = frame as f32 * pitch;
+            let index = at as usize;
+            if index + 1 >= input.len() {
+                break;
+            }
+            let tone = input[index] + (input[index + 1] - input[index]) * at.fract();
+            low += alpha * (tone - low);
+            let weight = (-(frame as f32) / (rate * decay)).exp();
+            *sample += gain * low * weight;
+        }
+    }
+    Clip {
+        rate: source.rate,
+        channels: 1,
+        samples,
+    }
+}
+
 fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
     let mut clip = read_wav(&root.join("tools/assetgen/audio").join(&recipe.source))?;
     filter(&mut clip, recipe.lowpass);
@@ -245,6 +305,12 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
     }
     if matches!(recipe.kind, Kind::Whistle) {
         clip = whistle(&clip);
+    }
+    if matches!(
+        recipe.kind,
+        Kind::RailCouple | Kind::RailBuffer | Kind::RailClank | Kind::RailRelease
+    ) {
+        clip = rail_foley(&clip, recipe.kind);
     }
     if matches!(recipe.kind, Kind::Loop) {
         loop_crossfade(&mut clip);
@@ -258,6 +324,9 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
         Kind::Loop => (-31.0, -12.0),
         Kind::Chime => (-27.0, -9.0),
         Kind::Whistle => (-22.0, -8.0),
+        Kind::RailCouple => (-20.0, -6.0),
+        Kind::RailBuffer => (-20.0, -6.0),
+        Kind::RailClank | Kind::RailRelease => (-24.0, -8.0),
         Kind::Music => unreachable!("les morceaux sont des masters OGG versionnés"),
     };
     let rms = (clip

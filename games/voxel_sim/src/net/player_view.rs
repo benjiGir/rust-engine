@@ -17,7 +17,7 @@
 //! Le minage et le repas en cours restent une **prédiction** du client (la barre sous le réticule)
 //! : ils sont calculés par la fenêtre elle-même, comme aujourd'hui.
 
-use crate::net::protocol::FlightGauge;
+use crate::net::protocol::{FlightGauge, TrainGauge};
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -167,6 +167,19 @@ impl Sound {
     }
 }
 
+/// Les mouvements brefs du matériel roulant, adressés dans le repère des voitures.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum RailMotion {
+    Impact {
+        ends: [(engine_voxel::GridId, bool); 2],
+        force: u8,
+    },
+    Release {
+        car: engine_voxel::GridId,
+        cell: glam::IVec3,
+    },
+}
+
 /// Un retour du serveur au joueur, après une action ou un événement.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Feedback {
@@ -189,6 +202,7 @@ pub enum Feedback {
         target: Vec3,
         item: String,
     },
+    RailMotion(RailMotion),
 }
 
 /// Ce que la fenêtre a reçu de son joueur.
@@ -246,7 +260,7 @@ pub struct PlayerViews {
     templates: HashMap<PlayerId, Vec<(u32, crate::templates::TemplateCard)>>,
     previews: HashMap<PlayerId, Vec<crate::templates::Preview>>,
     track_anchors: HashMap<PlayerId, [i32; 3]>,
-    driving: HashMap<PlayerId, u8>,
+    driving: HashMap<PlayerId, TrainGauge>,
     piloting: HashMap<PlayerId, FlightGauge>,
     couplings: HashMap<PlayerId, Vec<NetCoupling>>,
     ropes: HashMap<PlayerId, Vec<NetRope>>,
@@ -264,7 +278,7 @@ pub struct PlayerUpdate<'a> {
     /// Le tronçon choisi pour tirer une grande voie.
     pub track_anchor: Option<[i32; 3]>,
     /// La vitesse (km/h) de la voiture que le joueur conduit.
-    pub driving: Option<u8>,
+    pub driving: Option<TrainGauge>,
     /// Les instruments du poste de pilotage qu'il tient.
     pub piloting: Option<FlightGauge>,
     /// Les attelages de sa dimension.
@@ -327,7 +341,7 @@ impl PlayerViews {
         }
         if self.driving.get(&id).copied() != driving {
             match driving {
-                Some(speed) => self.driving.insert(id, speed),
+                Some(gauge) => self.driving.insert(id, gauge),
                 None => self.driving.remove(&id),
             };
             out.push(ServerMsg::Driving(driving));
@@ -528,7 +542,7 @@ impl crate::server::VoxelServer {
                 quests: player.quest_book.progress(),
                 previews,
                 track_anchor: self.track_anchor(id),
-                driving: self.driving_speed(id),
+                driving: self.train_gauge(id),
                 piloting: self.flight_gauge(id),
                 couplings: self.net_couplings(),
                 ropes: self.net_ropes(),
@@ -803,6 +817,17 @@ mod tests {
                 kind: BlockSound::Break,
             }),
             Feedback::Toast("Niveau 3".into()),
+            Feedback::RailMotion(RailMotion::Impact {
+                ends: [
+                    (engine_voxel::GridId(1), true),
+                    (engine_voxel::GridId(2), false),
+                ],
+                force: 128,
+            }),
+            Feedback::RailMotion(RailMotion::Release {
+                car: engine_voxel::GridId(1),
+                cell: glam::IVec3::Z,
+            }),
             Feedback::Punch,
         ] {
             let bytes = postcard::to_allocvec(&feedback).unwrap();

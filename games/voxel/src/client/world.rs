@@ -50,7 +50,7 @@ pub struct ClientWorld {
     pub tracks: tracks::Tracks,
     pub bogies: bogies::Bogies,
     /// La vitesse (km/h) de la voiture qu'on conduit (`ServerMsg::Driving`).
-    pub driving: Option<u8>,
+    pub driving: Option<voxel_sim::net::protocol::TrainGauge>,
     /// Les instruments du poste de pilotage tenu (`ServerMsg::Piloting`).
     pub piloting: Option<voxel_sim::net::protocol::FlightGauge>,
     /// Les attelages des grands trains (`ServerMsg::Couplings`).

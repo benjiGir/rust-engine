@@ -17,8 +17,11 @@ use crate::server::VoxelServer;
 impl VoxelServer {
     /// Un pas fixe du monde.
     pub fn fixed_step(&mut self, dt: f32) {
+        self.weigh_cars();
         self.run_timetables(dt);
         self.schedule.run(Stage::FixedUpdate, &mut self.ecs);
+        self.resolve_knocks();
+        self.run_over();
         self.update_contraptions(dt);
         self.update_flight(dt);
         self.update_cart_stops();
@@ -62,6 +65,7 @@ impl VoxelServer {
         self.tick_digs(dt);
         self.tick_eating(dt);
         self.tend_boilers(dt);
+        self.tend_dials();
         self.announce_forks();
         self.tire_pedallers(dt);
         self.drop_mob_loot();

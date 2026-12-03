@@ -82,6 +82,15 @@ impl VoxelGame {
         let view = &self.client.view;
         let grids = view.entities.grids();
         for coupling in &view.couplings {
+            let tips = coupling.map(|(car, front)| {
+                let grid = grids.iter().find(|g| g.id.0 == car)?;
+                self.client.grid_meshes.auto_coupler_tip(grid, front)
+            });
+            if let [Some(a), Some(b)] = tips
+                && a.distance_squared(b) < 0.40 * 0.40
+            {
+                continue;
+            }
             let ends = coupling.map(|(car, front)| {
                 let grid = grids.iter().find(|g| g.id.0 == car)?;
                 let cell = end_bogie(grid, front)?;

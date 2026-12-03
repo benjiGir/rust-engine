@@ -164,7 +164,10 @@ impl Spinning {
         let mut groups: BTreeMap<u32, Vec<SpinInstance>> = BTreeMap::new();
         for spinner in self.chunks.values().flatten() {
             let def = registry.def(spinner.block);
-            if def.has_animated_dock_arm() || def.flight == Some(engine_voxel::FlightPart::Wheel) {
+            if def.has_animated_dock_arm()
+                || def.flight == Some(engine_voxel::FlightPart::Wheel)
+                || def.rail_fitting().is_some()
+            {
                 continue;
             }
             let (angle, speed, travel) = self

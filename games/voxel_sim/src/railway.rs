@@ -68,12 +68,19 @@ pub struct Railway {
     pub(crate) anchors: HashMap<PlayerId, IVec3>,
     /// Qui conduit quelle voiture.
     pub(crate) drivers: HashMap<GridId, Driver>,
-    /// La commande que tient chaque conducteur (`ClientMsg::Throttle`).
+    /// La manette de chaque conducteur, de -1 à 1 (voir `driving/cab.rs`).
     pub(crate) inputs: HashMap<PlayerId, f32>,
+    /// Les conducteurs qui tiennent le frein (`ClientMsg::TrainBrake`).
+    pub(crate) braking: HashSet<PlayerId>,
+    pub(crate) dial_readings: HashMap<GridId, Vec<(IVec3, u8)>>,
     /// Le côté qu'il demande aux aiguillages (`ClientMsg::Steer`).
     pub(crate) turns: HashMap<PlayerId, f32>,
     /// Les horaires, par la voiture qui les porte.
     pub(crate) timetables: BTreeMap<u32, schedule::Timetable>,
+    /// La masse de chaque voiture sur la voie, repesée de temps en temps.
+    pub(crate) weights: HashMap<GridId, f32>,
+    /// Les chocs et les claquements d'attelage du dernier mouvement (voir `driving/contact.rs`).
+    pub(crate) knocks: Vec<driving::contact::Knock>,
     /// Ce que le pilote commande pour ce pas.
     pub(crate) orders: HashMap<GridId, autopilot::Order>,
     /// La carte des voies, des panneaux de gare et des signaux.
@@ -96,6 +103,7 @@ pub struct Railway {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Driver {
     pub player: PlayerId,
+    pub controls: IVec3,
     /// `-1` quand son poste regarde vers l'arrière de la voiture.
     pub sign: f32,
 }

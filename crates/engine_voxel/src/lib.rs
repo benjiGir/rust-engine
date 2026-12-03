@@ -117,7 +117,8 @@ pub use motion::subgrid::{
 pub use motion::track::atlas::{HALT, SIGNAL as TRACK_SIGNAL, TrackAtlas};
 pub use motion::track::cantons::{CantonId, Cantons};
 pub use motion::track::car::train::{
-    MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap, drive_train,
+    COUPLING_PLAY, MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap,
+    drive_train,
 };
 pub use motion::track::car::{
     BOGIE, CarPlace, RAILYARD, SLIDING_DOOR, TRAIN_CHIMNEY, TRAIN_CONTROLS, TRAIN_LOADER,
@@ -138,6 +139,7 @@ pub use motion::track::{
 };
 pub use physics::{GRAVITY, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerBody};
 pub use raycast::{RayHit, ray_aabb, raycast};
+pub use registry::RailFitting;
 pub use registry::{
     BlockBox, BlockDef, BlockRegistry, BlockRotation, BlockSounds, CORE_NAMESPACE, EnchantingStats,
     RotationAxis, Shape, StateKind, Support, Tint,

@@ -24,6 +24,14 @@ use crate::player::inventory::{Click, Slot};
 use crate::storage::container_view::ContainerView;
 use crate::storage::ui::Op;
 
+/// Les pièces visibles d'une cabine, échantillonnées par le serveur.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrainInstruments {
+    pub lever: Option<(IVec3, i8)>,
+    /// Fraction de l'échelle de chaque cadran, sur 255.
+    pub dials: Vec<(IVec3, u8)>,
+}
+
 /// Ce que le joueur regarde : l'œil et la direction du regard, au moment de l'action.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Aim {
@@ -228,6 +236,24 @@ pub struct FlightGauge {
     pub hold: Option<i16>,
 }
 
+/// Ce que montre le poste de conduite d'un grand train.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TrainGauge {
+    /// La vitesse, en km/h.
+    pub speed: u8,
+    /// Le cran de la manette : -1 (arrière), 0 (point mort) à 4.
+    pub notch: i8,
+    /// La pente en pour cent, positive quand l'avant du conducteur monte.
+    pub slope: i8,
+    pub weight: u16,
+    /// Les secondes de feu dans les chaudières (`None` : le train n'en a pas).
+    pub fire: Option<u16>,
+    pub braking: bool,
+    pub handbrake: bool,
+    /// Les chaudières sont éteintes.
+    pub dry: bool,
+}
+
 /// Ce que le client demande au simulateur.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClientMsg {
@@ -289,9 +315,12 @@ pub enum ClientMsg {
     /// La barre d'une structure que le joueur pilote : -1 (gauche) à 1 (droite), envoyée quand elle
     /// change. Le serveur l'ignore si le joueur ne tient pas de barre.
     Steer(f32),
-    /// La commande d'une voiture de grand train : -1 (en arrière) à 1 (en avant), envoyée quand
-    /// elle change. Le serveur l'ignore si le joueur ne conduit pas.
+    /// Place la manette d'une voiture de grand train : -1 (en arrière) à 1 (en avant). Le
+    /// serveur l'ignore si le joueur ne conduit pas. La fenêtre la pousse cran par cran avec
+    /// [`ClientMsg::Lever`].
     Throttle(f32),
+    /// Le frein d'un grand train, serré tant que le conducteur le tient ; envoyé quand il change.
+    TrainBrake(bool),
     /// Un cran sur les manettes du poste de pilotage tenu : la flamme (monter, descendre) et
     /// La manche d'un poste de pilotage : 1 pour cabrer, -1 pour piquer.
     Stick(f32),
@@ -411,8 +440,8 @@ pub enum ServerMsg {
     Previews(Vec<crate::templates::Preview>),
     /// Le tronçon que le joueur a choisi pour tirer une grande voie (voir `railway.rs`).
     TrackAnchor(Option<[i32; 3]>),
-    /// La vitesse, en km/h, de la voiture que le joueur conduit (`None` : il ne conduit pas).
-    Driving(Option<u8>),
+    /// Les instruments du poste de conduite que le joueur tient (`None` : il ne conduit pas).
+    Driving(Option<TrainGauge>),
     /// Les instruments du poste de pilotage que le joueur tient (`None` : il n'en tient pas).
     Piloting(Option<FlightGauge>),
     /// Les attelages des grands trains, pour les dessiner.
@@ -486,6 +515,10 @@ pub enum ServerMsg {
     GridRotors {
         id: NetId,
         speeds: Vec<(IVec3, f32)>,
+    },
+    GridInstruments {
+        id: NetId,
+        instruments: TrainInstruments,
     },
 }
 
@@ -616,6 +649,13 @@ mod tests {
             ServerMsg::GridRotors {
                 id: NetId(7),
                 speeds: vec![(IVec3::X, -32.0)],
+            },
+            ServerMsg::GridInstruments {
+                id: NetId(7),
+                instruments: TrainInstruments {
+                    lever: Some((IVec3::Z, -1)),
+                    dials: vec![(IVec3::X, 192)],
+                },
             },
             ServerMsg::EntityState {
                 id: NetId(7),
