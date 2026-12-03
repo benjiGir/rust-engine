@@ -148,7 +148,7 @@ pub fn shaft_speed(grid: &SubGrid, cell: IVec3) -> f32 {
 fn rotor_thrust(grid: &SubGrid, cell: IVec3, rotor: air::Rotor) -> Vec3 {
     let speed = shaft_speed(grid, cell);
     let lever = if rotor.lifting() {
-        f32::from(grid.flight.flame) / f32::from(air::MAX_FLAME)
+        air::ROTOR_LIFT * f32::from(grid.flight.flame) / f32::from(air::MAX_FLAME)
     } else {
         f32::from(grid.flight.power) / f32::from(air::MAX_CRUISE)
     };

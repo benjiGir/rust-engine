@@ -242,3 +242,113 @@ fn pegs_choose_what_leaves_and_come_back_when_it_lands() {
     let again = server.assemble(base).expect("réassemblée");
     assert_eq!(blocks(&server, again), 3);
 }
+
+#[test]
+fn a_chest_aboard_a_flying_ship_opens_and_closes_when_the_ship_leaves() {
+    use crate::server::screens::Screen;
+    let mut server = headless();
+    let cells = [(IVec3::ZERO, "core:chest".to_string())];
+    let ship = crate::vehicles::flight::tests::ship(&mut server, &cells);
+    server
+        .mods
+        .subgrids
+        .borrow()
+        .get(ship)
+        .unwrap()
+        .borrow_mut()
+        .velocity = Vec3::X * 0.5;
+    use_at(&mut server, ship, Vec3::new(0.5, 0.5, 0.8));
+    assert_eq!(
+        server.players.me().screen,
+        Some(Screen::CarChest {
+            car: ship.0,
+            pos: IVec3::ZERO
+        })
+    );
+    // Maj + clic sur une pile : elle va dans le coffre du bord.
+    let stone = hold(&mut server, "core:stone", 12);
+    assert!(server.quick_move(crate::server::ui::SlotRef::Player(
+        crate::player::inventory::Slot::Main(0)
+    )));
+    assert_eq!(held(&mut server, stone), 0);
+    server.fixed_step(1.0 / 60.0);
+    assert!(
+        server.players.me().screen.is_some(),
+        "à portée, il reste ouvert"
+    );
+    server
+        .mods
+        .subgrids
+        .borrow()
+        .get(ship)
+        .unwrap()
+        .borrow_mut()
+        .position
+        .x += 40.0;
+    server.fixed_step(1.0 / 60.0);
+    assert_eq!(server.players.me().screen, None);
+}
+
+#[test]
+fn a_structure_assembled_crouching_holds_by_its_anchor() {
+    let mut server = headless();
+    load(&mut server);
+    let base = eye(&server).floor().as_ivec3() + IVec3::Y * 20;
+    let ground = (0..120)
+        .map(|d| base - IVec3::Y * d)
+        .find(|&p| server.streamer().world().is_solid(p))
+        .expect("un sol");
+    let base = ground + IVec3::Y * 12;
+    let (assembler, anchor) = (id(&server, "core:assembler"), id(&server, "core:anchor"));
+    server.edit(base, assembler);
+    server.edit(base + IVec3::X, anchor);
+    let ship = server.assemble(base).expect("assemblée");
+    assert!(server.anchor_new(ship));
+    let subs = server.mods.subgrids.borrow();
+    assert!(subs.get(ship).unwrap().borrow().anchor().is_some());
+}
+
+#[test]
+fn blocks_broken_aboard_are_told_like_the_others_and_the_anchor_chain_shows() {
+    let mut server = headless();
+    load(&mut server);
+    let ground = {
+        let from = eye(&server).floor().as_ivec3();
+        (0..120)
+            .map(|d| from - IVec3::Y * d)
+            .find(|&p| server.streamer().world().is_solid(p))
+            .expect("un sol")
+    };
+    let base = ground + IVec3::Y * 12;
+    let (assembler, anchor, planks) = (
+        id(&server, "core:assembler"),
+        id(&server, "core:anchor"),
+        id(&server, "core:oak_planks"),
+    );
+    server.edit(base, assembler);
+    server.edit(base + IVec3::X, anchor);
+    server.edit(base + IVec3::X * 2, planks);
+    let ship = server.assemble(base).expect("assemblée");
+    assert!(server.net_ropes().is_empty());
+    assert!(server.anchor_new(ship));
+    assert_eq!(server.net_ropes().len(), 1, "la chaîne jusqu'au sol");
+    let mut broken = server
+        .ecs
+        .resource::<engine_ecs::Events<crate::events::BlockBroken>>()
+        .reader();
+    let cell = {
+        let subs = server.mods.subgrids.borrow();
+        let grid = subs.get(ship).unwrap().borrow();
+        grid.cells().find(|&c| grid.block(c) == planks).unwrap()
+    };
+    assert!(server.break_aboard(ship, cell));
+    let told: Vec<_> = broken
+        .read(
+            &server
+                .ecs
+                .resource::<engine_ecs::Events<crate::events::BlockBroken>>(),
+        )
+        .map(|e| (e.grid, e.pos, e.block))
+        .collect();
+    assert_eq!(told, [(ship, cell, planks)]);
+}

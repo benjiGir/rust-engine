@@ -378,7 +378,7 @@ impl crate::server::VoxelServer {
             || self.use_ship(sneaking)
             || (sneaking && self.place_conduit_first())
             || (sneaking && self.use_belt_stretch())
-            || self.use_assembler()
+            || self.use_assembler(sneaking)
             || self.use_ground_mooring(sneaking)
             || self.use_railyard()
             || block_pos.is_some_and(|pos| {

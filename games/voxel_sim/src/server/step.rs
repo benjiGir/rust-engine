@@ -161,6 +161,8 @@ impl VoxelServer {
             .readers
             .broken
             .read(&self.ecs.resource::<Events<BlockBroken>>())
+            // À bord, le son est joué sur place, au moment du geste.
+            .filter(|e| e.grid == engine_voxel::GridId::WORLD)
         {
             let kind = crate::world::sound_ids::BlockSound::Break;
             sounds.push((
@@ -175,6 +177,8 @@ impl VoxelServer {
             .readers
             .placed
             .read(&self.ecs.resource::<Events<BlockPlaced>>())
+            // À bord, le son est joué sur place, au moment du geste.
+            .filter(|e| e.grid == engine_voxel::GridId::WORLD)
         {
             let kind = crate::world::sound_ids::BlockSound::Place;
             sounds.push((
@@ -223,7 +227,7 @@ impl VoxelServer {
             .read(&self.ecs.resource::<Events<BlockBroken>>())
         {
             events.push(ModEvent::BlockBroken {
-                at: GridPos::world(e.pos),
+                at: GridPos::new(e.grid, e.pos),
                 block: e.block,
             });
         }
@@ -247,7 +251,7 @@ impl VoxelServer {
                 .unwrap_or_else(|| self.players.local())
                 .look;
             events.push(ModEvent::BlockPlaced {
-                at: GridPos::world(e.pos),
+                at: GridPos::new(e.grid, e.pos),
                 block: e.block,
                 facing: facing_of(look),
             });

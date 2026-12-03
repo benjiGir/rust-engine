@@ -2,7 +2,7 @@
 //! `engine_voxel/src/motion/link.rs`).
 
 use engine_voxel::{GridId, LinkEnd, LinkKind, REEL_STEP, SWIVEL_STEP};
-use glam::IVec3;
+use glam::{IVec3, Vec3};
 
 use crate::net::player_view::NetRope;
 use crate::server::VoxelServer;
@@ -68,6 +68,17 @@ impl VoxelServer {
     /// Les cordes de la dimension en cours, pour les fenêtres.
     pub(crate) fn net_ropes(&self) -> Vec<NetRope> {
         let subs = self.mods.subgrids.borrow();
+        // La chaîne d'une ancre jetée, de son bloc au sol.
+        let streamer = self.streamer();
+        let chains = subs.ids().into_iter().filter_map(|id| {
+            let grid = subs.get(id)?.borrow();
+            let cell = grid.anchor()?;
+            let depth = grid.anchor_depth(streamer.world(), cell)?;
+            let top = grid.cell_center_in_world(cell);
+            let ground = Vec3::new(top.x, (top.y - depth as f32).floor() + 1.0, top.z);
+            let from = (cell.as_vec3() + Vec3::new(0.5, 0.0, 0.5)).to_array();
+            Some(((id.0, from), (None, ground.to_array())))
+        });
         subs.links
             .0
             .iter()
@@ -86,6 +97,7 @@ impl VoxelServer {
                 };
                 (from, to)
             })
+            .chain(chains)
             .collect()
     }
 }

@@ -9,6 +9,7 @@ use engine_net::{Connection, Event};
 use glam::Vec3;
 
 use crate::net::host::{Hello, PROTOCOL, Welcome, content_fingerprint};
+use crate::net::protocol::DeckMove;
 use crate::player::players::PlayerId;
 use crate::server::VoxelServer;
 
@@ -96,6 +97,8 @@ pub struct Joined {
     pub seed: u32,
     /// La portée de l'hôte, en chunks (voir `Welcome::Accepted`).
     pub view_radius: i32,
+    /// Revenu à bord d'une structure : sa place sur elle (voir `Welcome::Accepted`).
+    pub deck: Option<DeckMove>,
 }
 
 /// Le nom et l'identifiant sous lesquels se présenter : ceux des réglages, ou `VOXEL_NAME` et
@@ -141,6 +144,7 @@ pub fn join_with(address: &str, name: &str, uuid: u128, content: u64) -> Result<
                 fly,
                 seed,
                 view_radius,
+                deck,
             } => Ok(Joined {
                 link: RemoteLink {
                     transport: Transport::Net(connection),
@@ -153,6 +157,7 @@ pub fn join_with(address: &str, name: &str, uuid: u128, content: u64) -> Result<
                 fly,
                 seed,
                 view_radius,
+                deck,
             }),
             Welcome::Refused(why) => bail!("{address} refuse : {why}"),
         },

@@ -80,6 +80,19 @@ pub struct PlayerSave {
     /// Les points d'expérience.
     #[serde(default)]
     pub xp: Option<u32>,
+    /// Parti à bord d'une structure mobile : sa place sur elle, qui fait foi à son retour (la
+    /// structure a pu avancer sans lui).
+    #[serde(default)]
+    pub deck: Option<DeckSave>,
+}
+
+/// Une place à bord d'une structure mobile, dans le repère de celle-ci.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DeckSave {
+    /// La dimension de la structure : les numéros ne valent que dans la leur.
+    pub dimension: String,
+    pub grid: u32,
+    pub local: [f32; 3],
 }
 
 /// La progression d'aventure du joueur (phase « aventure » : paliers du monde). Le moteur ne
@@ -1134,6 +1147,7 @@ pub(crate) mod tests {
                 saturation: Some(3.0),
                 spawn_point: Some([4, 70, -2]),
                 xp: Some(42),
+                deck: None,
             }),
             mods: vec!["core".into(), "example".into()],
             difficulty: 2,
@@ -1247,6 +1261,7 @@ pub(crate) mod tests {
                 saturation: None,
                 spawn_point: Some([1, 2, 3]),
                 xp: Some(7),
+                deck: None,
             },
             items: Some(SavedInventory {
                 palette: vec!["core:stone".into()],

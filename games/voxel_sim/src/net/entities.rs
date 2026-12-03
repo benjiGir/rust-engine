@@ -420,10 +420,12 @@ pub fn collect(
         if fresh {
             ids.snapshots
                 .insert(grid_id, (revision, GridSnapshot(Arc::new(grid.clone()))));
-            ids.rotors.insert(
-                grid_id,
-                engine_voxel::flight_parts(&grid, engine_voxel::FlightPart::Rotor),
-            );
+            let mut animated = engine_voxel::flight_parts(&grid, engine_voxel::FlightPart::Rotor);
+            animated.extend(engine_voxel::flight_parts(
+                &grid,
+                engine_voxel::FlightPart::Brazier,
+            ));
+            ids.rotors.insert(grid_id, animated);
         }
         let snapshot = ids.snapshots[&grid_id].clone();
         out.push(Replicated {
@@ -448,7 +450,7 @@ pub fn collect(
             blocks: Some(snapshot),
             rotors: ids.rotors[&grid_id]
                 .iter()
-                .map(|&cell| (cell, engine_voxel::shaft_speed(&grid, cell)))
+                .map(|&cell| (cell, animation_of(&grid, cell)))
                 .collect(),
         });
     }
@@ -643,6 +645,21 @@ fn grid_update(id: NetId, known: Option<u64>, blocks: &GridSnapshot) -> ServerMs
             grid: blocks.clone(),
         },
     }
+}
+
+/// Ce qui anime un bloc d'une structure à l'écran : la vitesse de l'arbre d'un rotor, la hauteur
+/// de la flamme d'un brasero (de 0, éteint, à 1).
+fn animation_of(grid: &engine_voxel::SubGrid, cell: IVec3) -> f32 {
+    use engine_voxel::BlockAccess as _;
+    let def = grid.registry().def(grid.block(cell));
+    if def.flight != Some(engine_voxel::FlightPart::Brazier) {
+        return engine_voxel::shaft_speed(grid, cell);
+    }
+    let flight = grid.flight;
+    if flight.fuel <= 0.0 {
+        return 0.0;
+    }
+    f32::from(flight.flame.min(engine_voxel::MAX_FLAME)) / f32::from(engine_voxel::MAX_FLAME)
 }
 
 #[cfg(test)]

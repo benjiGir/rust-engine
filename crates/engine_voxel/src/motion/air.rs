@@ -73,6 +73,9 @@ pub const MAX_POCKET: usize = 4096;
 pub const MAX_ARM: i32 = 4;
 /// La poussée d'une pale à 64 tr/min.
 pub const BLADE_THRUST: f32 = 12.0;
+/// Couché, un rotor porte : chaque pale vaut alors autant de fois sa poussée. Sans cela, au régime
+/// du moteur de bord, il ne soulèverait pas même ses propres pales.
+pub const ROTOR_LIFT: f32 = 4.0;
 /// La traînée au vent, par case de surface de la poche et par bloc/s d'écart.
 pub const WIND_DRAG: f32 = 0.6;
 /// Ce qui freine la montée et la descente, en 1/s, pour une poche qui porte tout le poids.

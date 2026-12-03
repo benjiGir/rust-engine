@@ -221,6 +221,7 @@ impl VoxelGame {
         // La portée de l'hôte : il n'envoie pas de chunks au-delà (voir plus bas, le terrain
         // lointain).
         let mut host_radius = None;
+        let mut returning = None;
         if let Some(address) = &launch.join {
             // Déjà accueilli depuis le menu, ou (`VOXEL_JOIN`) la poignée de main maintenant.
             let joined = match joined {
@@ -251,6 +252,7 @@ impl VoxelGame {
             }
             (yaw, pitch) = (joined.yaw, joined.pitch);
             host_radius = Some(joined.view_radius);
+            returning = joined.deck;
             wire::set_registry(server.registry.clone());
             log::info!(
                 "partie de {address} rejointe (joueur {:?})",
@@ -307,10 +309,14 @@ impl VoxelGame {
             .set_pipeline_timing(std::env::var("VOXEL_PIPELINE").is_ok_and(|v| v == "1"));
         // La fenêtre simule son joueur à partir de là où le serveur l'a placé (voir
         // `net/predicted.rs`).
-        let body = predicted::PredictedBody::new(
+        let mut body = predicted::PredictedBody::new(
             player::body(&server.ecs, server.players.entity()).position,
             player::mode(&server.ecs, server.players.entity()),
         );
+        // Quitté à bord d'une structure : on y reprend sa place dès qu'on la voit.
+        if let Some(deck) = returning.or_else(|| server.players.local().deck_move()) {
+            body.return_aboard(deck);
+        }
         let camera = Camera {
             position: body.eye(1.0),
             yaw,

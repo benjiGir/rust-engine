@@ -457,7 +457,10 @@ impl crate::server::VoxelServer {
             self.use_controls(id, hit.block_pos);
             return true;
         }
-        if car && self.open_car_chest(id, hit.block_pos) {
+        // Accroupi un bloc en main, on pose contre le coffre au lieu de l'ouvrir (pas sur une
+        // voiture, où l'on ne pose rien).
+        let placing = !car && sneaking && self.held_block().is_some();
+        if !placing && self.open_aboard_chest(id, hit.block_pos) {
             return true;
         }
         if car
@@ -527,7 +530,7 @@ impl crate::server::VoxelServer {
     }
 
     /// Un clic droit sur un assembleur du monde : la structure qui y est reliée s'en détache.
-    pub fn use_assembler(&mut self) -> bool {
+    pub fn use_assembler(&mut self, sneaking: bool) -> bool {
         let Some(hit) = self.aim().hit else {
             return false;
         };
@@ -543,7 +546,11 @@ impl crate::server::VoxelServer {
                     .borrow()
                     .get(id)
                     .map_or(0, |g| g.borrow().len());
-                self.toast(&format!("Structure assemblée ({size} blocs)"));
+                // Accroupi : à l'ancre d'emblée, pour une grue qui tomberait avant qu'on
+                // atteigne la sienne.
+                if !sneaking || !self.anchor_new(id) {
+                    self.toast(&format!("Structure assemblée ({size} blocs)"));
+                }
             }
             Err(err) => self.toast(&err),
         }

@@ -222,6 +222,11 @@ fn the_engine_takes_coal_from_the_chest_and_turns_the_rotor() {
     };
     assert_eq!(speed.map(f32::abs), Some(64.0));
     // Face à l'est, le rotor pousse vers l'ouest (-x). Il tombe, mais il avance.
+    let gauge = server.flight_gauge(player).expect("aux commandes");
+    assert!(
+        gauge.heading.is_some_and(|d| (250..=290).contains(&d)),
+        "{gauge:?}"
+    );
     assert!(
         at(&server, ship).x < start.x - 0.3,
         "{} {start}",
@@ -243,4 +248,50 @@ fn the_altimeter_signals_the_height() {
     let subs = server.mods.subgrids.borrow();
     let grid = subs.get(ship).unwrap().borrow();
     assert_eq!(grid.block_entity(IVec3::ZERO).map(|e| e.power), Some(5));
+}
+
+#[test]
+fn a_flat_rotor_lifts_the_ship_when_the_flame_lever_goes_up() {
+    let mut server = headless();
+    let hub = IVec3::new(1, 1, 0);
+    let mut cells = vec![
+        (IVec3::ZERO, "envol:flight_deck".to_string()),
+        (
+            IVec3::new(1, 0, 0),
+            "envol:ember_engine[axis=y]".to_string(),
+        ),
+        (hub, "envol:rotor[facing=up]".to_string()),
+        // Un contrepoids : le moyeu au-dessus du centre de masse, sinon elle se couche.
+        (IVec3::new(2, 0, 0), "envol:flight_deck".to_string()),
+    ];
+    for arm in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
+        for k in 1..=2 {
+            cells.push((hub + arm * k, "envol:blade".to_string()));
+        }
+    }
+    let ship = ship(&mut server, &cells);
+    server
+        .mods
+        .subgrids
+        .borrow()
+        .get(ship)
+        .unwrap()
+        .borrow_mut()
+        .flight
+        .fuel = 3_200.0;
+    use_cell(&mut server, ship, IVec3::ZERO);
+    let player = server.players.current_id();
+    for _ in 0..8 {
+        server.handle(player, ClientMsg::Lever { flame: 1, power: 0 });
+    }
+    server.update_helm();
+    let start = at(&server, ship);
+    run(&mut server, 4.0);
+    let gauge = server.flight_gauge(player).expect("aux commandes");
+    assert!(gauge.lever && !gauge.braziers, "{gauge:?}");
+    assert!(
+        at(&server, ship).y > start.y + 1.0,
+        "{} {start}",
+        at(&server, ship)
+    );
 }

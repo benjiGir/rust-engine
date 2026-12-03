@@ -437,36 +437,45 @@ En jeu, à deux fenêtres : l'invité a amarré depuis le quai un petit bateau p
 40 charbons du coffre du bord sont passés dans le coffre à quai ; le bateau n'a pas bougé. Fluide et
 énergie sont essayés en simulation seulement, de réservoir à réservoir et de batterie à batterie.
 
-## À reprendre (passe dédiée)
+## À reprendre
 
 Demandé par benji le 3 décembre : les phases s'enchaînent jusqu'à la fin du plan, et ce qui reste de
-côté est noté ici.
+côté est noté ici. Une première passe a eu lieu le même jour (voir plus bas).
 
 | Origine | Ce qui manque |
 |---|---|
-| 4 | le brasero n'a ni flamme ni lueur |
-| 4 | quitter à bord d'un vaisseau qui bouge fait réapparaître dans le vide |
-| 3, 4 | les coffres d'un vaisseau ne s'ouvrent pas à bord |
+| 4 | le brasero a sa flamme mais n'éclaire pas |
 | 4 | rien n'a été joué depuis zéro en survie (recettes, quêtes) |
-| 4 | pas essayés en jeu : rotor couché (sans test dédié), touches du poste, pilotage par un invité |
+| 4 | pas essayés en jeu : rotor couché (testé sans fenêtre seulement), touches du poste |
 | 4 | réglages de vol sentis sur un seul dirigeable |
-| 3 | à bord : ni case taillée, ni rail ni bogie, ni seau ni fiole ; pas de fissure de minage ni de chaîne d'ancre dessinée |
-| 3 | quêtes et mods ne voient pas les blocs cassés ou posés à bord ; chevilles et pose accroupie pas essayées en jeu |
+| 3 | à bord : ni case taillée, ni rail ni bogie, ni seau ni fiole ; fours et autres machines à écran ne s'ouvrent pas ; pas de fissure de minage dessinée |
+| 3 | chevilles et pose accroupie pas essayées en jeu |
 | 2 | wagons et objets au sol ne butent pas contre les coques ; contact approché au-delà de 35° ; `VOXEL_CHECK_MOVES` ignore le bord |
 | 1 | effets des conduits sur un vaisseau penché ; coût avec beaucoup de vaisseaux sur terrain généré ; Windows |
 | tout | un test échoue déjà avant ce chantier (`new_worlds_are_v3_old_ones_stay_v1…`) |
 | 5 | l'avion n'a jamais été reposé sur la piste ; il ondule en hauteur et décroche dans un virage lent |
 | 5 | manche tout ou rien au clavier ; pas d'ailerons ; un rotor ne fait que pousser (il va à l'arrière) |
-| 5 | pas d'instrument de cap |
 | 5 | pas essayés en jeu : minerai généré, îlot d'aérolithe, gyroscope, touches de la manche |
-| 6 | au poste d'une charrette, l'écran parle encore de flamme et d'enveloppe |
 | 7 | amarres : fluide, énergie, tubes et câbles branchés dessus, amarrage entre deux vaisseaux en vol jamais essayés en jeu |
 | 7 | amarres : rien n'aide à viser (ni aimant ni témoin), on ne peut pas ouvrir leur réserve, et elles ne s'amarrent ni ne se larguent par signal |
-| 7 | corde lancée seulement à la verticale et dessinée droite, même molle ; amarrage au sol pas essayé en jeu |
+| 7 | corde lancée seulement à la verticale et dessinée droite, même molle ; amarrage au sol par corde pas essayé en jeu |
 | 7 | pivot à axe vertical seulement, par crans de 45° ; ni rotation ni signal ne passent par l'articulation ; pas de rotor orientable |
-| 7 | une grue non ancrée pendant l'assemblage tombe avant qu'on atteigne l'ancre |
 | 7 | grue et corde pas actionnées par un invité ; accroché, la charge garde son cap et ne suit pas exactement le bras |
 | 5, 6, 7 | recettes et quêtes des nouveaux blocs jamais jouées |
+
+### Première passe
+
+| Ce qui manquait | Fait |
+|---|---|
+| quitter à bord faisait réapparaître dans le vide | le fichier joueur garde la place à bord (`PlayerSave::deck`) ; la fenêtre attend de voir la structure puis y reprend sa place ; structure disparue, un invité repart du point de départ. Protocole 23. Essayé à deux fenêtres avec 150 ms de retard |
+| les coffres d'un vaisseau ne s'ouvraient pas | ils s'ouvrent même en vol et se ferment à plus de 10 blocs ; accroupi un bloc en main, on pose contre. Essayé en jeu |
+| une grue tombait avant qu'on atteigne son ancre | accroupi, le poste de montage assemble à l'ancre. Essayé en jeu |
+| brasero sans flamme | flamme à la hauteur de la manette tant qu'il reste du combustible. Vue en jeu |
+| écran d'une charrette parlant de flamme | la flamme, l'enveloppe et leurs touches ne s'affichent que si le bord en a |
+| pas d'instrument de cap | « cap 270° O » au poste, dès qu'un rotor debout, une aile ou une roue dit où est l'avant |
+| quêtes et mods aveugles à bord | un bloc cassé ou posé à bord leur est annoncé, avec sa grille |
+| pas de chaîne d'ancre | dessinée comme une corde jusqu'au sol |
+| rotor couché jamais essayé | il ne pouvait pas soulever ses propres pales : couché, une pale porte quatre fois sa poussée (`ROTOR_LIFT`) |
 
 ## Pour Codex (décidé par benji le 3 décembre)
 

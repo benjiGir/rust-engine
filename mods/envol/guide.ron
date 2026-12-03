@@ -13,7 +13,7 @@
                 ),
                 (
                     title: "Les rotors",
-                    text: "Un rotor tourne grâce à un arbre arrivé par son dos : le moteur à braise brûle la même réserve que les braseros, qu'on garnit à la main ou depuis les coffres du bord. Un rotor debout pousse là où regardait celui qui l'a posé ; un rotor couché porte vers le haut. Les pales se rangent en ligne autour de lui, quatre par bras au plus.",
+                    text: "Un rotor tourne grâce à un arbre arrivé par son dos : le moteur à braise brûle la même réserve que les braseros, qu'on garnit à la main ou depuis les coffres du bord. Un rotor debout pousse là où regardait celui qui l'a posé ; un rotor couché porte vers le haut (comptez au moins deux pales par bras sur un petit appareil, quatre sur un gros). Les pales se rangent en ligne autour de lui, quatre par bras au plus.",
                     items: ["rotor", "ember_engine", "blade"],
                 ),
                 (

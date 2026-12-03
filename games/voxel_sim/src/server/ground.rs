@@ -71,6 +71,7 @@ impl crate::server::VoxelServer {
             events::send(
                 &self.ecs,
                 BlockBroken {
+                    grid: engine_voxel::GridId::WORLD,
                     pos,
                     block,
                     player: None,

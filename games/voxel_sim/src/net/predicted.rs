@@ -52,7 +52,13 @@ pub struct PredictedBody {
     pub carried: bool,
     /// Sur le pont d'une structure mobile ; `body` en est alors le reflet dans le monde.
     pub aboard: Option<Aboard>,
+    /// Revenu à bord : la place à reprendre dès que la structure est là, et depuis combien de
+    /// temps on l'attend. Rien ne part au serveur d'ici là : c'est lui qui nous porte.
+    awaiting: Option<(DeckMove, f32)>,
 }
+
+/// Au-delà, on n'attend plus la structure où l'on doit revenir.
+const AWAIT_DECK: f32 = 20.0;
 
 impl PredictedBody {
     pub fn new(feet: Vec3, mode: MoveMode) -> Self {
@@ -63,7 +69,18 @@ impl PredictedBody {
             frozen: false,
             carried: false,
             aboard: None,
+            awaiting: None,
         }
+    }
+
+    /// Le joueur revient à bord : il reprendra sa place quand la fenêtre verra la structure.
+    pub fn return_aboard(&mut self, deck: DeckMove) {
+        self.awaiting = Some((deck, 0.0));
+    }
+
+    /// Toujours en attente de sa structure.
+    pub fn awaiting_deck(&self) -> bool {
+        self.awaiting.is_some()
     }
 
     pub fn feet(&self) -> Vec3 {
@@ -94,6 +111,11 @@ impl PredictedBody {
         self.previous = self.body.position;
         if self.mode == MoveMode::Fly || self.carried {
             self.aboard = None;
+            self.awaiting = None;
+            return;
+        }
+        if self.awaiting.is_some() {
+            self.take_place(ships, dt);
             return;
         }
         self.body.gravity = gravity;
@@ -110,6 +132,34 @@ impl PredictedBody {
         let hulls = ships.iter().map(|s| s.1);
         engine_voxel::push_out_of_hulls(&mut self.body, world.world(), hulls);
         self.board(ships);
+    }
+
+    /// Reprend sa place à bord si la structure est arrivée et la porte ; sinon attend, immobile.
+    fn take_place(&mut self, ships: &Ships, dt: f32) {
+        let Some((deck, waited)) = self.awaiting else {
+            return;
+        };
+        self.frozen = true;
+        self.body.velocity = Vec3::ZERO;
+        let ready = find(ships, deck.grid).filter(|g| engine_voxel::stays_aboard(g, deck.local));
+        let Some(grid) = ready else {
+            let waited = waited + dt;
+            self.awaiting = (waited < AWAIT_DECK).then_some((deck, waited));
+            return;
+        };
+        self.awaiting = None;
+        self.frozen = false;
+        let mut body = self.body;
+        body.position = deck.local;
+        body.impulse = Vec3::ZERO;
+        self.aboard = Some(Aboard {
+            grid: deck.grid,
+            body,
+            previous: deck.local,
+            yaw: grid.yaw,
+        });
+        self.body.position = grid.to_world(deck.local);
+        self.previous = self.body.position;
     }
 
     /// Posé sur un pont : on y monte.
@@ -202,6 +252,7 @@ impl PredictedBody {
     /// Place les pieds, sans interpoler depuis l'ancienne position.
     pub fn place(&mut self, feet: Vec3) {
         self.aboard = None;
+        self.awaiting = None;
         self.body.position = feet;
         self.previous = feet;
     }
@@ -222,6 +273,7 @@ impl PredictedBody {
     pub fn correct(&mut self, position: Vec3, velocity: Vec3, carried: bool) {
         if carried {
             self.aboard = None;
+            self.awaiting = None;
             self.previous = self.body.position;
             self.body.position = position;
             self.body.velocity = velocity;

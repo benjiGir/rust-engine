@@ -436,6 +436,12 @@ impl crate::server::VoxelServer {
                 {
                     inv.slots = view.raw;
                 }
+                // Les tubes et les machines du bord ont peut-être de nouveau de quoi faire.
+                let at = engine_voxel::GridPos::new(car, pos);
+                self.mods.machines.wake(at);
+                if view.tiered {
+                    self.mods.machines.schedule(at, 1);
+                }
             }
         }
     }

@@ -207,9 +207,12 @@ des corps **cinématiques**, qui poussent les vaisseaux sans être déviés.
     (règles des tubes), le fluide et l'énergie passent du bloc derrière le départ à la réserve, puis
     à la réserve d'en face, puis au bloc derrière l'arrivée.
 
-Sauvegarde : `grids.bin`. Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons), leurs
-coffres ne s'ouvrent pas à bord, pas de
-fluides à bord, les wagons et les objets au sol ne butent pas contre les coques.
+Le fichier d'un joueur garde sa place à bord (`PlayerSave::deck`) : à son retour, sa fenêtre
+l'attend sans bouger (le serveur le porte) puis l'y remet.
+
+Sauvegarde : `grids.bin`. Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons), les
+machines à écran ne s'ouvrent pas à bord (les coffres si), pas de fluides à bord, les wagons et les
+objets au sol ne butent pas contre les coques.
 
 ## Les rails et les wagons
 

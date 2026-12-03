@@ -152,6 +152,16 @@ pub struct DigState {
 }
 
 impl PlayerState {
+    /// Sa place à bord au dernier accord, telle qu'un message la dit.
+    pub fn deck_move(&self) -> Option<crate::net::protocol::DeckMove> {
+        self.deck
+            .map(|(grid, local)| crate::net::protocol::DeckMove {
+                grid,
+                local,
+                velocity: glam::Vec3::ZERO,
+            })
+    }
+
     /// Un joueur neuf : l'inventaire et l'équipement donnés, le reste à son état de départ.
     pub fn new(
         who: PlayerIdentity,

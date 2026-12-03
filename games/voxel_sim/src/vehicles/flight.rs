@@ -36,6 +36,9 @@ pub struct FlightPlan {
     aeroliths: Vec<IVec3>,
     elevators: bool,
     volume: usize,
+    /// L'avant de l'appareil dans son repère : là où pousse son rotor debout, sinon le bord
+    /// d'attaque d'une aile, sinon le sens d'une roue.
+    forward: Option<IVec3>,
 }
 
 impl FlightPlan {
@@ -54,6 +57,26 @@ impl FlightPlan {
 }
 
 pub type FlightPlans = HashMap<GridId, FlightPlan>;
+
+/// L'avant d'une structure volante ou roulante, si quelque chose à bord le dit.
+fn forward_of(grid: &SubGrid) -> Option<IVec3> {
+    let rotor = flight_parts(grid, FlightPart::Rotor)
+        .into_iter()
+        .map(|c| rotor_at(grid, c))
+        .find(|r| !r.lifting())
+        .map(|r| r.thrust);
+    rotor
+        .or_else(|| {
+            flight_parts(grid, FlightPart::Wing)
+                .into_iter()
+                .find_map(|c| engine_voxel::surface(grid, c).map(|s| s.forward))
+        })
+        .or_else(|| {
+            flight_parts(grid, FlightPart::Wheel)
+                .into_iter()
+                .find_map(|c| engine_voxel::wheel_heading(grid, c))
+        })
+}
 
 /// Le signal d'un altimètre à cette hauteur : un cran tous les 16 blocs au-dessus de la mer.
 fn altitude_signal(height: f32) -> u8 {
@@ -88,6 +111,7 @@ impl VoxelServer {
                     aeroliths: flight_parts(&grid, FlightPart::Aerolith),
                     elevators: !flight_parts(&grid, FlightPart::Elevator).is_empty(),
                     volume: hot_pocket(&grid).cells,
+                    forward: forward_of(&grid),
                 };
             }
             if !plan.idle() {
@@ -314,6 +338,14 @@ impl VoxelServer {
             volume: volume.min(usize::from(u16::MAX)) as u16,
             // Sans rien qui brûle, la durée d'un brasero à fond.
             stick: plan.is_some_and(FlightPlan::stick),
+            braziers: plan.is_some_and(|p| p.braziers > 0),
+            lever: plan.is_some_and(|p| p.braziers > 0 || p.lifting),
+            heading: plan.and_then(|p| p.forward).map(|forward| {
+                let ahead = grid.direction_to_world(forward.as_vec3());
+                // Le nord est vers -Z, l'est vers +X.
+                let degrees = ahead.x.atan2(-ahead.z).to_degrees();
+                (degrees.round() as i32).rem_euclid(360) as u16
+            }),
             hold: flight.hold.map(|h| h.round() as i16),
             fuel: (flight.fuel
                 / if burn > 0.0 {

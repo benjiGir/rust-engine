@@ -132,13 +132,22 @@ impl crate::server::VoxelServer {
                 events::send(
                     &self.ecs,
                     BlockBroken {
+                        grid: engine_voxel::GridId::WORLD,
                         pos,
                         block: old,
                         player,
                     },
                 );
             } else {
-                events::send(&self.ecs, BlockPlaced { pos, block, player });
+                events::send(
+                    &self.ecs,
+                    BlockPlaced {
+                        grid: engine_voxel::GridId::WORLD,
+                        pos,
+                        block,
+                        player,
+                    },
+                );
             }
             let joined = (!block.is_air()).then(|| self.join_chest(pos)).flatten();
             self.after_edit(pos);
@@ -399,6 +408,7 @@ impl crate::server::VoxelServer {
                     events::send(
                         &self.ecs,
                         BlockBroken {
+                            grid: engine_voxel::GridId::WORLD,
                             pos,
                             block,
                             player: None,

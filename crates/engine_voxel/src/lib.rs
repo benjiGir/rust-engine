@@ -78,7 +78,7 @@ pub use motion::air::wheel::{STEERING as WHEEL_STEERING, ground_contact as wheel
 pub use motion::air::{
     BLADE_THRUST, BRAZIER_BURN, ENGINE_BURN, Flight, FlightPart, MAX_CRUISE, MAX_FLAME, Pocket,
     Rotor, air_density, parts_of as flight_parts, pocket as hot_pocket, rotor as rotor_at,
-    rotor_blades, wheel_heading,
+    rotor_blades, surface, wheel_heading,
 };
 pub use motion::drive::{
     DrivenCell, MotionDef, StructureDrive, detach, obstacles, passable, rest_cells, settle_drive,
@@ -143,9 +143,9 @@ pub use registry::{
     RotationAxis, Shape, StateKind, Support, Tint,
 };
 pub use save::{
-    AdventureSave, ChunkToSave, FORMAT_VERSION, LoadedChunk, PlayerFile, PlayerSave, REGION_SIZE,
-    SaveReport, SaveStore, SavedInventory, SavedStack, UNKNOWN_BLOCK, UnknownBlocks, WorldMeta,
-    write_atomic,
+    AdventureSave, ChunkToSave, DeckSave, FORMAT_VERSION, LoadedChunk, PlayerFile, PlayerSave,
+    REGION_SIZE, SaveReport, SaveStore, SavedInventory, SavedStack, UNKNOWN_BLOCK, UnknownBlocks,
+    WorldMeta, write_atomic,
 };
 pub use streaming::chunk_sender::{ChunkSender, DEFAULT_SEND_BUDGET};
 pub use streaming::pipeline_timing::{PipelineReport, Stage as PipelineStage, StageReport};

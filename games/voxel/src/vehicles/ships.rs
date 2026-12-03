@@ -85,34 +85,51 @@ impl VoxelGame {
         let label = |action| voxel_sim::quests::guide::key_label(keys.name(action));
         let climb = f32::from(gauge.climb) / 10.0;
         let speed = f32::from(gauge.speed) / 10.0;
-        let air = if gauge.volume == 0 {
-            "pas d'enveloppe".to_string()
+        let air = if !gauge.braziers {
+            String::new()
+        } else if gauge.volume == 0 {
+            " · pas d'enveloppe".to_string()
         } else {
-            format!("air chaud {} % de {}", gauge.heat, gauge.volume)
+            format!(" · air chaud {} % de {}", gauge.heat, gauge.volume)
         };
-        let lever = if gauge.stick {
+        let lever = if gauge.stick || !gauge.lever {
             String::new()
         } else {
             format!("flamme {}/{} · ", gauge.flame, engine_voxel::MAX_FLAME)
         };
+        let heading = gauge
+            .heading
+            .map(|degrees| {
+                const POINTS: [&str; 8] = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+                let point = POINTS[usize::from((degrees + 22) / 45) % 8];
+                format!("cap {degrees}° {point} · ")
+            })
+            .unwrap_or_default();
+        let fire = if gauge.braziers { "feu" } else { "combustible" };
         let hold = gauge
             .hold
             .map(|h| format!(" · aérolithe à {h}"))
             .unwrap_or_default();
         let instruments = format!(
-            "Hauteur {} ({climb:+.1}/s) · vitesse {speed:.1} · {lever}allure {:+} · {air}{hold} · \
-             feu {} s",
+            "Hauteur {} ({climb:+.1}/s) · vitesse {speed:.1} · {heading}{lever}allure {:+}{air}{hold} · \
+             {fire} {} s",
             gauge.altitude, gauge.power, gauge.fuel
         );
-        let vertical = if gauge.stick {
-            "cabrer / piquer"
-        } else {
-            "flamme"
-        };
+        let vertical = (gauge.stick || gauge.lever).then(|| {
+            let what = if gauge.stick {
+                "cabrer / piquer"
+            } else {
+                "flamme"
+            };
+            format!(
+                "{} / {} {what} · ",
+                label(Action::Jump),
+                label(Action::Descend)
+            )
+        });
         let help = format!(
-            "{} / {} {vertical} · {} / {} allure · {} / {} cap · clic droit sur le poste : lâcher",
-            label(Action::Jump),
-            label(Action::Descend),
+            "{}{} / {} allure · {} / {} cap · clic droit sur le poste : lâcher",
+            vertical.unwrap_or_default(),
             label(Action::Forward),
             label(Action::Back),
             label(Action::Left),

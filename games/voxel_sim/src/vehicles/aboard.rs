@@ -13,6 +13,7 @@ use engine_voxel::{
 use glam::{IVec3, Vec3};
 
 use crate::components::{Collider, Mob, Transform};
+use crate::events::{BlockBroken, BlockPlaced};
 use crate::net::player_view::Sound;
 use crate::net::protocol::{Aim, DigPhase};
 use crate::player::inventory::ItemStack;
@@ -202,6 +203,16 @@ impl VoxelServer {
             },
             at,
         );
+        // Les quêtes et les mods le voient comme un bloc cassé.
+        crate::events::send(
+            &self.ecs,
+            BlockBroken {
+                grid: id,
+                pos: cell,
+                block,
+                player: Some(self.players.current_id()),
+            },
+        );
         let freed: Vec<IVec3> = std::iter::once(cell).chain(partner).collect();
         for &c in &freed {
             self.notify_aboard(id, c);
@@ -390,6 +401,15 @@ impl VoxelServer {
             },
             at,
         );
+        crate::events::send(
+            &self.ecs,
+            BlockPlaced {
+                grid: id,
+                pos: parts[0].0,
+                block: parts[0].1,
+                player: Some(self.players.current_id()),
+            },
+        );
         self.players.me_mut().inventory.consume_selected();
         self.punch();
         true
@@ -458,6 +478,26 @@ impl VoxelServer {
             }
         };
         self.toast(&text);
+    }
+
+    /// Jette d'emblée l'ancre d'une structure qu'on vient d'assembler. `false` si elle n'en a
+    /// pas ; sinon le message dit si la chaîne touche le sol.
+    pub(crate) fn anchor_new(&mut self, id: GridId) -> bool {
+        let cell = {
+            let subs = self.mods.subgrids.borrow();
+            let Some(grid) = subs.get(id).map(std::cell::RefCell::borrow) else {
+                return false;
+            };
+            let mut anchors: Vec<IVec3> = grid
+                .cells()
+                .filter(|&c| self.is_anchor(grid.world().block(c)))
+                .collect();
+            anchors.sort_unstable_by_key(IVec3::to_array);
+            anchors.first().copied()
+        };
+        let Some(cell) = cell else { return false };
+        self.use_anchor(id, cell);
+        true
     }
 
     /// Cette structure a-t-elle une ancre en `cell` ?

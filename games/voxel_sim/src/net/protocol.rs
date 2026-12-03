@@ -217,6 +217,13 @@ pub struct FlightGauge {
     pub fuel: u16,
     /// Saut et accroupi tiennent la manche (des gouvernes, ni brasero ni rotor couché).
     pub stick: bool,
+    /// Le bord a des braseros ; la manette de flamme sert à quelque chose (brasero ou rotor
+    /// couché). Une charrette n'a ni l'un ni l'autre.
+    pub braziers: bool,
+    pub lever: bool,
+    /// Le cap de l'avant de l'appareil, en degrés depuis le nord (90 : l'est). `None` : rien à
+    /// bord ne dit où est l'avant (un ballon sans rotor debout, aile ni roue).
+    pub heading: Option<u16>,
     /// La hauteur que tiennent les aérolithes du bord.
     pub hold: Option<i16>,
 }

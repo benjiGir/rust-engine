@@ -413,9 +413,10 @@ impl VoxelServer {
         if let Some(saved) = meta.as_ref().and_then(|m| m.player.as_ref()) {
             local.apply_save(saved);
         }
+        let returning = meta.as_ref().and_then(|m| m.player.clone());
         let players = players::Players::new(local);
         players.sync_ecs(&mut ecs);
-        let server = VoxelServer {
+        let mut server = VoxelServer {
             contraptions: Default::default(),
             cart_stops: Default::default(),
             sends: Default::default(),
@@ -470,6 +471,11 @@ impl VoxelServer {
             check_moves: std::env::var("VOXEL_CHECK_MOVES").is_ok_and(|v| v == "1"),
             sim_step: 0,
         };
+        // Quitté à bord d'une structure : le joueur de la fenêtre y retourne.
+        if let Some(saved) = returning {
+            let local = server.players.local_id();
+            server.restore_deck(local, &saved);
+        }
         Ok(Boot {
             server,
             yaw,
@@ -700,6 +706,72 @@ pub mod tests {
                 .any(|(_, m)| matches!(m, ServerMsg::Correct { carried: false, .. }))
         );
         assert!(!server.ecs.has::<crate::components::OnGrid>(entity));
+    }
+
+    #[test]
+    fn a_player_who_left_aboard_returns_to_the_same_place_on_the_moved_ship() {
+        use engine_voxel::BlockAccess as _;
+        let world = std::env::temp_dir().join(format!("voxel-a-bord-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&world);
+        let at = Vec3::new(2.5, 1.0, 2.5);
+        let uuid = 0xB0B;
+        let (id, parked) = {
+            let mut server = headless_in(Some(world.clone()));
+            let planks = server.registry.id("core:oak_planks").unwrap();
+            let feet = player::body(&server.ecs, server.players.entity()).position;
+            let shared = server.mods.subgrids.clone();
+            let id = shared.borrow_mut().create();
+            {
+                let subs = shared.borrow();
+                let mut grid = subs.get(id).unwrap().borrow_mut();
+                for x in 0..5 {
+                    for z in 0..5 {
+                        grid.set_block(IVec3::new(x, 0, z), planks);
+                    }
+                }
+                grid.recenter();
+                grid.position = feet + Vec3::Y * 60.0;
+            }
+            let guest = server.add_remote_player("Invité", uuid);
+            let local = server.players.local_id();
+            for who in [local, guest] {
+                let entity = server.players.get(who).unwrap().entity;
+                server.ecs.insert(entity, crate::components::OnGrid(id));
+                let state = server.players.get_mut(who).unwrap();
+                state.deck = Some((id, at));
+            }
+            server.leave(guest, "essai");
+            // La structure continue sa route sans l'invité.
+            shared.borrow().get(id).unwrap().borrow_mut().position += Vec3::X * 40.0;
+            let guest = server.add_remote_player("Invité", uuid);
+            let back = server.players.get(guest).unwrap();
+            assert_eq!(
+                back.deck,
+                Some((id, at)),
+                "l'invité retrouve sa place à bord"
+            );
+            let there = shared.borrow().get(id).unwrap().borrow().to_world(at);
+            assert!(
+                player::body(&server.ecs, back.entity)
+                    .position
+                    .distance(there)
+                    < 1e-3
+            );
+            server.save_now();
+            (id, there)
+        };
+        let server = headless_in(Some(world.clone()));
+        let host = server.players.local();
+        assert_eq!(host.deck, Some((id, at)), "l'hôte aussi");
+        assert!(server.ecs.has::<crate::components::OnGrid>(host.entity));
+        assert!(
+            player::body(&server.ecs, host.entity)
+                .position
+                .distance(parked)
+                < 1e-3
+        );
+        drop(server);
+        let _ = std::fs::remove_dir_all(&world);
     }
 
     #[test]

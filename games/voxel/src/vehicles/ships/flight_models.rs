@@ -12,12 +12,15 @@ use glam::{IVec3, Mat3, Quat, Vec3};
 const WHEEL_RADIUS: f32 = 0.49;
 const WHEEL_WIDTH: f32 = 0.44;
 const REACH: f32 = 160.0;
+/// La hauteur, dans sa case, du fond de la coupe d'un brasero.
+const BOWL: f32 = 10.0 / 16.0;
 
 #[derive(Default)]
 pub(super) struct FlightModels {
     pub(super) cells: Arc<HashSet<IVec3>>,
     rotors: Vec<Rotor>,
     wheels: Vec<Wheel>,
+    braziers: Vec<IVec3>,
     center_of_mass: Vec3,
     last_time: Option<f32>,
 }
@@ -107,6 +110,7 @@ impl FlightModels {
                         last: prior.and_then(|wheel| wheel.last),
                     });
                 }
+                Some(FlightPart::Brazier) => out.braziers.push(cell),
                 _ => {}
             }
         }
@@ -155,6 +159,13 @@ impl FlightModels {
                 }
             }
         }
+        for &cell in &self.braziers {
+            let height = speeds.iter().find(|x| x.0 == cell).map_or(0.0, |x| x.1);
+            let base = center(cell) + Vec3::Y * (BOWL - 0.5);
+            if height > 0.0 && within(grid.to_world(base)) {
+                out.extend(flame(grid.to_world(base), attitude, height));
+            }
+        }
         let world_mass = grid.to_world(grid.pivot + self.center_of_mass);
         for wheel in &mut self.wheels {
             let point = grid.to_world(center(wheel.cell));
@@ -201,6 +212,18 @@ impl FlightModels {
             }
         }
     }
+}
+
+/// La flamme d'un brasero posée en `base` : deux feuilles croisées, plus hautes à pleine flamme.
+fn flame(base: Vec3, attitude: Quat, height: f32) -> [CubeInstance; 2] {
+    let tall = 0.3 + 0.7 * height.min(1.0);
+    let wide = 0.3 + 0.2 * height.min(1.0);
+    let at = base + attitude * Vec3::Y * (tall / 2.0);
+    [Vec3::new(wide, tall, 0.002), Vec3::new(0.002, tall, wide)].map(|size| {
+        CubeInstance::new(at, size, Vec3::ONE)
+            .with_flame()
+            .with_orientation(attitude)
+    })
 }
 
 fn wheel_rest(forward: Vec3) -> Quat {

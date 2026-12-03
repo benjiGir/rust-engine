@@ -42,6 +42,10 @@ impl crate::VoxelGame {
         self.client
             .body
             .step(self.client.view.replica(), &ships, walk, jump, gravity, dt);
-        self.send_local_move(walk, jump);
+        // En attente de sa structure, le serveur nous porte : un `Move` d'ici nous en ferait
+        // descendre.
+        if !self.client.body.awaiting_deck() {
+            self.send_local_move(walk, jump);
+        }
     }
 }

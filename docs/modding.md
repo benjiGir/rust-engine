@@ -985,6 +985,12 @@ lieu de la flamme. Un rotor debout pousse vers son arbre : il se place à l'arri
 La réserve se remplit d'un clic droit sur un brasero ou un moteur, un combustible en main ; basse,
 elle puise dans les coffres du bord.
 
+Un rotor couché porte : chaque pale y vaut quatre fois la poussée d'une pale d'un rotor debout. Le
+brasero allumé porte une flamme à sa face du dessus (dessinée à 10/16 de sa case : garder son
+modèle à cette forme). Au poste, le cap s'affiche dès qu'un rotor debout, une aile ou une roue dit
+où est l'avant. Accroupi, le poste de montage assemble à l'ancre. À bord, les coffres s'ouvrent, et
+un bloc cassé ou posé est annoncé aux scripts (`BlockBroken`, `BlockPlaced`) avec sa grille.
+
 ## Les blocs taillables
 
 Le jeu sait **tailler** les cubes en pièces (couches, dalles, pentes, microblocs) à l'établi de taille : aucun bloc
