@@ -85,6 +85,7 @@ fn click(server: &mut VoxelServer, from: Vec3, cell: IVec3) {
     let eye = crate::player::eye(&server.ecs, entity, 1.0);
     let at = cell.as_vec3() + Vec3::new(0.5, 0.02, 0.5);
     let aim = Aim {
+        frame: None,
         eye,
         forward: (at - eye).normalize(),
     };

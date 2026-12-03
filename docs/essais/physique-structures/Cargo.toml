@@ -1,0 +1,15 @@
+[package]
+name = "spike-physique"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+engine_voxel = { path = "../../../crates/engine_voxel" }
+rapier3d = "0.36.1"
+glam = "0.34"
+
+[profile.release]
+debug = false
+

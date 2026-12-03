@@ -2122,6 +2122,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         (core.join("balloon.png"), tech("balloon", false)),
         (core.join("propeller.png"), tech("propeller", false)),
         (core.join("helm.png"), tech("helm", false)),
+        (core.join("anchor.png"), tech("anchor", false)),
         (core.join("wire.png"), wire(false)),
         (core.join("wire_on.png"), wire(true)),
         (core.join("lever.png"), lever(false)),

@@ -12,19 +12,13 @@ use voxel_sim::server::ui::SlotRef;
 impl VoxelGame {
     /// La visée de la fenêtre, telle qu'elle part dans un message.
     pub(crate) fn window_aim(&self) -> Aim {
-        Aim {
-            eye: self.client.camera.position,
-            forward: self.client.camera.forward(),
-        }
+        self.framed_aim(self.client.camera.position)
     }
 
     /// La visée d'une commande `ctl` : l'œil vient du corps (la caméra peut retarder d'une image
     /// après un `goto`), le regard de la caméra.
     pub(crate) fn body_aim(&self) -> Aim {
-        Aim {
-            eye: self.client.body.eye(1.0),
-            forward: self.client.camera.forward(),
-        }
+        self.framed_aim(self.client.body.eye(1.0))
     }
 
     /// Met un message dans la file du client : il sera appliqué à la fin de la chaîne d'entrées de
@@ -174,6 +168,7 @@ impl VoxelGame {
             frozen: body.frozen,
             mode: body.mode,
             step: self.server.sim_step,
+            deck: body.deck(),
         };
         self.send_now(msg);
     }

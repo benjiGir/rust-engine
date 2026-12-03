@@ -3,17 +3,40 @@
 //! chaque pas (`ClientMsg::Move`). Le serveur ne simule plus ce joueur (le système `physics` saute
 //! les entités marquées [`crate::components::Predicted`]) : il range la position reçue, la contrôle si
 //! `VOXEL_CHECK_MOVES=1`, et répond par un `ServerMsg::Correct` quand il déplace le joueur lui-même
-//! (réapparition, téléportation, mouvement refusé) ou quand le joueur est **porté** (wagon, structure
-//! mobile) : là c'est le serveur qui simule, et la fenêtre suit. Un coup reçu arrive en
+//! (réapparition, téléportation, mouvement refusé) ou quand le joueur est **porté** (wagon, commandes
+//! d'un train) : là c'est le serveur qui simule, et la fenêtre suit. Un coup reçu arrive en
 //! `ServerMsg::Push` : le recul s'applique au corps prédit.
+//!
+//! **À bord d'une structure mobile**, la fenêtre prédit aussi : elle marche dans le repère du pont
+//! ([`Aboard`]), sur sa réplique de la structure, et envoie cette place-là. Le retard de la
+//! structure sur le serveur ne se sent donc pas. Dehors, les coques l'arrêtent.
 //!
 //! La caméra se place d'après ce corps, interpolé entre ses deux derniers pas : le joueur se voit
 //! bouger sans attendre le serveur, ce qui comptera quand celui-ci sera à l'autre bout d'un réseau.
 
-use engine_voxel::{ChunkStreamer, PLAYER_EYE_HEIGHT, PlayerBody};
+use engine_voxel::{ChunkStreamer, GridId, PLAYER_EYE_HEIGHT, PlayerBody, SubGrid, TurnAxis};
 use glam::Vec3;
 
+use crate::net::protocol::DeckMove;
 use crate::player::MoveMode;
+
+/// Les structures que voit la fenêtre, à leur pose.
+pub type Ships<'a> = [(GridId, &'a SubGrid)];
+
+/// Le joueur à bord : son corps dans le repère de la structure.
+#[derive(Debug, Clone, Copy)]
+pub struct Aboard {
+    pub grid: GridId,
+    pub body: PlayerBody,
+    /// Les pieds (dans le repère) au pas précédent.
+    previous: Vec3,
+    /// Le cap de la structure à la dernière image, pour tourner la caméra avec elle.
+    yaw: f32,
+}
+
+fn find<'a>(ships: &Ships<'a>, id: GridId) -> Option<&'a SubGrid> {
+    ships.iter().find(|s| s.0 == id).map(|s| s.1)
+}
 
 /// Le corps prédit du joueur de la fenêtre.
 #[derive(Debug, Clone, Copy)]
@@ -25,8 +48,10 @@ pub struct PredictedBody {
     pub mode: MoveMode,
     /// Le terrain autour n'est pas encore arrivé : le corps attend sans bouger.
     pub frozen: bool,
-    /// Un wagon ou une structure porte le joueur : le serveur le simule, la fenêtre suit.
+    /// Un wagon porte le joueur (ou il conduit un train) : le serveur le simule, la fenêtre suit.
     pub carried: bool,
+    /// Sur le pont d'une structure mobile ; `body` en est alors le reflet dans le monde.
+    pub aboard: Option<Aboard>,
 }
 
 impl PredictedBody {
@@ -37,6 +62,7 @@ impl PredictedBody {
             mode,
             frozen: false,
             carried: false,
+            aboard: None,
         }
     }
 
@@ -55,19 +81,117 @@ impl PredictedBody {
         feet + Vec3::Y * PLAYER_EYE_HEIGHT
     }
 
-    /// Un pas de physique en marche, sur le monde que voit la fenêtre.
-    pub fn step(&mut self, world: &ChunkStreamer, walk: Vec3, jump: bool, gravity: f32, dt: f32) {
+    /// Un pas de physique en marche, sur le monde et les structures que voit la fenêtre.
+    pub fn step(
+        &mut self,
+        world: &ChunkStreamer,
+        ships: &Ships,
+        walk: Vec3,
+        jump: bool,
+        gravity: f32,
+        dt: f32,
+    ) {
         self.previous = self.body.position;
         if self.mode == MoveMode::Fly || self.carried {
+            self.aboard = None;
             return;
         }
         self.body.gravity = gravity;
+        if self.aboard.is_some() {
+            self.step_aboard(ships, walk, jump, gravity, dt);
+            return;
+        }
         self.frozen = !crate::mobs::surroundings_ready(world, &self.body);
         if self.frozen {
             self.body.velocity = Vec3::ZERO;
             return;
         }
         self.body.step(world.world(), walk, jump, dt);
+        let hulls = ships.iter().map(|s| s.1);
+        engine_voxel::push_out_of_hulls(&mut self.body, world.world(), hulls);
+        self.board(ships);
+    }
+
+    /// Posé sur un pont : on y monte.
+    fn board(&mut self, ships: &Ships) {
+        let Some((id, grid, local)) = ships.iter().find_map(|&(id, grid)| {
+            engine_voxel::boarding(grid, self.body.position).map(|local| (id, grid, local))
+        }) else {
+            return;
+        };
+        let mut body = self.body;
+        body.position = local;
+        body.velocity = grid.direction_to_local(self.body.velocity - grid.velocity);
+        body.impulse = grid.direction_to_local(self.body.impulse);
+        self.aboard = Some(Aboard {
+            grid: id,
+            body,
+            previous: local,
+            yaw: grid.yaw,
+        });
+        self.body.position = grid.to_world(local);
+    }
+
+    fn step_aboard(&mut self, ships: &Ships, walk: Vec3, jump: bool, gravity: f32, dt: f32) {
+        let Some(aboard) = &mut self.aboard else {
+            return;
+        };
+        let Some(grid) = find(ships, aboard.grid) else {
+            // Reposée ou disparue : le corps reste où il est dans le monde.
+            self.aboard = None;
+            return;
+        };
+        self.frozen = false;
+        aboard.previous = aboard.body.position;
+        aboard.body.gravity = gravity;
+        aboard
+            .body
+            .step(grid.world(), grid.direction_to_local(walk), jump, dt);
+        let local = aboard.body;
+        self.previous = grid.to_world(aboard.previous);
+        self.body.position = grid.to_world(local.position);
+        self.body.velocity = grid.direction_to_world(local.velocity);
+        self.body.impulse = grid.direction_to_world(local.impulse);
+        self.body.on_ground = local.on_ground;
+        self.body.in_liquid = false;
+        self.body.submersion = 0.0;
+        self.body.splash = 0.0;
+        if !engine_voxel::stays_aboard(grid, local.position) {
+            // Sauté, tombé ou glissé : de retour dans le monde, avec l'élan de la structure.
+            self.body.velocity += grid.velocity;
+            self.aboard = None;
+        }
+    }
+
+    /// Chaque image : à bord, replace le corps sur la structure à sa pose affichée. Renvoie de
+    /// combien le pont a tourné sous les pieds depuis la dernière fois (pour la caméra).
+    pub fn follow(&mut self, ships: &Ships) -> f32 {
+        let Some(aboard) = &mut self.aboard else {
+            return 0.0;
+        };
+        let Some(grid) = find(ships, aboard.grid) else {
+            return 0.0;
+        };
+        self.previous = grid.to_world(aboard.previous);
+        self.body.position = grid.to_world(aboard.body.position);
+        let turn = (grid.yaw - aboard.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+            - std::f32::consts::PI;
+        aboard.yaw = grid.yaw;
+        // Couchée, elle soulève son passager sans le faire pivoter.
+        if grid.axis == TurnAxis::Yaw {
+            turn
+        } else {
+            0.0
+        }
+    }
+
+    /// La place à bord, telle qu'elle part au serveur.
+    pub fn deck(&self) -> Option<DeckMove> {
+        self.aboard.map(|a| DeckMove {
+            grid: a.grid,
+            local: a.body.position,
+            velocity: a.body.velocity,
+        })
     }
 
     /// Vol libre : déplacement direct, sans collision, à chaque image.
@@ -77,6 +201,7 @@ impl PredictedBody {
 
     /// Place les pieds, sans interpoler depuis l'ancienne position.
     pub fn place(&mut self, feet: Vec3) {
+        self.aboard = None;
         self.body.position = feet;
         self.previous = feet;
     }
@@ -89,12 +214,14 @@ impl PredictedBody {
         };
         self.previous = self.body.position;
         self.body.velocity = Vec3::ZERO;
+        self.aboard = None;
     }
 
     /// Le serveur place le joueur. Porté, le corps glisse vers la nouvelle position (la caméra
     /// interpole) et garde la vitesse du serveur ; sinon il y saute, arrêté.
     pub fn correct(&mut self, position: Vec3, velocity: Vec3, carried: bool) {
         if carried {
+            self.aboard = None;
             self.previous = self.body.position;
             self.body.position = position;
             self.body.velocity = velocity;
@@ -110,32 +237,79 @@ impl PredictedBody {
     pub fn push(&mut self, up: f32, impulse: Vec3) {
         self.body.velocity.y = up;
         self.body.impulse = impulse;
+        if let Some(aboard) = &mut self.aboard {
+            // Dans le repère du pont, à peu près droit : le bond reste vers le haut.
+            aboard.body.velocity.y = up;
+            aboard.body.impulse = impulse;
+        }
     }
 }
 
 impl crate::server::VoxelServer {
-    /// Le joueur est porté : un wagon ou une structure mobile le déplace, le serveur le simule.
+    /// Le serveur simule le joueur : un wagon le porte, ou il conduit un train. (Marcher à bord
+    /// d'une structure se prédit dans la fenêtre.)
     pub fn carried(&self, entity: engine_ecs::Entity) -> bool {
-        self.ecs.has::<crate::components::OnGrid>(entity)
+        self.ecs.has::<crate::components::Driving>(entity)
             || self.ecs.has::<crate::vehicles::carts::Riding>(entity)
+    }
+
+    /// Le serveur a-t-il déplacé le joueur depuis le dernier accord avec sa fenêtre ? À bord, la
+    /// place se compare dans le repère de la structure.
+    fn displaced(&self, player: crate::player::players::PlayerId) -> bool {
+        let Some(state) = self.players.get(player) else {
+            return false;
+        };
+        let here = crate::player::body(&self.ecs, state.entity).position;
+        match state.deck {
+            Some((id, local)) => self
+                .mods
+                .subgrids
+                .borrow()
+                .get(id)
+                .is_none_or(|grid| grid.borrow().to_local(here).distance_squared(local) > 1e-4),
+            None => state
+                .synced
+                .is_some_and(|feet| feet.distance_squared(here) > 1e-8),
+        }
     }
 
     /// Range le mouvement que la fenêtre du joueur a joué. Si le serveur l'a déplacé depuis le dernier
     /// accord (réapparition, téléportation), ce mouvement est périmé : le joueur reçoit sa vraie
-    /// place. Porté, seul le serveur le déplace.
+    /// place. Porté, seul le serveur le déplace. À bord, la place dans le repère de la structure
+    /// fait foi, si le pont du serveur la porte bien.
     pub fn store_move(&mut self, player: crate::player::players::PlayerId, moved: StoredMove) {
         let Some(state) = self.players.get(player) else {
             return;
         };
         let entity = state.entity;
-        let synced = state.synced;
         if !self.ecs.has::<crate::components::Predicted>(entity) || self.carried(entity) {
             return;
         }
         let here = crate::player::body(&self.ecs, entity).position;
-        if synced.is_some_and(|feet| feet.distance_squared(here) > 1e-8) {
+        if self.displaced(player) {
             self.send_correct(player, false);
             return;
+        }
+        let aboard = moved.deck.and_then(|deck| {
+            let subs = self.mods.subgrids.borrow();
+            let grid = subs.get(deck.grid)?.borrow();
+            engine_voxel::stays_aboard(&grid, deck.local).then(|| {
+                (
+                    deck,
+                    grid.to_world(deck.local),
+                    grid.direction_to_world(deck.velocity),
+                )
+            })
+        });
+        let (position, speed) = aboard.map_or((moved.position, moved.velocity), |a| (a.1, a.2));
+        match aboard {
+            Some((deck, ..)) => {
+                self.ecs
+                    .insert(entity, crate::components::OnGrid(deck.grid));
+            }
+            None => {
+                self.ecs.remove::<crate::components::OnGrid>(entity);
+            }
         }
         if let Some(mut previous) = self
             .ecs
@@ -144,10 +318,10 @@ impl crate::server::VoxelServer {
             previous.0 = here;
         }
         if let Some(mut transform) = self.ecs.get_mut::<crate::components::Transform>(entity) {
-            transform.position = moved.position;
+            transform.position = position;
         }
         if let Some(mut velocity) = self.ecs.get_mut::<crate::components::Velocity>(entity) {
-            velocity.0 = moved.velocity;
+            velocity.0 = speed;
         }
         if let Some(mut collider) = self.ecs.get_mut::<crate::components::Collider>(entity) {
             collider.on_ground = moved.on_ground;
@@ -163,7 +337,8 @@ impl crate::server::VoxelServer {
             }
         }
         if let Some(state) = self.players.get_mut(player) {
-            state.synced = Some(moved.position);
+            state.synced = Some(position);
+            state.deck = aboard.map(|a| (a.0.grid, a.0.local));
         }
     }
 
@@ -173,6 +348,10 @@ impl crate::server::VoxelServer {
             return;
         };
         let entity = state.entity;
+        // Replacée par le serveur, sa fenêtre décidera de nouveau si elle est à bord.
+        if !carried {
+            self.ecs.remove::<crate::components::OnGrid>(entity);
+        }
         let position = crate::player::body(&self.ecs, entity).position;
         let velocity = self
             .ecs
@@ -180,6 +359,7 @@ impl crate::server::VoxelServer {
             .map_or(Vec3::ZERO, |v| v.0);
         if let Some(state) = self.players.get_mut(player) {
             state.synced = Some(position);
+            state.deck = None;
             state.carried = carried;
         }
         self.replies.push((
@@ -198,13 +378,11 @@ impl crate::server::VoxelServer {
             .players
             .iter()
             .filter(|p| self.ecs.has::<crate::components::Predicted>(p.entity))
-            .map(|p| (p.id, p.entity, p.synced, p.carried))
+            .map(|p| (p.id, p.entity, p.carried))
             .collect();
-        for (id, entity, synced, was_carried) in players {
+        for (id, entity, was_carried) in players {
             let carried = self.carried(entity);
-            let here = crate::player::body(&self.ecs, entity).position;
-            let moved = synced.is_some_and(|feet| feet.distance_squared(here) > 1e-8);
-            if moved || carried != was_carried {
+            if self.displaced(id) || carried != was_carried {
                 self.send_correct(id, carried);
             }
         }
@@ -235,6 +413,7 @@ pub struct StoredMove {
     pub in_liquid: bool,
     pub frozen: bool,
     pub mode: MoveMode,
+    pub deck: Option<crate::net::protocol::DeckMove>,
 }
 
 #[cfg(test)]
@@ -270,6 +449,47 @@ mod tests {
             (MoveMode::Walk, Vec3::ZERO)
         );
         assert_eq!(body.previous, body.feet());
+    }
+
+    #[test]
+    fn the_window_boards_a_deck_walks_in_its_frame_and_steps_off() {
+        use engine_voxel::{BlockAccess, SubGrids};
+        use glam::IVec3;
+        let registry = engine_voxel::BlockRegistry::builtin();
+        let planks = registry.id("core:oak_planks").unwrap();
+        let mut subs = SubGrids::new(registry);
+        let id = subs.create();
+        let mut grid = subs.get(id).unwrap().borrow_mut();
+        for x in 0..7 {
+            for z in 0..7 {
+                grid.set_block(IVec3::new(x, 0, z), planks);
+            }
+        }
+        grid.recenter();
+        grid.position = Vec3::new(0.5, 80.5, 0.5);
+        let mut body = PredictedBody::new(Vec3::new(0.5, 81.05, 0.5), MoveMode::Walk);
+        body.board(&[(id, &*grid)]);
+        let start = body.deck().expect("à bord").local;
+        // Le pont avance et tourne : sans marcher, la place sur le pont ne change pas, et la
+        // caméra suit.
+        let mut turned = 0.0;
+        for _ in 0..60 {
+            grid.position.x += 0.05;
+            grid.yaw += 0.01;
+            let ships = [(id, &*grid)];
+            body.step_aboard(&ships, Vec3::ZERO, false, 32.0, 1.0 / 60.0);
+            turned += body.follow(&ships);
+        }
+        let now = body.deck().expect("toujours à bord").local;
+        assert!(now.distance(start) < 0.05, "{start} → {now}");
+        assert!((turned - 0.6).abs() < 1e-3, "{turned}");
+        assert!(body.feet().distance(grid.to_world(now)) < 1e-3);
+        assert!(body.body.on_ground);
+        // Marcher jusqu'au bord et tomber : de retour dans le monde.
+        for _ in 0..180 {
+            body.step_aboard(&[(id, &*grid)], Vec3::X * 4.3, false, 32.0, 1.0 / 60.0);
+        }
+        assert!(body.deck().is_none());
     }
 
     #[test]

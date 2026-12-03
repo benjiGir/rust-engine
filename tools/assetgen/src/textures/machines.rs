@@ -139,6 +139,15 @@ pub(super) fn draw(kind: &str, on: bool) -> Image {
                 rect(&mut image, [k, 6, k + 2, 10], COPPER);
             }
         }
+        "anchor" => {
+            image = Image::filled(scale(IRON, 0.7)).noise(scale(IRON, 0.7), 0.05, 521);
+            for y in [1, 14] {
+                rect(&mut image, [1, y, 15, y + 1], scale(IRON, 0.5));
+            }
+            rect(&mut image, [7, 3, 9, 13], COPPER);
+            rect(&mut image, [4, 5, 12, 6], COPPER);
+            rect(&mut image, [3, 10, 13, 12], scale(COPPER, 0.8));
+        }
         "gate" => {
             image = Image::filled(scale(IRON, 0.62)).noise(scale(IRON, 0.62), 0.05, 519);
             for y in [3, 10, 15] {

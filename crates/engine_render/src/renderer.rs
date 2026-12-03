@@ -428,6 +428,8 @@ pub struct Renderer {
     lines: Lines,
     /// Une boîte dont on dessine les arêtes, par exemple le bloc visé.
     pub outline: Option<Aabb>,
+    /// Le repère de cette boîte quand elle n'est pas alignée sur le monde (un bloc de structure).
+    pub outline_frame: Option<glam::Mat4>,
     pub mining_crack: Option<MiningCrack>,
     /// Une croix au centre de l'écran.
     pub crosshair: bool,
@@ -741,6 +743,7 @@ impl Renderer {
             egui_free: Vec::new(),
             lines,
             outline: None,
+            outline_frame: None,
             mining_crack: None,
             crosshair: false,
             meshes: HashMap::new(),
@@ -1403,8 +1406,12 @@ impl Renderer {
                 .write_buffer(&self.hand_uniform, 0, bytemuck::bytes_of(&hand));
         }
         // Les écritures de tampons partent avant les commandes de cette image.
-        self.lines
-            .upload(&self.queue, self.outline.as_ref(), aspect);
+        self.lines.upload(
+            &self.queue,
+            self.outline.as_ref(),
+            self.outline_frame,
+            aspect,
+        );
 
         let mut encoder = self
             .device

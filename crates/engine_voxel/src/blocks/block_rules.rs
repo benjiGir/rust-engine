@@ -10,6 +10,7 @@
 //! **file de positions à vérifier** : chaque changement ajoute ses voisins à la file,
 //! jusqu'à ce que plus rien ne bouge.
 
+use crate::world::World;
 use std::collections::VecDeque;
 
 use glam::IVec3;
@@ -47,7 +48,16 @@ pub fn is_supported(
     pos: IVec3,
     support: Support,
 ) -> bool {
-    let world = streamer.world();
+    is_supported_in(streamer.world(), registry, pos, support)
+}
+
+/// [`is_supported`] dans un monde quelconque (celui d'une structure mobile, aussi).
+pub fn is_supported_in(
+    world: &World,
+    registry: &BlockRegistry,
+    pos: IVec3,
+    support: Support,
+) -> bool {
     let solid = |p: IVec3| {
         let block = world.block(p);
         !block.is_air() && registry.is_solid(block) && registry.def(block).shape == Shape::Cube

@@ -202,16 +202,21 @@ coûte rien, comme une machine qui dort. Une pompe ou un seau convertit entre bl
 - **Extraction** (`extract`) : un parcours à partir d'un bloc (l'assembleur) rassemble tout ce qui
   lui est relié par une face, sauf le terrain (pierre, terre, sable, eau…) ; les blocs et leurs
   états sont copiés dans une `SubGrid` (un vrai `World` local) et retirés du monde. Au plus 4 096 blocs.
-- **Transformation** : une position (celle du pivot, au centre de masse) et un **lacet** : la
-  rotation est limitée à l'axe vertical (une structure ne se retourne pas). Les machines, les
-  ticks programmés et les réseaux de la phase 9c tournent en coordonnées locales (`Grids::with_subgrids`).
-- **Rendu** : chaque chunk local est maillé par le mailleur du monde ; le shader reçoit le lacet
-  avec l'origine du maillage, et les textures restent accrochées au repère de la structure.
-- **Physique** : au lieu de `rapier3d`, un petit corps rigide à quatre degrés de liberté (la
-  position et le lacet) : gravité, flottaison (chaque bloc immergé déplace 1,6), ballons,
-  hélices (poussée proportionnelle à la rotation reçue, et couple si elles sont décentrées),
-  barre, frottements, collisions axe par axe avec le terrain. Rapier ne servirait qu'à des
-  structures qui tanguent, roulent ou se heurtent entre elles.
+- **Transformation** : une position (celle du pivot) et une orientation, rangée en **lacet** plus
+  **penchant** (`yaw`, `tilt`). Les machines, les ticks programmés et les réseaux de la phase 9c
+  tournent en coordonnées locales (`Grids::with_subgrids`).
+- **Rendu** : chaque chunk local est maillé par le mailleur du monde ; le shader reçoit le penchant
+  et le lacet avec l'origine du maillage, et les textures restent accrochées au repère de la structure.
+- **Physique** : un **corps rigide `rapier3d`** par structure (`motion/body/`) : masse, centre de
+  masse et inertie calculés des blocs (`mass` dans le registre), collisionneurs voxels (et boîtes
+  pour les blocs partiels). Les forces (`motion/ship.rs`) s'appliquent là où sont les blocs :
+  gravité, flottaison (chaque bloc immergé déplace 1,6), ballons, hélices, barre (avec un rappel à
+  plat), frottements. Le terrain n'a de collisionneurs qu'autour des vaisseaux, par sections de 16 ;
+  un vaisseau dont le terrain n'est pas chargé est gelé. Les vérins et les wagons restent
+  cinématiques : ils poussent, rien ne les dévie. Les corps venus de dehors sont arrêtés par les
+  coques (`motion/hull.rs`) et le joueur d'une fenêtre prédit sa marche à bord
+  (`net/predicted.rs`). Détail et mesures :
+  `docs/plan-structures-mobiles.md`.
 - **Le joueur porté** : une entité qui se pose sur un pont reçoit `OnGrid` ; sa physique
   (`PlayerBody`) tourne alors dans le repère de la structure, donc elle marche, saute et tombe
   normalement sur un pont qui avance et tourne, et la caméra tourne avec lui.
@@ -221,9 +226,13 @@ coûte rien, comme une machine qui dort. Une pompe ou un seau convertit entre bl
   quart de tour, orientation des pistons, répéteurs et hélices tournée avec elle) si la place
   est libre ; sinon elle refuse et rien ne change.
 
-Limites : une structure assemblée ne se modifie pas (on la repose d'abord) ; sa lumière est
-celle du plein ciel (pas d'ombres) ; pas de collisions entre structures ; pas de fluides dans
-une structure.
+- **Modifier à bord** (`motion/subgrid/edit.rs`, `games/voxel_sim/src/vehicles/aboard.rs`) : un
+  vaisseau se mine et se bâtit en vol ; la découpe en composantes reliées par une face crée les
+  nouveaux vaisseaux ; les chevilles choisissent ce qui part, l'ancre immobilise. Un journal des cases
+  changées permet au réseau de n'envoyer qu'elles.
+
+Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons) ; leur lumière est celle du
+plein ciel (pas d'ombres) ; pas de fluides dans une structure.
 
 ### Wagonnets et rails (fait : `motion/rails.rs`, `motion/rail_motion.rs`, `motion/rail_save.rs`, `games/voxel_sim/src/vehicles/carts.rs`)
 

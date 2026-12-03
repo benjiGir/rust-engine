@@ -8,13 +8,8 @@ impl VoxelGame {
         if !self.settings.target_info || !self.client.mouse_captured {
             return 12.0;
         }
-        let ship = self.server.ship_hit();
-        let block_distance = ship.map(|(_, h)| h.distance).unwrap_or_else(|| {
-            self.client.target.map_or(
-                self.client.view.me.vitals.as_ref().map_or(4.5, |v| v.reach),
-                |h| h.distance,
-            )
-        });
+        let ship = self.client.ship_target;
+        let block_distance = self.aimed_distance();
         // Ce qui est visé vient de la réplique des entités : la fiche d'une créature (nom, vie,
         // élite) aussi. Le wagon lit encore le serveur pour l'aperçu de son contenu.
         let aimed_id = self.client.view.entities.hit(
@@ -110,11 +105,9 @@ impl VoxelGame {
             }
         } else {
             let (block, caps, found) = if let Some((id, hit)) = ship {
-                let grids = self.server.mods.subgrids.borrow();
-                let Some(grid) = grids.get(id) else {
+                let Some(grid) = self.seen_ship(id) else {
                     return 12.0;
                 };
-                let grid = grid.borrow();
                 let world = grid.world();
                 let (chunk, [x, y, z]) = engine_voxel::World::split(hit.block_pos);
                 let block = world.block(hit.block_pos);

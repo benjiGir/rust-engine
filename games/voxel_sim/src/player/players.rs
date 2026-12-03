@@ -99,6 +99,9 @@ pub struct PlayerState {
     /// `Move` rangé, ou le dernier `Correct`) : ailleurs, c'est que le serveur l'a déplacé (voir
     /// `net/predicted.rs`). `None` : le premier `Move` fera foi.
     pub synced: Option<glam::Vec3>,
+    /// À bord : la structure et la place dans son repère au dernier accord (elle bouge, donc
+    /// `synced` ne suffit pas).
+    pub deck: Option<(engine_voxel::GridId, glam::Vec3)>,
     /// Le dernier `Correct` disait le joueur porté (wagon, structure).
     pub carried: bool,
     /// Un joueur du serveur sans fenêtre (`ctl ghost`, voir `net/ghosts.rs`) : il n'est jamais
@@ -134,6 +137,8 @@ pub enum OpenContainer {
 /// (de 0 à 1, comptée en pas fixes avec l'outil tenu à chaque pas).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DigState {
+    /// La structure creusée : `pos` est alors dans son repère.
+    pub grid: Option<engine_voxel::GridId>,
     pub pos: IVec3,
     pub block: engine_voxel::BlockId,
     pub progress: f32,
@@ -176,6 +181,7 @@ impl PlayerState {
             dig: None,
             last_move: None,
             synced: None,
+            deck: None,
             carried: false,
             ghost: false,
             swings: 0,

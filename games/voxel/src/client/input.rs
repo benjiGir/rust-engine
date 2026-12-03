@@ -180,15 +180,9 @@ impl VoxelGame {
     /// `click_used` : le clic de cette image a servi à autre chose (capturer la souris, un écran
     /// ouvert) ; il ne casse ni ne pose rien.
     pub(crate) fn play_input(&mut self, ctx: &Context, dt: f32, click_used: bool) {
-        // Le bloc visé, depuis la caméra de la dernière image, dans le monde que voit la fenêtre
+        // Le bloc visé, depuis la caméra de la dernière image, dans ce que voit la fenêtre
         // (la réplique) : le serveur refait lui-même son lancer de rayon dans `handle`.
-        let target = raycast(
-            self.view_world(),
-            self.client.camera.position,
-            self.client.camera.forward(),
-            self.client.view.me.reach(),
-        );
-        self.client.target = target;
+        self.refresh_target();
         // `ctl hold` tient un bouton comme si la souris était capturée.
         let hold = self.remote.hold;
         let captured = self.client.mouse_captured || hold.is_some();
@@ -275,19 +269,34 @@ impl VoxelGame {
     /// selon la dureté du bloc et l'outil en main ; à 1, `Dig Finish` part. Le simulateur compte
     /// de son côté et décide.
     fn predict_mining(&mut self, dt: f32) {
-        let Some(hit) = self.client.target else {
-            self.stop_mining();
-            return;
+        let (grid, hit) = match (self.client.ship_target, self.client.target) {
+            (Some((id, hit)), _) => (Some(id), hit),
+            (None, Some(hit)) => (None, hit),
+            (None, None) => {
+                self.stop_mining();
+                return;
+            }
         };
         let pos = hit.block_pos;
-        let block = self.view_world().block(pos);
-        let Some(time) = self.server.mining_time(pos, block) else {
+        let block = match grid {
+            Some(id) => self
+                .seen_ship(id)
+                .map_or(engine_voxel::BlockId::AIR, |g| g.world().block(pos)),
+            None => self.view_world().block(pos),
+        };
+        let time = match grid {
+            Some(_) => self.server.mining_time_aboard(block),
+            None => self.server.mining_time(pos, block),
+        };
+        let Some(time) = time else {
             // Incassable.
             self.stop_mining();
             return;
         };
         let mut mining = match self.client.mining {
-            Some(active) if active.pos == pos && active.block == block => active,
+            Some(active) if active.grid == grid && active.pos == pos && active.block == block => {
+                active
+            }
             _ => {
                 self.stop_mining();
                 let aim = self.window_aim();
@@ -300,8 +309,10 @@ impl VoxelGame {
                     phase: DigPhase::Start,
                     pos,
                     face: hit.normal,
+                    grid,
                 });
                 Mining {
+                    grid,
                     pos,
                     block,
                     impact,
@@ -322,6 +333,7 @@ impl VoxelGame {
                 phase: DigPhase::Finish,
                 pos,
                 face: hit.normal,
+                grid,
             });
         } else {
             self.client.mining = Some(mining);
@@ -337,6 +349,7 @@ impl VoxelGame {
                 phase: DigPhase::Abort,
                 pos: mining.pos,
                 face: IVec3::ZERO,
+                grid: mining.grid,
             });
         }
     }

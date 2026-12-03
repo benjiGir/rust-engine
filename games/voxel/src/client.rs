@@ -2,6 +2,7 @@
 //! `docs/plan-multijoueur.md`) : le serveur ne doit jamais le lire. Tout ce que la fenêtre montre
 //! lui arrive par messages (`ServerMsg`), et tout ce qu'elle fait part en intentions (`ClientMsg`).
 
+pub mod aboard;
 pub mod culling;
 pub mod death;
 pub mod entities;
@@ -32,6 +33,8 @@ use voxel_sim::{net::protocol, settings, world::soundscape};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Mining {
+    /// La structure creusée : `pos` est alors dans son repère.
+    pub grid: Option<engine_voxel::GridId>,
     pub pos: IVec3,
     pub block: BlockId,
     /// Premier point touché, conservé tant qu'on mine le même bloc.
@@ -67,6 +70,9 @@ pub(crate) struct ClientSide {
     pub(crate) debug: ui::DebugInfo,
     /// Le bloc visé, mis à jour à chaque image.
     pub(crate) target: Option<RayHit>,
+    /// Le bloc de structure visé, quand il est plus près que celui du monde (`target` est alors
+    /// vide).
+    pub(crate) ship_target: Option<(engine_voxel::GridId, RayHit)>,
     /// `Some(vitesse)` en mode vol automatique.
     pub(crate) autofly: Option<f32>,
     pub(crate) demo: Option<Demo>,

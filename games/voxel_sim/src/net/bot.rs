@@ -219,6 +219,7 @@ impl Bot {
             frozen: false,
             mode: MoveMode::Walk,
             step: self.step,
+            deck: None,
         };
         self.send(&msg);
     }
@@ -247,6 +248,7 @@ impl Bot {
     pub fn aim_at(&self, block: IVec3) -> Aim {
         let eye = self.eye();
         Aim {
+            frame: None,
             eye,
             forward: (block.as_vec3() + Vec3::splat(0.5) - eye).normalize_or(Vec3::NEG_Y),
         }

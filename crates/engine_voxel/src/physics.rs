@@ -41,7 +41,7 @@ const CURRENT_PUSH: f32 = 3.0;
 const MAX_CURRENT: f32 = 2.5;
 /// La hauteur qu'un corps au sol monte sans sauter en marchant contre une marche (une dalle, un
 /// escalier de demi-blocs).
-const STEP_HEIGHT: f32 = 0.6;
+pub(crate) const STEP_HEIGHT: f32 = 0.6;
 /// La vitesse verticale d'un élan pour sortir de l'eau : de quoi franchir une berge d'un bloc
 /// au-dessus de la surface (un peu plus qu'un saut).
 const EXIT_SPEED: f32 = 9.3;
@@ -51,7 +51,7 @@ const ENTRY_DAMPING: f32 = 0.35;
 const MAX_STEP: f32 = 0.4;
 /// Petit écart laissé entre le joueur et un bloc, pour qu'il ne soit pas
 /// considéré comme « dedans » à cause des arrondis des flottants.
-const SKIN: f32 = 1e-3;
+pub(crate) const SKIN: f32 = 1e-3;
 
 /// Le corps physique du joueur.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -92,7 +92,7 @@ const IMPULSE_DECAY: (f32, f32) = (8.0, 1.5);
 /// rien n'y gêne. `below` : la cellule est sous celles que touche le corps : seules les cases de
 /// formes comptent alors, car leurs boîtes (une barrière : 24 seizièmes) peuvent dépasser de la
 /// cellule.
-fn blockers(
+pub(crate) fn blockers(
     world: &World,
     block: IVec3,
     below: bool,
@@ -267,7 +267,7 @@ impl PlayerBody {
     }
 
     /// La boîte du corps est-elle dans un bloc plein (en tenant compte des formes) ?
-    fn overlaps_solid(&self, world: &World) -> bool {
+    pub(crate) fn overlaps_solid(&self, world: &World) -> bool {
         let (min, max) = self.bounds();
         let (first, last) = (min.floor().as_ivec3(), max.ceil().as_ivec3() - IVec3::ONE);
         for x in first.x..=last.x {

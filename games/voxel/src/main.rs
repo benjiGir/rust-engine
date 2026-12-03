@@ -363,6 +363,7 @@ impl VoxelGame {
                 ui: ui::GameUi::new(&ctx.window),
                 debug: ui::DebugInfo::default(),
                 target: None,
+                ship_target: None,
                 autofly,
                 demo,
                 tour,
@@ -683,6 +684,10 @@ impl VoxelGame {
     }
 
     fn render(&mut self, ctx: &mut Context, alpha: f32) {
+        // Les structures à leur pose interpolée ; à bord, le joueur les suit, caméra comprise.
+        self.client.view.entities.begin_frame(alpha);
+        let turn = self.client.body.follow(&self.client.view.entities.ships());
+        self.client.camera.yaw += turn;
         // Entre deux pas de physique : la caméra est interpolée (voir `player.rs`).
         self.client.camera.position = self.client.body.eye(alpha);
         // Le vent dans les feuilles suit le temps réel depuis le lancement.
@@ -690,7 +695,6 @@ impl VoxelGame {
         self.client.renderer.wind = self.wind();
         // Les entités viennent de la réplique du client : créatures, autres joueurs, projectiles,
         // wagons et objets au sol (voir `render/entities.rs`).
-        self.client.view.entities.begin_frame(alpha);
         let mobs = self.server.ecs.resource::<Arc<MobRegistry>>().clone();
         let mut mob_boxes = Vec::new();
         crate::render::entities::draw(
@@ -803,11 +807,10 @@ impl VoxelGame {
         self.client.renderer.underwater = underwater;
         self.client.renderer.water_surface = surface;
         self.client.renderer.clear_color = engine_render::wgpu_color(sky.x, sky.y, sky.z);
-        self.client.renderer.outline = self.client.target.map(|hit| {
-            let point = self.client.camera.position + self.client.camera.forward() * hit.distance;
-            let (min, max) = self.view_world().selection_bounds(hit.block_pos, point);
-            Aabb::new(min, max)
-        });
+        (
+            self.client.renderer.outline,
+            self.client.renderer.outline_frame,
+        ) = self.target_outline();
 
         // L'interface de cette image.
         let raw = self
@@ -822,7 +825,9 @@ impl VoxelGame {
             .client
             .mining
             .filter(|mining| {
-                self.mode == Mode::Playing
+                // La fissure ne se dessine que sur le monde : à bord, la jauge suffit.
+                mining.grid.is_none()
+                    && self.mode == Mode::Playing
                     && !self.client.ui.inventory_open
                     && self
                         .client

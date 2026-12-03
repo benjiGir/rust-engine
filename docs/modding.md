@@ -196,6 +196,14 @@ sans passage par le script.
 lumière est arrêtée par défaut s'il est `solid`, et passe sinon (`light_opacity` pour régler).
 Les créatures le traitent encore comme un cube plein.
 
+`mass` (1 par défaut) est le poids du bloc dans une structure mobile : il place le centre de masse,
+donc le penchant d'un bateau ou d'un dirigeable, et ce que ses ballons doivent soulever (un ballon
+porte 4). Le fer et le cuivre pèsent 4, l'or 6, les feuilles 0,2.
+
+```ron
+(id: "mon_mod:lest", name: "Lest", color: (0.2, 0.2, 0.2), mass: 8.0),
+```
+
 ## La rotation : `kinetic:`
 
 Un bloc qui transmet un mouvement dit **par où** il passe. Le jeu relie les pièces en réseaux et

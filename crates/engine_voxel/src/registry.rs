@@ -48,6 +48,8 @@ pub struct BlockDef {
     pub color: [f32; 3],
     /// Le joueur ne peut pas le traverser.
     pub solid: bool,
+    /// Son poids dans une structure mobile (1 : un bloc de bois ; voir `motion/body.rs`).
+    pub mass: f32,
     /// On voit à travers : les faces des blocs voisins restent dessinées.
     pub transparent: bool,
     /// Le joueur peut le viser et le casser.
@@ -586,6 +588,8 @@ struct BlockFileEntry {
     color: (f32, f32, f32),
     #[serde(default = "yes")]
     solid: bool,
+    #[serde(default = "one")]
+    mass: f32,
     #[serde(default)]
     transparent: bool,
     #[serde(default = "yes")]
@@ -737,6 +741,7 @@ impl BlockRegistry {
             name: "Air".into(),
             color: [0.0; 3],
             solid: false,
+            mass: 0.0,
             transparent: true,
             selectable: false,
             placeable: false,
@@ -1270,6 +1275,11 @@ impl BlockRegistry {
                 color: [r, g, b],
                 // Un rail se traverse.
                 solid: entry.solid && entry.rail.is_none(),
+                mass: if entry.mass.is_finite() && entry.mass > 0.0 {
+                    entry.mass
+                } else {
+                    1.0
+                },
                 // Une forme à boîtes ne remplit pas son cube : les voisins gardent leurs faces.
                 transparent: entry.transparent || model,
                 selectable: entry.selectable,

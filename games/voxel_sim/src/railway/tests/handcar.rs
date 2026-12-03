@@ -27,6 +27,7 @@ fn sneak_click(server: &mut VoxelServer, at: Vec3) {
     let entity = server.players.entity();
     let eye = crate::player::eye(&server.ecs, entity, 1.0);
     let aim = Aim {
+        frame: None,
         eye,
         forward: (at - eye).normalize(),
     };
@@ -72,6 +73,9 @@ fn a_handcar_is_placed_pedalled_and_taken_back() {
 
     // À bord, sur la planche, aux commandes.
     server.players.me_mut().inventory.slots[0] = None;
+    // Sans fenêtre ici : le serveur simule le joueur, et le fait monter à bord.
+    let entity = server.players.entity();
+    server.ecs.remove::<crate::components::Predicted>(entity);
     feet_to(&mut server, origin.as_vec3() + Vec3::new(3.5, 2.0, 0.5));
     step(&mut server, 5);
     click_on(&mut server, origin.as_vec3() + Vec3::new(4.3, 2.5, 0.5));

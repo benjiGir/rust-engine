@@ -3,17 +3,18 @@
 //! - **L'assembleur** : un clic droit sur lui, dans le monde, détache du monde la structure qui
 //!   y est reliée (tout ce qui touche, sauf le terrain) ; un clic droit sur lui, sur la
 //!   structure, la repose (si la place est libre, arrondie au quart de tour).
-//! - **Le mouvement** (système ECS) : la dynamique de `engine_voxel::ship` (gravité, flottaison,
-//!   ballons, hélices, barre, collisions), puis les passagers sont portés avec la structure.
+//! - **Le mouvement** (système ECS) : les structures entraînées et les voitures avancent, puis la
+//!   physique (`SubGrids::step_physics` : gravité, flottaison, ballons, hélices, barre, chocs)
+//!   fait bouger les vaisseaux ; enfin les passagers sont portés avec leur structure.
 //! - **Les passagers** : une entité qui se tient sur le pont reçoit `OnGrid` ; sa physique se fait
 //!   alors dans le repère de la structure (voir `mobs::physics`), donc elle marche, saute et tombe
-//!   normalement sur un pont qui avance et tourne. Une structure qui tourne couchée (pont-levis,
-//!   roue) porte ceux qui se tiennent sur son dessus tant qu'il penche d'au plus 45°.
+//!   normalement sur un pont qui avance et tourne. Un pont de vaisseau les retient jusqu'à 35°
+//!   de penchant ; une structure qui tourne couchée (pont-levis, roue), jusqu'à 45°.
 //! - **Le dessin** : chaque chunk local est maillé avec le mailleur du monde, et déplacé chaque
 //!   image avec la transformation de la structure (voir `Renderer::set_mesh_transform`).
 //!
-//! Une structure assemblée ne se modifie pas : on la repose, on la change, on la réassemble.
-//! Ses machines (câbles, moteurs, hélices, leviers) continuent de tourner.
+//! Un vaisseau se modifie en vol (voir `vehicles/aboard.rs`) ; une structure entraînée ou une
+//! voiture, non. Leurs machines (câbles, moteurs, hélices, leviers) continuent de tourner.
 
 use engine_voxel::BlockId;
 use engine_voxel::BlockRegistry;
@@ -22,7 +23,7 @@ use glam::Vec3;
 use std::collections::HashMap;
 
 use engine_ecs::{Entity, World as Ecs};
-use engine_voxel::{GridId, GridPos, Grids, ShipInput, SubGrid, TurnAxis, step_drive, step_ship};
+use engine_voxel::{GridId, GridPos, Grids, ShipInput, TurnAxis, stays_aboard, step_drive};
 
 use crate::components::{Collider, OnGrid, Transform};
 use crate::railway::{Railway, driving};
@@ -76,29 +77,6 @@ pub fn terrain_blocks(registry: &BlockRegistry) -> std::collections::HashSet<Blo
     .collect()
 }
 
-/// À quelle hauteur sous les pieds est le pont, dans le repère de la structure ?
-/// `None` s'il n'y a rien de plein dans les deux cases sous les pieds.
-fn deck_gap(grid: &SubGrid, local: Vec3) -> Option<f32> {
-    let base = (local.y - 0.1).floor() as i32;
-    (0..=2).find_map(|d| {
-        let cell = IVec3::new(local.x.floor() as i32, base - d, local.z.floor() as i32);
-        grid.world()
-            .is_solid(cell)
-            .then(|| local.y - (cell.y + 1) as f32)
-    })
-}
-
-/// Le penchant au-delà duquel le dessus d'une structure couchée ne retient plus personne.
-const STEEPEST: f32 = std::f32::consts::FRAC_PI_4;
-
-/// Peut-on se tenir sur cette structure ? Toujours quand elle tourne autour de la verticale.
-/// Couchée, son dessus (celui qu'elle avait en partant, tour complet près) doit pencher peu.
-fn carries(grid: &SubGrid) -> bool {
-    let tilt =
-        (grid.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-    grid.axis == TurnAxis::Yaw || tilt.abs() <= STEEPEST
-}
-
 /// Le système de mouvement (pas fixe) : avance les structures, porte les passagers, et fait
 /// monter ou descendre les entités.
 pub fn update(world: &mut Ecs) {
@@ -135,7 +113,7 @@ pub fn update(world: &mut Ecs) {
             None => world.commands().remove::<OnGrid>(e),
         });
 
-    // Chaque structure avance.
+    // Les structures dont le jeu impose le mouvement avancent d'abord.
     let mut turned: HashMap<GridId, f32> = HashMap::new();
     for id in subs.ids() {
         // Les voitures roulent par trains entiers, une fois chacun.
@@ -153,30 +131,41 @@ pub fn update(world: &mut Ecs) {
             continue;
         }
         let mut grid = subs.get(id).expect("identifiant connu").borrow_mut();
-        let input = ShipInput {
+        if grid.drive.is_some() {
+            let angle = step_drive(&mut grid, dt);
+            turned.insert(id, angle);
+        }
+    }
+    drop(subs);
+
+    // Puis la physique : les vaisseaux, que les autres structures poussent.
+    let reports = shared.borrow_mut().step_physics(
+        streamer.world(),
+        &|chunk| streamer.is_generated(chunk),
+        &|id| ShipInput {
             steer: if control.grid == Some(id) {
                 control.steer
             } else {
                 0.0
             },
-        };
-        if grid.drive.is_some() {
-            let angle = step_drive(&mut grid, dt);
-            turned.insert(id, angle);
-            continue;
-        }
-        let report = step_ship(&mut grid, streamer.world(), input, dt);
-        turned.insert(id, report.turned);
-    }
+        },
+        dt,
+    );
+    turned.extend(reports.into_iter().map(|(id, report)| (id, report.turned)));
+    let subs = shared.borrow();
 
     // Les passagers suivent : même position locale, nouvelle position dans le monde.
     let mut turns = Vec::new();
     for (entity, id, local) in &riders {
         let Some(cell) = subs.get(*id) else { continue };
         let grid = cell.borrow();
+        // Le joueur d'une fenêtre marche à bord chez elle : elle seule le fait monter,
+        // descendre et tourner (voir `net/predicted.rs`).
+        let own = world.has::<components::Predicted>(*entity)
+            && !world.has::<components::Driving>(*entity);
         // Un passager ne pivote avec elle qu'autour de la verticale : couchée, elle le soulève.
         let turn = match grid.axis {
-            TurnAxis::Yaw => turned.get(id).copied().unwrap_or(0.0),
+            TurnAxis::Yaw if !own => turned.get(id).copied().unwrap_or(0.0),
             _ => 0.0,
         };
         if let Some(mut t) = world.get_mut::<Transform>(*entity) {
@@ -188,7 +177,7 @@ pub fn update(world: &mut Ecs) {
         }
         // Un passager qui a quitté le pont (sauté, tombé, ou glissé d'un pont trop penché)
         // redevient un habitant du monde.
-        if !carries(&grid) || deck_gap(&grid, *local).is_none_or(|gap| gap > 1.8) {
+        if !own && !stays_aboard(&grid, *local) {
             world.commands().remove::<OnGrid>(*entity);
         }
     }
@@ -201,19 +190,16 @@ pub fn update(world: &mut Ecs) {
     world
         .query::<(&Transform, &Collider)>()
         .for_each(|e, (t, _)| {
-            if world.has::<OnGrid>(e) || world.has::<components::Flying>(e) {
+            if world.has::<OnGrid>(e)
+                || world.has::<components::Flying>(e)
+                || world.has::<components::Predicted>(e)
+            {
                 return;
             }
             for id in subs.ids() {
                 let grid = subs.get(id).expect("identifiant connu").borrow();
-                if !carries(&grid) {
-                    continue;
-                }
-                let local = grid.to_local(t.position);
-                if let Some(gap) = deck_gap(&grid, local)
-                    && (-0.5..0.2).contains(&gap)
-                {
-                    boarding.push((e, id, local - Vec3::Y * gap));
+                if let Some(local) = engine_voxel::boarding(&grid, t.position) {
+                    boarding.push((e, id, local));
                     return;
                 }
             }
@@ -296,8 +282,12 @@ impl crate::server::VoxelServer {
             .borrow_mut()
             .remove(id)
             .ok_or_else(|| "structure inconnue".to_string())?;
-        let placed = match engine_voxel::land(&mut self.streamer_mut(), &grid) {
-            Ok(placed) => placed,
+        let landed = engine_voxel::land(&mut self.streamer_mut(), &grid);
+        let placed = match landed {
+            Ok(placed) => {
+                engine_voxel::restore_pegs(&grid, &mut self.mods.pegs);
+                placed
+            }
             Err(err) => {
                 shared.borrow_mut().insert(grid);
                 return Err(err.to_string());
@@ -323,9 +313,14 @@ impl crate::server::VoxelServer {
         let shared = self.mods.subgrids.clone();
         let id = {
             let mut subs = shared.borrow_mut();
-            engine_voxel::extract(&mut self.streamer_mut(), &mut subs, pos, &|b| {
-                terrain.contains(&b)
-            })
+            let mut streamer = self.world.borrow_mut();
+            engine_voxel::assemble_structure(
+                &mut streamer,
+                &mut subs,
+                &mut self.mods.pegs,
+                pos,
+                &|b| terrain.contains(&b),
+            )
         }
         .map_err(|e| e.to_string())?;
         self.wake_grid(id);
@@ -352,6 +347,12 @@ impl crate::server::VoxelServer {
         self.apply_machine_actions(actions);
     }
 
+    fn grid_block(&self, id: GridId, cell: IVec3) -> BlockId {
+        let subs = self.mods.subgrids.borrow();
+        subs.get(id)
+            .map_or(BlockId::AIR, |g| g.borrow().world().block(cell))
+    }
+
     /// Le bloc de structure visé, s'il est plus près que celui du monde.
     pub fn ship_hit(&self) -> Option<(GridId, engine_voxel::RayHit)> {
         let subs = self.mods.subgrids.borrow();
@@ -376,9 +377,10 @@ impl crate::server::VoxelServer {
         best.filter(|(_, hit)| hit.distance < world_distance)
     }
 
-    /// Un clic droit sur un bloc de structure : l'assembleur la repose, la barre la dirige, un
-    /// levier ou un bouton marche ; le reste ne se modifie pas tant qu'elle est assemblée.
-    pub fn use_ship(&mut self) -> bool {
+    /// Un clic droit sur un bloc de structure : l'assembleur la repose, la barre la dirige,
+    /// l'ancre l'immobilise, un levier ou un bouton marche ; sur le reste, on pose le bloc tenu
+    /// (accroupi : toujours).
+    pub fn use_ship(&mut self, sneaking: bool) -> bool {
         let Some((id, hit)) = self.ship_hit() else {
             return false;
         };
@@ -422,7 +424,15 @@ impl crate::server::VoxelServer {
             self.punch();
             return true;
         }
+        if sneaking && !car && self.held_block().is_some() {
+            self.place_aboard(id, hit);
+            return true;
+        }
         match block.as_str() {
+            _ if !car && self.is_anchor(self.grid_block(id, hit.block_pos)) => {
+                self.use_anchor(id, hit.block_pos);
+                self.punch();
+            }
             "core:assembler" | "core:helm" if car => {
                 self.toast("Une voiture se démonte au poste de montage");
             }
@@ -454,11 +464,11 @@ impl crate::server::VoxelServer {
                     used
                 };
                 if !used {
-                    self.toast(if car {
-                        "Démonte la voiture au poste de montage pour la modifier"
+                    if car {
+                        self.toast("Démonte la voiture au poste de montage pour la modifier");
                     } else {
-                        "Pose la structure (assembleur) pour la modifier"
-                    });
+                        self.place_aboard(id, hit);
+                    }
                 }
             }
         }
@@ -502,8 +512,8 @@ mod tests {
     use crate::mobs::{MobRegistry, spawn_mob};
     use engine_voxel::SubGrids;
 
-    /// Un pont de 6 × 6 planches, avec douze ballons qui le tiennent en l'air (la portance
-    /// égale le poids : il flotte sans monter ni tomber), loin au-dessus du terrain.
+    /// Un pont de 6 × 6 planches, avec douze ballons sur ses deux bords qui le tiennent en l'air
+    /// d'aplomb (la portance égale le poids : il ne monte ni ne tombe), loin au-dessus du terrain.
     fn hovering_deck(world: &Ecs) -> (Rc<RefCell<SubGrids>>, GridId) {
         let registry = world.streamer().borrow().world().registry().clone();
         let mut subs = SubGrids::new(registry.clone());
@@ -521,7 +531,7 @@ mod tests {
                 }
             }
             for x in 0..6 {
-                for z in 0..2 {
+                for z in [0, 5] {
                     grid.set_block(IVec3::new(x, 1, z), balloon);
                 }
             }
@@ -566,8 +576,8 @@ mod tests {
             crate::mobs::physics(&mut world);
         }
         assert!(world.has::<OnGrid>(pig), "il est monté sur le pont");
-        let grid = subs.borrow();
-        let grid = grid.get(id).unwrap().borrow();
+        let all = subs.borrow();
+        let grid = all.get(id).unwrap().borrow();
         assert!(
             grid.position.x > 12.0,
             "le pont a avancé : {}",
@@ -588,6 +598,7 @@ mod tests {
         // Le passager a tourné avec le pont.
         assert!(world.get::<Transform>(pig).unwrap().yaw > 0.5);
         drop(grid);
+        drop(all);
 
         // Poussé hors du pont (à vitesse locale), il en descend : plus de `OnGrid`.
         {
@@ -609,11 +620,12 @@ mod tests {
         let subs = subs.borrow();
         let grid = subs.get(id).unwrap().borrow();
         // Debout sur le pont (dessus à y local 1) : écart nul.
-        assert_eq!(deck_gap(&grid, Vec3::new(3.5, 1.0, 4.5)), Some(0.0));
+        let gap = |at| engine_voxel::deck_gap(&grid, at);
+        assert_eq!(gap(Vec3::new(3.5, 1.0, 4.5)), Some(0.0));
         // Un saut de 0,8 : écart 0,8. Trop haut ou hors du pont : rien.
-        assert!((deck_gap(&grid, Vec3::new(3.5, 1.8, 4.5)).unwrap() - 0.8).abs() < 1e-5);
-        assert_eq!(deck_gap(&grid, Vec3::new(3.5, 5.0, 4.5)), None);
-        assert_eq!(deck_gap(&grid, Vec3::new(20.5, 1.0, 4.5)), None);
+        assert!((gap(Vec3::new(3.5, 1.8, 4.5)).unwrap() - 0.8).abs() < 1e-5);
+        assert_eq!(gap(Vec3::new(3.5, 5.0, 4.5)), None);
+        assert_eq!(gap(Vec3::new(20.5, 1.0, 4.5)), None);
     }
 
     #[test]

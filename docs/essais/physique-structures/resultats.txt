@@ -1,0 +1,72 @@
+coque 504 blocs, cube 4096 blocs, grande coque 3828 blocs
+section de terrain pleine : 0.210 ms à construire
+
+=== collisionneur : voxels ===
+masse d'une coque : 503.99997
+A. 10 coques lâchées à plat, 0-2 s           pas  0.019 ms moy,  0.534 p99,   0.576 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 10/10
+A. au repos, 2-10 s                          pas  0.001 ms moy,  0.001 p99,   0.002 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 10/10
+B. 10 coques en tas, penchées, 0-8 s         pas  0.088 ms moy,  0.175 p99,   0.269 max | enfoncés sol    0, entre eux    0 | v  4.064 ω  0.463 | endormis 5/10
+B. le tas, 8-30 s                            pas  0.008 ms moy,  0.106 p99,   0.139 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 10/10
+C. cube plein de 4 096, penché, 20 de haut   pas  0.004 ms moy,  0.033 p99,   0.185 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 1/1
+   puis 6-12 s                               pas  0.000 ms moy,  0.000 p99,   0.000 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 1/1
+C. grande coque, penchée                     pas  0.004 ms moy,  0.096 p99,   0.193 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 1/1
+   puis 6-12 s                               pas  0.000 ms moy,  0.000 p99,   0.000 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 1/1
+D. critère : 10 coques + cube, plat          pas  0.036 ms moy,  0.162 p99,   0.373 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 11/11
+   puis 5-20 s                               pas  0.000 ms moy,  0.000 p99,   0.001 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 11/11
+D. critère : idem, sol bosselé               pas  0.090 ms moy,  0.429 p99,   0.446 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 11/11
+   puis 5-20 s                               pas  0.000 ms moy,  0.000 p99,   0.000 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 11/11
+D. pire cas : bosselé, personne ne dort      pas  0.095 ms moy,  0.414 p99,   0.415 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 0/11
+   puis 5-20 s                               pas  0.017 ms moy,  0.025 p99,   0.038 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 0/11
+
+=== collisionneur : boîtes ===
+masse d'une coque : 503.99997
+A. 10 coques lâchées à plat, 0-2 s           pas  0.012 ms moy,  0.168 p99,   0.335 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 10/10
+A. au repos, 2-10 s                          pas  0.001 ms moy,  0.001 p99,   0.002 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 10/10
+B. 10 coques en tas, penchées, 0-8 s         pas  0.580 ms moy,  3.783 p99,   4.025 max | enfoncés sol    0, entre eux   29 | v 10.431 ω  1.147 | endormis 0/10
+B. le tas, 8-30 s                            pas  0.074 ms moy,  1.439 p99,   1.886 max | enfoncés sol    0, entre eux   29 | v  0.145 ω  0.018 | endormis 7/10
+C. cube plein de 4 096, penché, 20 de haut   pas  0.006 ms moy,  0.058 p99,   0.061 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 1/1
+   puis 6-12 s                               pas  0.000 ms moy,  0.000 p99,   0.000 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 1/1
+C. grande coque, penchée                     pas 21.294 ms moy, 45.136 p99,  45.664 max | enfoncés sol    0, entre eux    0 | v 82.234 ω  3.684 | endormis 0/1
+   puis 6-12 s                               pas 19.216 ms moy, 53.210 p99,  63.978 max | enfoncés sol    0, entre eux    0 | v 24.558 ω  1.113 | endormis 0/1
+D. critère : 10 coques + cube, plat          pas  1.967 ms moy, 17.554 p99,  19.365 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 11/11
+   puis 5-20 s                               pas  0.000 ms moy,  0.000 p99,   0.000 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 11/11
+D. critère : idem, sol bosselé               pas  0.271 ms moy,  2.509 p99,   2.573 max | enfoncés sol    0, entre eux    0 | v  3.591 ω  0.155 | endormis 5/11
+   puis 5-20 s                               pas  0.002 ms moy,  0.043 p99,   0.065 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 11/11
+D. pire cas : bosselé, personne ne dort      pas  0.266 ms moy,  2.502 p99,   2.572 max | enfoncés sol    0, entre eux    0 | v  3.728 ω  0.215 | endormis 0/11
+   puis 5-20 s                               pas  0.017 ms moy,  0.042 p99,   0.072 max | enfoncés sol    0, entre eux    0 | v  0.000 ω  0.000 | endormis 0/11
+
+=== traversées (voxels) : un mur et un sol d'UN bloc d'épaisseur ===
+  24 blocs/s ccd false 1 bloc  : sol tenu     (y    0.50), mur tenu     (x   18.01) | pas max 0.03 ms
+  24 blocs/s ccd false radeau  : sol tenu     (y    0.50), mur tenu     (x   13.07) | pas max 0.02 ms
+  24 blocs/s ccd false coque   : sol tenu     (y    2.17), mur tenu     (x   11.94) | pas max 0.04 ms
+  24 blocs/s ccd true  1 bloc  : sol tenu     (y    0.50), mur tenu     (x   18.01) | pas max 0.02 ms
+  24 blocs/s ccd true  radeau  : sol tenu     (y    0.50), mur tenu     (x   13.07) | pas max 0.02 ms
+  24 blocs/s ccd true  coque   : sol tenu     (y    2.17), mur tenu     (x   11.94) | pas max 0.06 ms
+  24 blocs/s ccd false coque contre coque : arrêtées (x  -13.34 /   13.34, enfoncés 0)
+  24 blocs/s ccd true  coque contre coque : arrêtées (x  -13.34 /   13.34, enfoncés 0)
+  48 blocs/s ccd false 1 bloc  : sol tenu     (y    0.50), mur tenu     (x   16.73) | pas max 0.01 ms
+  48 blocs/s ccd false radeau  : sol tenu     (y    0.50), mur tenu     (x   17.93) | pas max 0.02 ms
+  48 blocs/s ccd false coque   : sol tenu     (y    2.17), mur tenu     (x   10.63) | pas max 0.04 ms
+  48 blocs/s ccd true  1 bloc  : sol tenu     (y    0.50), mur tenu     (x   16.73) | pas max 0.01 ms
+  48 blocs/s ccd true  radeau  : sol tenu     (y    0.50), mur tenu     (x   17.93) | pas max 0.02 ms
+  48 blocs/s ccd true  coque   : sol tenu     (y    2.17), mur tenu     (x   10.63) | pas max 0.04 ms
+  48 blocs/s ccd false coque contre coque : arrêtées (x  -20.40 /   20.40, enfoncés 0)
+  48 blocs/s ccd true  coque contre coque : arrêtées (x  -20.40 /   20.40, enfoncés 0)
+  90 blocs/s ccd false 1 bloc  : sol tenu     (y    0.50), mur tenu     (x   16.39) | pas max 0.01 ms
+  90 blocs/s ccd false radeau  : sol tenu     (y    0.50), mur tenu     (x   15.40) | pas max 0.02 ms
+  90 blocs/s ccd false coque   : sol TRAVERSÉ (y -357.24), mur tenu     (x   11.90) | pas max 0.05 ms
+  90 blocs/s ccd true  1 bloc  : sol tenu     (y    0.50), mur tenu     (x   16.39) | pas max 0.01 ms
+  90 blocs/s ccd true  radeau  : sol tenu     (y    0.50), mur tenu     (x   15.40) | pas max 0.03 ms
+  90 blocs/s ccd true  coque   : sol TRAVERSÉ (y -357.24), mur tenu     (x   11.90) | pas max 0.04 ms
+  90 blocs/s ccd false coque contre coque : TRAVERSÉES (x  132.69 / -132.69, enfoncés 0)
+  90 blocs/s ccd true  coque contre coque : TRAVERSÉES (x  132.69 / -132.69, enfoncés 0)
+
+=== glissade sur les frontières de sections (arêtes internes) ===
+sections cousues false, voxels : parcouru  37.49 blocs, saut max 1.600, rotation parasite max 0.029
+sections cousues false, boîtes : parcouru  32.35 blocs, saut max 2.400, rotation parasite max 0.092
+sections cousues true , voxels : parcouru  37.49 blocs, saut max 1.600, rotation parasite max 0.029
+sections cousues true , boîtes : parcouru  32.34 blocs, saut max 2.400, rotation parasite max 0.092
+
+=== modifier le terrain sous une structure endormie ===
+avant : endormis 1/1, y 0.500
+sol retiré, 1 s après : y -11.550 (endormis 0/1)

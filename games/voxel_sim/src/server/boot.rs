@@ -612,6 +612,98 @@ pub mod tests {
     }
 
     #[test]
+    fn a_window_walking_aboard_is_followed_in_the_frame_of_the_deck() {
+        use crate::net::protocol::{ClientMsg, DeckMove, ServerMsg};
+        use engine_voxel::BlockAccess;
+        let mut server = headless();
+        let local = server.players.local_id();
+        let entity = server.players.entity();
+        let feet = player::body(&server.ecs, entity).position;
+        // Un pont loin au-dessus, sans physique pour ce test : on le déplace à la main.
+        let planks = server.registry.id("core:oak_planks").unwrap();
+        let shared = server.mods.subgrids.clone();
+        let id = shared.borrow_mut().create();
+        {
+            let subs = shared.borrow();
+            let mut grid = subs.get(id).unwrap().borrow_mut();
+            for x in 0..5 {
+                for z in 0..5 {
+                    grid.set_block(IVec3::new(x, 0, z), planks);
+                }
+            }
+            grid.recenter();
+            grid.position = feet + Vec3::Y * 60.0;
+        }
+        let at = Vec3::new(2.5, 1.0, 2.5);
+        let (world_at, pivot) = {
+            let subs = shared.borrow();
+            let grid = subs.get(id).unwrap().borrow();
+            (grid.to_world(at), grid.position)
+        };
+        // La fenêtre voit le pont un peu en retard : seule la place sur le pont compte.
+        let moved = |local: Vec3| ClientMsg::Move {
+            position: world_at - Vec3::X * 0.4,
+            velocity: Vec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+            on_ground: true,
+            in_liquid: false,
+            walk: Vec3::ZERO,
+            jump: false,
+            frozen: false,
+            mode: player::MoveMode::Walk,
+            step: 1,
+            deck: Some(DeckMove {
+                grid: id,
+                local,
+                velocity: Vec3::ZERO,
+            }),
+        };
+        server.handle(local, moved(at));
+        assert!(server.ecs.has::<crate::components::OnGrid>(entity));
+        assert_eq!(player::body(&server.ecs, entity).position, world_at);
+        server.replies.clear();
+        // Le pont avance : le joueur est porté, sans correction, et son pas suivant est admis.
+        shared.borrow().get(id).unwrap().borrow_mut().position = pivot + Vec3::X * 3.0;
+        let carried = world_at + Vec3::X * 3.0;
+        server
+            .ecs
+            .get_mut::<crate::components::Transform>(entity)
+            .unwrap()
+            .position = carried;
+        server.correct_predicted();
+        assert!(
+            !server
+                .replies
+                .iter()
+                .any(|(_, m)| matches!(m, ServerMsg::Correct { .. })),
+            "porté par son pont, rien à corriger"
+        );
+        server.handle(local, moved(at + Vec3::X * 0.1));
+        let here = player::body(&server.ecs, entity).position;
+        assert!(here.distance(carried + Vec3::X * 0.1) < 1e-3, "{here}");
+        // Une place que le pont ne porte pas : le joueur n'est plus à bord.
+        server.handle(local, moved(at + Vec3::X * 40.0));
+        assert!(!server.ecs.has::<crate::components::OnGrid>(entity));
+        // Déplacé par le serveur : il est replacé, et descend du pont.
+        server.handle(local, moved(at));
+        server
+            .ecs
+            .get_mut::<crate::components::Transform>(entity)
+            .unwrap()
+            .position = feet;
+        server.replies.clear();
+        server.correct_predicted();
+        assert!(
+            server
+                .replies
+                .iter()
+                .any(|(_, m)| matches!(m, ServerMsg::Correct { carried: false, .. }))
+        );
+        assert!(!server.ecs.has::<crate::components::OnGrid>(entity));
+    }
+
+    #[test]
     fn the_window_player_moves_by_its_messages_and_a_stale_move_is_corrected() {
         use crate::net::protocol::{ClientMsg, ServerMsg};
         let mut server = headless();
@@ -629,6 +721,7 @@ pub mod tests {
             frozen: false,
             mode: player::MoveMode::Walk,
             step: 1,
+            deck: None,
         };
         // Le serveur ne simule pas ce joueur : il range ce que sa fenêtre a joué.
         server.handle(local, moved(feet + Vec3::X));

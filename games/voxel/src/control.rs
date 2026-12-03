@@ -810,7 +810,7 @@ impl VoxelGame {
     /// ; `break` et `place x y z bloc` passent par la console (`Command`), comme `/give` ou `/tp`.
     pub(crate) fn execute(&mut self, command: Command) -> Result<String> {
         // Un invité n'a qu'une coquille de serveur (voir `client/join.rs`) : seules les commandes
-        // de la fenêtre (état, clics, touches, capture), le choix de la case et le clic droit,
+        // de la fenêtre (état, clics, touches, boutons tenus, capture), le choix de la case et le clic droit,
         // qui partent à l'hôte, ont un sens chez lui.
         let window_only = matches!(
             command,
@@ -833,6 +833,7 @@ impl VoxelGame {
                 | Command::Screenshot(..)
                 | Command::Console(_)
                 | Command::Use(_)
+                | Command::Hold(_)
                 | Command::Select(_)
                 | Command::Quit
         );
@@ -1048,6 +1049,7 @@ impl VoxelGame {
                     engine_render::Camera::MAX_PITCH,
                 );
                 self.client.target = None;
+                self.client.ship_target = None;
                 Ok(self.state_json())
             }
             Command::LookAt(point) => {
@@ -1062,6 +1064,7 @@ impl VoxelGame {
                     engine_render::Camera::MAX_PITCH,
                 );
                 self.client.target = None;
+                self.client.ship_target = None;
                 Ok(self.state_json())
             }
             Command::Walk(walk) => {
@@ -1369,12 +1372,14 @@ impl VoxelGame {
                     .map(|id| {
                         let g = subs.get(*id).expect("identifiant connu").borrow();
                         format!(
-                            "{{\"id\":{},\"blocks\":{},\"pos\":{},\"yaw\":{:.3},\"velocity\":{}}}",
+                            "{{\"id\":{},\"blocks\":{},\"pos\":{},\"yaw\":{:.3},\"tilt\":{:.3},\"velocity\":{},\"anchored\":{}}}",
                             id.0,
                             g.len(),
                             vec3(g.position),
                             g.yaw,
-                            vec3(g.velocity)
+                            g.tilt_angle(),
+                            vec3(g.velocity),
+                            g.anchor().is_some()
                         )
                     })
                     .collect();
@@ -1668,6 +1673,7 @@ impl VoxelGame {
             self.server.players.me().gear.reach(),
         );
         self.client.target = hit;
+        self.client.ship_target = None;
         hit.context("aucun bloc visé à portée")
     }
 
@@ -1699,6 +1705,17 @@ impl VoxelGame {
             ))
             .name
             .clone();
+        let ship_target = self.client.ship_target.and_then(|(id, hit)| {
+            let block = self.seen_ship(id)?.world().block(hit.block_pos);
+            Some(format!(
+                "{{\"ship\":{},\"pos\":{},\"block\":{},\"face\":{},\"distance\":{:.2}}}",
+                id.0,
+                ivec3(hit.block_pos),
+                json_str(&self.client.registry.def(block).key),
+                ivec3(hit.normal),
+                hit.distance
+            ))
+        });
         let target = match self.client.target {
             Some(hit) => format!(
                 "{{\"pos\":{},\"block\":{},\"face\":{},\"distance\":{:.2}}}",
@@ -1713,7 +1730,7 @@ impl VoxelGame {
                 ivec3(hit.normal),
                 hit.distance
             ),
-            None => "null".into(),
+            None => ship_target.unwrap_or_else(|| "null".into()),
         };
         let selected = match self.server.players.me().inventory.selected_stack() {
             Some(stack) => format!(
@@ -1729,7 +1746,7 @@ impl VoxelGame {
         };
         let stats = self.stream_stats();
         format!(
-            "{{\"ok\":true,\"mode\":\"{mode}\",\"move\":\"{}\",\"pos\":{},\"on_ground\":{},\"in_liquid\":{},\"frozen\":{},\
+            "{{\"ok\":true,\"mode\":\"{mode}\",\"move\":\"{}\",\"pos\":{},\"on_ground\":{},\"in_liquid\":{},\"frozen\":{},\"aboard\":{},\
 \"yaw\":{:.1},\"pitch\":{:.1},\"health\":[{:.1},{:.1}],\"time\":{:.3},\"clock\":{},\
 \"dimension\":{},\"biome\":{},\"target\":{target},\"selected\":{selected},\"walking\":{},\
 \"chunks\":{{\"loaded\":{},\"queued\":{},\"idle\":{}}},\
@@ -1745,6 +1762,11 @@ impl VoxelGame {
             collider.on_ground,
             collider.in_liquid,
             collider.frozen,
+            // À bord : la structure et la place dans son repère.
+            self.client.body.deck().map_or_else(
+                || "null".into(),
+                |d| format!("{{\"grid\":{},\"local\":{}}}", d.grid.0, vec3(d.local)),
+            ),
             self.client.camera.yaw.to_degrees(),
             self.client.camera.pitch.to_degrees(),
             health.current,

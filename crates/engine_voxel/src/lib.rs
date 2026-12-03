@@ -50,7 +50,7 @@ mod visibility;
 mod world;
 
 pub use block::BlockId;
-pub use blocks::block_rules::{Settled, is_supported, settle};
+pub use blocks::block_rules::{Settled, is_supported, is_supported_in, settle};
 pub use blocks::connections::ConnectedShape;
 pub use blocks::double_chest::storage_pos as chest_storage_pos;
 pub use blocks::farming::{
@@ -79,6 +79,7 @@ pub use motion::drive::{
     step_drive, tool_clears,
 };
 pub use motion::gantry::{Gantry, beam_along};
+pub use motion::hull::{DECK_GRIP, boarding, carries, deck_gap, push_out_of_hulls, stays_aboard};
 pub use motion::pathfind::{Path, PathRules, find_path};
 pub use motion::pegs::{MAX_PEG_BOX, Peg, PegChange, Pegs, between as peg_between};
 pub use motion::piston::{MAX_STROKE, Piston, block_facing, turntable_cells};
@@ -97,10 +98,11 @@ pub use motion::rails::{
     RAIL_HEIGHT, Rail, RailBehavior, RailEnd, RailKind, RailShape, RailSide, SIDES as RAIL_SIDES,
     choose_shape, follow as follow_rail, forced_switch, links as rail_links, rail_at, set_switch,
 };
-pub use motion::ship::{ShipInput, StepReport, step as step_ship};
+pub use motion::ship::{ShipInput, StepReport};
 pub use motion::subgrid::{
-    AssemblyError, MAX_BLOCKS, SubGrid, SubGrids, TurnAxis, extract, land, landing_cells,
-    load_grids, quarter_turns, rotate_facing, rotate_y, save_grids,
+    ANCHOR_REACH, AssemblyError, MAX_BLOCKS, MAX_LANDING_TILT, SubGrid, SubGrids, TurnAxis,
+    assemble as assemble_structure, extract, land, landing_cells, load_grids, quarter_turns,
+    restore_pegs, rotate_facing, rotate_y, save_grids,
 };
 pub use motion::track::atlas::{HALT, SIGNAL as TRACK_SIGNAL, TrackAtlas};
 pub use motion::track::cantons::{CantonId, Cantons};

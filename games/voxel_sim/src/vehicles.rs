@@ -1,5 +1,6 @@
 //! Ce qui roule et ce qui vole : les wagons, les trains en horaire et les structures mobiles.
 
+pub mod aboard;
 pub mod carrier;
 pub mod cart_play;
 pub mod carts;

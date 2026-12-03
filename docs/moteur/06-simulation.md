@@ -159,19 +159,42 @@ Un vaisseau, un bateau, une contraption : un groupe de blocs détaché du monde 
 1. **Extraction** : un parcours à partir de l'assembleur rassemble tout ce qui lui est relié par une face,
    sauf le terrain ; les blocs et leurs états sont copiés dans une `SubGrid` (un vrai `World` local, en
    coordonnées qui ne changent jamais) et retirés du monde. 4 096 blocs au plus.
-2. **Transformation** : une position (le pivot, au centre de masse) et un **lacet**. Les machines, les ticks
-   et les réseaux continuent en coordonnées locales, sans rien savoir du mouvement.
-3. **Physique** : un corps rigide à quatre degrés de liberté (position et lacet) : gravité, **flottaison**
-   (chaque bloc immergé déplace 1,6), **ballons** (portance 4), **hélices** (poussée selon la rotation
-   reçue de leur réseau, et couple si elles sont décentrées), **barre**, frottements, collisions axe par
-   axe avec le terrain.
-4. **Le joueur porté** : une entité qui se pose sur un pont reçoit `OnGrid` ; sa physique tourne dans le
-   repère de la structure : il marche, saute et tombe normalement sur un pont qui avance et tourne.
-5. **Réassemblage** : la structure se repose alignée sur la grille (rotation arrondie au quart de tour,
-   orientations des blocs tournées avec elle) si la place est libre ; sinon elle refuse.
+2. **Transformation** : une position (le pivot) et une orientation, en **lacet** (le cap) plus
+   **penchant** (tangage et roulis). Les machines, les ticks et les réseaux continuent en coordonnées
+   locales, sans rien savoir du mouvement.
+3. **Physique** : un corps rigide de `rapier3d` (`motion/body/`). Sa masse, son centre de masse et son
+   inertie viennent des blocs (`mass`) ; les forces s'appliquent **là où est chaque bloc** : gravité,
+   **flottaison** (chaque bloc immergé déplace 1,6), **ballons** (portance 4), **hélices** (poussée selon
+   la rotation reçue de leur réseau), **barre** (qui ramène aussi vers l'horizontale), frottements. Un
+   chargement d'un côté fait donc pencher, un ballon mal centré aussi, et deux vaisseaux se cognent.
+4. **Le terrain vu par la physique** : des collisionneurs par sections de 16 blocs, seulement autour des
+   vaisseaux, refaits quand un bloc change. Sans terrain chargé, un vaisseau reste figé. La simulation
+   fait un sous-pas de plus pour les structures rapides ; la vitesse est plafonnée à 24 blocs/s.
+5. **Monter à bord** (`motion/hull.rs`) : une entité qui se pose sur un pont reçoit `OnGrid` ; sa
+   physique tourne dans le repère de la structure : il marche, saute et tombe normalement sur un pont
+   qui avance et tourne. Au-delà de 35° de penchant, le pont ne retient plus personne. Dehors, un
+   corps avance dans le monde puis il est **sorti des coques** qu'il chevauche (vers le haut, le bas
+   ou à l'horizontale ; un rebord de moins de 0,6 bloc se monte). C'est exact sur une structure
+   droite ou peu penchée, approché au-delà.
+   Le joueur d'une fenêtre fait tout cela **chez lui**, sur sa réplique : il envoie au serveur sa
+   place dans le repère du pont, que le serveur admet si le pont la porte. La latence ne se sent donc
+   pas à la marche.
+6. **Réassemblage** : la structure se repose alignée sur la grille (rotation arrondie au quart de tour,
+   orientations des blocs tournées avec elle) si la place est libre et si elle penche de moins de 10° ;
+   sinon elle refuse.
 
-Sauvegarde : `grids.bin`. Limites : rotation au lacet seulement, pas de collisions entre structures, pas
-de fluides à bord.
+Les pistons, les poulies, les foreuses montées et les wagons gardent leur mouvement imposé : ce sont
+des corps **cinématiques**, qui poussent les vaisseaux sans être déviés.
+
+7. **Construire à bord** (`motion/subgrid/edit.rs`, `vehicles/aboard.rs`) : sur un vaisseau, on casse et
+   on pose des blocs ; chaque case changée entre dans un journal, et le réseau n'envoie que celles-là.
+   Quand une coupe sépare la structure, chaque morceau relié par une face devient un vaisseau (le plus
+   grand garde l'identité). Les **chevilles** choisissent ce que l'assembleur emporte, et une **ancre**
+   (sol à 32 blocs au plus) rend la structure immobile, donc cinématique.
+
+Sauvegarde : `grids.bin`. Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons), leurs
+coffres ne s'ouvrent pas à bord, pas de
+fluides à bord, les wagons et les objets au sol ne butent pas contre les coques.
 
 ## Les rails et les wagons
 

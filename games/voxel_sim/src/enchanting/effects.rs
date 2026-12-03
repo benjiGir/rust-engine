@@ -42,6 +42,18 @@ impl crate::server::VoxelServer {
     // (lot 4b) Méthodes du serveur.
     /// Ce que lâche un bloc, par terre à sa place (ou dans l'inventaire avec Aspiration).
     pub fn drop_loot(&mut self, pos: IVec3, block: BlockId, tool: Option<ToolKind>, harvest: bool) {
+        for stack in self.roll_loot(block, tool, harvest) {
+            self.give_loot(pos, stack, true);
+        }
+    }
+
+    /// Le butin d'un bloc cassé, tiré avec ce que valent l'outil et l'équipement.
+    pub fn roll_loot(
+        &mut self,
+        block: BlockId,
+        tool: Option<ToolKind>,
+        harvest: bool,
+    ) -> Vec<ItemStack> {
         let seed = self.next_random();
         let mut rng = engine_voxel::Rng64::new(seed);
         let def = self.registry.def(block).clone();
@@ -67,6 +79,7 @@ impl crate::server::VoxelServer {
         // Fortune : les minerais.
         let fortune = self.players.me_mut().gear.value(Attribute::Fortune).round() as u32;
         let ore = def.xp != (0, 0);
+        let mut stacks = Vec::new();
         for (item, count) in loot {
             let count = if ore && !silk {
                 fortune_count(count, fortune, rng.next_f32())
@@ -74,8 +87,9 @@ impl crate::server::VoxelServer {
                 count
             };
             let count = self.loot_count(count);
-            self.give_loot(pos, ItemStack::new(item, count), true);
+            stacks.push(ItemStack::new(item, count));
         }
+        stacks
     }
 
     /// Une créature vient de frapper le joueur depuis `from` : les Épines lui renvoient des dégâts.

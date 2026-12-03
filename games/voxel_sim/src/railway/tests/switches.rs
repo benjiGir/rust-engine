@@ -16,6 +16,7 @@ fn sneak_click(server: &mut VoxelServer, at: Vec3) {
     let entity = server.players.entity();
     let eye = crate::player::eye(&server.ecs, entity, 1.0);
     let aim = Aim {
+        frame: None,
         eye,
         forward: (at - eye).normalize(),
     };

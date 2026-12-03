@@ -20,7 +20,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
 use engine_render::CubeInstance;
-use engine_voxel::{ItemId, SubGrid, ray_aabb};
+use engine_voxel::{GridId, ItemId, SubGrid, ray_aabb};
 use glam::Vec3;
 
 use voxel_sim::net::entities::{EntityKind, Look, NetId, Pose};
@@ -82,6 +82,7 @@ impl EntityView {
         pose.position = a.position.lerp(b.position, t);
         pose.yaw = lerp_angle(a.yaw, b.yaw, t);
         pose.pitch = a.pitch + (b.pitch - a.pitch) * t;
+        pose.tilt = a.tilt.slerp(b.tilt, t);
         if matches!(self.kind, EntityKind::Grid { .. }) {
             // Les roues et les bogies d'une voiture.
             pose.phase = lerp_angle(a.phase, b.phase, t);
@@ -130,6 +131,7 @@ fn place_grid(grid: &mut SubGrid, pose: &Pose) {
     grid.position = pose.position;
     grid.yaw = pose.yaw;
     grid.pitch = pose.pitch;
+    grid.tilt = pose.tilt;
     grid.roll = pose.phase;
     grid.swivel = [pose.stride, pose.look];
 }
@@ -166,8 +168,17 @@ impl ClientEntities {
         for view in self.views.values_mut() {
             if view.grid.is_some() {
                 let pose = view.pose_at(now);
+                // Sa vitesse, d'après ses deux poses : celui qui saute du pont la garde.
+                let span = (view.to.tick - view.from.tick) as f32 * STEP_SECONDS;
+                let moving = span > 0.0 && now < (view.to.tick + u64::from(self.interval)) as f32;
+                let velocity = if moving {
+                    (view.to.pose.position - view.from.pose.position) / span
+                } else {
+                    Vec3::ZERO
+                };
                 if let Some(grid) = &mut view.grid {
                     place_grid(grid, &pose);
+                    grid.velocity = velocity;
                 }
             }
         }
@@ -204,6 +215,18 @@ impl ClientEntities {
     /// Le temps d'interpolation, en pas fixes, pour la part `alpha` du pas en cours.
     pub fn now(&self, alpha: f32) -> f32 {
         self.tick as f32 - self.interval as f32 + alpha
+    }
+
+    /// Les structures mobiles et leurs numéros : le joueur de la fenêtre marche dessus et bute
+    /// contre elles (voir `net/predicted.rs`).
+    pub fn ships(&self) -> Vec<(GridId, &SubGrid)> {
+        self.views
+            .values()
+            .filter_map(|view| match view.kind {
+                EntityKind::Grid { id } => Some((id, view.grid()?)),
+                _ => None,
+            })
+            .collect()
     }
 
     /// Les structures mobiles, avec leur dernière pose.
@@ -253,6 +276,13 @@ impl ClientEntities {
                         view.swing_started = Some(self.tick as f32);
                     }
                     view.look = *look;
+                }
+            }
+            ServerMsg::GridCells { id, patch } => {
+                if let Some(grid) = self.views.get_mut(id).and_then(|v| v.grid.as_mut())
+                    && let Err(err) = grid.apply_patch(patch)
+                {
+                    log::warn!("cases de structure illisibles : {err}");
                 }
             }
             ServerMsg::GridBlocks { id, grid } => {

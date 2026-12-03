@@ -42,6 +42,7 @@ pub(super) fn click_on(server: &mut VoxelServer, at: Vec3) {
     let entity = server.players.entity();
     let eye = crate::player::eye(&server.ecs, entity, 1.0);
     let aim = Aim {
+        frame: None,
         eye,
         forward: (at - eye).normalize(),
     };
@@ -101,9 +102,11 @@ pub(super) fn car(server: &VoxelServer, id: GridId) -> (Vec3, f32) {
 
 /// Monte sur le plancher, à l'ouest du poste, et prend les commandes.
 pub(super) fn board_and_drive(server: &mut VoxelServer, origin: IVec3, id: GridId) {
+    // Sans fenêtre ici : le serveur simule le joueur, et le fait monter à bord.
+    let entity = server.players.entity();
+    server.ecs.remove::<crate::components::Predicted>(entity);
     feet_to(server, origin.as_vec3() + Vec3::new(3.5, 2.0, 0.5));
     step(server, 5);
-    let entity = server.players.entity();
     assert_eq!(server.ecs.get::<OnGrid>(entity).map(|g| g.0), Some(id));
     click_on(server, origin.as_vec3() + Vec3::new(5.5, 2.6, 0.5));
     assert!(server.driving_speed(server.players.current_id()).is_some());

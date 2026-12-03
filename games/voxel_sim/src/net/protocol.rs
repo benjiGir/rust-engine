@@ -27,6 +27,9 @@ use crate::storage::ui::Op;
 /// Ce que le joueur regarde : l'œil et la direction du regard, au moment de l'action.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Aim {
+    /// La structure dans le repère de laquelle l'œil et le regard sont donnés : celle qu'on vise,
+    /// ou le pont où l'on marche. `None` : le monde.
+    pub frame: Option<engine_voxel::GridId>,
     pub eye: Vec3,
     pub forward: Vec3,
 }
@@ -190,6 +193,14 @@ impl From<ClickButton> for Click {
     }
 }
 
+/// La place d'un joueur à bord d'une structure, dans le repère de celle-ci.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DeckMove {
+    pub grid: engine_voxel::GridId,
+    pub local: Vec3,
+    pub velocity: Vec3,
+}
+
 /// Ce que le client demande au simulateur.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClientMsg {
@@ -210,6 +221,9 @@ pub enum ClientMsg {
         frozen: bool,
         mode: MoveMode,
         step: u64,
+        /// À bord d'une structure : la place dans son repère, qui fait foi (la position dans le
+        /// monde date de la pose de la structure que voit la fenêtre).
+        deck: Option<DeckMove>,
     },
     /// Le minage : `pos` et `face` sont ce que le client croit viser (le simulateur contrôle).
     Dig {
@@ -217,6 +231,8 @@ pub enum ClientMsg {
         phase: DigPhase,
         pos: IVec3,
         face: IVec3,
+        /// La structure creusée : `pos` est alors dans son repère.
+        grid: Option<engine_voxel::GridId>,
     },
     /// Le clic gauche du ciseau sur un bloc d'une famille (`reverse` : accroupi, la variante
     /// d'avant). Le simulateur refait le rayon et vérifie l'outil tenu.
@@ -408,6 +424,11 @@ pub enum ServerMsg {
         id: NetId,
         grid: GridSnapshot,
     },
+    /// Les seules cases changées d'une structure déjà reçue (voir `SubGrid::patch`).
+    GridCells {
+        id: NetId,
+        patch: Vec<u8>,
+    },
     /// Les définitions du livre de quêtes (chapitres, quêtes, récompenses), à l'ouverture. Le
     /// contenu du jeu : un client du réseau les chargera de ses propres mods.
     QuestBook(#[serde(with = "crate::net::wire::shared")] Arc<crate::quests::Quests>),
@@ -468,6 +489,7 @@ mod tests {
     #[test]
     fn messages_survive_postcard() {
         let aim = Aim {
+            frame: None,
             eye: Vec3::new(1.0, 2.0, 3.0),
             forward: Vec3::Z,
         };
@@ -477,6 +499,7 @@ mod tests {
                 phase: DigPhase::Finish,
                 pos: IVec3::new(4, 5, 6),
                 face: IVec3::Y,
+                grid: None,
             },
             ClientMsg::SlotClick {
                 slot: SlotTarget::Block {
@@ -498,6 +521,11 @@ mod tests {
                 frozen: false,
                 mode: MoveMode::Walk,
                 step: 12,
+                deck: Some(DeckMove {
+                    grid: engine_voxel::GridId(3),
+                    local: Vec3::ONE,
+                    velocity: Vec3::ZERO,
+                }),
             },
             ClientMsg::Command("tp 0 70 0".to_string()),
         ];

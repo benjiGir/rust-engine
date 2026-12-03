@@ -10,7 +10,8 @@
 //! - `Moves` : les poses de ce qui a bougé, toutes les `interval` pas fixes ;
 //! - `EntityState` : un changement d'apparence (une créature blessée, un petit qui grandit) ;
 //! - `Despawn` : elle sort de la portée, ou elle meurt ;
-//! - `GridBlocks` : les blocs d'une structure mobile, quand ils changent.
+//! - `GridBlocks` : les blocs d'une structure mobile, à sa première vue ; ensuite `GridCells`, les
+//!   seules cases changées.
 //!
 //! Chaque entité répliquée porte un [`NetId`], numéro du serveur jamais réutilisé dans une partie :
 //! le client désigne ce qu'il voit par ce numéro (un coup, un wagon ouvert) et le serveur retrouve
@@ -25,7 +26,7 @@ use std::sync::Arc;
 
 use engine_ecs::{Entity, World};
 use engine_voxel::{CHUNK_SIZE, GridId, SubGrid, SubGrids};
-use glam::{IVec2, Vec3};
+use glam::{IVec2, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Baby, Collider, Hurt, Mob, MobAnim, Player, Transform};
@@ -81,7 +82,7 @@ pub enum EntityKind {
 
 /// Où est l'entité et comment elle bouge, à un pas du serveur. Une créature envoie sa phase de
 /// marche, l'ampleur de ses pas et le tour de sa tête ; un wagon, son lacet et son inclinaison ;
-/// une structure, son lacet.
+/// une structure, son lacet et son penchant.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Pose {
     /// Les pieds (le pivot d'une structure).
@@ -89,6 +90,8 @@ pub struct Pose {
     pub yaw: f32,
     /// L'inclinaison d'un wagon.
     pub pitch: f32,
+    /// Le penchant d'un vaisseau (roulis et tangage), avant son lacet.
+    pub tilt: Quat,
     pub phase: f32,
     pub stride: f32,
     /// Le tour de la tête d'une créature.
@@ -417,6 +420,7 @@ pub fn collect(
                 yaw: grid.yaw,
                 // Pour une voiture de grand train : son penchant, ses roues et ses bogies.
                 pitch: grid.pitch,
+                tilt: grid.tilt,
                 phase: grid.roll,
                 stride: grid.swivel[0],
                 look: grid.swivel[1],
@@ -549,11 +553,8 @@ impl EntityTracker {
                     if let Some((revision, blocks)) = &r.blocks
                         && seen.revision != Some(*revision)
                     {
+                        out.push(grid_update(r.id, seen.revision, blocks));
                         seen.revision = Some(*revision);
-                        out.push(ServerMsg::GridBlocks {
-                            id: r.id,
-                            grid: blocks.clone(),
-                        });
                     }
                     if send_moves && seen.pose != r.pose {
                         seen.pose = r.pose;
@@ -586,6 +587,24 @@ fn column_of(position: Vec3) -> IVec2 {
         (position.x / size).floor() as i32,
         (position.z / size).floor() as i32,
     )
+}
+
+/// Au-delà de ce nombre de cases changées, la structure repart entière.
+const PATCH_CELLS: usize = 64;
+
+/// Ce qui amène à jour un client qui a la structure à la révision `known`.
+fn grid_update(id: NetId, known: Option<u64>, blocks: &GridSnapshot) -> ServerMsg {
+    let changed = known.and_then(|since| blocks.0.changed_since(since));
+    match changed {
+        Some(cells) if cells.len() <= PATCH_CELLS => ServerMsg::GridCells {
+            id,
+            patch: blocks.0.patch(&cells),
+        },
+        _ => ServerMsg::GridBlocks {
+            id,
+            grid: blocks.clone(),
+        },
+    }
 }
 
 #[cfg(test)]
@@ -932,13 +951,23 @@ mod tests {
         subs.get(id).unwrap().borrow_mut().position.x += 0.5;
         let out = step(&mut tracker, 3, &mut world, &subs, &viewer);
         assert_eq!((blocks(&out), moved(&out)), (0, 1));
-        // On casse un bloc : ses blocs repartent (la révision change).
+        // Un bloc change : seule sa case repart, et elle met la copie à jour.
         subs.get(id)
             .unwrap()
             .borrow_mut()
             .set_block(glam::IVec3::X, stone);
         let out = step(&mut tracker, 4, &mut world, &subs, &viewer);
-        assert_eq!(blocks(&out), 1);
+        let patches: Vec<&Vec<u8>> = out
+            .iter()
+            .filter_map(|m| match m {
+                ServerMsg::GridCells { patch, .. } => Some(patch),
+                _ => None,
+            })
+            .collect();
+        assert_eq!((blocks(&out), patches.len()), (0, 1));
+        let mut copy = subs.get(id).unwrap().borrow().clone();
+        copy.apply_patch(patches[0]).unwrap();
+        assert_eq!(copy.block(glam::IVec3::X), stone);
         // Posée dans le monde, elle disparaît.
         let mut subs = subs;
         subs.remove(id);

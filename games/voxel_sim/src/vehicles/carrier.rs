@@ -257,6 +257,14 @@ pub fn update(world: &mut World) {
         for (rider, local) in riders {
             if let Some(mut transform) = world.get_mut::<Transform>(rider) {
                 transform.position = grid.to_world(local);
+            }
+            // Le joueur d'une fenêtre tourne avec le pont chez elle (voir `net/predicted.rs`).
+            if world.has::<crate::components::Predicted>(rider)
+                && !world.has::<crate::components::Driving>(rider)
+            {
+                continue;
+            }
+            if let Some(mut transform) = world.get_mut::<Transform>(rider) {
                 transform.yaw += turn;
             }
             if turn != 0.0

@@ -463,10 +463,10 @@ pub fn physics(world: &mut World) {
         )>()
         .for_each(
             |entity, (transform, previous, velocity, collider, intent)| {
-                // Le joueur d'une fenêtre se simule chez elle (voir `net/predicted.rs`), sauf
-                // porté.
+                // Le joueur d'une fenêtre se simule chez elle, même à bord d'une structure (voir
+                // `net/predicted.rs`), sauf aux commandes ou en wagon.
                 if world.has::<crate::components::Predicted>(entity)
-                    && !world.has::<crate::components::OnGrid>(entity)
+                    && !world.has::<crate::components::Driving>(entity)
                     && !world.has::<crate::vehicles::carts::Riding>(entity)
                 {
                     return;
@@ -530,6 +530,13 @@ pub fn physics(world: &mut World) {
                     || !crate::mobs::aquatic::step(&mut body, streamer.world(), intent.walk, dt)
                 {
                     body.step(streamer.world(), intent.walk, intent.jump, dt);
+                }
+                // Les coques des structures l'arrêtent (voir `engine_voxel::push_out_of_hulls`).
+                if let Some(subs) = subs.as_ref() {
+                    for id in subs.ids() {
+                        let grid = subs.get(id).expect("identifiant connu").borrow();
+                        engine_voxel::push_out_of_hulls(&mut body, streamer.world(), [&*grid]);
+                    }
                 }
                 transform.position = body.position;
                 velocity.0 = body.velocity;
