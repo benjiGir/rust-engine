@@ -533,6 +533,9 @@ fn breaking_a_rope_pulley_takes_its_rope_back() {
     }
     put(&mut server, at, "core:air");
     for n in 1..=3 {
-        assert!(key_at(&server, at - IVec3::Y * n).ends_with("air"), "case {n}");
+        assert!(
+            key_at(&server, at - IVec3::Y * n).ends_with("air"),
+            "case {n}"
+        );
     }
 }
