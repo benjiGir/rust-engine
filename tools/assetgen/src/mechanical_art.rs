@@ -54,6 +54,12 @@ pub const BLOCKS: &[&str] = &[
     "drawing_table",
     "builder",
     "builder_panel",
+    "track_switch",
+    "track_coupler",
+    "track_uncoupler",
+    "boiler",
+    "handcar",
+    "conductor",
     "track_tie",
     "track_rail",
     "bogie",
@@ -78,6 +84,17 @@ pub const BLOCKS: &[&str] = &[
     "assembler",
     "arm",
 ];
+const EXTRA_FACES: &[&str] = &[
+    "boiler_firebox",
+    "conductor_face",
+    "track_mono_rail",
+    "track_mono_support",
+    "track_phantom_rail",
+    "track_phantom_tie",
+    "track_wide_rail",
+    "track_wide_tie",
+];
+
 pub const FRONTS: &[&str] = &[
     "gearbox",
     "clutch",
@@ -94,6 +111,7 @@ pub const FRONTS: &[&str] = &[
 ];
 pub const ITEMS: &[&str] = &[
     "wrench",
+    "call_whistle",
     "iron_plate",
     "copper_plate",
     "tinplate",
@@ -117,6 +135,7 @@ pub fn texture_names() -> Vec<String> {
     BLOCKS
         .iter()
         .flat_map(|n| [n.to_string(), format!("{n}_top")])
+        .chain(EXTRA_FACES.iter().map(|name| (*name).to_owned()))
         .collect()
 }
 
@@ -168,6 +187,8 @@ enum Mat {
     Brass,
     Oxide,
     CastIron,
+    Uniform,
+    Skin,
     Alloy,
     /// Les deux feux d'un signal.
     Green,
@@ -234,6 +255,14 @@ fn material(mat: Mat, x: f32, y: f32, side: usize, shade: f32) -> Pixel {
         Mat::CastIron => {
             let g = (sum[0] + sum[1] + sum[2]) / 3.;
             [38. + g * 0.26, 43. + g * 0.27, 46. + g * 0.28]
+        }
+        Mat::Uniform => {
+            let g = (sum[0] + sum[1] + sum[2]) / 3.;
+            [22. + g * 0.21, 32. + g * 0.30, 52. + g * 0.40]
+        }
+        Mat::Skin => {
+            let g = (sum[0] + sum[1] + sum[2]) / 3.;
+            [143. + g * 0.51, 91. + g * 0.48, 62. + g * 0.42]
         }
         Mat::Wood => [sum[0] * 0.82, sum[1] * 0.95 + 6., sum[2] * 1.05 + 7.],
         Mat::Stone => {
@@ -880,6 +909,184 @@ fn surface(kind: &str, face: &str, side: usize) -> Vec<Pixel> {
                 c.rect([0., 15.29, 16., 0.71], CastIron, 1.05);
             }
         }
+        "track_mono_rail" | "track_wide_rail" | "track_phantom_rail" => {
+            // Le rendu des voies bride les UV à l'épaisseur des pièces en blocs.
+            // Le bord haut d'une joue reste donc dans les premiers millimètres du motif.
+            let (body, cap, trim) = match kind {
+                "track_mono_rail" => (CastIron, Iron, Brass),
+                "track_wide_rail" => (CastIron, Iron, Copper),
+                _ => (Enamel, Enamel, Linen),
+            };
+            let ghost = kind == "track_phantom_rail";
+            let mono = kind == "track_mono_rail";
+            c.rect([0., 0., 16., 16.], body, if ghost { 1.05 } else { 1.2 });
+            c.rect([0., 0., 16., 1.1], cap, if ghost { 1.61 } else { 1.15 });
+            c.rect([0., 13.65, 16., 0.62], cap, if ghost { 1.45 } else { 0.98 });
+            c.rect(
+                [0., if mono { 14.45 } else { 14.9 }, 16., 0.58],
+                trim,
+                if ghost { 0.71 } else { 0.74 },
+            );
+            c.rect([0., 15.58, 16., 0.42], body, 0.86);
+            if mono {
+                c.line((0., 4.1), (16., 4.1), 0.49, CastIron, 1.22);
+                c.line((0., 5.2), (16., 5.2), 0.35, Iron, 1.19);
+            }
+        }
+        "track_mono_support" | "track_wide_tie" | "track_phantom_tie" => match kind {
+            "track_mono_support" => {
+                c.rect([0., 0., 16., 16.], CastIron, 1.24);
+                c.rect([0.38, 0., 0.8, 16.], Iron, 0.94);
+                c.rect([2.35, 0., 0.34, 16.], Brass, 0.78);
+                for z in [1.55, 7.3, 10.1, 14.45] {
+                    c.bolt(1.7, z);
+                }
+            }
+            "track_wide_tie" => {
+                c.rect([0., 0., 16., 16.], Wood, 0.89);
+                c.line((1.05, 0.), (1.55, 16.), 0.66, Wood, 0.55);
+                c.line((2.8, 0.), (3.15, 16.), 0.46, Wood, 1.18);
+                for z in [6.9, 8.0, 15.1] {
+                    c.rect([0., z, 16., 0.48], CastIron, 1.22);
+                    c.bolt(2.4, z);
+                }
+            }
+            _ => {
+                c.rect([0., 0., 16., 16.], Enamel, 0.93);
+                c.rect([0., 0., 0.72, 16.], Enamel, 1.54);
+                for v in [2., 6., 10., 14.] {
+                    c.rect([0., v, 16., 0.5], Enamel, 1.46);
+                }
+            }
+        },
+        "track_switch" => {
+            c.rect([0., 0., 16., 16.], CastIron, 1.1);
+            if top {
+                c.panel([3., 4., 10., 8.], CastIron);
+                c.line((8., 10.7), (8., 7.), 0.59, Iron, 1.18);
+                c.line((8., 7.), (4.4, 5.), 0.56, Iron, 1.11);
+                c.line((8., 7.), (11.6, 5.), 0.56, Iron, 1.11);
+                c.panel([6., 6., 4., 4.], Brass);
+            } else {
+                c.rect([6., 2., 4., 3.], Oxide, 1.24);
+                c.rect([7.15, 5., 1.7, 8.], Iron, 1.11);
+                c.rect([4., 10., 3.2, 1.2], Brass, 1.17);
+                c.rect([3., 13., 10., 0.68], Iron, 0.83);
+                c.bolt(5., 14.6);
+                c.bolt(11., 14.6);
+            }
+        }
+        "track_coupler" | "track_uncoupler" => {
+            let couple = kind == "track_coupler";
+            let paint = if couple { Enamel } else { Oxide };
+            c.rect([0., 0., 16., 16.], CastIron, 1.05);
+            if top {
+                c.panel([2., 4., 12., 8.], CastIron);
+                if couple {
+                    c.rect([3., 6., 10., 4.], Iron, 1.01);
+                    c.rect([6., 6.7, 4., 2.6], paint, 1.11);
+                    for x in [4.1, 11.9] {
+                        c.bolt(x, 8.);
+                    }
+                } else {
+                    c.rect([7., 3., 2., 10.], Iron, 1.16);
+                    c.rect([7., 6.3, 2., 3.4], paint, 1.12);
+                }
+            } else {
+                c.panel([5., 9., 6., 4.], paint);
+                c.rect([7.2, 9.3, 1.6, 3.3], Iron, 1.03);
+                c.rect([3., 7., 10., 1.05], Iron, 1.08);
+                c.rect([2., 13., 12., 0.53], paint, 1.22);
+                c.bolt(3.5, 14.55);
+                c.bolt(12.5, 14.55);
+            }
+        }
+        "boiler" | "boiler_firebox" => {
+            c.rect([0., 0., 16., 16.], CastIron, 1.03);
+            if top {
+                c.panel([1., 1., 14., 14.], CastIron);
+                c.disk(8., 8., 4.05, Brass, 0.91);
+                c.disk(8., 8., 3.36, CastIron, 0.86);
+                c.disk(8., 8., 2.48, Steel, 1.04);
+                for (x, z) in [(5., 5.), (11., 5.), (5., 11.), (11., 11.)] {
+                    c.bolt(x, z);
+                }
+            } else {
+                for (x, shade) in [(1.2, 0.65), (3.4, 1.23), (12., 0.79), (14.2, 0.68)] {
+                    c.rect([x, 0., 0.95, 16.], CastIron, shade);
+                }
+                for y in [5., 10.] {
+                    c.rect([0., y, 16., 1.08], Brass, 0.85);
+                    c.rect([0., y, 16., 0.28], Brass, 1.17);
+                    for x in [2.4, 7.8, 13.6] {
+                        c.bolt(x, y + 0.55);
+                    }
+                }
+                c.rect([0., 14.2, 16., 1.8], Steel, 0.73);
+                if kind == "boiler_firebox" {
+                    c.panel([4., 7.1, 8., 6.2], Oxide);
+                    c.panel([4.75, 7.75, 6.5, 4.9], CastIron);
+                    c.rect([5.55, 10.7, 4.75, 1.05], Black, 1.12);
+                    for y in [8.55, 10.] {
+                        c.rect([4.35, y, 1.6, 0.55], Steel, 1.13);
+                    }
+                    c.disk(9.7, 9.3, 0.72, Brass, 1.26);
+                    c.disk(8., 3.65, 1.47, Brass, 1.08);
+                    c.disk(8., 3.65, 1.05, Linen, 1.09);
+                    c.line((8., 3.85), (8.5, 3.05), 0.31, CastIron, 0.96);
+                }
+            }
+        }
+        "handcar" => {
+            c.rect([0., 0., 16., 16.], CastIron, 1.07);
+            if top {
+                c.panel([4., 4., 8., 8.], Wood);
+                c.rect([2., 7., 12., 2.], Iron, 1.01);
+                for x in [1.3, 13.1] {
+                    c.rect([x, 6., 1.6, 4.], Brass, 0.94);
+                }
+            } else {
+                c.rect([4., 14., 8., 2.], Wood, 1.15);
+                c.rect([7., 7., 2., 7.], CastIron, 1.27);
+                c.disk(8., 6., 1.13, Brass, 1.1);
+                c.rect([2., 5., 12., 2.], Wood, 1.14);
+                for x in [1., 13.] {
+                    c.rect([x, 4., 2., 4.], Iron, 0.86);
+                    for y in [4.5, 5.6, 6.7] {
+                        c.rect([x, y, 2., 0.31], Black, 0.9);
+                    }
+                }
+            }
+        }
+        "conductor" | "conductor_face" => {
+            c.rect([0., 0., 16., 16.], Uniform, 1.);
+            if top {
+                c.rect([4., 4., 8., 8.], Uniform, 1.18);
+                c.rect([4.3, 3.1, 7.4, 1.35], Black, 1.1);
+                c.rect([5.2, 5.1, 5.6, 0.59], Uniform, 1.43);
+            } else {
+                c.rect([4., 1.05, 8., 1.1], Black, 1.12);
+                c.rect([4., 1.15, 8., 0.35], Brass, 1.18);
+                c.rect([5., 2.05, 6., 2.95], Skin, 1.);
+                c.rect([5., 2., 6., 0.79], Wood, 0.78);
+                c.rect([4., 5.0, 8., 0.55], Uniform, 1.38);
+                c.rect([4., 9.53, 8., 0.47], Uniform, 0.78);
+                c.rect([0., 14., 16., 2.], Black, 1.11);
+                if kind == "conductor_face" {
+                    c.rect([5.9, 2.72, 1.0, 0.72], Black, 1.11);
+                    c.rect([9.11, 2.72, 1.0, 0.72], Black, 1.11);
+                    c.rect([7.42, 4.05, 1.16, 0.36], Wood, 0.67);
+                    c.rect([7.4, 0.36, 1.2, 0.64], Brass, 1.3);
+                    c.polygon(&[(6., 5.), (10., 5.), (8., 7.45)], Linen, 1.);
+                    c.line((8., 5.), (8., 6.7), 0.86, Oxide, 1.05);
+                    c.rect([9.5, 6.6, 1.75, 0.74], Brass, 1.10);
+                    c.disk(8., 8.7, 0.43, Brass, 1.13);
+                } else {
+                    c.rect([9.8, 2.75, 1.2, 2.25], Wood, 0.79);
+                    c.rect([7.55, 5.35, 0.55, 4.25], Uniform, 0.79);
+                }
+            }
+        }
         "bogie" if top => {
             c.rect([0., 0., 16., 16.], CastIron, 1.03);
             c.panel([1., 1., 14., 14.], CastIron);
@@ -1320,6 +1527,57 @@ fn item(name: &str, side: usize) -> Vec<Pixel> {
             }
             c.disk(8., 8., 1.2, Copper, 1.2);
         }
+        "call_whistle" => {
+            c.polygon(
+                &[
+                    (1., 9.),
+                    (4., 8.),
+                    (5.5, 6.5),
+                    (11.5, 2.2),
+                    (14.4, 3.5),
+                    (15., 7.6),
+                    (8.5, 12.),
+                    (5.6, 12.35),
+                    (3.5, 14.15),
+                    (1., 13.3),
+                ],
+                Black,
+                1.,
+            );
+            c.polygon(
+                &[
+                    (2., 9.4),
+                    (5.1, 8.2),
+                    (6.65, 10.65),
+                    (3.6, 13.1),
+                    (2., 12.6),
+                ],
+                Brass,
+                0.86,
+            );
+            c.polygon(
+                &[
+                    (5.0, 7.1),
+                    (11.65, 3.1),
+                    (13.55, 4.2),
+                    (14.05, 7.0),
+                    (8.0, 10.85),
+                    (6.75, 10.62),
+                ],
+                Brass,
+                1.12,
+            );
+            c.line((6.2, 7.1), (11.8, 3.85), 0.86, Brass, 1.47);
+            c.line((7.9, 9.9), (13.55, 6.33), 0.56, Copper, 0.81);
+            c.line((6.55, 8.65), (8.38, 7.62), 0.93, Black, 1.05);
+            c.line((11.67, 3.45), (13.7, 6.98), 0.88, Brass, 1.32);
+            c.disk(11.9, 11.85, 1.86, Black, 1.);
+            c.paint(Brass, 1.11, |x, y| {
+                let r = (x - 11.9).hypot(y - 11.85);
+                (1.03..=1.84).contains(&r)
+            });
+            c.line((10.4, 9.71), (11.42, 10.94), 0.81, Brass, 1.08);
+        }
         "peg" => {
             c.line((3., 13.), (11., 5.), 4., Steel, 0.7);
             c.line((3., 12.), (11., 4.), 2.4, Copper, 1.1);
@@ -1453,5 +1711,5 @@ pub fn draw(name: &str, side: usize, is_item: bool) -> Option<Vec<Pixel>> {
     } else {
         (name, "side")
     };
-    BLOCKS.contains(&kind).then(|| surface(kind, face, side))
+    (BLOCKS.contains(&kind) || EXTRA_FACES.contains(&name)).then(|| surface(kind, face, side))
 }
