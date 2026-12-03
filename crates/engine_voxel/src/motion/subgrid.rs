@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
 use crate::grid::{BlockAccess, GridId};
+use crate::motion::air::Flight;
 use crate::motion::body::ShipBodies;
 use crate::motion::drive::StructureDrive;
 use crate::motion::pegs::{Peg, Pegs, between, other_end};
@@ -182,6 +183,9 @@ pub struct SubGrid {
     pegs: Vec<Peg>,
     /// La case de l'ancre jetée (voir `subgrid/edit.rs`). Connue du serveur seulement.
     anchor: Option<IVec3>,
+    /// Les manettes de vol, l'air chaud et le combustible (voir `motion/air.rs`). Connus du
+    /// serveur seulement.
+    pub flight: Flight,
     /// Augmenté à chaque changement de blocs : le rendu remaille quand il change.
     revision: u64,
     journal: Journal,
@@ -230,6 +234,7 @@ impl SubGrid {
             rail: None,
             pegs: Vec::new(),
             anchor: None,
+            flight: Flight::default(),
             revision: 0,
             journal: Journal::default(),
         }
@@ -928,6 +933,9 @@ struct SavedAttitude {
 /// La marque d'un fichier qui range aussi les chevilles et les ancres des structures.
 const FASTENING_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'5'];
 
+/// La marque d'un fichier qui range aussi l'état de vol des structures.
+const FLIGHT_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'6'];
+
 /// Les chevilles d'une structure et son ancre.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct SavedFastening {
@@ -996,9 +1004,10 @@ pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
                 pegs: grid.pegs.clone(),
                 anchor: grid.anchor,
             },
+            grid.flight,
         ));
     }
-    let mut bytes = FASTENING_MARK.to_vec();
+    let mut bytes = FLIGHT_MARK.to_vec();
     bytes.extend(postcard::to_allocvec(&saved).context("encodage des structures")?);
     // Écrire à côté puis renommer : un arrêt en plein milieu ne laisse pas un fichier tronqué.
     let temp = dir.join("grids.bin.tmp");
@@ -1042,7 +1051,8 @@ fn load_couplings(dir: &Path, grids: &SubGrids) -> Result<Couplings> {
     Ok(couplings)
 }
 
-type Saved = (
+/// Une structure d'un fichier `g5`, d'avant le vol.
+type Fastened = (
     SavedGrid,
     Option<StructureDrive>,
     Option<SavedCar>,
@@ -1050,11 +1060,28 @@ type Saved = (
     SavedFastening,
 );
 
+type Saved = (
+    SavedGrid,
+    Option<StructureDrive>,
+    Option<SavedCar>,
+    SavedAttitude,
+    SavedFastening,
+    Flight,
+);
+
 /// Les structures d'un fichier, quel que soit son âge.
 fn decode_grids(bytes: &[u8]) -> Result<Vec<Saved>> {
     let context = "décodage des structures";
-    if let Some(rest) = bytes.strip_prefix(FASTENING_MARK) {
+    if let Some(rest) = bytes.strip_prefix(FLIGHT_MARK) {
         return postcard::from_bytes(rest).context(context);
+    }
+    let cold = Flight::default;
+    if let Some(rest) = bytes.strip_prefix(FASTENING_MARK) {
+        let fastened: Vec<Fastened> = postcard::from_bytes(rest).context(context)?;
+        return Ok(fastened
+            .into_iter()
+            .map(|(g, d, c, a, f)| (g, d, c, a, f, cold()))
+            .collect());
     }
     let loose = SavedFastening::default;
     if let Some(rest) = bytes.strip_prefix(BODY_MARK) {
@@ -1066,7 +1093,7 @@ fn decode_grids(bytes: &[u8]) -> Result<Vec<Saved>> {
         )> = postcard::from_bytes(rest).context(context)?;
         return Ok(leaning
             .into_iter()
-            .map(|(g, d, c, a)| (g, d, c, a, loose()))
+            .map(|(g, d, c, a)| (g, d, c, a, loose(), cold()))
             .collect());
     }
     // Les anciens fichiers : tous les vaisseaux y sont à plat.
@@ -1079,7 +1106,7 @@ fn decode_grids(bytes: &[u8]) -> Result<Vec<Saved>> {
             postcard::from_bytes(rest).context(context)?;
         return Ok(cars
             .into_iter()
-            .map(|(g, d, c)| (g, d, c, flat(), loose()))
+            .map(|(g, d, c)| (g, d, c, flat(), loose(), cold()))
             .collect());
     }
     if let Some(rest) = bytes.strip_prefix(DRIVEN_MARK) {
@@ -1087,13 +1114,13 @@ fn decode_grids(bytes: &[u8]) -> Result<Vec<Saved>> {
             postcard::from_bytes(rest).context(context)?;
         return Ok(driven
             .into_iter()
-            .map(|(g, d)| (g, d, None, flat(), loose()))
+            .map(|(g, d)| (g, d, None, flat(), loose(), cold()))
             .collect());
     }
     let still: Vec<SavedGrid> = postcard::from_bytes(bytes).context(context)?;
     Ok(still
         .into_iter()
-        .map(|g| (g, None, None, flat(), loose()))
+        .map(|g| (g, None, None, flat(), loose(), cold()))
         .collect())
 }
 
@@ -1108,7 +1135,7 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
     let bytes = std::fs::read(&path).with_context(|| format!("lecture de {}", path.display()))?;
     let saved = decode_grids(&bytes)?;
     let unknown = registry.id("core:unknown").unwrap_or_default();
-    for (s, drive, car, attitude, fastening) in saved {
+    for (s, drive, car, attitude, fastening, flown) in saved {
         let mut grid = SubGrid::new(GridId(s.id), registry.clone());
         let ids: Vec<BlockId> = s
             .palette
@@ -1133,6 +1160,7 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
         if let Some(drive) = drive.as_ref().filter(|d| d.rotary()) {
             grid.axis = drive.axis();
         }
+        grid.flight = flown;
         grid.drive = drive;
         if let Some(saved) = car {
             grid.nose = Vec3::from_array(saved.nose);

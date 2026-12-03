@@ -13,7 +13,7 @@ impl VoxelGame {
         let keys = &self.settings.keys;
         let mut steer = f32::from(ctx.input.key_held(keys.key(Action::Right)) as u8)
             - f32::from(ctx.input.key_held(keys.key(Action::Left)) as u8);
-        if self.client.view.driving.is_some() {
+        if self.client.view.driving.is_some() || self.client.view.piloting.is_some() {
             steer = (steer + self.remote.walk_right()).clamp(-1.0, 1.0);
         } else {
             // En prenant les commandes, le côté tenu est renvoyé.
@@ -22,6 +22,9 @@ impl VoxelGame {
         if steer != self.client.steer_sent {
             self.client.steer_sent = steer;
             self.send_now(voxel_sim::net::protocol::ClientMsg::Steer(steer));
+        }
+        if self.client.view.piloting.is_some() {
+            self.push_levers(ctx);
         }
         if self.client.view.driving.is_none() {
             return;
@@ -35,6 +38,74 @@ impl VoxelGame {
             self.client.throttle_sent = throttle;
             self.send_now(voxel_sim::net::protocol::ClientMsg::Throttle(throttle));
         }
+    }
+
+    /// Chaque appui sur avancer, reculer, sauter ou descendre pousse une manette d'un cran.
+    fn push_levers(&mut self, ctx: &Context) {
+        if self.client.ui.inventory_open || !self.client.mouse_captured {
+            return;
+        }
+        let keys = &self.settings.keys;
+        let pushed = |up, down| {
+            i8::from(ctx.input.key_pressed(keys.key(up)))
+                - i8::from(ctx.input.key_pressed(keys.key(down)))
+        };
+        let flame = pushed(Action::Jump, Action::Descend);
+        let power = pushed(Action::Forward, Action::Back);
+        if flame != 0 || power != 0 {
+            self.send_now(voxel_sim::net::protocol::ClientMsg::Lever { flame, power });
+        }
+    }
+}
+
+impl VoxelGame {
+    /// Aux commandes d'un vaisseau : les instruments et les touches.
+    pub(crate) fn draw_piloting(&self, ctx: &egui::Context) {
+        let Some(gauge) = self.client.view.piloting else {
+            return;
+        };
+        let keys = &self.settings.keys;
+        let label = |action| voxel_sim::quests::guide::key_label(keys.name(action));
+        let climb = f32::from(gauge.climb) / 10.0;
+        let speed = f32::from(gauge.speed) / 10.0;
+        let air = if gauge.volume == 0 {
+            "pas d'enveloppe".to_string()
+        } else {
+            format!("air chaud {} % de {}", gauge.heat, gauge.volume)
+        };
+        let instruments = format!(
+            "Hauteur {} ({climb:+.1}/s) · vitesse {speed:.1} · flamme {}/{} · allure {:+} · {air} · \
+             feu {} s",
+            gauge.altitude,
+            gauge.flame,
+            engine_voxel::MAX_FLAME,
+            gauge.power,
+            gauge.fuel
+        );
+        let help = format!(
+            "{} / {} flamme · {} / {} allure · {} / {} cap · clic droit sur le poste : lâcher",
+            label(Action::Jump),
+            label(Action::Descend),
+            label(Action::Forward),
+            label(Action::Back),
+            label(Action::Left),
+            label(Action::Right)
+        );
+        egui::Area::new(egui::Id::unique("pilotage"))
+            .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -120.0))
+            .interactable(false)
+            .show(ctx, |ui| {
+                egui::Frame::new()
+                    .fill(crate::ui::skin::PANEL)
+                    .stroke(egui::Stroke::new(1.0, crate::ui::skin::COPPER))
+                    .inner_margin(egui::Margin::symmetric(12, 6))
+                    .show(ui, |ui| {
+                        for line in [instruments, help] {
+                            let text = egui::RichText::new(line).color(crate::ui::skin::TEXT);
+                            ui.add(egui::Label::new(text).extend());
+                        }
+                    });
+            });
     }
 }
 

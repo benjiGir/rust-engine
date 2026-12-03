@@ -11,6 +11,9 @@
 //! - **ballons** : chacun ajoute une portance de 4 ;
 //! - **hélices** : la poussée suit la vitesse de rotation reçue par leur réseau
 //!   (`Kinetic::speed`), dans le sens où elles regardent ;
+//! - **l'air chaud** : la poche retenue au-dessus des braseros porte en son centre, moins en
+//!   altitude (voir `motion/air.rs`) ; le vent la pousse ;
+//! - **rotors** : la poussée suit leurs pales, leur rotation et les manettes ;
 //! - **la barre** : un couple de lacet choisi par le pilote ;
 //! - **le redresseur** : un léger rappel vers l'horizontale, pour qu'un vaisseau un peu
 //!   déséquilibré penche sans se retourner ;
@@ -18,6 +21,7 @@
 
 use glam::{IVec3, Mat3, Quat, Vec3};
 
+use crate::motion::air::{self, Pocket};
 use crate::motion::subgrid::SubGrid;
 use crate::world::World;
 
@@ -47,6 +51,8 @@ pub(crate) const MAX_SPIN: f32 = 3.0;
 pub struct ShipInput {
     /// De -1 (à gauche) à 1 (à droite).
     pub steer: f32,
+    /// La vitesse du vent, en blocs par seconde.
+    pub wind: Vec3,
 }
 
 /// Ce qui s'est passé pendant un pas.
@@ -75,6 +81,7 @@ pub(crate) struct Part {
     pub cell: IVec3,
     pub lift: f32,
     pub propeller: bool,
+    pub rotor: Option<air::Rotor>,
 }
 
 /// Le bloc est-il de l'eau ?
@@ -105,11 +112,29 @@ fn thrust(grid: &SubGrid, cell: IVec3) -> Vec3 {
     crate::tech::circuits::facing_of(entity).as_vec3() * (speed / 64.0) * THRUST_AT_64
 }
 
+/// La poussée locale du rotor en `cell`, selon sa rotation et les manettes.
+fn rotor_thrust(grid: &SubGrid, cell: IVec3, rotor: air::Rotor) -> Vec3 {
+    let (chunk, [x, y, z]) = World::split(cell);
+    let speed = grid
+        .world()
+        .chunk(chunk)
+        .and_then(|c| c.block_entity(x, y, z))
+        .and_then(|e| e.caps.as_ref()?.kinetic.as_ref().map(|k| k.speed))
+        .unwrap_or(0.0);
+    let lever = if rotor.lifting() {
+        f32::from(grid.flight.flame) / f32::from(air::MAX_FLAME)
+    } else {
+        f32::from(grid.flight.power) / f32::from(air::MAX_CRUISE)
+    };
+    rotor.thrust.as_vec3()
+        * (f32::from(rotor.blades) * air::BLADE_THRUST * (speed.abs() / 64.0) * lever)
+}
+
 /// Somme les forces d'une structure. `center` : son centre de masse dans le monde ;
 /// `inertia` : son inertie dans le repère local.
 pub(crate) fn forces(
     grid: &SubGrid,
-    parts: &[Part],
+    (parts, pocket): (&[Part], &Pocket),
     world: &World,
     attitude: Quat,
     center: Vec3,
@@ -128,6 +153,22 @@ pub(crate) fn forces(
         if part.propeller {
             force += attitude * thrust(grid, part.cell);
         }
+        if let Some(rotor) = part.rotor {
+            force += attitude * rotor_thrust(grid, part.cell, rotor) * air::air_density(at.y);
+        }
+        out.force += force;
+        out.torque += (at - center).cross(force);
+    }
+    // L'air chaud porte au centre de la poche, et offre sa surface au vent.
+    let warm = grid.flight.heat.min(pocket.cells as f32);
+    if warm > 0.0 {
+        let at = grid.position + attitude * (pocket.center - grid.pivot);
+        let drift = input.wind - grid.velocity;
+        let surface = (pocket.cells as f32).powf(2.0 / 3.0) * (warm / pocket.cells as f32);
+        // Un ballon monte et descend sans s'emballer : l'enveloppe freine à la verticale.
+        let lift =
+            GRAVITY * warm * air::air_density(at.y) - grid.velocity.y * air::BUOYANT_DAMPING * warm;
+        let force = Vec3::Y * lift + Vec3::new(drift.x, 0.0, drift.z) * (air::WIND_DRAG * surface);
         out.force += force;
         out.torque += (at - center).cross(force);
     }

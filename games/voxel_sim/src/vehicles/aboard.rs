@@ -210,7 +210,7 @@ impl VoxelServer {
     }
 
     /// Prévient les machines d'un vaisseau qu'une case a changé.
-    fn notify_aboard(&mut self, id: GridId, cell: IVec3) {
+    pub(crate) fn notify_aboard(&mut self, id: GridId, cell: IVec3) {
         let shared = self.mods.subgrids.clone();
         let mut actions = Vec::new();
         {
@@ -278,16 +278,24 @@ impl VoxelServer {
         {
             shared.borrow_mut().remove(id);
         }
-        if self.helm == Some(id) && !self.has_helm(id) {
-            self.helm = pieces.into_iter().find(|&p| self.has_helm(p));
+        // Les pilotes suivent le morceau qui garde les commandes.
+        if !self.has_helm(id) {
+            let next = pieces.into_iter().find(|&p| self.has_helm(p));
+            for player in self.players.iter_mut() {
+                if player.helm == Some(id) {
+                    player.helm = next;
+                }
+            }
         }
     }
 
     fn has_helm(&self, id: GridId) -> bool {
         self.mods.subgrids.borrow().get(id).is_some_and(|g| {
             let g = g.borrow();
-            g.cells()
-                .any(|c| self.registry.def(self.registry.base(g.block(c))).key == "core:helm")
+            g.cells().any(|c| {
+                let def = self.registry.def(self.registry.base(g.block(c)));
+                def.key == "core:helm" || def.flight == Some(engine_voxel::FlightPart::Deck)
+            })
         })
     }
 

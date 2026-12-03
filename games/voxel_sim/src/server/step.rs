@@ -20,6 +20,7 @@ impl VoxelServer {
         self.run_timetables(dt);
         self.schedule.run(Stage::FixedUpdate, &mut self.ecs);
         self.update_contraptions(dt);
+        self.update_flight(dt);
         self.update_cart_stops();
         // Les machines : un tick tous les 3 pas (20 par seconde).
         let eye = player::eye(&self.ecs, self.players.entity(), 1.0);

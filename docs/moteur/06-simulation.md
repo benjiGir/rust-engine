@@ -191,6 +191,10 @@ des corps **cinématiques**, qui poussent les vaisseaux sans être déviés.
    Quand une coupe sépare la structure, chaque morceau relié par une face devient un vaisseau (le plus
    grand garde l'identité). Les **chevilles** choisissent ce que l'assembleur emporte, et une **ancre**
    (sol à 32 blocs au plus) rend la structure immobile, donc cinématique.
+8. **Voler** (`motion/air.rs`, `vehicles/flight.rs`, mod `envol`) : la poche d'air au-dessus des
+   braseros porte en son centre et offre sa surface au vent ; l'air porte moins en altitude, donc une
+   flamme donne une hauteur de croisière, et l'enveloppe freine à la verticale. Les rotors poussent
+   selon leurs pales et la rotation d'un moteur à braise. Une réserve de combustible par vaisseau.
 
 Sauvegarde : `grids.bin`. Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons), leurs
 coffres ne s'ouvrent pas à bord, pas de

@@ -17,6 +17,7 @@
 //! Le minage et le repas en cours restent une **prédiction** du client (la barre sous le réticule)
 //! : ils sont calculés par la fenêtre elle-même, comme aujourd'hui.
 
+use crate::net::protocol::FlightGauge;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -246,6 +247,7 @@ pub struct PlayerViews {
     previews: HashMap<PlayerId, Vec<crate::templates::Preview>>,
     track_anchors: HashMap<PlayerId, [i32; 3]>,
     driving: HashMap<PlayerId, u8>,
+    piloting: HashMap<PlayerId, FlightGauge>,
     couplings: HashMap<PlayerId, Vec<NetCoupling>>,
 }
 
@@ -262,6 +264,8 @@ pub struct PlayerUpdate<'a> {
     pub track_anchor: Option<[i32; 3]>,
     /// La vitesse (km/h) de la voiture que le joueur conduit.
     pub driving: Option<u8>,
+    /// Les instruments du poste de pilotage qu'il tient.
+    pub piloting: Option<FlightGauge>,
     /// Les attelages de sa dimension.
     pub couplings: Vec<NetCoupling>,
 }
@@ -283,6 +287,7 @@ impl PlayerUpdate<'_> {
             previews: Vec::new(),
             track_anchor: None,
             driving: None,
+            piloting: None,
             couplings: Vec::new(),
         }
     }
@@ -300,6 +305,7 @@ impl PlayerViews {
             previews,
             track_anchor,
             driving,
+            piloting,
             couplings,
         } = update;
         if self.couplings.get(&id).map_or(&[][..], Vec::as_slice) != couplings.as_slice() {
@@ -312,6 +318,13 @@ impl PlayerViews {
                 None => self.driving.remove(&id),
             };
             out.push(ServerMsg::Driving(driving));
+        }
+        if self.piloting.get(&id).copied() != piloting {
+            match piloting {
+                Some(gauge) => self.piloting.insert(id, gauge),
+                None => self.piloting.remove(&id),
+            };
+            out.push(ServerMsg::Piloting(piloting));
         }
         if self.track_anchors.get(&id).copied() != track_anchor {
             match track_anchor {
@@ -373,6 +386,7 @@ impl PlayerViews {
         self.previews.remove(&id);
         self.track_anchors.remove(&id);
         self.driving.remove(&id);
+        self.piloting.remove(&id);
         self.couplings.remove(&id);
     }
 }
@@ -501,6 +515,7 @@ impl crate::server::VoxelServer {
                 previews,
                 track_anchor: self.track_anchor(id),
                 driving: self.driving_speed(id),
+                piloting: self.flight_gauge(id),
                 couplings: self.net_couplings(),
             };
             self.sends.player_views.step(id, update, &mut out);

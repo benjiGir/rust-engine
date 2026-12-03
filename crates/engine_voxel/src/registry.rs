@@ -50,6 +50,8 @@ pub struct BlockDef {
     pub solid: bool,
     /// Son poids dans une structure mobile (1 : un bloc de bois ; voir `motion/body.rs`).
     pub mass: f32,
+    /// Son rôle dans un engin volant (`flight:`, voir `motion/air.rs`).
+    pub flight: Option<crate::motion::air::FlightPart>,
     /// On voit à travers : les faces des blocs voisins restent dessinées.
     pub transparent: bool,
     /// Le joueur peut le viser et le casser.
@@ -673,6 +675,8 @@ struct BlockFileEntry {
     #[serde(default)]
     boiler: Option<crate::tech::processor::boiler::BoilerDef>,
     #[serde(default)]
+    flight: Option<crate::motion::air::FlightPart>,
+    #[serde(default)]
     motion: Option<crate::motion::drive::MotionDef>,
     #[serde(default)]
     blower: Option<crate::tech::processor::blower::BlowerDef>,
@@ -780,6 +784,7 @@ impl BlockRegistry {
             heat: 0,
             burner: None,
             boiler: None,
+            flight: None,
             motion: None,
             blower: None,
             belt: None,
@@ -1333,6 +1338,7 @@ impl BlockRegistry {
                 heat: entry.heat,
                 burner: burner.clone(),
                 boiler: entry.boiler.clone().map(Arc::new),
+                flight: entry.flight,
                 motion: entry.motion.clone().map(Arc::new),
                 blower,
                 belt: entry.belt.clone().map(Arc::new),

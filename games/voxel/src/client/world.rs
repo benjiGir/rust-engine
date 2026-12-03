@@ -51,6 +51,8 @@ pub struct ClientWorld {
     pub bogies: bogies::Bogies,
     /// La vitesse (km/h) de la voiture qu'on conduit (`ServerMsg::Driving`).
     pub driving: Option<u8>,
+    /// Les instruments du poste de pilotage tenu (`ServerMsg::Piloting`).
+    pub piloting: Option<voxel_sim::net::protocol::FlightGauge>,
     /// Les attelages des grands trains (`ServerMsg::Couplings`).
     pub couplings: Vec<voxel_sim::net::player_view::NetCoupling>,
     /// Les aperçus des chantiers proches (`ServerMsg::Previews`).
@@ -72,6 +74,7 @@ impl ClientWorld {
             tracks: tracks::Tracks::default(),
             bogies: bogies::Bogies::default(),
             driving: None,
+            piloting: None,
             couplings: Vec::new(),
             previews: Vec::new(),
         }
@@ -119,6 +122,7 @@ impl ClientWorld {
             ServerMsg::Previews(previews) => self.previews = previews,
             ServerMsg::TrackAnchor(anchor) => self.tracks.anchor = anchor.map(IVec3::from_array),
             ServerMsg::Driving(speed) => self.driving = speed,
+            ServerMsg::Piloting(gauge) => self.piloting = gauge,
             ServerMsg::Couplings(couplings) => self.couplings = couplings,
             ServerMsg::QuestBook(book) => self.me.quest_book = Some(book),
             // Les retours (son, message, bras) et `Correct` sont appliqués par le jeu.

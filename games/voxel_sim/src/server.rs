@@ -102,9 +102,8 @@ pub struct VoxelServer {
     pub readers: EventReaders,
     pub day: DayCycle,
     pub weather: weather::Weather,
-    pub helm: Option<engine_voxel::GridId>,
-    /// La barre que tient le pilote (`ClientMsg::Steer`).
-    pub steer: f32,
+    /// Ce qui sert au vol dans chaque vaisseau (voir `vehicles/flight.rs`).
+    pub flight_plans: crate::vehicles::flight::FlightPlans,
     /// La partie ouverte au réseau local (voir `net/host.rs`).
     pub net: Option<crate::net::host::NetHost>,
     /// Les joueurs du réseau qui peuvent taper des commandes de jeu (voir `server/commands.rs`).

@@ -30,14 +30,28 @@ use crate::railway::{Railway, driving};
 use crate::shared::{SharedSubGrids, StreamerExt};
 use crate::{components, mobs};
 
-/// À qui obéit la barre, et dans quel sens : `-1` à gauche, `1` à droite.
-#[derive(Debug, Clone, Copy, Default)]
+/// Ce qui commande les vaisseaux à ce pas : les barres tenues (`-1` à gauche, `1` à droite) et le
+/// vent.
+#[derive(Debug, Clone, Default)]
 pub struct ShipControl {
-    pub grid: Option<GridId>,
-    pub steer: f32,
+    pub pilots: HashMap<GridId, f32>,
     /// Un braquage imposé de l'extérieur (la commande `steer`), qui passe avant le clavier.
     pub forced: Option<(GridId, f32)>,
+    /// La vitesse du vent, en blocs par seconde.
+    pub wind: Vec3,
 }
+
+impl ShipControl {
+    fn steer(&self, id: GridId) -> f32 {
+        match self.forced {
+            Some((forced, steer)) if forced == id => steer,
+            _ => self.pilots.get(&id).copied().unwrap_or(0.0),
+        }
+    }
+}
+
+/// La vitesse du vent le plus fort, en blocs par seconde.
+const GALE: f32 = 6.0;
 
 /// Ce que le système de mouvement laisse au jeu : de combien les structures ont tourné sous les
 /// pieds de leurs passagers (pour tourner la caméra des joueurs avec elles).
@@ -99,7 +113,7 @@ pub fn update(world: &mut Ecs) {
     let dt = world.resource::<mobs::FixedDt>().0;
     let control = world
         .get_resource::<ShipControl>()
-        .map(|c| *c)
+        .map(|c| c.clone())
         .unwrap_or_default();
     let shared_world = world.streamer();
     let streamer = shared_world.borrow();
@@ -143,11 +157,8 @@ pub fn update(world: &mut Ecs) {
         streamer.world(),
         &|chunk| streamer.is_generated(chunk),
         &|id| ShipInput {
-            steer: if control.grid == Some(id) {
-                control.steer
-            } else {
-                0.0
-            },
+            steer: control.steer(id),
+            wind: control.wind,
         },
         dt,
     );
@@ -217,23 +228,38 @@ impl crate::server::VoxelServer {
     /// Chaque image : la barre du pilote, tant qu'il reste près de sa structure, et la caméra du
     /// joueur porté qui tourne avec elle (`ServerMsg::Turn`).
     pub fn update_helm(&mut self) {
-        let player = crate::player::body(&self.ecs, self.players.entity()).position;
-        let mut steer = 0.0;
-        if let Some(id) = self.helm {
+        let mut pilots: HashMap<GridId, f32> = HashMap::new();
+        let ids: Vec<_> = self.players.iter().map(|p| p.id).collect();
+        for player in ids {
+            let Some(state) = self.players.get(player) else {
+                continue;
+            };
+            let Some(id) = state.helm else {
+                continue;
+            };
+            let at = crate::player::body(&self.ecs, state.entity).position;
             let near = self.mods.subgrids.borrow().get(id).is_some_and(|g| {
                 let g = g.borrow();
-                g.to_local(player).distance(g.pivot) < g.len() as f32 + 10.0
+                g.to_local(at).distance(g.pivot) < g.len() as f32 + 10.0
             });
+            let Some(state) = self.players.get_mut(player) else {
+                continue;
+            };
             if near {
-                steer = self.steer;
+                *pilots.entry(id).or_default() += state.steer;
             } else {
-                self.helm = None;
+                state.helm = None;
+                state.at_deck = false;
             }
         }
-        let helm = self.helm;
+        let wind = self.weather.wind();
+        let wind = glam::Vec2::from_angle(wind.direction) * (wind.strength * GALE);
         if let Some(mut control) = self.ecs.get_resource_mut::<ShipControl>() {
-            control.grid = control.forced.map(|f| f.0).or(helm);
-            control.steer = control.forced.map_or(steer, |f| f.1);
+            for steer in pilots.values_mut() {
+                *steer = steer.clamp(-1.0, 1.0);
+            }
+            control.pilots = pilots;
+            control.wind = Vec3::new(wind.x, 0.0, wind.y);
         }
         let turns = self
             .ecs
@@ -293,8 +319,11 @@ impl crate::server::VoxelServer {
                 return Err(err.to_string());
             }
         };
-        if self.helm == Some(id) {
-            self.helm = None;
+        for player in self.players.iter_mut() {
+            if player.helm == Some(id) {
+                player.helm = None;
+                player.at_deck = false;
+            }
         }
         // Les machines se réveillent à leur nouvelle place.
         for pos in &placed {
@@ -428,6 +457,10 @@ impl crate::server::VoxelServer {
             self.place_aboard(id, hit);
             return true;
         }
+        if self.use_flight_part(id, hit) {
+            self.punch();
+            return true;
+        }
         match block.as_str() {
             _ if !car && self.is_anchor(self.grid_block(id, hit.block_pos)) => {
                 self.use_anchor(id, hit.block_pos);
@@ -441,11 +474,13 @@ impl crate::server::VoxelServer {
                 Err(err) => self.toast(&err),
             },
             "core:helm" => {
-                if self.helm == Some(id) {
-                    self.helm = None;
+                let me = self.players.me_mut();
+                if me.helm == Some(id) && !me.at_deck {
+                    me.helm = None;
                     self.toast("Barre lâchée");
                 } else {
-                    self.helm = Some(id);
+                    me.helm = Some(id);
+                    me.at_deck = false;
                     self.toast("À la barre : gauche et droite pour tourner");
                 }
             }

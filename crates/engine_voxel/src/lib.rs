@@ -74,6 +74,10 @@ pub use mesh::{
     ChunkMesh, FLAG_AQUATIC, FLAG_CUTOUT, FLAG_FILLED, FLAG_SWAY, FLAG_TURN_SHIFT, MeshVertex,
     Mesher, Neighbourhood, TEXTURE_MASK, mesh_binary, mesh_culled, mesh_greedy,
 };
+pub use motion::air::{
+    BLADE_THRUST, BRAZIER_BURN, ENGINE_BURN, Flight, FlightPart, MAX_CRUISE, MAX_FLAME, Pocket,
+    Rotor, air_density, parts_of as flight_parts, pocket as hot_pocket, rotor as rotor_at,
+};
 pub use motion::drive::{
     DrivenCell, MotionDef, StructureDrive, detach, obstacles, passable, rest_cells, settle_drive,
     step_drive, tool_clears,

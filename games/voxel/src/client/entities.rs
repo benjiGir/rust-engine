@@ -310,6 +310,7 @@ impl ClientEntities {
             | ServerMsg::Previews(_)
             | ServerMsg::TrackAnchor(_)
             | ServerMsg::Driving(_)
+            | ServerMsg::Piloting(_)
             | ServerMsg::Couplings(_)
             | ServerMsg::Feedback(_)
             | ServerMsg::Died { .. }

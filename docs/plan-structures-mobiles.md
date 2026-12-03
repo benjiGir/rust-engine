@@ -345,3 +345,42 @@ Limites :
 - les quêtes et les mods ne voient pas les blocs cassés ou posés à bord ;
 - les coffres d'un vaisseau ne s'ouvrent pas encore.
 
+## 12. Phase 4 : résultats (3 décembre 2026)
+
+Le mod **Envol** donne de quoi bâtir des dirigeables : voilure, brasero, moteur à braise, moyeu de
+rotor, pales, poste de pilotage, altimètre, avec recettes, cinq quêtes et deux pages de guide.
+Protocole réseau 20, sauvegarde des structures marquée `g6`.
+
+- **Air chaud** (`motion/air.rs`) : la poche au-dessus des braseros se remplit d'un plafond vers le bas
+  (une cloche ouverte suffit, un trou la vide à sa hauteur). Elle gonfle en 20 s, porte moins en
+  altitude, freine à la verticale et prend le vent.
+- **Combustible** : une réserve par vaisseau, garnie à la main sur un brasero ou un moteur, sinon
+  puisée dans les coffres du bord.
+- **Rotor** : poussée selon les pales alignées dans son plan et la rotation du moteur à braise ; debout
+  il pousse là où regardait celui qui l'a posé, couché il porte.
+- **Poste de pilotage** : saut et accroupi pour la flamme, avancer et reculer pour l'allure, gauche et
+  droite pour le cap, instruments à l'écran. Chaque joueur tient désormais sa propre barre.
+
+Essai à deux fenêtres, 150 ms : un dirigeable de 234 blocs (125 cases d'air) a décollé, est monté
+jusqu'à 280 environ à flamme pleine, a été rechargé depuis la sauvegarde, puis redescendu et amerri en
+douceur. L'invité l'a rejoint posé sur l'eau et a fait un second vol (décollage, virage, descente,
+amerrissage) sans que sa place sur le pont bouge d'un millième de bloc. L'essai a fait corriger une
+montée trop brusque et un moteur qui brûlait sans rien entraîner.
+
+| Critère de fin | Vérification |
+|---|---|
+| Bâtir, gonfler, voler, se poser, en survie | gonflé au charbon, piloté et posé en jeu ; **bâti par commandes**, pas fabriqué depuis zéro |
+| Un passager invité fait tout le trajet | oui, sur le second vol |
+
+Essayés en simulation seulement : le coffre qui alimente le moteur et l'altimètre. Pas essayés du
+tout en jeu : les recettes, les quêtes, un rotor couché (sans test dédié), les touches du poste de
+pilotage (essayé par la console) et le pilotage par l'invité.
+
+Limites :
+
+- les rotors et les pales **ne tournent pas à l'écran** ;
+- le brasero n'a ni flamme ni lueur ;
+- un joueur qui quitte à bord d'un vaisseau qui continue de bouger revient dans le vide ;
+- les coffres d'un vaisseau ne s'ouvrent pas : on les remplit avant d'assembler ;
+- les réglages (portance, vitesses, consommation) n'ont été sentis que sur un seul dirigeable.
+

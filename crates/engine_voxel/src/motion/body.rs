@@ -221,7 +221,7 @@ impl ShipBodies {
             let pilot = input(id);
             let applied = forces(
                 &grid,
-                &body.shape.parts,
+                (&body.shape.parts, &body.shape.pocket),
                 world,
                 attitude,
                 center,

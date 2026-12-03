@@ -231,6 +231,10 @@ coûte rien, comme une machine qui dort. Une pompe ou un seau convertit entre bl
   nouveaux vaisseaux ; les chevilles choisissent ce qui part, l'ancre immobilise. Un journal des cases
   changées permet au réseau de n'envoyer qu'elles.
 
+- **Voler** (`motion/air.rs`, `games/voxel_sim/src/vehicles/flight.rs`, `mods/envol`) : air chaud,
+  rotors, moteur de bord, poste de pilotage et altimètre ; le rôle des blocs est déclaré par
+  `flight:`.
+
 Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons) ; leur lumière est celle du
 plein ciel (pas d'ombres) ; pas de fluides dans une structure.
 

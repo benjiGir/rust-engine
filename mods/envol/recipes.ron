@@ -1,0 +1,12 @@
+// L'artisanat d'Envol.
+(
+    shaped: [
+        (pattern: ["sws", "w w", "sws"], key: {"s": "core:stick", "w": "#wools"}, result: ("canvas", 12)),
+        (pattern: ["i i", "ici", "###"], key: {"i": "core:iron_ingot", "c": "core:coal", "#": "core:cobblestone"}, result: ("brazier", 1)),
+        (pattern: ["ppp", "pgp", "#h#"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear", "h": "mecanique:hearth", "#": "core:cobblestone"}, result: ("ember_engine", 1)),
+        (pattern: [" p ", "psp", " p "], key: {"p": "mecanique:iron_plate", "s": "mecanique:shaft"}, result: ("rotor", 1)),
+        (pattern: ["ss", "pp"], key: {"s": "core:stick", "p": "#planks"}, result: ("blade", 4)),
+        (pattern: ["g g", "ppp", "p p"], key: {"g": "mecanique:gear", "p": "#planks"}, result: ("flight_deck", 1)),
+        (pattern: [" g ", "cpc", " c "], key: {"g": "core:glass", "p": "mecanique:gear", "c": "mecanique:copper_plate"}, result: ("altimeter", 1)),
+    ],
+)

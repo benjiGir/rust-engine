@@ -93,6 +93,11 @@ pub struct PlayerState {
     /// Le minage que le simulateur a vu commencer, et son avancement théorique (le contrôle du
     /// message `Dig Finish`).
     pub dig: Option<DigState>,
+    /// La structure dont ce joueur tient la barre ou le poste de pilotage (`at_deck`).
+    pub helm: Option<engine_voxel::GridId>,
+    pub at_deck: bool,
+    /// Le côté qu'il tient (`ClientMsg::Steer`), de -1 à 1.
+    pub steer: f32,
     /// Le dernier mouvement accepté, pour contrôler le suivant (voir `player/movement.rs`).
     pub last_move: Option<crate::player::movement::MoveSample>,
     /// Les pieds sur lesquels le serveur et la fenêtre de ce joueur sont d'accord (le dernier
@@ -179,6 +184,9 @@ impl PlayerState {
             pitch: 0.0,
             open: None,
             dig: None,
+            helm: None,
+            at_deck: false,
+            steer: 0.0,
             last_move: None,
             synced: None,
             deck: None,

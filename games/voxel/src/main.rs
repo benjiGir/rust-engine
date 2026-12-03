@@ -478,6 +478,12 @@ impl VoxelGame {
                 (direction * speed, jump)
             }
         };
+        // Aux commandes d'un vaisseau, les touches de marche poussent les manettes.
+        let (walk, jump) = if self.client.view.piloting.is_some() {
+            (Vec3::ZERO, false)
+        } else {
+            (walk, jump)
+        };
         // La fenêtre joue le mouvement de son joueur et l'envoie (voir `net/predicted.rs`).
         self.predict_move(walk, jump, ctx.fixed_dt);
         if self.hosting() {

@@ -12,6 +12,7 @@ use crate::Rng;
 mod adventure;
 mod boreal;
 mod enchanting;
+mod flight;
 mod ground_cover;
 mod items;
 mod machines;
@@ -2206,6 +2207,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     }));
     textures.extend(workstations::mod_textures(root));
     textures.extend(mod_assets::generate(root));
+    textures.extend(flight::generate(root));
     textures.push((
         core.join("machine_frame.png"),
         machines::draw("machine_frame", false),
@@ -2356,6 +2358,7 @@ mod seam_tests {
             "magie",
             "forge",
             "ciseau",
+            "envol",
         ] {
             let base = if namespace == "core" {
                 root.join("assets/core")

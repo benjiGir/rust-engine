@@ -716,12 +716,17 @@ impl crate::server::VoxelServer {
                 inventory.selected = usize::from(slot).min(inventory.slots.len() - 1);
             }
             ClientMsg::Steer(steer) => {
-                self.steer = steer.clamp(-1.0, 1.0);
+                self.players.me_mut().steer = if steer.is_finite() {
+                    steer.clamp(-1.0, 1.0)
+                } else {
+                    0.0
+                };
                 let mut railway = self.ecs.resource_mut::<crate::railway::Railway>();
                 if railway.driven_by(player).is_some() && steer.is_finite() {
                     railway.turns.insert(player, steer.clamp(-1.0, 1.0));
                 }
             }
+            ClientMsg::Lever { flame, power } => self.push_levers(flame, power),
             ClientMsg::Throttle(throttle) => {
                 let mut railway = self.ecs.resource_mut::<crate::railway::Railway>();
                 if railway.driven_by(player).is_some() && throttle.is_finite() {

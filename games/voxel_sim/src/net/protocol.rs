@@ -201,6 +201,22 @@ pub struct DeckMove {
     pub velocity: Vec3,
 }
 
+/// Ce que montre le poste de pilotage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FlightGauge {
+    pub altitude: i16,
+    /// La vitesse verticale et la vitesse au sol, en dixièmes de bloc par seconde.
+    pub climb: i8,
+    pub speed: u8,
+    pub flame: u8,
+    pub power: i8,
+    /// Le remplissage de l'enveloppe en air chaud, en pour cent, et sa contenance en cases.
+    pub heat: u8,
+    pub volume: u16,
+    /// Les secondes de combustible au régime actuel.
+    pub fuel: u16,
+}
+
 /// Ce que le client demande au simulateur.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClientMsg {
@@ -265,6 +281,12 @@ pub enum ClientMsg {
     /// La commande d'une voiture de grand train : -1 (en arrière) à 1 (en avant), envoyée quand
     /// elle change. Le serveur l'ignore si le joueur ne conduit pas.
     Throttle(f32),
+    /// Un cran sur les manettes du poste de pilotage tenu : la flamme (monter, descendre) et
+    /// l'allure (avancer, reculer). Seul le signe compte.
+    Lever {
+        flame: i8,
+        power: i8,
+    },
     /// Descendre du wagon.
     Dismount,
     /// Un geste sur la page d'options d'un mod (menu pause de l'hôte).
@@ -378,6 +400,8 @@ pub enum ServerMsg {
     TrackAnchor(Option<[i32; 3]>),
     /// La vitesse, en km/h, de la voiture que le joueur conduit (`None` : il ne conduit pas).
     Driving(Option<u8>),
+    /// Les instruments du poste de pilotage que le joueur tient (`None` : il n'en tient pas).
+    Piloting(Option<FlightGauge>),
     /// Les attelages des grands trains, pour les dessiner.
     Couplings(Vec<crate::net::player_view::NetCoupling>),
     /// Un son, un message à l'écran, le bras qui frappe (voir `net/player_view.rs`).

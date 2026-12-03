@@ -20,6 +20,7 @@ pub fn origin(key: &str) -> String {
         "core" => "Jeu de base".into(),
         "example" => "Exemple".into(),
         "mecanique" => "Mécanique".into(),
+        "envol" => "Envol".into(),
         "fonderie" => "Fonderie".into(),
         "magie" => "Magie".into(),
         "donjons" => "Donjons".into(),

@@ -71,7 +71,15 @@ fn alone(grid: SubGrid) -> SubGrids {
 fn run(grids: &mut SubGrids, world: &World, steer: f32, seconds: f32) -> Vec<(GridId, StepReport)> {
     let mut last = Vec::new();
     for _ in 0..(seconds * 60.0) as usize {
-        last = grids.step_physics(world, &|_| true, &|_| ShipInput { steer }, 1.0 / 60.0);
+        last = grids.step_physics(
+            world,
+            &|_| true,
+            &|_| ShipInput {
+                steer,
+                ..ShipInput::default()
+            },
+            1.0 / 60.0,
+        );
     }
     last
 }

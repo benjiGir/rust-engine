@@ -1,0 +1,10 @@
+// Envol : de quoi bâtir des dirigeables. Un mod de données (aucun script) : le moteur donne à
+// ses blocs leur rôle en vol avec `flight:` (voir « Voler » dans docs/modding.md).
+(
+    id: "envol",
+    name: "Envol",
+    version: "0.1.0",
+    authors: ["benji"],
+    description: "Voilure, brasero, rotor et poste de pilotage pour des dirigeables qu'on bâtit soi-même.",
+    dependencies: [(id: "core", version: "^0.1"), (id: "mecanique", version: "^0.3")],
+)

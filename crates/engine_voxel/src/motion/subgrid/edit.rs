@@ -9,6 +9,7 @@ use rustc_hash::FxHashSet as HashSet;
 use crate::block::BlockId;
 use crate::chunk::{BlockEntity, WireError};
 use crate::grid::{BlockAccess as _, GridId};
+use crate::motion::air::Flight;
 use crate::motion::pegs::{Peg, between, other_end};
 use crate::motion::subgrid::{SubGrid, SubGrids};
 use crate::tech::circuits::FACINGS;
@@ -234,6 +235,11 @@ impl SubGrids {
             piece.tilt = whole.tilt;
             piece.yaw_rate = whole.yaw_rate;
             piece.tumble = whole.tumble;
+            // Le combustible reste au plus gros morceau.
+            piece.flight = Flight {
+                fuel: 0.0,
+                ..whole.flight
+            };
             let inside: HashSet<IVec3> = part.iter().copied().collect();
             for &c in part {
                 piece.put(c, whole.block(c), whole.block_entity(c).cloned());

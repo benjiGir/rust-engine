@@ -1,0 +1,58 @@
+// Le chapitre d'Envol dans le livre de quêtes.
+(
+    chapters: [(
+        id: "envol:flight",
+        group: "core:mods",
+        title: "Envol",
+        icon: "canvas",
+        quests: [
+            (
+                id: "envol:flight/canvas",
+                title: "De la voilure",
+                subtitle: "De quoi retenir l'air",
+                text: "Quatre laines et quatre bâtons autour d'une case vide donnent douze voilures. Bâtis-en une cloche, ouverte en dessous.",
+                x: 0.0, y: 2.5, shape: Square,
+                tasks: [Item(item: "canvas", count: 12)],
+                rewards: [Xp(10)],
+            ),
+            (
+                id: "envol:flight/brazier",
+                title: "Un brasero",
+                subtitle: "Chauffer l'air",
+                text: "Pose-le sur la nacelle, sous l'ouverture de la cloche. Assemble le tout avec un assembleur, puis garnis le brasero d'un clic droit, un combustible en main.",
+                x: 3.0, y: 2.5,
+                after: ["envol:flight/canvas"],
+                tasks: [Item(item: "brazier")],
+                rewards: [Item(item: "core:coal", count: 8), Xp(15)],
+            ),
+            (
+                id: "envol:flight/deck",
+                title: "Aux commandes",
+                text: "Le poste de pilotage se prend d'un clic droit à bord. Saut et accroupissement règlent la flamme, avancer et reculer l'allure des rotors, gauche et droite le cap.",
+                x: 6.5, y: 2.5, shape: Hexagon, size: 2.0,
+                after: ["envol:flight/brazier"],
+                tasks: [Item(item: "flight_deck")],
+                rewards: [Xp(25)],
+            ),
+            (
+                id: "envol:flight/rotor",
+                title: "Un rotor",
+                subtitle: "Avancer contre le vent",
+                text: "Pose le moyeu en regardant vers l'avant du navire, un moteur à braise contre son arbre, et des pales autour de lui. Quatre bras de pales poussent mieux que deux.",
+                x: 10.0, y: 1.0, shape: Diamond,
+                after: ["envol:flight/deck"],
+                tasks: [Item(item: "rotor"), Item(item: "ember_engine"), Item(item: "blade", count: 4)],
+                rewards: [Xp(25)],
+            ),
+            (
+                id: "envol:flight/altimeter",
+                title: "Savoir sa hauteur",
+                text: "L'altimètre émet un signal qui gagne un cran tous les 16 blocs : de quoi allumer une lampe ou couper un circuit à la hauteur voulue.",
+                x: 10.0, y: 4.0,
+                after: ["envol:flight/deck"],
+                tasks: [Item(item: "altimeter")],
+                rewards: [Xp(10)],
+            ),
+        ],
+    )],
+)

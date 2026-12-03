@@ -940,6 +940,31 @@ voie.
   qui le touchent, le second fait l'inverse, selon les règles des tubes. Un bras qui n'a plus rien
   à déplacer émet un signal.
 
+## Voler : `flight:`
+
+Un bloc peut tenir un rôle sur un vaisseau (le mod `envol` ne contient que des données) :
+
+```ron
+(id: "voile", name: "Voile", color: (0.6, 0.5, 0.4), mass: 0.15),
+(id: "brasero", name: "Brasero", color: (0.3, 0.2, 0.1), flight: Brazier),
+(id: "moyeu", name: "Moyeu", color: (0.4, 0.3, 0.2), boxes: [(from: (4, 4, 0), to: (12, 12, 16))],
+ states: [Facing6], flight: Rotor, kinetic: (links: [ShaftOn([PosZ])], impact: 3.0)),
+```
+
+- `Brazier` : chauffe l'air retenu au-dessus de lui par des **cubes pleins**. La poche se remplit
+  d'un plafond vers le bas tant que l'air ne s'échappe pas de la structure ; chaque case chaude porte
+  le poids d'un bloc de masse 1, moins en altitude.
+- `Engine` : un bloc à `kinetic:` qui tourne à 64 tr/min en brûlant la réserve du vaisseau, tant que
+  l'allure est poussée (ou la flamme, si un rotor est couché).
+- `Rotor` : à état `Facing4` ou `Facing6` et à `kinetic:`. Debout, il pousse à l'opposé de sa face ;
+  couché, il porte vers le haut. Sa poussée suit le nombre de `Blade` alignées dans son plan (quatre
+  par bras au plus) et la vitesse reçue.
+- `Deck` : le poste de pilotage (flamme, allure, cap, instruments).
+- `Altimeter` : émet un signal d'un cran tous les 16 blocs au-dessus de la mer.
+
+La réserve se remplit d'un clic droit sur un brasero ou un moteur, un combustible en main ; basse,
+elle puise dans les coffres du bord.
+
 ## Les blocs taillables
 
 Le jeu sait **tailler** les cubes en pièces (couches, dalles, pentes, microblocs) à l'établi de taille : aucun bloc

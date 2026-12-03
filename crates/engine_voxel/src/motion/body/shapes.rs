@@ -6,6 +6,7 @@ use glam::{IVec3, Mat3, Vec3};
 use rapier3d::prelude::{ColliderBuilder, IVector, MassProperties, Pose, SharedShape, Vector};
 use rustc_hash::FxHasher;
 
+use crate::motion::air::{self, FlightPart, Pocket};
 use crate::motion::body::{to_rapier, to_rapier_matrix};
 use crate::motion::ship::{BALLOON_LIFT, Part};
 use crate::motion::subgrid::SubGrid;
@@ -85,6 +86,8 @@ pub(super) struct Shape {
     pub pivot: Vec3,
     solids: Solids,
     pub parts: Vec<Part>,
+    /// L'air chaud qu'elle peut retenir.
+    pub pocket: Pocket,
     pub mass: f32,
     /// Le centre de masse (le pivot est le centre des cases : un bloc lourd les sépare).
     pub center: Vec3,
@@ -115,6 +118,7 @@ impl Shape {
                     0.0
                 },
                 propeller: def.behavior.as_deref() == Some("core:propeller"),
+                rotor: (def.flight == Some(FlightPart::Rotor)).then(|| air::rotor(grid, cell)),
             };
             masses.push((cell.as_vec3() + Vec3::splat(0.5) - grid.pivot, def.mass));
             parts.push(part);
@@ -142,6 +146,7 @@ impl Shape {
             pivot: grid.pivot,
             solids,
             parts,
+            pocket: air::pocket(grid),
             mass,
             center,
             inertia,

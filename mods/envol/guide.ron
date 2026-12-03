@@ -1,0 +1,22 @@
+// Les pages d'Envol dans le Guide du voyageur.
+(
+    chapters: [
+        (
+            id: "envol:flight",
+            title: "Voler",
+            icon: "canvas",
+            pages: [
+                (
+                    title: "L'air chaud",
+                    text: "Un brasero chauffe l'air retenu au-dessus de lui : une cloche de voilure ouverte en dessous suffit, tant qu'aucun trou ne la perce. Plus la poche est grande, plus elle porte. L'air porte moins en altitude : chaque cran de flamme a sa hauteur de croisière.\n\nPour partir, jette l'ancre ou laisse la flamme à zéro, assemble, garnis le brasero, puis monte la flamme depuis le poste de pilotage.",
+                    items: ["canvas", "brazier", "flight_deck"],
+                ),
+                (
+                    title: "Les rotors",
+                    text: "Un rotor tourne grâce à un arbre arrivé par son dos : le moteur à braise brûle la même réserve que les braseros, qu'on garnit à la main ou depuis les coffres du bord. Un rotor debout pousse là où regardait celui qui l'a posé ; un rotor couché porte vers le haut. Les pales se rangent en ligne autour de lui, quatre par bras au plus.",
+                    items: ["rotor", "ember_engine", "blade"],
+                ),
+            ],
+        ),
+    ],
+)
