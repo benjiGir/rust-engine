@@ -25,6 +25,7 @@ pub(crate) mod explosives;
 pub(crate) mod funnel;
 pub(crate) mod kinetics;
 pub(crate) mod machines;
+pub(crate) mod moorings;
 pub(crate) mod network_visual;
 pub(crate) mod networks;
 pub(crate) mod parcels;
@@ -376,6 +377,8 @@ pub fn natives(registry: &BlockRegistry) -> Vec<(&'static str, Rc<dyn BlockBehav
     out.push(("core:tank", Rc::new(Tank)));
     out.push(("core:motor", Rc::new(Motor)));
     out.push(("core:propeller", Rc::new(Propeller)));
+    out.push(("core:mooring_out", Rc::new(moorings::Mooring(Io::In))));
+    out.push(("core:mooring_in", Rc::new(moorings::Mooring(Io::Out))));
     if let (Some(off), Some(on)) = (id("core:power_lamp"), id("core:power_lamp_on")) {
         out.push(("core:power_lamp", Rc::new(PowerLamp { off, on })));
     }

@@ -71,10 +71,16 @@ impl VoxelServer {
         subs.links
             .0
             .iter()
-            .filter(|l| matches!(l.kind, LinkKind::Rope { .. }))
+            // Une amarre se dessine comme une corde tendue entre ses deux blocs.
+            .filter(|l| !matches!(l.kind, LinkKind::Swivel { .. }))
             .map(|l| {
                 let from = (l.grid.0, l.anchor().to_array());
                 let to = match l.end {
+                    LinkEnd::Grid {
+                        grid: GridId::WORLD,
+                        point,
+                        ..
+                    } => (None, point),
                     LinkEnd::Grid { grid, point, .. } => (Some(grid.0), point),
                     LinkEnd::World(point) => (None, point),
                 };

@@ -202,6 +202,10 @@ des corps **cinématiques**, qui poussent les vaisseaux sans être déviés.
 10. **Liens** (`motion/link.rs`, `motion/body/joints.rs`) : une corde est une articulation de
     longueur maximale vers un autre vaisseau ou le sol ; un pivot découpe ce qui est bâti dessus en un
     second vaisseau, tenu par une articulation à axe vertical et à moteur.
+11. **Amarres** (`motion/link/mooring.rs`, `tech/moorings.rs`, `vehicles/moorings.rs`) : deux blocs
+    face à face soudent leurs corps à la place qu'ils occupent. Dix fois par seconde, les objets
+    (règles des tubes), le fluide et l'énergie passent du bloc derrière le départ à la réserve, puis
+    à la réserve d'en face, puis au bloc derrière l'arrivée.
 
 Sauvegarde : `grids.bin`. Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons), leurs
 coffres ne s'ouvrent pas à bord, pas de

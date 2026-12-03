@@ -1,4 +1,4 @@
-//! Les blocs d'essai des ailes et des roues.
+//! Les blocs d'essai des ailes, des roues et des amarres.
 
 use std::sync::Arc;
 
@@ -20,6 +20,8 @@ pub(crate) fn registry() -> Arc<BlockRegistry> {
                 (id: "test:rotor", name: "Rotor", color: (0,0,1), boxes: [(from: (2, 2, 0), to: (14, 14, 12))], states: [Facing6], flight: Rotor),
                 (id: "test:blade", name: "Pale", color: (0,1,1), mass: 0.2, flight: Blade),
                 (id: "test:slab", name: "Dalle", color: (1,1,1), boxes: [(from: (0,0,0), to: (16,8,16))]),
+                (id: "test:mooring_out", name: "Départ", color: (1,0,0), boxes: [(from: (0, 0, 0), to: (16, 16, 16))], states: [Facing6], flight: MooringOut),
+                (id: "test:mooring_in", name: "Arrivée", color: (0,0,1), boxes: [(from: (0, 0, 0), to: (16, 16, 16))], states: [Facing6], flight: MooringIn),
                 (id: "test:crystal", name: "Cristal", color: (0,1,1), flight: Aerolith),
                 (id: "test:wheel", name: "Roue", color: (0,0,0), solid: false, boxes: [(from: (3, 0, 0), to: (13, 16, 16))], states: [Facing4], flight: Wheel, kinetic: (links: [ShaftOn([PosX, NegX])], impact: 2.0)),
             ]"#,

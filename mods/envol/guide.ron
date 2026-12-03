@@ -32,6 +32,11 @@
                     items: ["winch", "swivel"],
                 ),
                 (
+                    title: "Les amarres",
+                    text: "Pose une amarre de départ d'un côté et une amarre d'arrivée de l'autre, faces tournées l'une vers l'autre, deux blocs d'écart au plus. Un clic droit sur l'une les amarre : les structures ne bougent plus l'une par rapport à l'autre. Ce qui entre au départ (tubes, tuyaux, câbles, ou le coffre posé derrière) ressort à l'arrivée.",
+                    items: ["mooring_out", "mooring_in"],
+                ),
+                (
                     title: "L'aérolithe",
                     text: "Chaque cristal porte six blocs de masse ordinaire et tient la hauteur où il était à l'assemblage. S'il reçoit un signal de force n, il vise la hauteur 64 + 16 n. Il amortit tout : un îlot ne tangue guère.",
                     items: ["aerolith", "aerolith_ore", "aerolith_shard"],

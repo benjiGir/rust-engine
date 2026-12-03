@@ -3,8 +3,8 @@
 use glam::Vec3;
 use rapier3d::pipeline::PhysicsWorld;
 use rapier3d::prelude::{
-    GenericJoint, ImpulseJointHandle, RevoluteJointBuilder, RigidBodyBuilder, RigidBodyHandle,
-    RopeJointBuilder,
+    FixedJointBuilder, GenericJoint, ImpulseJointHandle, Pose, RevoluteJointBuilder,
+    RigidBodyBuilder, RigidBodyHandle, RopeJointBuilder,
 };
 use rustc_hash::FxHashMap as HashMap;
 
@@ -87,6 +87,19 @@ impl Joints {
                     .motor_position(angle, SWIVEL_MOTOR.0, SWIVEL_MOTOR.1)
                     .build()
                     .into(),
+                // La soudure garde la place que les deux corps ont à cet instant : rien n'est
+                // tiré d'un coup.
+                LinkKind::Mooring => {
+                    let first = Pose::from_translation(a);
+                    let joined = *physics.bodies[held.bodies.0].position() * first;
+                    let second = physics.bodies[held.bodies.1].position().inverse() * joined;
+                    FixedJointBuilder::new()
+                        .local_frame1(first)
+                        .local_frame2(second)
+                        .contacts_enabled(false)
+                        .build()
+                        .into()
+                }
             };
             let handle = physics.insert_impulse_joint(held.bodies.0, held.bodies.1, joint);
             for body in [held.bodies.0, held.bodies.1] {
@@ -110,16 +123,21 @@ impl Joints {
         let local = |id: GridId, point: Vec3| Some(point - grids.get(&id)?.borrow().pivot);
         let first = bodies.get(&link.grid)?.handle;
         let (second, anchor) = match link.end {
-            LinkEnd::Grid { grid, point, .. } => (
-                bodies.get(&grid)?.handle,
-                local(grid, Vec3::from_array(point))?,
-            ),
-            LinkEnd::World(point) => {
+            LinkEnd::Grid {
+                grid: GridId::WORLD,
+                point,
+                ..
+            }
+            | LinkEnd::World(point) => {
                 let ground = *self
                     .ground
                     .get_or_insert_with(|| physics.insert_body(RigidBodyBuilder::fixed()));
                 (ground, Vec3::from_array(point))
             }
+            LinkEnd::Grid { grid, point, .. } => (
+                bodies.get(&grid)?.handle,
+                local(grid, Vec3::from_array(point))?,
+            ),
         };
         Some(Held {
             bodies: (first, second),

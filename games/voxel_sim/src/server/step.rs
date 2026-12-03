@@ -54,6 +54,7 @@ impl VoxelServer {
         self.step_fluids();
         self.update_cart_blocks();
         self.run_docks();
+        self.run_moorings();
         self.close_moving_chests();
         self.update_vitals(dt);
         self.update_hunger(dt);

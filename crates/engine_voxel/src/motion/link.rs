@@ -1,5 +1,5 @@
 //! Les liens entre structures : la **corde** d'un treuil (vers une autre structure ou vers le
-//! sol) et le **pivot de bord** qui fait tourner un bras.
+//! sol), le **pivot de bord** qui fait tourner un bras et l'**amarre** (`link/mooring.rs`).
 //!
 //! Les liens sont de la donnée ; ce sont les articulations de Rapier qui les tiennent
 //! (`body/joints.rs`). Un lien tombe quand l'un de ses blocs disparaît.
@@ -31,7 +31,8 @@ pub const SWIVEL_STEP: f32 = std::f32::consts::FRAC_PI_4;
 /// Où mène le second bout d'une corde, ou le bras d'un pivot.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum LinkEnd {
-    /// Un point d'une structure, dans son repère, porté par le bloc `cell`.
+    /// Un point d'une structure, dans son repère, porté par le bloc `cell`. Pour une amarre prise
+    /// au sol, la grille est le monde.
     Grid {
         grid: GridId,
         cell: [i32; 3],
@@ -47,6 +48,8 @@ pub enum LinkKind {
     Rope { length: f32, target: f32 },
     /// L'angle voulu du bras, en radians.
     Swivel { angle: f32 },
+    /// Deux amarres face à face : leurs structures gardent leur place l'une par rapport à l'autre.
+    Mooring,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -69,6 +72,7 @@ impl Link {
         let height = match self.kind {
             LinkKind::Rope { .. } => 0.0,
             LinkKind::Swivel { .. } => 1.0,
+            LinkKind::Mooring => 0.5,
         };
         self.block().as_vec3() + Vec3::new(0.5, height, 0.5)
     }
@@ -121,6 +125,11 @@ impl SubGrids {
     pub fn link_ends(&self, link: &Link) -> Option<(Vec3, Vec3)> {
         let from = in_world(&self.get(link.grid)?.borrow(), link.anchor());
         let to = match link.end {
+            LinkEnd::Grid {
+                grid: GridId::WORLD,
+                point,
+                ..
+            } => Vec3::from_array(point),
             LinkEnd::Grid { grid, point, .. } => {
                 in_world(&self.get(grid)?.borrow(), Vec3::from_array(point))
             }
@@ -143,6 +152,11 @@ impl SubGrids {
             .filter(|l| {
                 held(l.grid, l.cell)
                     && match l.end {
+                        // Le monde n'est pas à nous : le jeu vérifie l'amarre au sol.
+                        LinkEnd::Grid {
+                            grid: GridId::WORLD,
+                            ..
+                        } => true,
                         LinkEnd::Grid { grid, cell, .. } => held(grid, cell),
                         LinkEnd::World(_) => true,
                     }
@@ -207,7 +221,7 @@ impl SubGrids {
                 *target = (*target + delta).clamp(MIN_ROPE, MAX_CABLE);
                 Some(*target)
             }
-            LinkKind::Swivel { .. } => None,
+            LinkKind::Swivel { .. } | LinkKind::Mooring => None,
         }
     }
 
@@ -263,10 +277,13 @@ impl SubGrids {
                 *angle = (*angle + delta + PI).rem_euclid(TAU) - PI;
                 Some(*angle)
             }
-            LinkKind::Rope { .. } => None,
+            LinkKind::Rope { .. } | LinkKind::Mooring => None,
         }
     }
 }
+
+mod mooring;
+pub use mooring::{MOORING_REACH, MooringMiss, mooring_face};
 
 #[cfg(test)]
 mod tests;

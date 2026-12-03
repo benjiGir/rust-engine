@@ -239,6 +239,8 @@ coûte rien, comme une machine qui dort. Une pompe ou un seau convertit entre bl
   `games/voxel_sim/src/vehicles/links.rs`) : portance et gouvernes, suspension des roues, cordes de
   treuil et pivots de bord. Les liens sont sauvegardés dans `links.bin`, à côté de `grids.bin` ; le
   réseau n'envoie que les deux bouts de chaque corde.
+- **Amarres** (`motion/link/mooring.rs`, `tech/moorings.rs`, `vehicles/moorings.rs`) : un lien entre
+  deux grilles, le monde compris, qui les soude et fait passer objets, fluide et énergie.
 
 Limites : seuls les vaisseaux se modifient (ni contraptions ni wagons) ; leur lumière est celle du
 plein ciel (pas d'ombres) ; pas de fluides dans une structure.

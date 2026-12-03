@@ -213,6 +213,9 @@ impl VoxelServer {
             Some(FlightPart::Deck) => self.take_deck(id),
             Some(FlightPart::Winch) => self.use_winch(id, hit.block_pos, sneaking),
             Some(FlightPart::Swivel) => self.use_swivel(id, hit.block_pos, sneaking),
+            Some(FlightPart::MooringOut | FlightPart::MooringIn) => {
+                self.use_mooring(id, hit.block_pos)
+            }
             Some(FlightPart::Altimeter) => {
                 let height = self
                     .mods

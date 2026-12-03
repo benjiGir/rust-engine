@@ -20,9 +20,10 @@ use glam::{IVec3, Vec3};
 use rustc_hash::FxHashSet as HashSet;
 use serde::{Deserialize, Serialize};
 
+use crate::block::BlockId;
 use crate::grid::BlockAccess as _;
 use crate::motion::subgrid::SubGrid;
-use crate::registry::StateKind;
+use crate::registry::{BlockRegistry, StateKind};
 
 /// Le rôle d'un bloc dans un engin volant (`flight:` dans `blocks.ron`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -55,6 +56,11 @@ pub enum FlightPart {
     Winch,
     /// Le pivot de bord : ce qui est bâti dessus devient un bras qui tourne.
     Swivel,
+    /// L'amarre de départ : ce qu'elle reçoit passe à l'amarre d'en face (voir
+    /// `motion/link/mooring.rs`).
+    MooringOut,
+    /// L'amarre d'arrivée.
+    MooringIn,
 }
 
 /// La flamme à fond.
@@ -239,7 +245,12 @@ pub fn pocket(grid: &SubGrid) -> Pocket {
 
 /// L'avant d'un bloc orienté de la structure (l'état `Facing4` ou `Facing6` de sa variante).
 fn front(grid: &SubGrid, cell: IVec3) -> IVec3 {
-    let def = grid.registry().def(grid.world().block(cell));
+    facing(grid.registry(), grid.world().block(cell))
+}
+
+/// La direction que regarde la face avant d'un bloc à état `Facing4` ou `Facing6`.
+pub(crate) fn facing(registry: &BlockRegistry, block: BlockId) -> IVec3 {
+    let def = registry.def(block);
     let value = def
         .states
         .iter()

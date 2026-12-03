@@ -85,7 +85,8 @@ pub use motion::drive::{
 pub use motion::gantry::{Gantry, beam_along};
 pub use motion::hull::{DECK_GRIP, boarding, carries, deck_gap, push_out_of_hulls, stays_aboard};
 pub use motion::link::{
-    Link, LinkEnd, LinkKind, Links, MAX_CABLE, MIN_ROPE, REEL_STEP, SWIVEL_STEP,
+    Link, LinkEnd, LinkKind, Links, MAX_CABLE, MIN_ROPE, MOORING_REACH, MooringMiss, REEL_STEP,
+    SWIVEL_STEP, mooring_face,
 };
 pub use motion::pathfind::{Path, PathRules, find_path};
 pub use motion::pegs::{MAX_PEG_BOX, Peg, PegChange, Pegs, between as peg_between};
@@ -184,6 +185,7 @@ pub use tech::machines::{
     BlockBehavior, Clock, ItemTransfer, Lamp, MACHINE_TICKS_PER_SECOND, MAX_POWER, MachineAction,
     MachineContext, Machines, Scheduler, TickReport, received_power,
 };
+pub use tech::moorings::{MOORING_SLOTS, face_toward, pour};
 pub use tech::networks::{
     ENERGY_RATE, Endpoint, FLUID_RATE, Network, NetworkKind, NetworkStats, Networks,
 };

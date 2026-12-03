@@ -6,5 +6,6 @@ pub mod cart_play;
 pub mod carts;
 pub mod flight;
 pub mod links;
+pub mod moorings;
 pub mod ships;
 pub mod trains;

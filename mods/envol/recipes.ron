@@ -16,5 +16,7 @@
         (pattern: ["ppp", "sgs", " s "], key: {"p": "#planks", "s": "core:stick", "g": "mecanique:gear"}, result: ("winch", 1)),
         (pattern: ["ppp", " g ", "ppp"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear"}, result: ("swivel", 1)),
         (pattern: [" s ", "sis", " s "], key: {"s": "aerolith_shard", "i": "core:iron_ingot"}, result: ("aerolith", 1)),
+        (pattern: ["i i", "pcp", "iii"], key: {"i": "mecanique:iron_plate", "p": "mecanique:shaft", "c": "core:chest"}, result: ("mooring_out", 1)),
+        (pattern: ["iii", "pcp", "i i"], key: {"i": "mecanique:iron_plate", "p": "mecanique:shaft", "c": "core:chest"}, result: ("mooring_in", 1)),
     ],
 )

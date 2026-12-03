@@ -973,6 +973,12 @@ Un bloc peut tenir un rôle sur un vaisseau (le mod `envol` ne contient que des 
 - `Swivel` : clic droit, ce qui est bâti dessus sans toucher le reste devient un bras ; chaque clic le
   tourne de 45°, dans l'autre sens accroupi.
 
+- `MooringOut`, `MooringIn` : les amarres de départ et d'arrivée, à état `Facing6` (la face avant
+  est la face d'amarrage), avec `behavior: "core:mooring_out"` ou `"core:mooring_in"` pour leurs
+  réserves (9 cases, 4 000 mB, 20 000 d'énergie). Deux faces qui se regardent à deux blocs au plus
+  s'amarrent d'un clic droit, entre deux vaisseaux ou entre un vaisseau et le sol ; ce qui est dans
+  le bloc derrière le départ (ou arrive à lui par un conduit) passe derrière l'arrivée.
+
 Sur un avion (des gouvernes, aucun brasero ni rotor couché), saut et accroupi tiennent la manche au
 lieu de la flamme. Un rotor debout pousse vers son arbre : il se place à l'arrière.
 

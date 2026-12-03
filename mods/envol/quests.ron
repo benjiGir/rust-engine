@@ -93,6 +93,16 @@
                 tasks: [Item(item: "winch"), Item(item: "swivel")],
                 rewards: [Xp(25)],
             ),
+            (
+                id: "envol:flight/mooring",
+                title: "À quai",
+                subtitle: "Charger et décharger",
+                text: "Une amarre de départ et une amarre d'arrivée face à face tiennent leurs structures et font passer objets, fluide et énergie de l'une à l'autre. Un clic droit amarre, un autre largue.",
+                x: 8.0, y: 5.5, shape: Square,
+                after: ["envol:flight/winch"],
+                tasks: [Item(item: "mooring_out"), Item(item: "mooring_in")],
+                rewards: [Xp(25)],
+            ),
         ],
     )],
 )

@@ -133,4 +133,20 @@
         flight: Swivel, mass: 3.0, hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Les amarres : deux faces qui se regardent tiennent leurs structures et font passer objets,
+    // fluide et énergie du départ vers l'arrivée. Textures empruntées en attendant les leurs.
+    (
+        id: "envol:mooring_out", name: "Amarre de départ", color: (0.55, 0.36, 0.22),
+        textures: (top: "swivel_top", side: "winch", bottom: "swivel_top", front: "swivel_top", back: "winch_top"),
+        boxes: [(from: (0, 0, 3), to: (16, 16, 16)), (from: (3, 3, 0), to: (13, 13, 3))],
+        states: [Facing6], flight: MooringOut, behavior: "core:mooring_out", mass: 2.0, hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "envol:mooring_in", name: "Amarre d'arrivée", color: (0.28, 0.40, 0.48),
+        textures: (top: "swivel_top", side: "swivel", bottom: "swivel_top", front: "swivel_top", back: "winch_top"),
+        boxes: [(from: (0, 0, 3), to: (16, 16, 16)), (from: (3, 3, 0), to: (13, 13, 3))],
+        states: [Facing6], flight: MooringIn, behavior: "core:mooring_in", mass: 2.0, hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
 ]
