@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use engine_ecs::{Entity, World};
 use engine_voxel::{CHUNK_SIZE, GridId, SubGrid, SubGrids};
-use glam::{IVec2, Quat, Vec3};
+use glam::{IVec2, IVec3, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Baby, Collider, Hurt, Mob, MobAnim, Player, Transform};
@@ -96,6 +96,8 @@ pub struct Pose {
     pub stride: f32,
     /// Le tour de la tête d'une créature.
     pub look: f32,
+    /// La commande de direction des roues avant, de -1 à 1.
+    pub steer: f32,
 }
 
 /// Ce qui d'une élite se voit : sa teinte, et le faisceau d'un envahisseur.
@@ -165,6 +167,7 @@ pub struct NetIds {
     grids: HashMap<GridId, NetId>,
     /// Le dernier instantané de chaque structure (refait quand ses blocs changent).
     snapshots: HashMap<GridId, (u64, GridSnapshot)>,
+    rotors: HashMap<GridId, Vec<IVec3>>,
 }
 
 impl NetIds {
@@ -249,6 +252,8 @@ pub struct Replicated {
     pub range: f32,
     /// Pour une structure : sa révision et ses blocs.
     pub blocks: Option<(u64, GridSnapshot)>,
+    /// Les vitesses réellement reçues par les moyeux, en tr/min.
+    rotors: Vec<(IVec3, f32)>,
 }
 
 /// Décrit toutes les entités répliquées (`NetIds::assign` doit avoir tourné). `player` donne le nom
@@ -318,6 +323,7 @@ pub fn collect(
                 },
                 range: MOB_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
             });
         });
     world
@@ -335,6 +341,7 @@ pub fn collect(
                 look: Look::default(),
                 range: ITEM_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
             });
         });
     world
@@ -356,6 +363,7 @@ pub fn collect(
                 },
                 range: CART_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
             });
         });
     world.query::<(&Transform, &Projectile, &NetId)>().for_each(
@@ -373,6 +381,7 @@ pub fn collect(
                 look: Look::default(),
                 range: PROJECTILE_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
             });
         },
     );
@@ -395,8 +404,10 @@ pub fn collect(
                 look,
                 range: PLAYER_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
             });
         });
+    let control = world.get_resource::<crate::vehicles::ships::ShipControl>();
     let mut ids = world.resource_mut::<NetIds>();
     for grid_id in subs.ids() {
         let net = ids.grid(grid_id);
@@ -409,6 +420,10 @@ pub fn collect(
         if fresh {
             ids.snapshots
                 .insert(grid_id, (revision, GridSnapshot(Arc::new(grid.clone()))));
+            ids.rotors.insert(
+                grid_id,
+                engine_voxel::flight_parts(&grid, engine_voxel::FlightPart::Rotor),
+            );
         }
         let snapshot = ids.snapshots[&grid_id].clone();
         out.push(Replicated {
@@ -424,14 +439,22 @@ pub fn collect(
                 phase: grid.roll,
                 stride: grid.swivel[0],
                 look: grid.swivel[1],
+                steer: control
+                    .as_ref()
+                    .map_or(0.0, |control| control.steer(grid_id)),
             },
             look: Look::default(),
             range: GRID_RANGE,
             blocks: Some(snapshot),
+            rotors: ids.rotors[&grid_id]
+                .iter()
+                .map(|&cell| (cell, engine_voxel::shaft_speed(&grid, cell)))
+                .collect(),
         });
     }
     let live: Vec<GridId> = subs.ids();
     ids.snapshots.retain(|id, _| live.contains(id));
+    ids.rotors.retain(|id, _| live.contains(id));
     out.sort_by_key(|r| r.id);
     out
 }
@@ -458,6 +481,7 @@ struct Seen {
     look: Look,
     /// La révision des blocs d'une structure, la dernière envoyée.
     revision: Option<u64>,
+    rotors: Vec<(IVec3, f32)>,
 }
 
 impl EntityTracker {
@@ -533,16 +557,30 @@ impl EntityTracker {
                         });
                         *revision
                     });
+                    if !r.rotors.is_empty() {
+                        out.push(ServerMsg::GridRotors {
+                            id: r.id,
+                            speeds: r.rotors.clone(),
+                        });
+                    }
                     self.seen.insert(
                         r.id,
                         Seen {
                             pose: r.pose,
                             look: r.look,
                             revision,
+                            rotors: r.rotors.clone(),
                         },
                     );
                 }
                 Some(seen) => {
+                    if seen.rotors != r.rotors {
+                        seen.rotors.clone_from(&r.rotors);
+                        out.push(ServerMsg::GridRotors {
+                            id: r.id,
+                            speeds: r.rotors.clone(),
+                        });
+                    }
                     if seen.look != r.look {
                         seen.look = r.look;
                         out.push(ServerMsg::EntityState {

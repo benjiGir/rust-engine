@@ -135,7 +135,7 @@ fn thrust(grid: &SubGrid, cell: IVec3) -> Vec3 {
 }
 
 /// La rotation que reçoit le bloc en `cell`, en tr/min.
-fn shaft_speed(grid: &SubGrid, cell: IVec3) -> f32 {
+pub fn shaft_speed(grid: &SubGrid, cell: IVec3) -> f32 {
     let (chunk, [x, y, z]) = World::split(cell);
     grid.world()
         .chunk(chunk)

@@ -60,6 +60,7 @@ pub struct EntityView {
     swing_started: Option<f32>,
     /// Les blocs d'une structure mobile, posée à sa dernière pose.
     grid: Option<SubGrid>,
+    rotor_speeds: Vec<(glam::IVec3, f32)>,
 }
 
 impl EntityView {
@@ -88,6 +89,7 @@ impl EntityView {
             pose.phase = lerp_angle(a.phase, b.phase, t);
             pose.stride = lerp_angle(a.stride, b.stride, t);
             pose.look = lerp_angle(a.look, b.look, t);
+            pose.steer = a.steer + (b.steer - a.steer) * t;
         }
         if matches!(self.kind, EntityKind::Player { .. }) {
             // Les pas s'éteignent quand plus rien n'arrive.
@@ -234,6 +236,17 @@ impl ClientEntities {
         self.views.values().filter_map(EntityView::grid).collect()
     }
 
+    pub fn flight_models(&self) -> impl Iterator<Item = (&SubGrid, &[(glam::IVec3, f32)], f32)> {
+        self.views.values().filter_map(|view| {
+            let grid = view.grid()?;
+            Some((
+                grid,
+                view.rotor_speeds.as_slice(),
+                view.pose_at(self.frame_now).steer,
+            ))
+        })
+    }
+
     /// Range un message d'entité du serveur (les autres messages ne sont pas pour lui).
     pub fn receive(&mut self, msg: &ServerMsg) {
         match msg {
@@ -259,6 +272,7 @@ impl ClientEntities {
                         walk_stride: 0.0,
                         swing_started: None,
                         grid: None,
+                        rotor_speeds: Vec::new(),
                     },
                 );
             }
@@ -276,6 +290,11 @@ impl ClientEntities {
                         view.swing_started = Some(self.tick as f32);
                     }
                     view.look = *look;
+                }
+            }
+            ServerMsg::GridRotors { id, speeds } => {
+                if let Some(view) = self.views.get_mut(id) {
+                    view.rotor_speeds.clone_from(speeds);
                 }
             }
             ServerMsg::GridCells { id, patch } => {

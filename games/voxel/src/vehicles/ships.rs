@@ -175,6 +175,10 @@ use crate::gpu_vertices;
 use engine_render::{Aabb, MeshId, Renderer};
 use engine_voxel::{CHUNK_SIZE, GridId, SubGrid};
 
+mod flight_models;
+use flight_models::FlightModels;
+pub(crate) use flight_models::draw_parked_wheels;
+
 /// Les maillages des structures mobiles sur le GPU.
 #[derive(Default)]
 pub struct GridMeshes {
@@ -185,6 +189,7 @@ struct Built {
     revision: u64,
     /// Les chunks locaux : leur origine locale et leur maillage.
     chunks: Vec<(IVec3, MeshId)>,
+    flight: FlightModels,
 }
 
 impl GridMeshes {
@@ -219,12 +224,13 @@ impl GridMeshes {
                 .get(&id)
                 .is_none_or(|b| b.revision != grid.revision());
             if stale {
-                if let Some(old) = self.built.remove(&id) {
+                let previous = self.built.remove(&id).map(|old| {
                     for (_, mesh) in old.chunks {
                         renderer.remove_mesh(mesh);
                     }
-                }
-                self.built.insert(id, build(renderer, grid));
+                    old.flight
+                });
+                self.built.insert(id, build(renderer, grid, previous));
             }
             if let Some(built) = self.built.get(&id) {
                 for &(origin, mesh) in &built.chunks {
@@ -233,6 +239,25 @@ impl GridMeshes {
                     let lean = grid.shader_lean();
                     renderer.set_mesh_transform(mesh, world_origin, rotation, lean, bounds);
                 }
+            }
+        }
+    }
+    pub fn draw_flight(
+        &mut self,
+        entities: &crate::client::entities::ClientEntities,
+        world: &engine_voxel::World,
+        eye: Vec3,
+        time: f32,
+        out: &mut Vec<engine_render::CubeInstance>,
+    ) {
+        let frame = flight_models::Frame {
+            scene: world,
+            eye,
+            now: time,
+        };
+        for (grid, speeds, steer) in entities.flight_models() {
+            if let Some(built) = self.built.get_mut(&grid.id) {
+                built.flight.draw(grid, speeds, steer, &frame, out);
             }
         }
     }
@@ -260,12 +285,19 @@ fn place(grid: &SubGrid, chunk_origin: IVec3) -> (Vec3, Aabb) {
     (grid.to_world(base), Aabb::new(min, max))
 }
 
-fn build(renderer: &mut Renderer, grid: &SubGrid) -> Built {
+fn build(renderer: &mut Renderer, grid: &SubGrid, previous: Option<FlightModels>) -> Built {
+    let flight = FlightModels::build(grid, previous);
     let mut chunks = Vec::new();
     let mut positions: Vec<IVec3> = grid.world().chunk_positions().collect();
     positions.sort_by_key(|p| p.to_array());
     for pos in positions {
-        let mesh = engine_voxel::mesh_binary(grid.world(), pos);
+        let Some(mut hood) = engine_voxel::Neighbourhood::from_world(grid.world(), pos) else {
+            continue;
+        };
+        if !flight.cells.is_empty() {
+            hood = hood.without_animated_models(flight.cells.clone());
+        }
+        let mesh = engine_voxel::Mesher::Binary.mesh(&hood);
         let Some((min, max)) = mesh.bounds() else {
             continue;
         };
@@ -285,5 +317,6 @@ fn build(renderer: &mut Renderer, grid: &SubGrid) -> Built {
     Built {
         revision: grid.revision(),
         chunks,
+        flight,
     }
 }

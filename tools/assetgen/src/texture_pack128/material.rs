@@ -277,6 +277,11 @@ pub(super) fn draw(
     native: usize,
 ) -> Vec<Pixel> {
     let item = kind == "items";
+    if namespace == "envol"
+        && let Some(pixels) = crate::textures::flight::draw(name, SIDE, item)
+    {
+        return pixels;
+    }
     let mechanics = namespace == "mecanique";
     let core = namespace == "core";
     if core && !item && name == "lava" {

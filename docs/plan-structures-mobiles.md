@@ -476,3 +476,9 @@ côté est noté ici.
 | 6 | faire tourner et braquer les roues à l'écran |
 | 4 à 7 | les textures du mod Envol (`tools/assetgen/src/textures/flight.rs`), provisoires |
 | 7 | des textures propres aux deux amarres (`envol:mooring_out`, `envol:mooring_in`), qui empruntent celles du treuil et du pivot ; distinguer départ et arrivée, et la face d'amarrage (face avant) |
+
+### Passe visuelle
+
+Les moyeux et leurs pales tournent à la vitesse reçue par leur arbre. Les roues roulent selon le déplacement au sol et celles de l’avant suivent le braquage répliqué.
+
+Les textures d’Envol sont dessinées en 16, 32, 64 et 128 px. L’amarre de départ porte un tenon en laiton et celle d’arrivée un logement bleu acier.

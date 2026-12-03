@@ -13,7 +13,7 @@
 
 #[cfg(test)]
 pub(crate) mod testing;
-pub mod wheel;
+pub(crate) mod wheel;
 pub mod wing;
 
 use glam::{IVec3, Vec3};
@@ -300,11 +300,10 @@ impl Rotor {
     }
 }
 
-/// Le rotor posé en `cell` : ses pales sont les blocs de pale alignés dans les quatre directions
-/// de son plan, [`MAX_ARM`] par bras au plus.
-pub fn rotor(grid: &SubGrid, cell: IVec3) -> Rotor {
+/// Les pales contiguës du rotor, dans le même plan et à la même portée que la poussée.
+pub fn rotor_blades(grid: &SubGrid, cell: IVec3) -> impl Iterator<Item = IVec3> + '_ {
     let ahead = front(grid, cell);
-    let blades = [
+    [
         IVec3::X,
         IVec3::NEG_X,
         IVec3::Y,
@@ -313,13 +312,18 @@ pub fn rotor(grid: &SubGrid, cell: IVec3) -> Rotor {
         IVec3::NEG_Z,
     ]
     .into_iter()
-    .filter(|arm| arm.dot(ahead) == 0)
-    .map(|arm| {
+    .filter(move |arm| arm.dot(ahead) == 0)
+    .flat_map(move |arm| {
         (1..=MAX_ARM)
-            .take_while(|&k| part(grid, cell + arm * k) == Some(FlightPart::Blade))
-            .count() as u8
+            .map(move |k| cell + arm * k)
+            .take_while(|&blade| part(grid, blade) == Some(FlightPart::Blade))
     })
-    .sum();
+}
+
+/// Le rotor posé en `cell` : poussée et nombre de pales dans son plan.
+pub fn rotor(grid: &SubGrid, cell: IVec3) -> Rotor {
+    let ahead = front(grid, cell);
+    let blades = rotor_blades(grid, cell).count() as u8;
     Rotor {
         thrust: if ahead.y != 0 { IVec3::Y } else { -ahead },
         blades,

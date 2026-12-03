@@ -38,7 +38,7 @@ use crate::server::VoxelServer;
 /// 18 : la marche à bord, prédite par la fenêtre. 19 : miner et poser sur les vaisseaux, leurs
 /// seules cases changées. 20 : le poste de pilotage (manettes et instruments de vol).
 /// 21 : la manche (ailes), la hauteur tenue (aérolithes) et les cordes.
-pub const PROTOCOL: u32 = 21;
+pub const PROTOCOL: u32 = 22;
 /// Le port par défaut (le suivant s'il est pris).
 pub const DEFAULT_PORT: u16 = 25600;
 /// Au-delà de ces octets en attente vers un joueur, ses chunks neufs attendent.

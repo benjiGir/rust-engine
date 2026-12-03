@@ -21,6 +21,7 @@ struct VertexIn {
     // Un cube de (0, 0, 0) à (1, 1, 1).
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
+    @location(15) uv_surface: vec3<f32>,
 };
 
 // Données propres à chaque boîte (une entrée du tampon d'instances).
@@ -38,6 +39,7 @@ struct InstanceIn {
     // x : angle de balancement (autour de l'axe latéral z), y : hauteur du pivot au-dessus du centre.
     @location(12) swing: vec2<f32>,
     @location(13) ends: vec2<u32>,
+    @location(14) orientation: vec4<f32>,
 };
 
 struct VertexOut {
@@ -66,18 +68,27 @@ fn rotate_z(v: vec3<f32>, angle: f32) -> vec3<f32> {
     return vec3<f32>(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
 }
 
+fn rotate_quat(v: vec3<f32>, q: vec4<f32>) -> vec3<f32> {
+    let t = 2.0 * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
+
 @vertex
 fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     var out: VertexOut;
     var local = (vertex.position - vec3<f32>(0.5)) * instance.size;
     var normal = vertex.normal;
+    if vertex.uv_surface.z > 0.0 {
+        // Le bandage est moins large que haut : corriger les normales de ses chanfreins.
+        normal = normalize(normal / instance.size);
+    }
     if instance.swing.x != 0.0 {
         // Une patte pivote par la hanche : on tourne autour du point d'attache.
         let pivot = vec3<f32>(0.0, instance.swing.y, 0.0);
         local = pivot + rotate_z(local - pivot, instance.swing.x);
         normal = rotate_z(normal, instance.swing.x);
     }
-    var world = instance.center + rotate_y(local, instance.yaw);
+    var world = instance.center + rotate_quat(rotate_y(local, instance.yaw), instance.orientation);
     let lava_particle = instance.cutout == SURFACE_LAVA_BUBBLE || instance.cutout == SURFACE_LAVA_DROP;
     if lava_particle {
         // Le cube devient un panneau face à la caméra. Ses chants sont dégénérés,
@@ -91,7 +102,7 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     }
     out.clip_position = camera.view_proj * vec4<f32>(world, 1.0);
     out.color = instance.color;
-    out.normal = rotate_y(normal, instance.yaw);
+    out.normal = rotate_quat(rotate_y(normal, instance.yaw), instance.orientation);
     out.world_position = world;
     out.light = instance.light;
     let p = mix(instance.uv_min, instance.uv_max, vertex.position);
@@ -105,6 +116,10 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
         let layer = select(instance.ends.x, instance.ends.y, vertex.normal.z > 0.0);
         out.texture = select(out.texture, layer, layer != 0u);
         out.uv = vec2<f32>(p.x, 1.0 - p.y);
+    }
+    if vertex.uv_surface.z > 0.0 {
+        out.uv = vertex.uv_surface.xy;
+        out.texture = select(instance.textures.y, instance.textures.x, vertex.uv_surface.z < 1.5);
     }
     out.cutout = instance.cutout;
     out.opacity = instance.opacity;

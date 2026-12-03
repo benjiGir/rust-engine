@@ -27,7 +27,7 @@ const DRIVE: f32 = 1.5;
 const BRAKE: f32 = 2.0;
 const COASTING: f32 = 0.15;
 /// Le braquage des roues avant, en radians.
-const STEERING: f32 = 0.5;
+pub const STEERING: f32 = 0.5;
 /// À quelle distance devant la roue elle cherche aussi le sol.
 const LOOKAHEAD: f32 = 0.55;
 
@@ -81,17 +81,18 @@ fn ground_below(world: &World, from: Vec3, depth: f32) -> Option<f32> {
     None
 }
 
-/// La force qu'une roue donne à la structure, et si elle touche : la suspension à son centre, le
-/// reste (rendu à part) à la hauteur du centre de masse pour ne pas faire verser.
-pub(crate) fn wheel_forces(world: &World, wheel: Wheel, drive: Drive) -> Option<(Vec3, Vec3)> {
-    let ahead = wheel.forward * (LOOKAHEAD * wheel.velocity.dot(wheel.forward).signum());
-    let ground = [wheel.center, wheel.center + ahead]
+/// Le sol sous la roue ou un peu devant elle, comme pour le contact de suspension.
+pub fn ground_contact(world: &World, center: Vec3, forward: Vec3, velocity: Vec3) -> Option<f32> {
+    let ahead = forward * (LOOKAHEAD * velocity.dot(forward).signum());
+    [center, center + ahead]
         .into_iter()
         .filter_map(|from| ground_below(world, from, REACH))
-        .fold(f32::MIN, f32::max);
-    if ground == f32::MIN {
-        return None;
-    }
+        .reduce(f32::max)
+}
+
+/// Les forces à appliquer à la roue et au châssis.
+pub(crate) fn wheel_forces(world: &World, wheel: Wheel, drive: Drive) -> Option<(Vec3, Vec3)> {
+    let ground = ground_contact(world, wheel.center, wheel.forward, wheel.velocity)?;
     let squeeze = (REACH - (wheel.center.y - ground)).max(0.0);
     let stiffness = drive.share * GRAVITY / SAG;
     let damper = 2.0 * DAMPING * (stiffness * drive.share).sqrt();

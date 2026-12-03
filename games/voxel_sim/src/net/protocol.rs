@@ -475,6 +475,11 @@ pub enum ServerMsg {
         edits: Vec<IVec3>,
         remesh: bool,
     },
+    /// Rotation des moyeux à bord, envoyée quand elle change.
+    GridRotors {
+        id: NetId,
+        speeds: Vec<(IVec3, f32)>,
+    },
 }
 
 #[cfg(test)]
@@ -601,6 +606,10 @@ mod tests {
                 look: Look::default(),
             },
             ServerMsg::Moves(vec![(NetId(7), pose)]),
+            ServerMsg::GridRotors {
+                id: NetId(7),
+                speeds: vec![(IVec3::X, -32.0)],
+            },
             ServerMsg::EntityState {
                 id: NetId(7),
                 look: Look {

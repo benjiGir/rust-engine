@@ -172,7 +172,7 @@ static ATLAS: LazyLock<Atlas> = LazyLock::new(|| {
     }
 });
 #[derive(Clone, Copy)]
-enum Mat {
+pub(crate) enum Mat {
     Iron,
     Steel,
     Copper,
@@ -284,12 +284,12 @@ fn material(mat: Mat, x: f32, y: f32, side: usize, shade: f32) -> Pixel {
     let rgb = rgb.map(|v| (v * shade).clamp(0., 255.) as u8);
     [rgb[0], rgb[1], rgb[2], 255]
 }
-struct Canvas {
+pub(crate) struct Canvas {
     side: usize,
-    pixels: Vec<Pixel>,
+    pub(crate) pixels: Vec<Pixel>,
 }
 impl Canvas {
-    fn new(side: usize, mat: Mat) -> Self {
+    pub(crate) fn new(side: usize, mat: Mat) -> Self {
         let mut c = Self {
             side,
             pixels: vec![[0; 4]; side * side],
@@ -297,13 +297,13 @@ impl Canvas {
         c.rect([0., 0., 16., 16.], mat, 1.);
         c
     }
-    fn transparent(side: usize) -> Self {
+    pub(crate) fn transparent(side: usize) -> Self {
         Self {
             side,
             pixels: vec![[0; 4]; side * side],
         }
     }
-    fn paint(&mut self, mat: Mat, shade: f32, inside: impl Fn(f32, f32) -> bool) {
+    pub(crate) fn paint(&mut self, mat: Mat, shade: f32, inside: impl Fn(f32, f32) -> bool) {
         for y in 0..self.side {
             for x in 0..self.side {
                 let u = (x as f32 + 0.5) * 16. / self.side as f32;
@@ -314,15 +314,15 @@ impl Canvas {
             }
         }
     }
-    fn rect(&mut self, r: [f32; 4], mat: Mat, s: f32) {
+    pub(crate) fn rect(&mut self, r: [f32; 4], mat: Mat, s: f32) {
         self.paint(mat, s, |x, y| {
             x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]
         });
     }
-    fn disk(&mut self, x: f32, y: f32, r: f32, mat: Mat, s: f32) {
+    pub(crate) fn disk(&mut self, x: f32, y: f32, r: f32, mat: Mat, s: f32) {
         self.paint(mat, s, |u, v| (u - x).hypot(v - y) <= r);
     }
-    fn line(&mut self, a: (f32, f32), b: (f32, f32), width: f32, mat: Mat, s: f32) {
+    pub(crate) fn line(&mut self, a: (f32, f32), b: (f32, f32), width: f32, mat: Mat, s: f32) {
         self.paint(mat, s, |x, y| {
             let dx = b.0 - a.0;
             let dy = b.1 - a.1;
@@ -331,14 +331,14 @@ impl Canvas {
             (x - a.0 - dx * t).hypot(y - a.1 - dy * t) <= width * 0.5
         });
     }
-    fn panel(&mut self, r: [f32; 4], mat: Mat) {
+    pub(crate) fn panel(&mut self, r: [f32; 4], mat: Mat) {
         self.rect(r, Mat::Black, 1.);
         self.rect([r[0] + 0.4, r[1] + 0.4, r[2] - 0.8, r[3] - 0.8], mat, 1.);
         self.rect([r[0] + 0.4, r[1] + 0.4, r[2] - 0.8, 0.35], mat, 1.35);
         self.rect([r[0] + 0.4, r[1] + 0.4, 0.35, r[3] - 0.8], mat, 1.18);
         self.rect([r[0] + 0.4, r[1] + r[3] - 0.7, r[2] - 0.8, 0.3], mat, 0.6);
     }
-    fn bolt(&mut self, x: f32, y: f32) {
+    pub(crate) fn bolt(&mut self, x: f32, y: f32) {
         self.disk(x, y, 0.55, Mat::Black, 1.);
         self.disk(x - 0.08, y - 0.10, 0.37, Mat::Iron, 1.20);
         if self.side >= 32 {
@@ -382,7 +382,7 @@ impl Canvas {
         self.disk(8., 8., 0.8, Mat::Steel, 0.85);
         self.rect([7.75, 6.5, 0.5, 1.5], Mat::Black, 0.8);
     }
-    fn polygon(&mut self, pts: &[(f32, f32)], mat: Mat, s: f32) {
+    pub(crate) fn polygon(&mut self, pts: &[(f32, f32)], mat: Mat, s: f32) {
         self.paint(mat, s, |x, y| {
             let mut inside = false;
             let mut j = pts.len() - 1;

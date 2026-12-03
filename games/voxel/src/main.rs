@@ -693,6 +693,11 @@ impl VoxelGame {
     fn render(&mut self, ctx: &mut Context, alpha: f32) {
         // Les structures à leur pose interpolée ; à bord, le joueur les suit, caméra comprise.
         self.client.view.entities.begin_frame(alpha);
+        // Les structures mobiles (bateaux, contraptions) viennent aussi de la réplique.
+        self.client.grid_meshes.sync(
+            &mut self.client.renderer,
+            &self.client.view.entities.grids(),
+        );
         let turn = self.client.body.follow(&self.client.view.entities.ships());
         self.client.camera.yaw += turn;
         // Entre deux pas de physique : la caméra est interpolée (voir `player.rs`).
@@ -745,6 +750,20 @@ impl VoxelGame {
         self.draw_bogies(&mut mob_boxes);
         self.draw_couplers(&mut mob_boxes);
         self.draw_ropes(&mut mob_boxes);
+        crate::vehicles::ships::draw_parked_wheels(
+            &self.client.view.spinning,
+            self.client.view.world(),
+            self.client.camera.position,
+            self.client.renderer.time,
+            &mut mob_boxes,
+        );
+        self.client.grid_meshes.draw_flight(
+            &self.client.view.entities,
+            self.client.view.world(),
+            self.client.camera.position,
+            self.client.renderer.time,
+            &mut mob_boxes,
+        );
         self.direction_hint(&mut mob_boxes);
         self.client
             .renderer
@@ -849,11 +868,6 @@ impl VoxelGame {
                 progress: mining.progress,
             });
 
-        // Les structures mobiles (bateaux, contraptions) viennent aussi de la réplique.
-        self.client.grid_meshes.sync(
-            &mut self.client.renderer,
-            &self.client.view.entities.grids(),
-        );
         self.update_visibility(self.client.renderer.aspect());
         let start = Instant::now();
         let result = self

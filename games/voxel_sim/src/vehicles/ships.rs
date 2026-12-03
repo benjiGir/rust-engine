@@ -52,7 +52,7 @@ impl ShipControl {
         }
     }
 
-    fn steer(&self, id: GridId) -> f32 {
+    pub(crate) fn steer(&self, id: GridId) -> f32 {
         match self.forced {
             Some((forced, steer)) if forced == id => steer,
             _ => self.pilots.get(&id).copied().unwrap_or(0.0),

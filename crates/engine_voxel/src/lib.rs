@@ -74,9 +74,11 @@ pub use mesh::{
     ChunkMesh, FLAG_AQUATIC, FLAG_CUTOUT, FLAG_FILLED, FLAG_SWAY, FLAG_TURN_SHIFT, MeshVertex,
     Mesher, Neighbourhood, TEXTURE_MASK, mesh_binary, mesh_culled, mesh_greedy,
 };
+pub use motion::air::wheel::{STEERING as WHEEL_STEERING, ground_contact as wheel_ground_contact};
 pub use motion::air::{
     BLADE_THRUST, BRAZIER_BURN, ENGINE_BURN, Flight, FlightPart, MAX_CRUISE, MAX_FLAME, Pocket,
     Rotor, air_density, parts_of as flight_parts, pocket as hot_pocket, rotor as rotor_at,
+    rotor_blades, wheel_heading,
 };
 pub use motion::drive::{
     DrivenCell, MotionDef, StructureDrive, detach, obstacles, passable, rest_cells, settle_drive,
@@ -106,7 +108,7 @@ pub use motion::rails::{
     RAIL_HEIGHT, Rail, RailBehavior, RailEnd, RailKind, RailShape, RailSide, SIDES as RAIL_SIDES,
     choose_shape, follow as follow_rail, forced_switch, links as rail_links, rail_at, set_switch,
 };
-pub use motion::ship::{ShipInput, StepReport};
+pub use motion::ship::{ShipInput, StepReport, shaft_speed};
 pub use motion::subgrid::{
     ANCHOR_REACH, AssemblyError, MAX_BLOCKS, MAX_LANDING_TILT, SubGrid, SubGrids, TurnAxis,
     assemble as assemble_structure, extract, land, landing_cells, load_grids, quarter_turns,

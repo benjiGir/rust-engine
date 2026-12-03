@@ -12,7 +12,7 @@ use crate::Rng;
 mod adventure;
 mod boreal;
 mod enchanting;
-mod flight;
+pub(crate) mod flight;
 mod ground_cover;
 mod items;
 mod machines;
