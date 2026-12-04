@@ -85,6 +85,7 @@ fn click(server: &mut VoxelServer, from: Vec3, cell: IVec3) {
     let eye = crate::player::eye(&server.ecs, entity, 1.0);
     let at = cell.as_vec3() + Vec3::new(0.5, 0.02, 0.5);
     let aim = Aim {
+        frame: None,
         eye,
         forward: (at - eye).normalize(),
     };
@@ -183,12 +184,18 @@ fn nothing_is_built_without_enough_track_or_through_a_wall() {
     assert_eq!(owned(&server, item), 44);
 }
 
+mod cab;
 mod cargo;
 mod cars;
+mod contact;
 mod couplers;
+mod derail;
 mod doors;
 mod handcar;
 mod schedules;
+mod service;
 mod steam;
 mod switches;
+mod turntable;
+mod weight;
 mod whistle;

@@ -48,6 +48,10 @@ pub enum Departure {
     /// Ne pas s'arrêter : le train passe la gare sans ralentir (grands trains seulement ; un
     /// train de wagonnets ne s'y arrête qu'un instant).
     Pass,
+    /// Un joueur est monté à bord (grands trains seulement).
+    Aboard,
+    /// Aucun joueur à bord (grands trains seulement).
+    Nobody,
 }
 
 impl Default for Departure {
@@ -64,6 +68,8 @@ impl Departure {
             Self::Empty => "wagons vides".to_string(),
             Self::Signal => "au signal".to_string(),
             Self::Pass => "sans arrêt".to_string(),
+            Self::Aboard => "avec un joueur à bord".to_string(),
+            Self::Nobody => "sans personne à bord".to_string(),
         }
     }
 }

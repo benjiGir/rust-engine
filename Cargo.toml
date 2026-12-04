@@ -92,6 +92,8 @@ semver = { version = "1.0.28", features = ["serde"] }
 wasmtime = "50"
 # Benchmarks : `cargo bench -p engine_voxel`.
 criterion = "0.8.2"
+# Corps rigides des structures mobiles (`engine_voxel/src/motion/body.rs`).
+rapier3d = "0.36.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

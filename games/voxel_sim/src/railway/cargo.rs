@@ -1,5 +1,6 @@
-//! Les **coffres des voitures** : les ouvrir quand le train est arrêté, les remplir et les vider à
-//! quai avec les bras de chargement, et dire à l'horaire s'ils sont pleins ou vides.
+//! Les **coffres à bord** : les ouvrir sur un vaisseau (même en route) ou sur une voiture quand son
+//! train est arrêté ; remplir et vider ceux des voitures à quai avec les bras de chargement, et
+//! dire à l'horaire s'ils sont pleins ou vides.
 //!
 //! Un **bras** posé dans le monde atteint toute voiture arrêtée à un bloc de vide au plus. Celui
 //! de chargement prend dans les blocs qui le touchent et range dans les coffres de la voiture ;
@@ -31,6 +32,8 @@ const REACH: f32 = 2.1;
 // représentatif lorsque plusieurs lots passent pendant la même course.
 const ANIMATION_STEPS: u64 = 40;
 const ANIMATION_REACH: f32 = 64.0;
+/// Au-delà de cette distance, le coffre ouvert sur un vaisseau qui s'éloigne se ferme.
+const LEFT_BEHIND: f32 = 10.0;
 
 /// Le bloc range-t-il des objets comme un coffre ?
 fn is_chest(registry: &BlockRegistry, block: BlockId) -> bool {
@@ -49,7 +52,7 @@ fn chest_at(grid: &SubGrid, pos: IVec3) -> Option<IVec3> {
 }
 
 /// Les coffres d'une voiture.
-pub(super) fn car_chests(grid: &SubGrid) -> Vec<IVec3> {
+pub(crate) fn car_chests(grid: &SubGrid) -> Vec<IVec3> {
     let mut found: Vec<IVec3> = grid.cells().filter_map(|c| chest_at(grid, c)).collect();
     found.sort_unstable_by_key(IVec3::to_array);
     found.dedup();
@@ -59,6 +62,11 @@ pub(super) fn car_chests(grid: &SubGrid) -> Vec<IVec3> {
 /// Le train de `car` roule-t-il ?
 fn moving(grids: &SubGrids, car: GridId) -> bool {
     driving::train_speed(grids, &driving::train_of(grids, car)) != 0.0
+}
+
+/// La structure `id` est-elle une voiture d'un train qui roule ?
+fn rolling(grids: &SubGrids, id: GridId) -> bool {
+    grids.get(id).is_some_and(|g| g.borrow().rail.is_some()) && moving(grids, id)
 }
 
 /// Les cases principales de tous les coffres du train de `car` sont-elles pleines (départ
@@ -119,16 +127,16 @@ fn transfer_end(
 }
 
 impl VoxelServer {
-    /// Un clic droit sur un coffre d'une voiture : l'ouvrir si son train est arrêté. `false` si
-    /// le bloc visé n'est pas un coffre.
-    pub(crate) fn open_car_chest(&mut self, car: GridId, pos: IVec3) -> bool {
+    /// Un clic droit sur un coffre à bord : l'ouvrir (sur une voiture, si son train est arrêté).
+    /// `false` si le bloc visé n'est pas un coffre.
+    pub(crate) fn open_aboard_chest(&mut self, car: GridId, pos: IVec3) -> bool {
         let shared = self.mods.subgrids.clone();
         let opened = {
             let grids = shared.borrow();
             let Some(opened) = grids.get(car).and_then(|g| chest_at(&g.borrow(), pos)) else {
                 return false;
             };
-            if moving(&grids, car) {
+            if rolling(&grids, car) {
                 drop(grids);
                 self.toast("Arrête le train pour ouvrir ses coffres");
                 return true;
@@ -155,7 +163,8 @@ impl VoxelServer {
         true
     }
 
-    /// Un coffre de voiture ouvert se ferme quand le train repart ou que la voiture est démontée.
+    /// Un coffre à bord ouvert se ferme quand il n'est plus là, quand son train repart, ou quand
+    /// son vaisseau s'en va sans le joueur.
     pub(crate) fn close_moving_chests(&mut self) {
         let stale: Vec<PlayerId> = {
             let grids = self.mods.subgrids.borrow();
@@ -165,10 +174,20 @@ impl VoxelServer {
                     let Some(OpenContainer::Car(car, pos)) = p.open else {
                         return false;
                     };
-                    let there = grids
-                        .get(car)
-                        .is_some_and(|g| chest_at(&g.borrow(), pos).is_some());
-                    !there || moving(&grids, car)
+                    let Some(grid) = grids.get(car).map(std::cell::RefCell::borrow) else {
+                        return true;
+                    };
+                    if chest_at(&grid, pos).is_none() {
+                        return true;
+                    }
+                    if grid.rail.is_some() {
+                        return rolling(&grids, car);
+                    }
+                    let chest = grid.to_world(pos.as_vec3() + Vec3::splat(0.5));
+                    crate::player::body(&self.ecs, p.entity)
+                        .position
+                        .distance(chest)
+                        > LEFT_BEHIND
                 })
                 .map(|p| p.id)
                 .collect()

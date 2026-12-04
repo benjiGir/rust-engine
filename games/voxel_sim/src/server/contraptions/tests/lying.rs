@@ -245,6 +245,8 @@ fn a_rising_drawbridge_lifts_who_stands_on_it_until_it_gets_too_steep() {
         put(&mut server, root + IVec3::X * i, "core:oak_planks");
     }
     server.peg_box(root, root + IVec3::X * 3);
+    // Sans fenêtre ici : c'est le serveur qui porte le joueur et le laisse glisser.
+    server.ecs.remove::<crate::components::Predicted>(player);
     server
         .ecs
         .get_mut::<Transform>(player)

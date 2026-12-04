@@ -60,6 +60,9 @@ pub struct DepotView {
     pub served: u32,
     /// Magasinier : un coffre est-il sous lui ?
     pub on_chest: bool,
+    /// Boîte à courrier : sa gare, et les gares connues.
+    pub station: Option<String>,
+    pub stations: Vec<String>,
 }
 
 fn beside(a: IVec3, b: IVec3) -> bool {
@@ -148,7 +151,9 @@ impl VoxelServer {
         self.observe_depot(hit.block_pos);
         self.punch();
         self.open_screen(match kind {
-            DepotKind::Packer | DepotKind::Unpacker => Screen::Packing(hit.block_pos),
+            DepotKind::Packer | DepotKind::Unpacker | DepotKind::Mailbox => {
+                Screen::Packing(hit.block_pos)
+            }
             DepotKind::Stockkeeper | DepotKind::Desk => Screen::Depot(hit.block_pos),
         });
         true
@@ -247,8 +252,19 @@ impl VoxelServer {
             keepers: 0,
             served: 0,
             on_chest: false,
+            station: None,
+            stations: Vec::new(),
         };
         if matches!(depot.kind, DepotKind::Packer | DepotKind::Unpacker) {
+            return Some(view);
+        }
+        if depot.kind == DepotKind::Mailbox {
+            view.station = self.mailbox_station(pos);
+            view.stations = self
+                .ecs
+                .get_resource::<crate::railway::Railway>()?
+                .atlas
+                .halt_names();
             return Some(view);
         }
         let network = depot.network();

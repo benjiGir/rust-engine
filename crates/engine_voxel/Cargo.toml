@@ -20,6 +20,8 @@ postcard = { workspace = true }
 lz4_flex = { workspace = true }
 log = { workspace = true }
 rustc-hash = { workspace = true }
+# La physique des vaisseaux : enfermée dans `motion/body.rs`.
+rapier3d = { workspace = true }
 
 [dev-dependencies]
 criterion = { workspace = true }

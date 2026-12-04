@@ -221,6 +221,7 @@ impl VoxelGame {
         // La portée de l'hôte : il n'envoie pas de chunks au-delà (voir plus bas, le terrain
         // lointain).
         let mut host_radius = None;
+        let mut returning = None;
         if let Some(address) = &launch.join {
             // Déjà accueilli depuis le menu, ou (`VOXEL_JOIN`) la poignée de main maintenant.
             let joined = match joined {
@@ -251,6 +252,7 @@ impl VoxelGame {
             }
             (yaw, pitch) = (joined.yaw, joined.pitch);
             host_radius = Some(joined.view_radius);
+            returning = joined.deck;
             wire::set_registry(server.registry.clone());
             log::info!(
                 "partie de {address} rejointe (joueur {:?})",
@@ -307,10 +309,14 @@ impl VoxelGame {
             .set_pipeline_timing(std::env::var("VOXEL_PIPELINE").is_ok_and(|v| v == "1"));
         // La fenêtre simule son joueur à partir de là où le serveur l'a placé (voir
         // `net/predicted.rs`).
-        let body = predicted::PredictedBody::new(
+        let mut body = predicted::PredictedBody::new(
             player::body(&server.ecs, server.players.entity()).position,
             player::mode(&server.ecs, server.players.entity()),
         );
+        // Quitté à bord d'une structure : on y reprend sa place dès qu'on la voit.
+        if let Some(deck) = returning.or_else(|| server.players.local().deck_move()) {
+            body.return_aboard(deck);
+        }
         let camera = Camera {
             position: body.eye(1.0),
             yaw,
@@ -363,6 +369,7 @@ impl VoxelGame {
                 ui: ui::GameUi::new(&ctx.window),
                 debug: ui::DebugInfo::default(),
                 target: None,
+                ship_target: None,
                 autofly,
                 demo,
                 tour,
@@ -403,7 +410,8 @@ impl VoxelGame {
                 mining: None,
                 air_swing: false,
                 steer_sent: 0.0,
-                throttle_sent: 0.0,
+                stick_sent: 0.0,
+                brake_sent: false,
                 day: server.day.clone(),
                 weather: weather::Weather::follower(
                     seed,
@@ -476,6 +484,12 @@ impl VoxelGame {
                 let direction = self.wish_direction(ctx, false);
                 (direction * speed, jump)
             }
+        };
+        // Aux commandes d'un vaisseau, les touches de marche poussent les manettes.
+        let (walk, jump) = if self.client.view.piloting.is_some() {
+            (Vec3::ZERO, false)
+        } else {
+            (walk, jump)
         };
         // La fenêtre joue le mouvement de son joueur et l'envoie (voir `net/predicted.rs`).
         self.predict_move(walk, jump, ctx.fixed_dt);
@@ -683,6 +697,10 @@ impl VoxelGame {
     }
 
     fn render(&mut self, ctx: &mut Context, alpha: f32) {
+        // Les structures à leur pose interpolée ; à bord, le joueur les suit, caméra comprise.
+        self.client.view.entities.begin_frame(alpha);
+        let turn = self.client.body.follow(&self.client.view.entities.ships());
+        self.client.camera.yaw += turn;
         // Entre deux pas de physique : la caméra est interpolée (voir `player.rs`).
         self.client.camera.position = self.client.body.eye(alpha);
         // Le vent dans les feuilles suit le temps réel depuis le lancement.
@@ -690,7 +708,6 @@ impl VoxelGame {
         self.client.renderer.wind = self.wind();
         // Les entités viennent de la réplique du client : créatures, autres joueurs, projectiles,
         // wagons et objets au sol (voir `render/entities.rs`).
-        self.client.view.entities.begin_frame(alpha);
         let mobs = self.server.ecs.resource::<Arc<MobRegistry>>().clone();
         let mut mob_boxes = Vec::new();
         crate::render::entities::draw(
@@ -733,6 +750,43 @@ impl VoxelGame {
         self.draw_tracks(&mut mob_boxes);
         self.draw_bogies(&mut mob_boxes);
         self.draw_couplers(&mut mob_boxes);
+        // Les bogies sont posés : les caisses se balancent le temps d'être dessinées.
+        let level = self.sway_cars();
+        // Les structures mobiles (bateaux, contraptions) viennent aussi de la réplique.
+        self.client.grid_meshes.sync(
+            &mut self.client.renderer,
+            &self.client.view.entities.grids(),
+        );
+        self.draw_ropes(&mut mob_boxes);
+        crate::vehicles::ships::draw_parked_wheels(
+            &self.client.view.spinning,
+            self.client.view.world(),
+            self.client.camera.position,
+            self.client.renderer.time,
+            &mut mob_boxes,
+        );
+        self.client.grid_meshes.draw_flight(
+            &self.client.view.entities,
+            self.client.view.world(),
+            self.client.camera.position,
+            self.client.renderer.time,
+            &mut mob_boxes,
+        );
+        self.client.grid_meshes.draw_parked_cab(
+            &self.client.view.spinning,
+            self.client.view.world(),
+            self.client.camera.position,
+            self.client.renderer.time,
+            &mut mob_boxes,
+        );
+        self.client.grid_meshes.draw_train_cabs(
+            &self.client.view.entities,
+            self.client.view.world(),
+            self.client.camera.position,
+            self.client.renderer.time,
+            &mut mob_boxes,
+        );
+        self.client.view.entities.settle(level);
         self.direction_hint(&mut mob_boxes);
         self.client
             .renderer
@@ -803,11 +857,10 @@ impl VoxelGame {
         self.client.renderer.underwater = underwater;
         self.client.renderer.water_surface = surface;
         self.client.renderer.clear_color = engine_render::wgpu_color(sky.x, sky.y, sky.z);
-        self.client.renderer.outline = self.client.target.map(|hit| {
-            let point = self.client.camera.position + self.client.camera.forward() * hit.distance;
-            let (min, max) = self.view_world().selection_bounds(hit.block_pos, point);
-            Aabb::new(min, max)
-        });
+        (
+            self.client.renderer.outline,
+            self.client.renderer.outline_frame,
+        ) = self.target_outline();
 
         // L'interface de cette image.
         let raw = self
@@ -822,7 +875,9 @@ impl VoxelGame {
             .client
             .mining
             .filter(|mining| {
-                self.mode == Mode::Playing
+                // La fissure ne se dessine que sur le monde : à bord, la jauge suffit.
+                mining.grid.is_none()
+                    && self.mode == Mode::Playing
                     && !self.client.ui.inventory_open
                     && self
                         .client
@@ -836,11 +891,6 @@ impl VoxelGame {
                 progress: mining.progress,
             });
 
-        // Les structures mobiles (bateaux, contraptions) viennent aussi de la réplique.
-        self.client.grid_meshes.sync(
-            &mut self.client.renderer,
-            &self.client.view.entities.grids(),
-        );
         self.update_visibility(self.client.renderer.aspect());
         let start = Instant::now();
         let result = self

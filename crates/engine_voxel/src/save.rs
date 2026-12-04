@@ -80,6 +80,19 @@ pub struct PlayerSave {
     /// Les points d'expérience.
     #[serde(default)]
     pub xp: Option<u32>,
+    /// Parti à bord d'une structure mobile : sa place sur elle, qui fait foi à son retour (la
+    /// structure a pu avancer sans lui).
+    #[serde(default)]
+    pub deck: Option<DeckSave>,
+}
+
+/// Une place à bord d'une structure mobile, dans le repère de celle-ci.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DeckSave {
+    /// La dimension de la structure : les numéros ne valent que dans la leur.
+    pub dimension: String,
+    pub grid: u32,
+    pub local: [f32; 3],
 }
 
 /// La progression d'aventure du joueur (phase « aventure » : paliers du monde). Le moteur ne
@@ -142,6 +155,9 @@ pub struct WorldMeta {
     /// plus ancien est normal.
     #[serde(default = "normal_difficulty")]
     pub difficulty: u8,
+    /// Les trains peuvent dérailler. Un monde plus ancien : oui.
+    #[serde(default = "yes")]
+    pub derailment: bool,
     /// La dimension où se trouve le joueur (`mon_mod:ma_dimension`) ; vide : la dimension de
     /// départ. `world.ron` est toujours à la racine du monde, quelle que soit la dimension.
     #[serde(default)]
@@ -170,6 +186,10 @@ impl WorldMeta {
             None => Ok(GenerationVersion::LEGACY),
         }
     }
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn normal_difficulty() -> u8 {
@@ -1134,9 +1154,11 @@ pub(crate) mod tests {
                 saturation: Some(3.0),
                 spawn_point: Some([4, 70, -2]),
                 xp: Some(42),
+                deck: None,
             }),
             mods: vec!["core".into(), "example".into()],
             difficulty: 2,
+            derailment: true,
             inventory: vec![Some(("core:stone".into(), 12)), None],
             items: Some(SavedInventory {
                 palette: vec!["core:iron_pickaxe".into()],
@@ -1247,6 +1269,7 @@ pub(crate) mod tests {
                 saturation: None,
                 spawn_point: Some([1, 2, 3]),
                 xp: Some(7),
+                deck: None,
             },
             items: Some(SavedInventory {
                 palette: vec!["core:stone".into()],

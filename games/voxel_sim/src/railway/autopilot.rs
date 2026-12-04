@@ -2,21 +2,23 @@
 //! horaire vers sa gare, lui commande sa vitesse et ses aiguillages, et attend à quai la condition
 //! de départ. Le mouvement lui-même est celui de la conduite à la main (`driving.rs`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use engine_voxel::{
     ChunkStreamer, GridId, ItemRegistry, Steering, SubGrids, TrackRun, find_route, received_power,
 };
 use glam::IVec3;
 
+use super::driving::Pull;
 use super::schedule::Timetable;
 use super::signals::{Traffic, train_number};
 use super::{Railway, cargo, driving};
+use crate::components::OnGrid;
 use crate::server::VoxelServer;
 use crate::vehicles::trains::{Departure, Status, Stop, route_of};
 
-/// Le freinage qu'il prévoit pour s'arrêter à quai, plus doux que celui d'un conducteur.
-const APPROACH: f32 = 2.5;
+/// La part du freinage possible qu'il prévoit pour s'arrêter à quai.
+const APPROACH: f32 = 0.5;
 /// À cette distance du milieu du quai, le train est arrivé.
 const ARRIVED: f32 = 0.02;
 /// Secondes avant de chercher de nouveau un chemin quand il n'y en avait pas.
@@ -30,6 +32,8 @@ const AT_SIGNAL: f32 = 3.0;
 const PATIENCE: f32 = 5.0;
 /// Secondes à quai avant de regarder les coffres : le temps que les bras commencent.
 const SETTLE: f32 = 2.0;
+/// Secondes à quai avant de regarder qui est à bord : le temps de monter ou de descendre.
+const BOARDING: f32 = 3.0;
 /// Les secondes qu'un train appelé au sifflet reste à quai.
 pub(crate) const CALL_WAIT: u16 = 20;
 
@@ -43,10 +47,10 @@ pub(crate) struct Order {
 }
 
 impl Order {
-    /// S'arrêter, en freinant si le train roule encore à `speed`.
-    fn stop(speed: f32, dt: f32) -> Self {
+    /// S'arrêter, en ralentissant si le train roule encore à `speed`.
+    fn stop(speed: f32, pull: Pull, dt: f32) -> Self {
         Self {
-            speed: driving::next_speed(speed, 0.0, dt),
+            speed: driving::next_speed(speed, 0.0, pull.without_push(speed), dt),
             path: Vec::new(),
         }
     }
@@ -62,6 +66,9 @@ struct Scene<'a> {
     grids: &'a SubGrids,
     atlas: &'a engine_voxel::TrackAtlas,
     items: &'a ItemRegistry,
+    weights: &'a HashMap<GridId, f32>,
+    /// Les voitures qui ont un joueur à bord.
+    ridden: &'a HashSet<GridId>,
 }
 
 impl Scene<'_> {
@@ -77,6 +84,13 @@ impl Scene<'_> {
             train.cars.last()?
         };
         Some((leader, toward_head != flipped))
+    }
+
+    /// La masse et la pente du train de `car`, comptées vers l'avant de cette voiture.
+    fn pull(&self, car: GridId) -> Pull {
+        let train = driving::train_of(self.grids, car);
+        let sense = train.place_of(car).map_or(1.0, |(_, sense)| sense);
+        driving::dynamics::pull_of(self.grids, &train, self.weights).seen(sense)
     }
 
     /// Le bogie de tête dans ce sens : son morceau de voie et ce qui en est parcouru.
@@ -167,7 +181,8 @@ impl Scene<'_> {
             .get(car)
             .and_then(|g| g.borrow().rail.as_ref().map(|rail| rail.speed))
             .unwrap_or(0.0);
-        let stand = Order::stop(speed, dt);
+        let pull = self.pull(car);
+        let stand = Order::stop(speed, pull, dt);
         let stops = route_of(timetable.sheet.damage).stops;
         // Sans arrêt écrit, seul un appel le fait rouler.
         if stops.is_empty() && timetable.call.is_none() {
@@ -192,6 +207,13 @@ impl Scene<'_> {
                     .halt
                     .is_some_and(|halt| received_power(self.streamer, halt) > 0),
                 Departure::Wait(seconds) => waited >= f32::from(seconds),
+                Departure::Aboard | Departure::Nobody => {
+                    let aboard = driving::train_of(self.grids, car)
+                        .cars
+                        .iter()
+                        .any(|c| self.ridden.contains(&c.0));
+                    waited >= BOARDING && aboard == (stop.departure == Departure::Aboard)
+                }
                 // Un train à l'arrêt sur un quai « sans arrêt » repart aussitôt.
                 Departure::Pass => true,
                 Departure::Full | Departure::Empty => {
@@ -257,9 +279,12 @@ impl Scene<'_> {
             timetable.waited = Some(0.0);
             timetable.status = Status::Waiting;
             // Il arrive au pas : il s'arrête net.
-            return Order::stop(0.0, dt);
+            return Order::stop(0.0, pull, dt);
         }
-        let look = current * current / (2.0 * APPROACH) + SIGHT;
+        // Un train lourd ou en descente freine plus tôt.
+        let ahead = pull.seen(dir);
+        let approach = APPROACH * ahead.braking(1.0);
+        let look = current * current / (2.0 * approach) + SIGHT;
         let train = train_number(self.grids, car);
         // Jusqu'où il peut avancer : le quai, ou un signal fermé avant lui.
         let signal = traffic
@@ -274,8 +299,8 @@ impl Scene<'_> {
         let wanted = if room <= ARRIVED {
             0.0
         } else {
-            driving::next_speed(current, 1.0, dt)
-                .min((2.0 * APPROACH * room).sqrt())
+            driving::next_speed(current, 1.0, ahead, dt)
+                .min((2.0 * approach * room).sqrt())
                 .min(room / dt)
         };
         // Le pas précédent voulait avancer et le train est resté sur place.
@@ -328,6 +353,11 @@ impl VoxelServer {
         let grids = self.mods.subgrids.clone();
         let grids = grids.borrow();
         let items = self.content.items.clone();
+        let ridden: HashSet<GridId> = self
+            .players
+            .iter()
+            .filter_map(|p| self.ecs.get::<OnGrid>(p.entity).map(|on| on.0))
+            .collect();
         let Some(mut railway) = self.ecs.get_resource_mut::<Railway>() else {
             return stopping;
         };
@@ -341,6 +371,8 @@ impl VoxelServer {
             grids: &grids,
             atlas,
             items: &items,
+            weights: &railway.weights,
+            ridden: &ridden,
         };
         let mut orders = HashMap::new();
         for (&number, timetable) in &mut railway.timetables {

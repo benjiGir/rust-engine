@@ -581,6 +581,9 @@ impl VoxelGame {
                         "Commandes pour les invités (/give, /time, /tp…)",
                     );
                 }
+                if self.hosting() {
+                    ui.checkbox(&mut self.server.derailment, "Les trains peuvent dérailler");
+                }
                 let label = if self.server.store.is_some() {
                     "Sauvegarder et retourner au menu"
                 } else {
@@ -715,6 +718,7 @@ mod tests {
                 inventory: Vec::new(),
                 items: None,
                 difficulty: 1,
+                derailment: true,
                 dimension: String::new(),
                 arriving: false,
                 adventure: Default::default(),

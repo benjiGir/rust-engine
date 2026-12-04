@@ -10,6 +10,8 @@ use crate::storage::backpacks;
 use crate::storage::transfer::{self, Rules, Voids};
 use engine_ecs::Entity;
 use engine_voxel::BlockAccess as _;
+use engine_voxel::BlockEntity;
+use engine_voxel::BlockId;
 use engine_voxel::{
     CHEST_TIERS, CONTROLLER_KEY, Layout, Policy, SlotKind, Upgrade, Voiding, chest_layout,
     chest_tier_of, controller_groups, controller_insert, controller_members, controller_take,
@@ -98,20 +100,21 @@ impl crate::server::VoxelServer {
     /// Ce qui tombe quand le bloc en `pos` change : ses objets, sans les filtres (cases fantômes).
     pub fn container_contents(&self, pos: IVec3) -> Vec<ItemStack> {
         let streamer = self.streamer();
-        let block = streamer.world().block(pos);
+        self.contents_of(streamer.world().block(pos), streamer.block_entity(pos))
+    }
+
+    /// [`Self::container_contents`] pour un bloc et son état, où qu'ils soient.
+    pub fn contents_of(&self, block: BlockId, entity: Option<&BlockEntity>) -> Vec<ItemStack> {
         // Un sac posé qu'on casse rend le même sac, numéro compris.
         if let Some(bag) = crate::storage::backpack_block::broken_bag(
             &self.registry,
             block,
-            streamer.block_entity(pos),
+            entity,
             &self.content.items,
         ) {
             return vec![bag];
         }
-        let Some(inventory) = streamer
-            .block_entity(pos)
-            .and_then(|e| e.caps.as_ref()?.inventory.clone())
-        else {
+        let Some(inventory) = entity.and_then(|e| e.caps.as_ref()?.inventory.clone()) else {
             return Vec::new();
         };
         let layout = layout_of(&self.registry, block);
@@ -128,7 +131,7 @@ impl crate::server::VoxelServer {
         out.extend(crate::enchanting::library::broken_books(
             &self.registry,
             block,
-            streamer.block_entity(pos),
+            entity,
             &self.content.items,
         ));
         out
@@ -432,6 +435,12 @@ impl crate::server::VoxelServer {
                         .and_then(|e| e.caps.as_mut()?.inventory.as_mut())
                 {
                     inv.slots = view.raw;
+                }
+                // Les tubes et les machines du bord ont peut-être de nouveau de quoi faire.
+                let at = engine_voxel::GridPos::new(car, pos);
+                self.mods.machines.wake(at);
+                if view.tiered {
+                    self.mods.machines.schedule(at, 1);
                 }
             }
         }

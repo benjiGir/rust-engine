@@ -93,12 +93,22 @@ pub struct PlayerState {
     /// Le minage que le simulateur a vu commencer, et son avancement théorique (le contrôle du
     /// message `Dig Finish`).
     pub dig: Option<DigState>,
+    /// La structure dont ce joueur tient la barre ou le poste de pilotage (`at_deck`).
+    pub helm: Option<engine_voxel::GridId>,
+    pub at_deck: bool,
+    /// Le côté qu'il tient (`ClientMsg::Steer`), de -1 à 1.
+    pub steer: f32,
+    /// La manche qu'il tient à un poste de pilotage (`ClientMsg::Stick`), de -1 à 1.
+    pub stick: f32,
     /// Le dernier mouvement accepté, pour contrôler le suivant (voir `player/movement.rs`).
     pub last_move: Option<crate::player::movement::MoveSample>,
     /// Les pieds sur lesquels le serveur et la fenêtre de ce joueur sont d'accord (le dernier
     /// `Move` rangé, ou le dernier `Correct`) : ailleurs, c'est que le serveur l'a déplacé (voir
     /// `net/predicted.rs`). `None` : le premier `Move` fera foi.
     pub synced: Option<glam::Vec3>,
+    /// À bord : la structure et la place dans son repère au dernier accord (elle bouge, donc
+    /// `synced` ne suffit pas).
+    pub deck: Option<(engine_voxel::GridId, glam::Vec3)>,
     /// Le dernier `Correct` disait le joueur porté (wagon, structure).
     pub carried: bool,
     /// Un joueur du serveur sans fenêtre (`ctl ghost`, voir `net/ghosts.rs`) : il n'est jamais
@@ -134,12 +144,24 @@ pub enum OpenContainer {
 /// (de 0 à 1, comptée en pas fixes avec l'outil tenu à chaque pas).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DigState {
+    /// La structure creusée : `pos` est alors dans son repère.
+    pub grid: Option<engine_voxel::GridId>,
     pub pos: IVec3,
     pub block: engine_voxel::BlockId,
     pub progress: f32,
 }
 
 impl PlayerState {
+    /// Sa place à bord au dernier accord, telle qu'un message la dit.
+    pub fn deck_move(&self) -> Option<crate::net::protocol::DeckMove> {
+        self.deck
+            .map(|(grid, local)| crate::net::protocol::DeckMove {
+                grid,
+                local,
+                velocity: glam::Vec3::ZERO,
+            })
+    }
+
     /// Un joueur neuf : l'inventaire et l'équipement donnés, le reste à son état de départ.
     pub fn new(
         who: PlayerIdentity,
@@ -174,8 +196,13 @@ impl PlayerState {
             pitch: 0.0,
             open: None,
             dig: None,
+            helm: None,
+            at_deck: false,
+            steer: 0.0,
+            stick: 0.0,
             last_move: None,
             synced: None,
+            deck: None,
             carried: false,
             ghost: false,
             swings: 0,

@@ -12,12 +12,15 @@ use std::f32::consts::{PI, TAU};
 use glam::{IVec3, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
+pub mod derail;
 #[cfg(test)]
 mod tests;
 pub mod train;
+pub mod turntable;
 
 use super::route::{Run, Sections, Steering, section_at};
 use super::{Heading, TRACK};
+use crate::RAIL_TOP;
 use crate::block::BlockId;
 use crate::grid::GridId;
 use crate::motion::piston::block_facing;
@@ -50,6 +53,11 @@ const MARGIN: f32 = 1.0;
 const DOCK_REACH: f32 = 0.75;
 /// Le rayon d'une roue : ce qu'elle tourne par bloc parcouru.
 pub const WHEEL_RADIUS: f32 = 0.28;
+/// L'encombrement d'un bogie sous son bloc : jusqu'au bas des roues, et de part et d'autre de
+/// son milieu.
+pub(crate) const TRUCK_DEPTH: f32 = 1.0 - RAIL_TOP;
+pub(crate) const TRUCK_HALF_LENGTH: f32 = 1.05;
+pub(crate) const TRUCK_HALF_WIDTH: f32 = 1.0;
 
 /// La place d'une voiture sur sa route.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

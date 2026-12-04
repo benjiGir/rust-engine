@@ -27,20 +27,30 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
-use glam::{IVec3, Quat, Vec3};
+use glam::{IVec3, Quat, Vec2, Vec3};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
 use crate::grid::{BlockAccess, GridId};
+use crate::motion::air::Flight;
+use crate::motion::body::ShipBodies;
 use crate::motion::drive::StructureDrive;
+use crate::motion::link::Links;
+use crate::motion::pegs::{Peg, Pegs, between, other_end};
+use crate::motion::ship::{ShipInput, StepReport};
 use crate::motion::track::car::TrainCar;
 use crate::motion::track::consist::Couplings;
 use crate::registry::{BlockRegistry, Shape};
 use crate::streaming::ChunkStreamer;
 use crate::tech::circuits::FACINGS;
 use crate::world::World;
+
+mod edit;
+
+pub use edit::ANCHOR_REACH;
+use edit::Journal;
 
 /// Une structure ne dépasse pas ce nombre de blocs (au-delà, l'extraction refuse).
 pub const MAX_BLOCKS: usize = 4_096;
@@ -148,7 +158,13 @@ pub struct SubGrid {
     pub yaw: f32,
     pub axis: TurnAxis,
     pub velocity: Vec3,
+    /// La vitesse de rotation autour de la verticale, dans le sens de `yaw`.
     pub yaw_rate: f32,
+    /// Le penchant d'un vaisseau (roulis et tangage), appliqué avant `yaw` ; nul pour une
+    /// structure entraînée ou une voiture.
+    pub tilt: Quat,
+    /// La vitesse de roulis et de tangage d'un vaisseau, autour des axes x et z du monde.
+    pub tumble: Vec2,
     /// Le mouvement imposé d'une structure entraînée par un actionneur (voir `motion/drive.rs`) ;
     /// `None` pour un vaisseau, qui obéit à la physique. Connu du serveur seulement.
     pub drive: Option<StructureDrive>,
@@ -163,8 +179,17 @@ pub struct SubGrid {
     /// La place d'une voiture sur la grande voie (voir `motion/track/car.rs`). Connue du serveur
     /// seulement.
     pub rail: Option<Box<TrainCar>>,
+    /// Les chevilles entre ses cases : elles disent ce qui repart si on la repose puis la
+    /// réassemble. Connues du serveur seulement.
+    pegs: Vec<Peg>,
+    /// La case de l'ancre jetée (voir `subgrid/edit.rs`). Connue du serveur seulement.
+    anchor: Option<IVec3>,
+    /// Les manettes de vol, l'air chaud et le combustible (voir `motion/air.rs`). Connus du
+    /// serveur seulement.
+    pub flight: Flight,
     /// Augmenté à chaque changement de blocs : le rendu remaille quand il change.
     revision: u64,
+    journal: Journal,
 }
 
 /// Une structure telle qu'elle passe sur le réseau.
@@ -177,6 +202,8 @@ struct WireGrid {
     axis: TurnAxis,
     velocity: Vec3,
     yaw_rate: f32,
+    tilt: Quat,
+    tumble: Vec2,
     nose: Vec3,
     pitch: f32,
     swivel: [f32; 2],
@@ -198,13 +225,19 @@ impl SubGrid {
             axis: TurnAxis::Yaw,
             velocity: Vec3::ZERO,
             yaw_rate: 0.0,
+            tilt: Quat::IDENTITY,
+            tumble: Vec2::ZERO,
             drive: None,
             nose: Vec3::ZERO,
             pitch: 0.0,
             swivel: [0.0; 2],
             roll: 0.0,
             rail: None,
+            pegs: Vec::new(),
+            anchor: None,
+            flight: Flight::default(),
             revision: 0,
+            journal: Journal::default(),
         }
     }
 
@@ -226,6 +259,8 @@ impl SubGrid {
             axis: self.axis,
             velocity: self.velocity,
             yaw_rate: self.yaw_rate,
+            tilt: self.tilt,
+            tumble: self.tumble,
             nose: self.nose,
             pitch: self.pitch,
             swivel: self.swivel,
@@ -256,11 +291,14 @@ impl SubGrid {
         grid.axis = wire.axis;
         grid.velocity = wire.velocity;
         grid.yaw_rate = wire.yaw_rate;
+        grid.tilt = wire.tilt;
+        grid.tumble = wire.tumble;
         grid.nose = wire.nose;
         grid.pitch = wire.pitch;
         grid.swivel = wire.swivel;
         grid.roll = wire.roll;
         grid.revision = wire.revision;
+        grid.journal = Journal::starting_at(wire.revision);
         Ok(grid)
     }
 
@@ -297,11 +335,12 @@ impl SubGrid {
 
     /// Une direction locale dans le monde (sans la position).
     pub fn direction_to_world(&self, local: Vec3) -> Vec3 {
-        self.axis.rotate(self.lean() * local, self.yaw)
+        self.axis
+            .rotate(self.lean() * (self.tilt * local), self.yaw)
     }
 
     pub fn direction_to_local(&self, world: Vec3) -> Vec3 {
-        self.lean().inverse() * self.axis.rotate(world, -self.yaw)
+        self.tilt.inverse() * (self.lean().inverse() * self.axis.rotate(world, -self.yaw))
     }
 
     /// Le penchant vers l'avant ou l'arrière, appliqué avant la rotation autour de l'axe.
@@ -314,10 +353,56 @@ impl SubGrid {
         }
     }
 
+    /// La bascule du penchant vue du monde : ce qu'une pièce dessinée à part (un bogie) subit en
+    /// plus du lacet et de la pente pour rester avec la structure.
+    pub fn fallen(&self) -> Quat {
+        let level = Quat::from_rotation_y(self.yaw);
+        let level = match self.axis {
+            TurnAxis::Yaw => level.inverse(),
+            TurnAxis::X => Quat::from_rotation_x(self.yaw),
+            TurnAxis::Z => Quat::from_rotation_z(self.yaw),
+        } * self.lean();
+        (self.attitude() * level.inverse()).normalize()
+    }
+
+    /// L'orientation complète : ce qui amène une direction locale dans le monde.
+    pub fn attitude(&self) -> Quat {
+        let turn = match self.axis {
+            // `rotate_y` tourne à l'envers du sens direct autour de +Y.
+            TurnAxis::Yaw => Quat::from_rotation_y(-self.yaw),
+            TurnAxis::X => Quat::from_rotation_x(self.yaw),
+            TurnAxis::Z => Quat::from_rotation_z(self.yaw),
+        };
+        (turn * self.lean() * self.tilt).normalize()
+    }
+
+    /// Range l'orientation d'un vaisseau : son lacet (continu : il ne saute pas d'un tour) et
+    /// ce qui reste, le penchant.
+    pub fn set_attitude(&mut self, attitude: Quat) {
+        use std::f32::consts::{PI, TAU};
+        let twist = Vec2::new(attitude.y, attitude.w);
+        // Retourné d'un demi-tour juste, le lacet n'a plus de sens : on garde l'ancien.
+        let yaw = if twist.length_squared() < 1e-8 {
+            self.yaw
+        } else {
+            let raw = -2.0 * attitude.y.atan2(attitude.w);
+            self.yaw + (raw - self.yaw + PI).rem_euclid(TAU) - PI
+        };
+        self.yaw = yaw;
+        let tilt = (Quat::from_rotation_y(yaw) * attitude).normalize();
+        self.tilt = if tilt.w < 0.0 { -tilt } else { tilt };
+    }
+
+    /// De combien le pont s'écarte de l'horizontale, en radians.
+    pub fn tilt_angle(&self) -> f32 {
+        self.tilt.angle_between(Quat::IDENTITY)
+    }
+
     /// Le penchant tel que le dessin le lit (`chunk_shader.wgsl`) : son axe, puis son angle.
     pub fn shader_lean(&self) -> [f32; 4] {
-        let (axis, angle) = self.lean().to_axis_angle();
-        if self.lean() == Quat::IDENTITY {
+        let lean = (self.lean() * self.tilt).normalize();
+        let (axis, angle) = lean.to_axis_angle();
+        if lean.angle_between(Quat::IDENTITY) < 1e-4 {
             [0.0; 4]
         } else {
             [axis.x, axis.y, axis.z, angle]
@@ -355,13 +440,18 @@ impl SubGrid {
         } else {
             self.cells.insert(pos);
         }
+        self.changed(pos);
+    }
+
+    fn changed(&mut self, pos: IVec3) {
         self.revision += 1;
+        self.journal.note(self.revision, pos);
     }
 }
 
 impl BlockAccess for SubGrid {
-    fn invalidate_visuals(&mut self, _pos: IVec3) {
-        self.revision += 1;
+    fn invalidate_visuals(&mut self, pos: IVec3) {
+        self.changed(pos);
     }
     fn registry(&self) -> &Arc<BlockRegistry> {
         self.world.registry()
@@ -378,6 +468,11 @@ impl BlockAccess for SubGrid {
         }
         let other = crate::blocks::paired_block::partner(self.world.registry(), pos, old)
             .filter(|&(p, expected)| self.world.block(p) == expected);
+        // Une porte qu'on ouvre garde ses chevilles ; un autre bloc les perd.
+        let registry = self.world.registry();
+        if registry.base(old) != registry.base(block) {
+            self.unfasten(pos);
+        }
         self.world.set_block(pos, block);
         // Un bloc remplacé perd son état actif, comme dans le monde.
         let (chunk, [x, y, z]) = World::split(pos);
@@ -410,7 +505,7 @@ impl BlockAccess for SubGrid {
         if crate::blocks::connections::ports(self.block_entity(pos).and_then(|e| e.caps.as_deref()))
             != crate::blocks::connections::ports(entity.as_ref().and_then(|e| e.caps.as_deref()))
         {
-            self.revision += 1;
+            self.changed(pos);
         }
         let (chunk, [x, y, z]) = World::split(pos);
         self.world
@@ -429,6 +524,10 @@ pub struct SubGrids {
     registry: Arc<BlockRegistry>,
     /// Les voitures attelées entre elles.
     pub couplings: Couplings,
+    /// Les cordes et les pivots entre structures.
+    pub links: Links,
+    /// Les corps rigides des structures (rien à sauvegarder : ils se reconstruisent).
+    bodies: ShipBodies,
 }
 
 impl SubGrids {
@@ -438,6 +537,8 @@ impl SubGrids {
             next: 1,
             registry,
             couplings: Couplings::default(),
+            links: Links::default(),
+            bodies: ShipBodies::default(),
         }
     }
 
@@ -482,6 +583,23 @@ impl SubGrids {
     pub fn is_empty(&self) -> bool {
         self.grids.is_empty()
     }
+
+    /// Un pas de physique : les vaisseaux tombent, flottent, volent et se heurtent ; les
+    /// structures entraînées et les voitures, déjà déplacées, les poussent. `loaded` dit si un
+    /// chunk du monde est chargé : un vaisseau sans terrain autour de lui attend.
+    pub fn step_physics(
+        &mut self,
+        world: &World,
+        loaded: &dyn Fn(IVec3) -> bool,
+        input: &dyn Fn(GridId) -> ShipInput,
+        dt: f32,
+    ) -> Vec<(GridId, StepReport)> {
+        let mut bodies = std::mem::take(&mut self.bodies);
+        self.prune_links();
+        let reports = bodies.step(&self.grids, world, &mut self.links, loaded, input, dt);
+        self.bodies = bodies;
+        reports
+    }
 }
 
 // ----- Extraction et réassemblage -----
@@ -492,6 +610,7 @@ pub enum AssemblyError {
     TooBig,
     Blocked(IVec3),
     NotLoaded,
+    Tilted,
 }
 
 impl std::fmt::Display for AssemblyError {
@@ -501,6 +620,7 @@ impl std::fmt::Display for AssemblyError {
             Self::TooBig => write!(f, "la structure dépasse {MAX_BLOCKS} blocs"),
             Self::Blocked(p) => write!(f, "pas de place : {p} est occupé"),
             Self::NotLoaded => write!(f, "une partie du monde n'est pas chargée"),
+            Self::Tilted => write!(f, "la structure penche trop pour se poser"),
         }
     }
 }
@@ -541,6 +661,72 @@ pub(crate) fn connected_structure(
     Ok(cells)
 }
 
+/// Les blocs liés à `seed` par des chevilles, avec l'autre moitié des portes et des lits.
+fn pegged_structure(
+    streamer: &ChunkStreamer,
+    pegs: &Pegs,
+    seed: IVec3,
+) -> Result<Vec<IVec3>, AssemblyError> {
+    let world = streamer.world();
+    let mut seen: HashSet<IVec3> = HashSet::default();
+    seen.insert(seed);
+    let mut cells = vec![seed];
+    let mut next = 0;
+    while next < cells.len() {
+        let p = cells[next];
+        next += 1;
+        let partner = crate::blocks::paired_block::partner(world.registry(), p, world.block(p))
+            .filter(|&(other, expected)| world.block(other) == expected)
+            .map(|(other, _)| other);
+        for n in pegs.neighbours(p).chain(partner) {
+            if !world.block(n).is_air() && seen.insert(n) {
+                if cells.len() >= MAX_BLOCKS {
+                    return Err(AssemblyError::TooBig);
+                }
+                cells.push(n);
+            }
+        }
+    }
+    Ok(cells)
+}
+
+/// Détache du monde la structure de `seed` : si des chevilles partent de lui, ce qu'elles
+/// lient ; sinon tout ce qui le touche, comme [`extract`]. Les chevilles suivent la structure.
+pub fn assemble(
+    streamer: &mut ChunkStreamer,
+    grids: &mut SubGrids,
+    pegs: &mut Pegs,
+    seed: IVec3,
+    is_natural: &dyn Fn(BlockId) -> bool,
+) -> Result<GridId, AssemblyError> {
+    let cells = if pegs.neighbours(seed).next().is_some() {
+        pegged_structure(streamer, pegs, seed)?
+    } else {
+        connected_structure(streamer, seed, is_natural)?
+    };
+    let (id, origin) = extract_cells(streamer, grids, &cells)?;
+    let taken: HashSet<IVec3> = cells.into_iter().collect();
+    let mut grid = grids.get(id).expect("grille créée").borrow_mut();
+    for (at, axis) in pegs.take_group(&taken) {
+        grid.pegs.push((at - origin, axis));
+    }
+    drop(grid);
+    Ok(id)
+}
+
+/// Rend au monde les chevilles d'une structure qu'on vient d'y reposer.
+pub fn restore_pegs(grid: &SubGrid, pegs: &mut Pegs) {
+    let landed: HashMap<IVec3, IVec3> = landing_cells(grid).into_iter().collect();
+    for &peg in grid.pegs() {
+        let ends = (landed.get(&peg.0), landed.get(&other_end(peg)));
+        if let (Some(&a), Some(&b)) = ends
+            && let Some(peg) = between(a, b)
+        {
+            pegs.insert(peg);
+        }
+    }
+}
+
 /// Détache du monde la structure qui contient `seed`. `is_natural` dit quels blocs sont du
 /// terrain (la pierre, la terre, l'eau...) : la structure s'arrête à eux.
 ///
@@ -553,6 +739,15 @@ pub fn extract(
     is_natural: &dyn Fn(BlockId) -> bool,
 ) -> Result<GridId, AssemblyError> {
     let cells = connected_structure(streamer, seed, is_natural)?;
+    Ok(extract_cells(streamer, grids, &cells)?.0)
+}
+
+/// Fait de ces cases une structure. Rend son numéro et la case du monde qui est son origine.
+fn extract_cells(
+    streamer: &mut ChunkStreamer,
+    grids: &mut SubGrids,
+    cells: &[IVec3],
+) -> Result<(GridId, IVec3), AssemblyError> {
     if cells.iter().any(|&p| {
         crate::blocks::paired_block::partner(
             streamer.world().registry(),
@@ -566,7 +761,7 @@ pub fn extract(
     let min = cells.iter().fold(cells[0], |m, c| m.min(*c));
     let id = grids.create();
     let mut grid = grids.remove(id).expect("grille créée");
-    for &world_pos in &cells {
+    for &world_pos in cells {
         let local = world_pos - min;
         let block = streamer.world().block(world_pos);
         let entity = streamer.block_entity(world_pos).cloned();
@@ -575,7 +770,7 @@ pub fn extract(
             grid.set_block_entity(local, entity);
         }
     }
-    for &world_pos in &cells {
+    for &world_pos in cells {
         if !streamer.set_block_quiet(world_pos, BlockId::AIR) {
             return Err(AssemblyError::NotLoaded);
         }
@@ -585,8 +780,11 @@ pub fn extract(
     grid.position = grid.pivot + min.as_vec3();
     grid.yaw = 0.0;
     grids.insert(grid);
-    Ok(id)
+    Ok((id, min))
 }
+
+/// Le penchant au-delà duquel une structure ne se repose pas (10 degrés).
+pub const MAX_LANDING_TILT: f32 = 0.175;
 
 /// Le quart de tour le plus proche d'un angle, de 0 à 3.
 pub fn quarter_turns(yaw: f32) -> u8 {
@@ -671,6 +869,9 @@ pub fn landing_cells(grid: &SubGrid) -> Vec<(IVec3, IVec3)> {
 /// Repose la structure dans le monde. Renvoie les positions des blocs posés, ou
 /// [`AssemblyError::Blocked`] si le terrain gêne (rien n'est alors modifié).
 pub fn land(streamer: &mut ChunkStreamer, grid: &SubGrid) -> Result<Vec<IVec3>, AssemblyError> {
+    if grid.tilt_angle() > MAX_LANDING_TILT {
+        return Err(AssemblyError::Tilted);
+    }
     let registry = streamer.world().registry().clone();
     let cells = landing_cells(grid);
     for &(_, target) in &cells {
@@ -721,11 +922,14 @@ struct SavedGrid {
 const GRIDS_FILE: &str = "grids.bin";
 /// Les attelages entre voitures, à côté des structures.
 const COUPLINGS_FILE: &str = "couplings.bin";
+const LINKS_FILE: &str = "links.bin";
 /// La marque d'un fichier qui range aussi les mouvements imposés. Un ancien fichier commence par
 /// un nombre de structures, que ces octets ne peuvent pas former.
 const DRIVEN_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'2'];
 /// La marque d'un fichier qui range aussi les voitures de grand train.
 const RAIL_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'3'];
+/// La marque d'un fichier qui range aussi le penchant des vaisseaux.
+const BODY_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'4'];
 
 /// Ce qu'une voiture de grand train garde en plus d'une structure.
 #[derive(Debug, Serialize, Deserialize)]
@@ -737,10 +941,43 @@ struct SavedCar {
     roll: f32,
 }
 
+/// Le penchant d'un vaisseau et sa vitesse de roulis et de tangage.
+#[derive(Debug, Serialize, Deserialize)]
+struct SavedAttitude {
+    tilt: [f32; 4],
+    tumble: [f32; 2],
+}
+
+/// La marque d'un fichier qui range aussi les chevilles et les ancres des structures.
+const FASTENING_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'5'];
+
+/// La marque d'un fichier qui range aussi l'état de vol des structures.
+const FLIGHT_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'7'];
+
+/// La marque d'un fichier d'avant les aérolithes : un état de vol sans hauteur tenue.
+const BALLOON_MARK: &[u8] = &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, b'g', b'6'];
+
+/// L'état de vol d'un fichier `g6`.
+#[derive(Debug, Serialize, Deserialize)]
+struct SavedBalloon {
+    flame: u8,
+    power: i8,
+    heat: f32,
+    fuel: f32,
+}
+
+/// Les chevilles d'une structure et son ancre.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct SavedFastening {
+    pegs: Vec<Peg>,
+    anchor: Option<IVec3>,
+}
+
 /// Écrit les structures mobiles dans `dir/grids.bin` (le fichier disparaît s'il n'y en a plus).
 /// Les blocs sont rangés par nom : la sauvegarde reste valable quand la liste des mods change.
 pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
     save_couplings(dir, &grids.couplings)?;
+    save_links(dir, &grids.links)?;
     let path = dir.join(GRIDS_FILE);
     if grids.is_empty() {
         if path.exists() {
@@ -775,6 +1012,10 @@ pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
             swivel: grid.swivel,
             roll: grid.roll,
         });
+        let attitude = SavedAttitude {
+            tilt: grid.tilt.to_array(),
+            tumble: grid.tumble.to_array(),
+        };
         saved.push((
             SavedGrid {
                 id: grid.id.0,
@@ -789,9 +1030,15 @@ pub fn save_grids(dir: &Path, grids: &SubGrids) -> Result<()> {
             },
             drive,
             car,
+            attitude,
+            SavedFastening {
+                pegs: grid.pegs.clone(),
+                anchor: grid.anchor,
+            },
+            grid.flight,
         ));
     }
-    let mut bytes = RAIL_MARK.to_vec();
+    let mut bytes = FLIGHT_MARK.to_vec();
     bytes.extend(postcard::to_allocvec(&saved).context("encodage des structures")?);
     // Écrire à côté puis renommer : un arrêt en plein milieu ne laisse pas un fichier tronqué.
     let temp = dir.join("grids.bin.tmp");
@@ -815,6 +1062,30 @@ fn save_couplings(dir: &Path, couplings: &Couplings) -> Result<()> {
     Ok(())
 }
 
+fn save_links(dir: &Path, links: &Links) -> Result<()> {
+    let path = dir.join(LINKS_FILE);
+    if links.0.is_empty() {
+        if path.exists() {
+            std::fs::remove_file(&path)?;
+        }
+        return Ok(());
+    }
+    let bytes = postcard::to_allocvec(links).context("encodage des liens")?;
+    let temp = dir.join("links.bin.tmp");
+    std::fs::write(&temp, bytes)?;
+    std::fs::rename(&temp, &path)?;
+    Ok(())
+}
+
+fn load_links(dir: &Path) -> Result<Links> {
+    let path = dir.join(LINKS_FILE);
+    if !path.exists() {
+        return Ok(Links::default());
+    }
+    let bytes = std::fs::read(&path).with_context(|| format!("lecture de {}", path.display()))?;
+    postcard::from_bytes(&bytes).context("décodage des liens")
+}
+
 /// Les attelages d'un monde, sans ceux d'une voiture qui n'est plus là.
 fn load_couplings(dir: &Path, grids: &SubGrids) -> Result<Couplings> {
     let path = dir.join(COUPLINGS_FILE);
@@ -835,21 +1106,94 @@ fn load_couplings(dir: &Path, grids: &SubGrids) -> Result<Couplings> {
     Ok(couplings)
 }
 
-type Saved = (SavedGrid, Option<StructureDrive>, Option<SavedCar>);
+/// Une structure d'un fichier `g5`, d'avant le vol.
+type Fastened = (
+    SavedGrid,
+    Option<StructureDrive>,
+    Option<SavedCar>,
+    SavedAttitude,
+    SavedFastening,
+);
+
+type Saved = (
+    SavedGrid,
+    Option<StructureDrive>,
+    Option<SavedCar>,
+    SavedAttitude,
+    SavedFastening,
+    Flight,
+);
 
 /// Les structures d'un fichier, quel que soit son âge.
 fn decode_grids(bytes: &[u8]) -> Result<Vec<Saved>> {
     let context = "décodage des structures";
-    if let Some(rest) = bytes.strip_prefix(RAIL_MARK) {
+    if let Some(rest) = bytes.strip_prefix(FLIGHT_MARK) {
         return postcard::from_bytes(rest).context(context);
+    }
+    if let Some(rest) = bytes.strip_prefix(BALLOON_MARK) {
+        let balloons: Vec<(Fastened, SavedBalloon)> =
+            postcard::from_bytes(rest).context(context)?;
+        return Ok(balloons
+            .into_iter()
+            .map(|((g, d, c, a, f), b)| {
+                let flight = Flight {
+                    flame: b.flame,
+                    power: b.power,
+                    heat: b.heat,
+                    fuel: b.fuel,
+                    hold: None,
+                };
+                (g, d, c, a, f, flight)
+            })
+            .collect());
+    }
+    let cold = Flight::default;
+    if let Some(rest) = bytes.strip_prefix(FASTENING_MARK) {
+        let fastened: Vec<Fastened> = postcard::from_bytes(rest).context(context)?;
+        return Ok(fastened
+            .into_iter()
+            .map(|(g, d, c, a, f)| (g, d, c, a, f, cold()))
+            .collect());
+    }
+    let loose = SavedFastening::default;
+    if let Some(rest) = bytes.strip_prefix(BODY_MARK) {
+        let leaning: Vec<(
+            SavedGrid,
+            Option<StructureDrive>,
+            Option<SavedCar>,
+            SavedAttitude,
+        )> = postcard::from_bytes(rest).context(context)?;
+        return Ok(leaning
+            .into_iter()
+            .map(|(g, d, c, a)| (g, d, c, a, loose(), cold()))
+            .collect());
+    }
+    // Les anciens fichiers : tous les vaisseaux y sont à plat.
+    let flat = || SavedAttitude {
+        tilt: Quat::IDENTITY.to_array(),
+        tumble: [0.0; 2],
+    };
+    if let Some(rest) = bytes.strip_prefix(RAIL_MARK) {
+        let cars: Vec<(SavedGrid, Option<StructureDrive>, Option<SavedCar>)> =
+            postcard::from_bytes(rest).context(context)?;
+        return Ok(cars
+            .into_iter()
+            .map(|(g, d, c)| (g, d, c, flat(), loose(), cold()))
+            .collect());
     }
     if let Some(rest) = bytes.strip_prefix(DRIVEN_MARK) {
         let driven: Vec<(SavedGrid, Option<StructureDrive>)> =
             postcard::from_bytes(rest).context(context)?;
-        return Ok(driven.into_iter().map(|(g, d)| (g, d, None)).collect());
+        return Ok(driven
+            .into_iter()
+            .map(|(g, d)| (g, d, None, flat(), loose(), cold()))
+            .collect());
     }
     let still: Vec<SavedGrid> = postcard::from_bytes(bytes).context(context)?;
-    Ok(still.into_iter().map(|g| (g, None, None)).collect())
+    Ok(still
+        .into_iter()
+        .map(|g| (g, None, None, flat(), loose(), cold()))
+        .collect())
 }
 
 /// Relit les structures mobiles d'un monde (aucune si le fichier n'existe pas). Un bloc dont le
@@ -863,7 +1207,7 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
     let bytes = std::fs::read(&path).with_context(|| format!("lecture de {}", path.display()))?;
     let saved = decode_grids(&bytes)?;
     let unknown = registry.id("core:unknown").unwrap_or_default();
-    for (s, drive, car) in saved {
+    for (s, drive, car, attitude, fastening, flown) in saved {
         let mut grid = SubGrid::new(GridId(s.id), registry.clone());
         let ids: Vec<BlockId> = s
             .palette
@@ -882,10 +1226,13 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
         grid.yaw = s.yaw;
         grid.velocity = Vec3::from_array(s.velocity);
         grid.yaw_rate = s.yaw_rate;
+        grid.tilt = Quat::from_array(attitude.tilt).normalize();
+        grid.tumble = Vec2::from_array(attitude.tumble);
         // L'axe d'une structure qui tourne se lit dans son mouvement.
         if let Some(drive) = drive.as_ref().filter(|d| d.rotary()) {
             grid.axis = drive.axis();
         }
+        grid.flight = flown;
         grid.drive = drive;
         if let Some(saved) = car {
             grid.nose = Vec3::from_array(saved.nose);
@@ -894,18 +1241,27 @@ pub fn load_grids(dir: &Path, registry: &Arc<BlockRegistry>) -> Result<SubGrids>
             grid.roll = saved.roll;
             grid.rail = Some(Box::new(saved.car));
         }
+        grid.pegs = fastening.pegs;
+        grid.anchor = fastening.anchor;
         grids.insert(grid);
     }
     grids.couplings = load_couplings(dir, &grids)?;
+    grids.links = load_links(dir)?;
+    grids.prune_links();
     Ok(grids)
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::cell::RefCell;
 
     use super::*;
     use crate::tech::machines::tests::loaded_streamer;
+
+    /// Le registre des blocs du jeu, pour les tests sans monde.
+    pub(crate) fn registry() -> Arc<BlockRegistry> {
+        loaded_streamer().borrow().world().registry().clone()
+    }
 
     fn id(s: &RefCell<ChunkStreamer>, key: &str) -> BlockId {
         s.borrow().world().registry().id(key).unwrap()
@@ -1089,9 +1445,19 @@ mod tests {
         }
         let dir = std::env::temp_dir().join(format!("voxel-grids-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        {
+            let mut grid = grids.get(grid_id).unwrap().borrow_mut();
+            grid.tilt = Quat::from_rotation_x(0.25);
+            grid.tumble = Vec2::new(0.5, -0.25);
+        }
         save_grids(&dir, &grids).unwrap();
         let loaded = load_grids(&dir, &registry).unwrap();
         assert_eq!(loaded.ids(), vec![grid_id]);
+        {
+            let back = loaded.get(grid_id).unwrap().borrow();
+            assert!(back.tilt.angle_between(Quat::from_rotation_x(0.25)) < 1e-3);
+            assert_eq!(back.tumble, Vec2::new(0.5, -0.25));
+        }
         let a = grids.get(grid_id).unwrap().borrow();
         let b = loaded.get(grid_id).unwrap().borrow();
         assert_eq!(

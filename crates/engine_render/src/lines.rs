@@ -4,7 +4,7 @@
 //! chaque image : 24 sommets pour les 12 arêtes du contour, puis 4 pour la croix.
 
 use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
 use crate::frustum::Aabb;
 
@@ -160,13 +160,21 @@ impl Lines {
     }
 
     /// Prépare les sommets de cette image (avant la passe de rendu).
-    pub(crate) fn upload(&self, queue: &wgpu::Queue, outline: Option<&Aabb>, aspect: f32) {
+    pub(crate) fn upload(
+        &self,
+        queue: &wgpu::Queue,
+        outline: Option<&Aabb>,
+        frame: Option<Mat4>,
+        aspect: f32,
+    ) {
         if let Some(aabb) = outline {
-            queue.write_buffer(
-                &self.buffer,
-                0,
-                bytemuck::cast_slice(&outline_vertices(aabb)),
-            );
+            let mut vertices = outline_vertices(aabb);
+            if let Some(frame) = frame {
+                for vertex in &mut vertices {
+                    vertex.position = frame.transform_point3(vertex.position.into()).into();
+                }
+            }
+            queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&vertices));
         }
         let offset = (OUTLINE_VERTICES * size_of::<LineVertex>()) as u64;
         queue.write_buffer(

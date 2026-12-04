@@ -132,7 +132,7 @@ quelques grands tampons :
   et une plage d'indices **dans la même page** ; on le dessine avec `base_vertex` et sa plage d'indices,
   sans rien relier tant que la page ne change pas.
 - `RangeAllocator` : un allocateur de plages (meilleur ajustement, fusion des plages libres voisines).
-- `OriginTable` : l'origine, le lacet (structures mobiles) et la base des textures de chaque chunk
+- `OriginTable` : l'origine, le lacet et le penchant (structures mobiles) et la base des textures de chaque chunk
   (32 octets), dans un seul tampon lu comme des instances : le chunk `n` se dessine avec
   `first_instance = n`.
 - Une plage libérée n'est réutilisée qu'après 3 images : le GPU lit peut-être encore les précédentes. Les

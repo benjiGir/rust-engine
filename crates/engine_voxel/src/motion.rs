@@ -1,8 +1,12 @@
 //! Ce qui bouge dans le monde : les structures mobiles, les rails et les wagons, la recherche de
 //! chemin (des créatures et des trains).
 
+pub(crate) mod air;
+pub(crate) mod body;
 pub(crate) mod drive;
 pub(crate) mod gantry;
+pub(crate) mod hull;
+pub(crate) mod link;
 pub(crate) mod pathfind;
 pub(crate) mod pegs;
 pub(crate) mod piston;

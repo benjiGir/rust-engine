@@ -1,41 +1,36 @@
-//! La dynamique d'une structure mobile : gravité, flottaison, ballons, hélices, barre, et
-//! collisions avec le terrain.
-//!
-//! # Un corps rigide, mais simple
-//!
-//! Le plan d'origine parlait de `rapier3d`. Une structure de ce jeu n'a pourtant besoin que de
-//! trois choses : tomber ou flotter, avancer, tourner autour de la verticale (elle ne se retourne
-//! pas). On calcule donc nous-mêmes un corps à quatre degrés de liberté (la position et le
-//! lacet), ce qui reste lisible et sans dépendance, et se règle en quelques constantes. Rapier
-//! deviendrait utile le jour où les structures devront tanguer, se heurter entre elles ou
-//! rouler.
+//! Les forces d'un vaisseau : ce que l'eau, les ballons, les hélices et la barre exercent sur
+//! une structure mobile. La gravité, les chocs et les rotations sont l'affaire du corps rigide
+//! (voir `motion/body.rs`).
 //!
 //! # Les forces
 //!
-//! Chaque bloc pèse 1. À chaque pas :
-//! - **gravité** : tire vers le bas ;
-//! - **flottaison** : chaque bloc dont le centre est dans l'eau déplace 1,6 de masse d'eau
-//!   (comme un bloc de bois qui flotte à moitié enfoncé) ;
+//! Chaque force s'applique **à l'endroit de son bloc** : une structure chargée ou portée d'un
+//! seul côté penche.
+//! - **flottaison** : un bloc immergé déplace 1,6 de masse d'eau (un bloc de bois, qui pèse 1,
+//!   flotte à moitié enfoncé), au prorata de sa hauteur sous la surface ;
 //! - **ballons** : chacun ajoute une portance de 4 ;
 //! - **hélices** : la poussée suit la vitesse de rotation reçue par leur réseau
-//!   (`Kinetic::speed`), dans le sens où elles regardent. Une hélice décentrée fait aussi
-//!   tourner la structure (le couple autour du pivot) ;
+//!   (`Kinetic::speed`), dans le sens où elles regardent ;
+//! - **l'air chaud** : la poche retenue au-dessus des braseros porte en son centre, moins en
+//!   altitude (voir `motion/air.rs`) ; le vent la pousse ;
+//! - **rotors** : la poussée suit leurs pales, leur rotation et les manettes ;
+//! - **ailes, dérives, gouvernes, gyroscopes et aérolithes** (voir `motion/air/wing.rs`) ;
+//! - **roues** : suspension, adhérence, moteur et braquage (voir `motion/air/wheel.rs`) ;
 //! - **la barre** : un couple de lacet choisi par le pilote ;
+//! - **le redresseur** : un léger rappel vers l'horizontale, pour qu'un vaisseau un peu
+//!   déséquilibré penche sans se retourner ;
 //! - **frottements** : faibles dans l'air, forts dans l'eau.
-//!
-//! # Collisions
-//!
-//! Chaque bloc plein est une boîte (celle de son cube tourné, englobée par une boîte alignée).
-//! On avance axe par axe : un déplacement qui ferait entrer un bloc dans un bloc plein du monde
-//! est refusé et la vitesse sur cet axe s'annule. Même chose pour le lacet.
 
-use glam::{IVec3, Vec3};
+use glam::{IVec3, Mat3, Quat, Vec3};
 
-use crate::motion::subgrid::{SubGrid, rotate_y};
+use crate::motion::air::wheel::{self, Drive, Wheel};
+use crate::motion::air::wing::{self, Surface, SurfaceKind};
+use crate::motion::air::{self, Pocket};
+use crate::motion::subgrid::SubGrid;
 use crate::world::World;
 
 pub const GRAVITY: f32 = 24.0;
-/// La masse d'eau déplacée par un bloc immergé (un bloc pèse 1).
+/// La masse d'eau déplacée par un bloc immergé (un bloc de bois pèse 1).
 pub const WATER_DISPLACEMENT: f32 = 1.6;
 /// La portance d'un ballon.
 pub const BALLOON_LIFT: f32 = 4.0;
@@ -43,30 +38,72 @@ pub const BALLOON_LIFT: f32 = 4.0;
 pub const THRUST_AT_64: f32 = 60.0;
 /// L'accélération angulaire de la barre à fond, en rad/s².
 pub const STEER_ACCEL: f32 = 1.2;
-const AIR_DRAG: f32 = 0.25;
-const WATER_DRAG: f32 = 1.8;
-const YAW_DRAG: f32 = 1.4;
-const MAX_SPEED: f32 = 24.0;
-/// Les boîtes se rétrécissent un peu pour qu'un bloc posé sur le sol ne le « touche » pas.
-const SKIN: f32 = 0.02;
+/// Le rappel vers l'horizontale, en rad/s² pour une structure couchée sur le flanc.
+pub const RIGHTING_ACCEL: f32 = 2.0;
+pub(crate) const AIR_DRAG: f32 = 0.25;
+/// Le frottement d'un appareil qui a des ailes : il file mieux qu'une barge.
+pub(crate) const WINGED_DRAG: f32 = 0.1;
+pub(crate) const WATER_DRAG: f32 = 1.8;
+pub(crate) const YAW_DRAG: f32 = 1.4;
+/// L'amortissement du roulis et du tangage, dans l'air et dans l'eau.
+pub(crate) const TUMBLE_DRAG: (f32, f32) = (1.0, 2.5);
+/// Au-delà, Rapier finit par laisser passer une coque à travers un sol d'un bloc.
+pub const MAX_SPEED: f32 = 24.0;
+/// La rotation la plus rapide, en rad/s.
+pub(crate) const MAX_SPIN: f32 = 3.0;
 
 /// Ce que fait le pilote.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ShipInput {
     /// De -1 (à gauche) à 1 (à droite).
     pub steer: f32,
+    /// La vitesse du vent, en blocs par seconde.
+    pub wind: Vec3,
+    /// La manche, de -1 (piquer) à 1 (cabrer).
+    pub pitch: f32,
 }
 
 /// Ce qui s'est passé pendant un pas.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct StepReport {
-    /// Le déplacement de la structure et sa rotation pendant ce pas.
+    /// Le déplacement de la structure et sa rotation autour de la verticale pendant ce pas.
     pub moved: Vec3,
     pub turned: f32,
     /// Combien de blocs sont dans l'eau.
     pub submerged: usize,
-    /// La structure est posée sur quelque chose (elle ne tombe plus).
-    pub grounded: bool,
+    /// La structure attend que le terrain autour d'elle soit chargé.
+    pub frozen: bool,
+}
+
+/// La force et le couple (autour du centre de masse), dans le repère du monde, sans la gravité.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Forces {
+    pub force: Vec3,
+    pub torque: Vec3,
+    pub submerged: usize,
+}
+
+/// Une case qui reçoit des forces : son centre dans le repère local.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Part {
+    pub cell: IVec3,
+    pub lift: f32,
+    pub propeller: bool,
+    pub rotor: Option<air::Rotor>,
+    pub surface: Option<Surface>,
+    pub aerolith: bool,
+    /// Le sens de roulement d'une roue.
+    pub wheel: Option<IVec3>,
+}
+
+/// Ce que porte une structure pour voler, hors de ses cases une à une.
+pub(crate) struct Fittings<'a> {
+    pub parts: &'a [Part],
+    pub pocket: &'a Pocket,
+    pub gyros: usize,
+    pub wheels: usize,
+    pub mass: f32,
+    pub winged: bool,
 }
 
 /// Le bloc est-il de l'eau ?
@@ -74,330 +111,177 @@ fn is_water(world: &World, pos: IVec3) -> bool {
     world.registry().def(world.block(pos)).fluid.as_deref() == Some("core:water")
 }
 
-/// Une case de la structure vue par la dynamique.
-struct Part {
-    /// Le centre de la case dans le repère local, relatif au pivot.
-    offset: Vec3,
-    solid: bool,
-    lift: f32,
-    /// La poussée locale d'une hélice (sens × vitesse), sinon zéro.
-    thrust: Vec3,
+/// La part d'un bloc centré en `center` qui est dans l'eau, de 0 à 1.
+fn wet_fraction(world: &World, center: Vec3) -> f32 {
+    let (low, high) = (center.y - 0.5, center.y + 0.5);
+    let (x, z) = (center.x.floor() as i32, center.z.floor() as i32);
+    (low.floor() as i32..=high.floor() as i32)
+        .filter(|&y| is_water(world, IVec3::new(x, y, z)))
+        .map(|y| (high.min(y as f32 + 1.0) - low.max(y as f32)).max(0.0))
+        .sum()
 }
 
-fn parts(grid: &SubGrid) -> Vec<Part> {
-    let registry = grid.world().registry();
-    grid.cells()
-        .map(|cell| {
-            let block = grid.world().block(cell);
-            let def = registry.def(block);
-            let mut part = Part {
-                offset: cell.as_vec3() + Vec3::splat(0.5) - grid.pivot,
-                solid: def.solid,
-                lift: 0.0,
-                thrust: Vec3::ZERO,
-            };
-            if def.key == "core:balloon" {
-                part.lift = BALLOON_LIFT;
-            }
-            if def.behavior.as_deref() == Some("core:propeller") {
-                let entity = {
-                    let (chunk, [x, y, z]) = World::split(cell);
-                    grid.world()
-                        .chunk(chunk)
-                        .and_then(|c| c.block_entity(x, y, z))
-                };
-                let speed = entity
-                    .and_then(|e| e.caps.as_ref()?.kinetic.as_ref().map(|k| k.speed))
-                    .unwrap_or(0.0);
-                let facing = crate::tech::circuits::facing_of(entity);
-                part.thrust = facing.as_vec3() * (speed / 64.0) * THRUST_AT_64;
-            }
-            part
-        })
-        .collect()
+/// La poussée locale de l'hélice posée en `cell` (nulle si rien ne la fait tourner).
+fn thrust(grid: &SubGrid, cell: IVec3) -> Vec3 {
+    let (chunk, [x, y, z]) = World::split(cell);
+    let entity = grid
+        .world()
+        .chunk(chunk)
+        .and_then(|c| c.block_entity(x, y, z));
+    let speed = entity
+        .and_then(|e| e.caps.as_ref()?.kinetic.as_ref().map(|k| k.speed))
+        .unwrap_or(0.0);
+    crate::tech::circuits::facing_of(entity).as_vec3() * (speed / 64.0) * THRUST_AT_64
 }
 
-/// La boîte entière du cube, tournée de `yaw` et englobée : sa demi-largeur horizontale.
-fn half_extent(yaw: f32) -> f32 {
-    0.5 * (yaw.cos().abs() + yaw.sin().abs())
+/// La rotation que reçoit le bloc en `cell`, en tr/min.
+pub fn shaft_speed(grid: &SubGrid, cell: IVec3) -> f32 {
+    let (chunk, [x, y, z]) = World::split(cell);
+    grid.world()
+        .chunk(chunk)
+        .and_then(|c| c.block_entity(x, y, z))
+        .and_then(|e| e.caps.as_ref()?.kinetic.as_ref().map(|k| k.speed))
+        .unwrap_or(0.0)
 }
 
-/// Une position et un lacet font-ils entrer un bloc plein dans un bloc plein du monde ?
-fn collides(parts: &[Part], world: &World, position: Vec3, yaw: f32) -> bool {
-    let half = half_extent(yaw) - SKIN;
-    let half_y = 0.5 - SKIN;
-    for part in parts.iter().filter(|p| p.solid) {
-        let center = position + rotate_y(part.offset, yaw);
-        let min = (center - Vec3::new(half, half_y, half)).floor().as_ivec3();
-        let max = (center + Vec3::new(half, half_y, half)).floor().as_ivec3();
-        for y in min.y..=max.y {
-            for z in min.z..=max.z {
-                for x in min.x..=max.x {
-                    if world.is_solid(IVec3::new(x, y, z)) {
-                        return true;
-                    }
-                }
-            }
-        }
-    }
-    false
-}
-
-/// Fait avancer la structure de `dt` secondes dans `world`.
-pub fn step(grid: &mut SubGrid, world: &World, input: ShipInput, dt: f32) -> StepReport {
-    let parts = parts(grid);
-    if parts.is_empty() {
-        return StepReport::default();
-    }
-    let mass = parts.len() as f32;
-    let (position, yaw) = (grid.position, grid.yaw);
-
-    // Les forces. `submerged` : les blocs dont le centre est dans l'eau.
-    let mut buoyancy = 0.0;
-    let mut submerged = 0usize;
-    let mut thrust = Vec3::ZERO;
-    let mut torque = 0.0;
-    let mut inertia = 1.0;
-    for part in &parts {
-        let rotated = rotate_y(part.offset, yaw);
-        let center = position + rotated;
-        if is_water(world, center.floor().as_ivec3()) {
-            buoyancy += WATER_DISPLACEMENT;
-            submerged += 1;
-        }
-        buoyancy += part.lift;
-        inertia += part.offset.x * part.offset.x + part.offset.z * part.offset.z;
-        if part.thrust != Vec3::ZERO {
-            let force = rotate_y(part.thrust, yaw);
-            thrust += force;
-            torque += rotated.x * force.z - rotated.z * force.x;
-        }
-    }
-    let in_water = submerged as f32 / mass;
-    let accel = Vec3::new(
-        thrust.x / mass,
-        GRAVITY * (buoyancy / mass - 1.0),
-        thrust.z / mass,
-    ) + Vec3::Y * thrust.y / mass;
-    let drag = AIR_DRAG + (WATER_DRAG - AIR_DRAG) * in_water.min(1.0);
-
-    grid.velocity += accel * dt;
-    grid.velocity *= (1.0 - drag * dt).max(0.0);
-    // L'eau retient : sans poussée verticale, on ne coule pas plus vite que la gravité.
-    grid.velocity = grid
-        .velocity
-        .clamp(Vec3::splat(-MAX_SPEED), Vec3::splat(MAX_SPEED));
-    grid.yaw_rate += (torque / inertia + input.steer * STEER_ACCEL) * dt;
-    grid.yaw_rate *= (1.0 - YAW_DRAG * dt).max(0.0);
-    grid.yaw_rate = grid.yaw_rate.clamp(-2.0, 2.0);
-
-    // Les déplacements, axe par axe : Y d'abord (on sait si l'on est posé), puis X et Z.
-    let mut grounded = false;
-    let start = grid.position;
-    for axis in [1usize, 0, 2] {
-        let mut next = grid.position;
-        next[axis] += grid.velocity[axis] * dt;
-        if collides(&parts, world, next, grid.yaw) {
-            if axis == 1 && grid.velocity.y < 0.0 {
-                grounded = true;
-            }
-            grid.velocity[axis] = 0.0;
-        } else {
-            grid.position = next;
-        }
-    }
-    // Le lacet : refusé s'il fait entrer la structure dans le terrain.
-    let before = grid.yaw;
-    let wanted = grid.yaw + grid.yaw_rate * dt;
-    if collides(&parts, world, grid.position, wanted) {
-        grid.yaw_rate = 0.0;
+/// La poussée locale du rotor en `cell`, selon sa rotation et les manettes.
+fn rotor_thrust(grid: &SubGrid, cell: IVec3, rotor: air::Rotor) -> Vec3 {
+    let speed = shaft_speed(grid, cell);
+    let lever = if rotor.lifting() {
+        air::ROTOR_LIFT * f32::from(grid.flight.flame) / f32::from(air::MAX_FLAME)
     } else {
-        grid.yaw = wanted;
-    }
-    StepReport {
-        moved: grid.position - start,
-        turned: grid.yaw - before,
-        submerged,
-        grounded,
-    }
+        f32::from(grid.flight.power) / f32::from(air::MAX_CRUISE)
+    };
+    rotor.thrust.as_vec3()
+        * (f32::from(rotor.blades) * air::BLADE_THRUST * (speed.abs() / 64.0) * lever)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::block::BlockId;
-    use crate::grid::{BlockAccess, GridId};
-    use crate::registry::BlockRegistry;
-    use crate::tech::circuits::placement_state;
-
-    fn registry() -> std::sync::Arc<BlockRegistry> {
-        BlockRegistry::builtin()
-    }
-
-    fn id(world: &World, key: &str) -> BlockId {
-        world.registry().id(key).unwrap()
-    }
-
-    /// Un monde : un grand sol de pierre à y = 0 (le dessus est à y = 1), et si `water`, un
-    /// bassin d'eau de y = 1 à 6.
-    fn arena(water: bool) -> World {
-        let mut world = World::with_registry(registry());
-        let (stone, water_block) = (id(&world, "core:stone"), id(&world, "core:water"));
-        for x in -40..40 {
-            for z in -40..40 {
-                world.set_block(IVec3::new(x, 0, z), stone);
-                if water {
-                    for y in 1..=6 {
-                        world.set_block(IVec3::new(x, y, z), water_block);
-                    }
-                }
+/// Somme les forces d'une structure. `center` : son centre de masse dans le monde ;
+/// `inertia` : son inertie dans le repère local.
+pub(crate) fn forces(
+    grid: &SubGrid,
+    fittings: Fittings<'_>,
+    world: &World,
+    attitude: Quat,
+    center: Vec3,
+    inertia: Mat3,
+    input: ShipInput,
+) -> Forces {
+    let mut out = Forces::default();
+    let Fittings {
+        parts,
+        pocket,
+        gyros,
+        wheels,
+        mass,
+        winged,
+    } = fittings;
+    let mut grounded = false;
+    // L'axe de roulis d'un appareil à ailes.
+    let mut spine: Option<Vec3> = None;
+    let up = attitude * Vec3::Y;
+    let spin = Vec3::new(grid.tumble.x, -grid.yaw_rate, grid.tumble.y);
+    let mut elevators: Vec<(Vec3, f32)> = Vec::new();
+    for part in parts {
+        let at = grid.position + attitude * (part.cell.as_vec3() + Vec3::splat(0.5) - grid.pivot);
+        let wet = wet_fraction(world, at);
+        if wet >= 0.5 {
+            out.submerged += 1;
+        }
+        // Un ballon porte comme `lift` blocs de masse 1 que la gravité tirerait vers le haut.
+        let mut force = Vec3::Y * (GRAVITY * (WATER_DISPLACEMENT * wet + part.lift));
+        if part.propeller {
+            force += attitude * thrust(grid, part.cell);
+        }
+        if let Some(rotor) = part.rotor {
+            force += attitude * rotor_thrust(grid, part.cell, rotor) * air::air_density(at.y);
+        }
+        let arm = at - center;
+        let velocity = grid.velocity + spin.cross(arm);
+        if part.aerolith {
+            // Chaque cristal vise sa propre place sous la consigne : l'îlot se remet d'aplomb.
+            let hold = grid.flight.hold.unwrap_or(grid.position.y);
+            let local = part.cell.as_vec3() + Vec3::splat(0.5) - grid.pivot;
+            force += wing::aerolith_force(hold + local.y - at.y, velocity);
+        }
+        out.force += force;
+        out.torque += arm.cross(force);
+        if let Some(heading) = part.wheel {
+            let rolling = attitude * heading.as_vec3();
+            let flat = Vec3::new(rolling.x, 0.0, rolling.z).normalize_or_zero();
+            let wheel = Wheel {
+                center: at,
+                velocity,
+                forward: flat,
+                front: arm.dot(flat) > 0.25,
+                speed: shaft_speed(grid, part.cell),
+            };
+            let drive = Drive {
+                steer: input.steer,
+                throttle: f32::from(grid.flight.power) / f32::from(air::MAX_CRUISE),
+                share: mass / wheels.max(1) as f32,
+                winged,
+            };
+            if let Some((load, drag)) = wheel::wheel_forces(world, wheel, drive) {
+                grounded = true;
+                out.force += load + drag;
+                out.torque += arm.cross(load) + (arm - up * arm.dot(up)).cross(drag);
             }
         }
-        world
-    }
-
-    /// Un bateau : un radeau de planches de 4 × 1 × 3, posé à `y`.
-    fn raft(y: f32) -> SubGrid {
-        let mut grid = SubGrid::new(GridId(1), registry());
-        let planks = grid.registry().id("core:oak_planks").unwrap();
-        for x in 0..4 {
-            for z in 0..3 {
-                grid.set_block(IVec3::new(x, 0, z), planks);
+        if let Some(surface) = part.surface {
+            // Le lacet ne compte pas pour une aile : sinon celle de l'extérieur d'un virage, plus
+            // rapide, ferait verser l'appareil en spirale.
+            let point = if surface.kind == SurfaceKind::Wing {
+                grid.velocity + (spin - up * spin.dot(up)).cross(arm)
+            } else {
+                velocity
+            };
+            let flow = point - input.wind;
+            let (plate, camber) = wing::surface_forces(surface, attitude, flow);
+            let thin = air::air_density(at.y);
+            let ahead = attitude * surface.forward.as_vec3();
+            out.force += (plate + camber) * thin;
+            // Une aile ne fait ni cabrer ni piquer, où qu'elle soit posée : seules les dérives et
+            // les gouvernes, à la queue, tiennent le nez dans le vent.
+            let level = arm - ahead * arm.dot(ahead);
+            let at_plate = if surface.kind == SurfaceKind::Wing {
+                level
+            } else {
+                arm
+            };
+            out.torque += (at_plate.cross(plate) + level.cross(camber)) * thin;
+            match surface.kind {
+                SurfaceKind::Elevator => elevators.push((ahead, flow.dot(ahead))),
+                SurfaceKind::Wing => spine = Some(ahead),
+                SurfaceKind::Fin => {}
             }
         }
-        grid.recenter();
-        grid.position = Vec3::new(0.0, y, 0.0);
-        grid
     }
-
-    fn run(grid: &mut SubGrid, world: &World, input: ShipInput, seconds: f32) -> StepReport {
-        let mut last = StepReport::default();
-        for _ in 0..(seconds * 60.0) as usize {
-            last = step(grid, world, input, 1.0 / 60.0);
-        }
-        last
+    // L'air chaud porte au centre de la poche, et offre sa surface au vent.
+    let warm = grid.flight.heat.min(pocket.cells as f32);
+    if warm > 0.0 {
+        let at = grid.position + attitude * (pocket.center - grid.pivot);
+        let drift = input.wind - grid.velocity;
+        let surface = (pocket.cells as f32).powf(2.0 / 3.0) * (warm / pocket.cells as f32);
+        // Un ballon monte et descend sans s'emballer : l'enveloppe freine à la verticale.
+        let lift =
+            GRAVITY * warm * air::air_density(at.y) - grid.velocity.y * air::BUOYANT_DAMPING * warm;
+        let force = Vec3::Y * lift + Vec3::new(drift.x, 0.0, drift.z) * (air::WIND_DRAG * surface);
+        out.force += force;
+        out.torque += (at - center).cross(force);
     }
-
-    #[test]
-    fn a_raft_falls_and_rests_on_the_ground() {
-        let world = arena(false);
-        let mut grid = raft(10.5);
-        let report = run(&mut grid, &world, ShipInput::default(), 3.0);
-        assert!(report.grounded);
-        // Le pivot est au centre du bloc (0,5 au-dessus du dessus du sol, qui est à y = 1).
-        assert!(
-            (grid.position.y - 1.5).abs() < 0.05,
-            "y = {}",
-            grid.position.y
-        );
-        assert!(grid.velocity.length() < 0.1);
-    }
-
-    #[test]
-    fn a_raft_floats_on_water_around_the_waterline() {
-        let world = arena(true);
-        let mut grid = raft(5.0);
-        run(&mut grid, &world, ShipInput::default(), 8.0);
-        // Il flotte : ni au fond (y = 1,5), ni sorti de l'eau. Le dessus de l'eau est à y = 7.
-        assert!(
-            grid.position.y > 5.0 && grid.position.y < 7.2,
-            "y = {}",
-            grid.position.y
-        );
-        assert!(grid.velocity.y.abs() < 0.2, "il se stabilise");
-    }
-
-    #[test]
-    fn balloons_lift_a_heavy_structure() {
-        let world = arena(false);
-        let mut grid = raft(1.5);
-        let balloon = grid.registry().id("core:balloon").unwrap();
-        // Un ballon par bloc du dessus : 12 ballons (portance 48) pour 24 blocs (masse 24).
-        for x in 0..4 {
-            for z in 0..3 {
-                grid.set_block(IVec3::new(x, 1, z), balloon);
-            }
-        }
-        grid.recenter();
-        grid.position.y = 2.0;
-        run(&mut grid, &world, ShipInput::default(), 3.0);
-        assert!(grid.position.y > 6.0, "il monte : {}", grid.position.y);
-    }
-
-    /// Une hélice qui regarde vers +x, reliée à un « moteur » : on règle sa vitesse à la main.
-    fn with_propeller(grid: &mut SubGrid, at: IVec3, speed: f32) {
-        let propeller = grid.registry().id("core:propeller").unwrap();
-        grid.set_block(at, propeller);
-        let mut entity = placement_state("core:propeller", Vec3::X).unwrap();
-        entity.caps_mut().kinetic = Some(crate::Kinetic {
-            speed,
-            stress_capacity: 0.0,
-            stress_impact: 96.0,
-            sides: crate::Sides::ALL,
-        });
-        grid.set_block_entity(at, Some(entity));
-    }
-
-    #[test]
-    fn a_propeller_pushes_forward_and_an_off_centre_one_turns_the_structure() {
-        let world = arena(true);
-        // Au centre (z = 1) : pousse tout droit, sans tourner.
-        let mut straight = raft(6.0);
-        with_propeller(&mut straight, IVec3::new(0, 1, 1), 64.0);
-        straight.recenter();
-        run(&mut straight, &world, ShipInput::default(), 4.0);
-        assert!(
-            straight.velocity.x > 1.0,
-            "avance : {}",
-            straight.velocity.x
-        );
-        assert!(straight.yaw.abs() < 0.2, "tout droit : {}", straight.yaw);
-        // Sans rotation reçue : l'hélice ne pousse pas.
-        let mut idle = raft(6.0);
-        with_propeller(&mut idle, IVec3::new(0, 1, 1), 0.0);
-        idle.recenter();
-        run(&mut idle, &world, ShipInput::default(), 4.0);
-        assert!(idle.velocity.x.abs() < 0.2);
-        // Sur le côté (z = 0) : elle fait aussi tourner (le couple autour du pivot).
-        let mut side = raft(6.0);
-        with_propeller(&mut side, IVec3::new(3, 1, 0), 64.0);
-        side.recenter();
-        run(&mut side, &world, ShipInput::default(), 3.0);
-        assert!(side.yaw.abs() > 0.1, "tourne : {}", side.yaw);
-    }
-
-    #[test]
-    fn the_helm_turns_the_raft_and_the_hull_keeps_the_sign() {
-        let world = arena(true);
-        let mut grid = raft(6.0);
-        run(&mut grid, &world, ShipInput { steer: 1.0 }, 2.0);
-        assert!(grid.yaw > 0.3, "tourne à droite : {}", grid.yaw);
-        let mut left = raft(6.0);
-        run(&mut left, &world, ShipInput { steer: -1.0 }, 2.0);
-        assert!(left.yaw < -0.3, "tourne à gauche : {}", left.yaw);
-        // Les frottements arrêtent la rotation quand on lâche la barre.
-        run(&mut grid, &world, ShipInput::default(), 5.0);
-        assert!(grid.yaw_rate.abs() < 0.05);
-    }
-
-    #[test]
-    fn terrain_blocks_the_structure_and_stops_its_speed() {
-        let mut world = arena(false);
-        // Un mur de pierre devant : x = 6, de y = 1 à 6, large.
-        let stone = id(&world, "core:stone");
-        for y in 1..=6 {
-            for z in -10..10 {
-                world.set_block(IVec3::new(6, y, z), stone);
-            }
-        }
-        let mut grid = raft(1.5);
-        with_propeller(&mut grid, IVec3::new(0, 1, 1), 64.0);
-        grid.recenter();
-        grid.position.y = 1.5;
-        run(&mut grid, &world, ShipInput::default(), 6.0);
-        // Le mur est à x = 6 : le dernier bloc (à 3,5 du pivot, demi-bloc de large) s'arrête avant.
-        let front = grid.position.x + (4.0 - grid.pivot.x);
-        assert!(front <= 6.05, "ne traverse pas : avant = {front}");
-        assert!(grid.velocity.x.abs() < 0.5, "arrêté : {}", grid.velocity.x);
-    }
+    // La barre et le redresseur sont des accélérations angulaires voulues : le couple qui les
+    // donne dépend de l'inertie de la structure.
+    let turn = Mat3::from_quat(attitude);
+    let world_inertia = turn * inertia * turn.transpose();
+    // `rotate_y` (le lacet du jeu) tourne à l'envers du sens direct autour de +Y.
+    // Posé sur ses roues, un véhicule tourne par elles et non par la barre.
+    let helm = if grounded { 0.0 } else { STEER_ACCEL };
+    let wanted = Vec3::Y * (-input.steer * helm)
+        + up.cross(Vec3::Y) * RIGHTING_ACCEL
+        + wing::elevator_accel(input.pitch, &elevators, up)
+        + wing::gyro_accel(gyros, up, spin)
+        + spine.map_or(Vec3::ZERO, |axis| wing::level_accel(axis, up));
+    out.torque += world_inertia * wanted;
+    out
 }

@@ -455,6 +455,8 @@ pub struct Neighbourhood {
     leaf_culling: bool,
     /// Laisser de côté les boîtes qui tournent et noter leurs pièces dans le maillage.
     spinning: bool,
+    rail_instruments: bool,
+    animated_models: Option<Arc<std::collections::HashSet<IVec3>>>,
     /// La plus basse couche de chunks du monde : en dessous, un chunk absent est le vide noir.
     bottom: i32,
 }
@@ -492,6 +494,8 @@ impl Neighbourhood {
             water_tint,
             leaf_culling: true,
             spinning: false,
+            rail_instruments: false,
+            animated_models: None,
             bottom: world.vertical().start,
         })
     }
@@ -506,6 +510,18 @@ impl Neighbourhood {
     /// sur une structure mobile, dont les pièces ne tournent pas).
     pub fn with_spinning(mut self, spinning: bool) -> Self {
         self.spinning = spinning;
+        self
+    }
+
+    /// Les commandes ferroviaires de la structure sont dessinées par le client.
+    pub fn with_rail_instruments(mut self) -> Self {
+        self.rail_instruments = true;
+        self
+    }
+
+    /// Ces modèles en coordonnées de la structure sont dessinés par le client en instances.
+    pub fn without_animated_models(mut self, cells: Arc<std::collections::HashSet<IVec3>>) -> Self {
+        self.animated_models = Some(cells);
         self
     }
 
@@ -870,6 +886,13 @@ fn plants(hood: &Neighbourhood, mesh: &mut ChunkMesh) {
                     continue;
                 }
                 let p = IVec3::new(x, y, z);
+                if hood
+                    .animated_models
+                    .as_ref()
+                    .is_some_and(|cells| cells.contains(&(origin + p)))
+                {
+                    continue;
+                }
                 // Une case de formes : ses pièces, avec les textures de leurs matériaux.
                 if crate::shaped::is_shaped_block(def) {
                     let entity = center.block_entity(x as usize, y as usize, z as usize);
@@ -1119,7 +1142,14 @@ fn model_boxes(
     if hood.spinning && def.behavior.as_deref() == Some(crate::motion::track::TRACK) {
         return;
     }
+    let road_wheel = hood.spinning && def.flight == Some(crate::FlightPart::Wheel);
+    let rail_fitting = if hood.spinning || hood.rail_instruments {
+        def.rail_fitting()
+    } else {
+        None
+    };
     let articulated_dock = hood.spinning && def.has_animated_dock_arm();
+    let mail_flag = hood.spinning && def.has_animated_mail_flag();
     let (block, own_sky, own_light) = hood.cell(p);
     let spinning = if hood.spinning {
         crate::tech::kinetics::shape::spinning_boxes(def)
@@ -1131,7 +1161,13 @@ fn model_boxes(
         .as_ref()
         .filter(|_| hood.spinning)
         .map_or(&[][..], |belt| belt.surface.as_slice());
-    if spinning != 0 || !belt_surface.is_empty() || articulated_dock {
+    if spinning != 0
+        || !belt_surface.is_empty()
+        || articulated_dock
+        || road_wheel
+        || mail_flag
+        || rail_fitting.is_some()
+    {
         // La plus forte lumière autour : la pièce n'a qu'une lumière pour toutes ses faces.
         let light = Face::ALL.iter().fold([own_sky, own_light], |best, face| {
             let (_, sky, light) = hood.cell(p + face.normal());
@@ -1147,6 +1183,9 @@ fn model_boxes(
             light,
             variant,
         });
+    }
+    if road_wheel {
+        return;
     }
     let boxes = crate::blocks::connections::boxes_at(
         &hood.registry,
@@ -1167,6 +1206,8 @@ fn model_boxes(
     for (box_index, b) in solid.iter().chain(windows).enumerate() {
         if (box_index < 64 && spinning & (1 << box_index) != 0)
             || (articulated_dock && box_index >= 3)
+            || (mail_flag && box_index >= def.boxes.len().saturating_sub(2))
+            || rail_fitting.is_some_and(|part| box_index >= part.base_boxes())
         {
             continue;
         }

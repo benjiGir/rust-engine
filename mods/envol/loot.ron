@@ -1,0 +1,4 @@
+// Le minerai donne ses éclats.
+{
+    "aerolith_ore": [(item: "aerolith_shard", count: (1, 2))],
+}

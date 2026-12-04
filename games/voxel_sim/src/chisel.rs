@@ -236,6 +236,7 @@ mod tests {
         // Le centre de la face tournée vers le joueur.
         let point = target.as_vec3() + Vec3::new(0.0, 0.5, 0.5);
         Aim {
+            frame: None,
             eye,
             forward: (point - eye).normalize(),
         }

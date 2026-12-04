@@ -21,7 +21,9 @@ pub mod bogies;
 pub mod couplers;
 pub mod smoke;
 pub mod spinning;
+pub mod sway;
 pub mod tracks;
+mod turntables;
 
 use crate::VoxelGame;
 use crate::client::entities::ClientEntities;
@@ -49,10 +51,15 @@ pub struct ClientWorld {
     /// La grande voie des chunks reçus, et le tronçon choisi pour la tirer.
     pub tracks: tracks::Tracks,
     pub bogies: bogies::Bogies,
+    /// Le ballant des voitures.
+    pub sway: sway::Sway,
     /// La vitesse (km/h) de la voiture qu'on conduit (`ServerMsg::Driving`).
-    pub driving: Option<u8>,
+    pub driving: Option<voxel_sim::net::protocol::TrainGauge>,
+    /// Les instruments du poste de pilotage tenu (`ServerMsg::Piloting`).
+    pub piloting: Option<voxel_sim::net::protocol::FlightGauge>,
     /// Les attelages des grands trains (`ServerMsg::Couplings`).
     pub couplings: Vec<voxel_sim::net::player_view::NetCoupling>,
+    pub ropes: Vec<voxel_sim::net::player_view::NetRope>,
     /// Les aperçus des chantiers proches (`ServerMsg::Previews`).
     pub previews: Vec<voxel_sim::templates::Preview>,
 }
@@ -71,8 +78,11 @@ impl ClientWorld {
             belts: belts::Belts::default(),
             tracks: tracks::Tracks::default(),
             bogies: bogies::Bogies::default(),
+            sway: sway::Sway::default(),
             driving: None,
+            piloting: None,
             couplings: Vec::new(),
+            ropes: Vec::new(),
             previews: Vec::new(),
         }
     }
@@ -119,7 +129,9 @@ impl ClientWorld {
             ServerMsg::Previews(previews) => self.previews = previews,
             ServerMsg::TrackAnchor(anchor) => self.tracks.anchor = anchor.map(IVec3::from_array),
             ServerMsg::Driving(speed) => self.driving = speed,
+            ServerMsg::Piloting(gauge) => self.piloting = gauge,
             ServerMsg::Couplings(couplings) => self.couplings = couplings,
+            ServerMsg::Ropes(ropes) => self.ropes = ropes,
             ServerMsg::QuestBook(book) => self.me.quest_book = Some(book),
             // Les retours (son, message, bras) et `Correct` sont appliqués par le jeu.
             ServerMsg::Correct { .. }
@@ -220,12 +232,10 @@ impl VoxelGame {
     /// Ce que le regard de la fenêtre touche parmi les entités qu'elle voit : la créature la plus
     /// proche, sinon le wagon, avant le bloc visé (ou la portée). `None` : rien à frapper.
     pub(crate) fn window_entity(&self) -> Option<NetId> {
-        let reach = self.client.view.me.reach();
-        let distance = self.client.target.map_or(reach, |hit| hit.distance);
         self.client.view.entities.hit(
             self.client.camera.position,
             self.client.camera.forward(),
-            distance,
+            self.aimed_distance(),
         )
     }
 

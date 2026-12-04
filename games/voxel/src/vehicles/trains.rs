@@ -215,12 +215,23 @@ fn stop_editor(
         if ui.selectable_label(waiting, "après un délai").clicked() && !waiting {
             action = Some(set(Departure::default()));
         }
-        for (departure, text) in [
+        let riders: &[(Departure, &str)] = if great {
+            &[
+                (Departure::Aboard, "un joueur à bord"),
+                (Departure::Nobody, "personne à bord"),
+            ]
+        } else {
+            &[]
+        };
+        for &(departure, text) in [
             (Departure::Full, full),
             (Departure::Empty, empty),
             (Departure::Signal, "au signal"),
             (Departure::Pass, "sans arrêt"),
-        ] {
+        ]
+        .iter()
+        .chain(riders)
+        {
             if ui
                 .selectable_label(stop.departure == departure, text)
                 .clicked()

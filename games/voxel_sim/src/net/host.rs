@@ -34,8 +34,13 @@ use crate::server::VoxelServer;
 /// animaux tondus. 5 : la robe des chevaux. 6 : la selle. 7 : les réseaux de rotation. 8 : la machine à
 /// données. 9 : les gares et les trains en horaire. 10 : les colis. 11 : les gabarits. 12 : la grande voie.
 /// 13 : les voitures à bogies. 14 : les attelages. 15 : les gares et horaires de la grande voie.
-/// 16 : les coffres des voitures.
-pub const PROTOCOL: u32 = 16;
+/// 16 : les coffres des voitures. 17 : le penchant des vaisseaux.
+/// 18 : la marche à bord, prédite par la fenêtre. 19 : miner et poser sur les vaisseaux, leurs
+/// seules cases changées. 20 : le poste de pilotage (manettes et instruments de vol).
+/// 21 : la manche (ailes), la hauteur tenue (aérolithes) et les cordes.
+/// 26 : compression des tampons et mouvement du levier de décrochage.
+/// 28 : déraillement, cric et effets de chaudière répliqués.
+pub const PROTOCOL: u32 = 29;
 /// Le port par défaut (le suivant s'il est pris).
 pub const DEFAULT_PORT: u16 = 25600;
 /// Au-delà de ces octets en attente vers un joueur, ses chunks neufs attendent.
@@ -68,6 +73,8 @@ pub enum Welcome {
         /// La portée de l'hôte, en chunks : il n'envoie pas de chunks au-delà, et le terrain
         /// lointain de l'invité doit commencer là.
         view_radius: i32,
+        /// Revenu à bord d'une structure : sa place sur elle, à reprendre dès qu'on la voit.
+        deck: Option<crate::net::protocol::DeckMove>,
     },
     Refused(String),
 }
@@ -316,6 +323,7 @@ impl VoxelServer {
         let feet = player::body(&self.ecs, state.entity).position;
         let fly = player::mode(&self.ecs, state.entity) == MoveMode::Fly;
         let (yaw, pitch) = (state.yaw, state.pitch);
+        let deck = state.deck_move();
         let seed = self.dims.base_seed;
         let view_radius = self.world.borrow().config().view_radius;
         let accepted = Welcome::Accepted {
@@ -326,6 +334,7 @@ impl VoxelServer {
             fly,
             seed,
             view_radius,
+            deck,
         };
         if connection.send(encode(&accepted)).is_err() {
             self.leave(id, "parti pendant l'accueil");
@@ -352,6 +361,7 @@ impl VoxelServer {
         let feet = player::body(&self.ecs, state.entity).position;
         let fly = player::mode(&self.ecs, state.entity) == MoveMode::Fly;
         let (yaw, pitch) = (state.yaw, state.pitch);
+        let deck = state.deck_move();
         log::info!("{name} a rejoint la partie (lien en mémoire)");
         self.tell_everyone(&format!("{name} a rejoint la partie"));
         self.send_player_list();
@@ -367,6 +377,7 @@ impl VoxelServer {
             fly,
             seed: self.dims.base_seed,
             view_radius: self.world.borrow().config().view_radius,
+            deck,
         }
     }
 
@@ -472,6 +483,17 @@ impl VoxelServer {
         state.synced = Some(eye - Vec3::Y * engine_voxel::PLAYER_EYE_HEIGHT);
         self.players.add(state);
         self.players.sync_ecs(&mut self.ecs);
+        // Parti à bord : il y revient. Sa structure disparue, sa place d'alors est peut-être en
+        // plein ciel : il repart du point de départ.
+        if let Some(save) = file.map(|f| f.player).filter(|p| p.deck.is_some())
+            && self.restore_deck(id, &save).is_none()
+        {
+            let eye = spawn + Vec3::Y * engine_voxel::PLAYER_EYE_HEIGHT;
+            player::set_eye(&self.ecs, entity, eye);
+            if let Some(state) = self.players.get_mut(id) {
+                state.synced = Some(spawn);
+            }
+        }
         id
     }
 
@@ -697,6 +719,7 @@ mod tests {
             frozen: false,
             mode: MoveMode::Walk,
             step: 1,
+            deck: None,
         };
         client.send(encode(&step)).unwrap();
         let deadline = Instant::now() + WAIT;

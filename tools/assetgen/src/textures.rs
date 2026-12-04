@@ -12,6 +12,7 @@ use crate::Rng;
 mod adventure;
 mod boreal;
 mod enchanting;
+pub(crate) mod flight;
 mod ground_cover;
 mod items;
 mod machines;
@@ -2122,6 +2123,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         (core.join("balloon.png"), tech("balloon", false)),
         (core.join("propeller.png"), tech("propeller", false)),
         (core.join("helm.png"), tech("helm", false)),
+        (core.join("anchor.png"), tech("anchor", false)),
         (core.join("wire.png"), wire(false)),
         (core.join("wire_on.png"), wire(true)),
         (core.join("lever.png"), lever(false)),
@@ -2205,6 +2207,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     }));
     textures.extend(workstations::mod_textures(root));
     textures.extend(mod_assets::generate(root));
+    textures.extend(flight::generate(root));
     textures.push((
         core.join("machine_frame.png"),
         machines::draw("machine_frame", false),
@@ -2355,6 +2358,7 @@ mod seam_tests {
             "magie",
             "forge",
             "ciseau",
+            "envol",
         ] {
             let base = if namespace == "core" {
                 root.join("assets/core")

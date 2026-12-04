@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 mod dock_fx;
+mod mail_flag;
 use dock_fx::DockMotion;
 
 fn smooth(t: f32) -> f32 {
@@ -62,6 +63,7 @@ struct Machine {
 pub struct MachineFx {
     machines: HashMap<IVec3, Machine>,
     docks: HashMap<IVec3, DockMotion>,
+    mail_flags: mail_flag::Flags,
     models: HashMap<ItemId, Vec<CubeInstance>>,
     registry: Option<Arc<BlockRegistry>>,
     last: Option<f64>,
@@ -151,6 +153,7 @@ impl MachineFx {
         {
             self.models.clear();
             self.machines.clear();
+            self.mail_flags = mail_flag::Flags::default();
             self.registry = Some(registry.clone());
         }
         let dt = (now - self.last.replace(now).unwrap_or(now - 1. / 60.)).clamp(0., 0.1) as f32;
@@ -168,6 +171,13 @@ impl MachineFx {
             let def = registry.def(spinner.block);
             if out.len() >= limit {
                 break;
+            }
+            if def.has_animated_mail_flag() {
+                let inbox = world
+                    .block_entity(cell)
+                    .and_then(|entity| entity.caps.as_ref()?.inventory.as_ref());
+                self.mail_flags.draw(def, spinner, inbox, dt, out);
+                continue;
             }
             if def.has_animated_dock_arm() {
                 let motion = self.docks.get(&cell);
@@ -286,6 +296,7 @@ impl MachineFx {
             }
         }
         self.machines.retain(|cell, _| seen.contains(cell));
+        self.mail_flags.finish();
     }
 }
 impl crate::VoxelGame {

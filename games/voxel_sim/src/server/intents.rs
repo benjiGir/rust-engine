@@ -106,6 +106,7 @@ pub fn cast_aim(
 /// instantané), `first` la durée de la première image, déjà comptée chez le client.
 pub fn start_dig(pos: IVec3, block: BlockId, time: f32, first: f32) -> DigState {
     DigState {
+        grid: None,
         pos,
         block,
         progress: if time <= 0.0 {
@@ -217,7 +218,10 @@ impl crate::server::VoxelServer {
         for id in digging {
             let previous = self.players.set_acting(Some(id));
             if let Some(dig) = self.players.me().dig {
-                let time = self.mining_time(dig.pos, dig.block);
+                let time = match dig.grid {
+                    Some(_) => self.mining_time_aboard(dig.block),
+                    None => self.mining_time(dig.pos, dig.block),
+                };
                 if let Some(state) = self.players.me_mut().dig.as_mut() {
                     advance_dig(state, time, dt);
                 }
@@ -307,6 +311,20 @@ impl crate::server::VoxelServer {
     /// Le lancer de rayon du simulateur, depuis l'œil et le regard du client.
     pub fn resolve_aim(&self, player: PlayerId, aim: Aim) -> Option<ActingAim> {
         let state = self.players.get(player)?;
+        // Une visée prise à bord ou sur une structure arrive dans son repère : elle a pu
+        // avancer depuis.
+        let aim = match aim.frame {
+            None => aim,
+            Some(id) => {
+                let subs = self.mods.subgrids.borrow();
+                let grid = subs.get(id)?.borrow();
+                Aim {
+                    frame: None,
+                    eye: grid.to_world(aim.eye),
+                    forward: grid.direction_to_world(aim.forward),
+                }
+            }
+        };
         let server_eye = player::eye(&self.ecs, state.entity, 1.0);
         if !eye_is_plausible(aim.eye, server_eye) {
             log::warn!(
@@ -328,8 +346,13 @@ impl crate::server::VoxelServer {
     /// Le temps que prend le joueur courant à casser `block` en `pos` avec ce qu'il tient. `None` :
     /// incassable. 0 : instantané.
     pub fn mining_time(&self, pos: IVec3, block: BlockId) -> Option<f32> {
+        self.time_to_break(&self.mining_def(pos, block))
+    }
+
+    /// Le temps que prend le joueur courant à casser un bloc de cette définition.
+    pub(crate) fn time_to_break(&self, def: &engine_voxel::BlockDef) -> Option<f32> {
         let tool = self.held_tool();
-        let time = engine_voxel::break_time(&self.mining_def(pos, block), tool.as_ref())?;
+        let time = engine_voxel::break_time(def, tool.as_ref())?;
         // La vitesse de minage (Efficacité, affixes) est un attribut.
         Some(
             time / self
@@ -352,10 +375,11 @@ impl crate::server::VoxelServer {
             || self.use_route_on_cart()
             || self.use_cart()
             || self.use_drawbar()
-            || self.use_ship()
+            || self.use_ship(sneaking)
             || (sneaking && self.place_conduit_first())
             || (sneaking && self.use_belt_stretch())
-            || self.use_assembler()
+            || self.use_assembler(sneaking)
+            || self.use_ground_mooring(sneaking)
             || self.use_railyard()
             || block_pos.is_some_and(|pos| {
                 self.use_door(pos) || self.use_sliding_door(pos) || self.use_bed(pos)
@@ -370,8 +394,10 @@ impl crate::server::VoxelServer {
                     || self.use_depot()
                     || self.use_template_block()))
             || (sneaking && self.use_address_filter())
+            || self.use_turntable(sneaking)
             || self.use_template(sneaking)
             || self.use_handcar()
+            || self.use_rerail_jack()
             || self.use_track(sneaking)
             || self.open_container()
             || self.use_machine()
@@ -449,7 +475,12 @@ impl crate::server::VoxelServer {
 
     /// Refait la visée du joueur dans son monde, puis lance `action` avec elle. Un œil trop loin de
     /// celui du joueur refuse l'action.
-    fn with_aim(&mut self, player: PlayerId, aim: Aim, action: impl FnOnce(&mut Self)) -> bool {
+    pub(crate) fn with_aim(
+        &mut self,
+        player: PlayerId,
+        aim: Aim,
+        action: impl FnOnce(&mut Self),
+    ) -> bool {
         let Some(acting) = self.resolve_aim(player, aim) else {
             return false;
         };
@@ -528,7 +559,7 @@ impl crate::server::VoxelServer {
 
     /// Un geste du joueur en cours (frapper, utiliser, commencer à creuser) : les autres voient son
     /// bras se lever.
-    fn swing(&mut self) {
+    pub(crate) fn swing(&mut self) {
         let me = self.players.me_mut();
         me.swings = me.swings.wrapping_add(1);
     }
@@ -613,6 +644,7 @@ impl crate::server::VoxelServer {
                 step,
                 yaw,
                 pitch,
+                deck,
             } => {
                 // L'intention : la physique du serveur s'en sert quand le joueur est porté, et la
                 // fatigue en vient (marche, course, saut).
@@ -632,7 +664,11 @@ impl crate::server::VoxelServer {
                     on_ground,
                     step,
                 };
-                if !self.check_moves || self.handle_move(player, sample) {
+                // À bord, la structure porte le joueur à sa vitesse : le contrôle repart de zéro.
+                if deck.is_some() {
+                    self.players.me_mut().last_move = None;
+                }
+                if deck.is_some() || !self.check_moves || self.handle_move(player, sample) {
                     self.store_move(
                         player,
                         crate::net::predicted::StoredMove {
@@ -642,13 +678,21 @@ impl crate::server::VoxelServer {
                             in_liquid,
                             frozen,
                             mode,
+                            deck,
                         },
                     );
                 }
             }
             ClientMsg::Dig {
-                aim, phase, pos, ..
-            } => self.handle_dig(player, aim, phase, pos),
+                aim,
+                phase,
+                pos,
+                grid,
+                ..
+            } => match grid {
+                Some(id) => self.dig_aboard(player, aim, phase, id, pos),
+                None => self.handle_dig(player, aim, phase, pos),
+            },
             ClientMsg::Attack { aim, entity } => {
                 self.swing();
                 // Un numéro que le serveur ne connaît pas (ou d'une entité morte) est refusé.
@@ -675,11 +719,28 @@ impl crate::server::VoxelServer {
                 inventory.selected = usize::from(slot).min(inventory.slots.len() - 1);
             }
             ClientMsg::Steer(steer) => {
-                self.steer = steer.clamp(-1.0, 1.0);
+                self.players.me_mut().steer = if steer.is_finite() {
+                    steer.clamp(-1.0, 1.0)
+                } else {
+                    0.0
+                };
                 let mut railway = self.ecs.resource_mut::<crate::railway::Railway>();
                 if railway.driven_by(player).is_some() && steer.is_finite() {
                     railway.turns.insert(player, steer.clamp(-1.0, 1.0));
                 }
+            }
+            ClientMsg::Lever { flame, power } => {
+                if !self.push_train_lever(power) {
+                    self.push_levers(flame, power);
+                }
+            }
+            ClientMsg::TrainBrake(held) => self.hold_train_brake(held),
+            ClientMsg::Stick(stick) => {
+                self.players.me_mut().stick = if stick.is_finite() {
+                    stick.clamp(-1.0, 1.0)
+                } else {
+                    0.0
+                };
             }
             ClientMsg::Throttle(throttle) => {
                 let mut railway = self.ecs.resource_mut::<crate::railway::Railway>();
@@ -821,6 +882,7 @@ mod tests {
 
     fn look_down_from(eye: Vec3) -> Aim {
         Aim {
+            frame: None,
             eye,
             forward: -Vec3::Y,
         }
@@ -849,6 +911,7 @@ mod tests {
         assert!(acting.hit.is_none());
         // Un regard nul ou une position qui n'est pas un nombre n'ont pas de visée.
         let nothing = Aim {
+            frame: None,
             eye: Vec3::ZERO,
             forward: Vec3::ZERO,
         };
@@ -890,6 +953,7 @@ mod tests {
 
     fn digging(progress: f32) -> DigState {
         DigState {
+            grid: None,
             pos: IVec3::new(3, 60, 8),
             block: stone(),
             progress,

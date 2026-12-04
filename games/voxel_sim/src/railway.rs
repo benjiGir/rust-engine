@@ -22,6 +22,7 @@
 //! - [`doors`] : les portes coulissantes ;
 //! - [`signals`] : les cantons, les réservations et les signaux ;
 //! - [`switches`] : les aiguilleurs ;
+//! - [`turntable`] : la plaque tournante ;
 //! - [`couplers`] : les coupleurs de voie ;
 //! - [`steam`] : les chaudières et leur combustible ;
 //! - [`conductor`] : le contrôleur à bord, ses annonces et ses courses ;
@@ -47,8 +48,11 @@ pub(crate) mod steam;
 pub(crate) mod switches;
 #[cfg(test)]
 mod tests;
+pub(crate) mod turntable;
 pub(crate) mod whistle;
 pub mod yard;
+
+pub use turntable::TURN_SECONDS;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
@@ -68,12 +72,22 @@ pub struct Railway {
     pub(crate) anchors: HashMap<PlayerId, IVec3>,
     /// Qui conduit quelle voiture.
     pub(crate) drivers: HashMap<GridId, Driver>,
-    /// La commande que tient chaque conducteur (`ClientMsg::Throttle`).
+    /// La manette de chaque conducteur, de -1 à 1 (voir `driving/cab.rs`).
     pub(crate) inputs: HashMap<PlayerId, f32>,
+    /// Les conducteurs qui tiennent le frein (`ClientMsg::TrainBrake`).
+    pub(crate) braking: HashSet<PlayerId>,
+    pub(crate) boiler_heat: HashMap<GridId, (IVec3, u8)>,
+    pub(crate) dial_readings: HashMap<GridId, Vec<(IVec3, u8)>>,
     /// Le côté qu'il demande aux aiguillages (`ClientMsg::Steer`).
     pub(crate) turns: HashMap<PlayerId, f32>,
     /// Les horaires, par la voiture qui les porte.
     pub(crate) timetables: BTreeMap<u32, schedule::Timetable>,
+    /// La masse de chaque voiture sur la voie, repesée de temps en temps.
+    pub(crate) weights: HashMap<GridId, f32>,
+    /// Les chocs et les claquements d'attelage du dernier mouvement (voir `driving/contact.rs`).
+    pub(crate) knocks: Vec<driving::contact::Knock>,
+    /// Depuis combien de pas de suite une voiture penche trop : le dernier pas, et leur nombre.
+    pub(crate) leaning: HashMap<GridId, (u64, u32)>,
     /// Ce que le pilote commande pour ce pas.
     pub(crate) orders: HashMap<GridId, autopilot::Order>,
     /// La carte des voies, des panneaux de gare et des signaux.
@@ -84,10 +98,14 @@ pub struct Railway {
     pub(crate) docked: HashSet<IVec3>,
     /// Dernier transfert montré à chaque bras, pour éviter de superposer les cycles.
     pub(crate) dock_animation: HashMap<IVec3, u64>,
+    /// Les plateaux en train de tourner.
+    pub(crate) turning: Vec<turntable::Turning>,
     /// Les sifflets qui viennent de siffler.
     pub(crate) whistles: whistle::Whistles,
     /// Les voitures des trains dont toutes les chaudières sont éteintes : ils ne roulent pas.
-    pub(crate) dry: HashSet<GridId>,
+    pub(crate) dry: HashMap<GridId, steam::Lack>,
+    /// La masse que la chaudière de chaque voiture à vapeur sait tirer à l'allure de base.
+    pub(crate) power: HashMap<GridId, f32>,
     /// L'embranchement déjà annoncé à chaque conducteur, et la voie annoncée.
     pub(crate) announced: HashMap<PlayerId, (IVec3, engine_voxel::Switch)>,
 }
@@ -96,6 +114,7 @@ pub struct Railway {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Driver {
     pub player: PlayerId,
+    pub controls: IVec3,
     /// `-1` quand son poste regarde vers l'arrière de la voiture.
     pub sign: f32,
 }

@@ -3,6 +3,9 @@
 //! Chaque face a ses 4 propres sommets (24 au total) pour porter sa normale :
 //! un sommet partagé entre trois faces ne pourrait avoir qu'une seule normale.
 
+mod road_wheel;
+pub(crate) use road_wheel::road_wheel;
+
 use bytemuck::{Pod, Zeroable};
 
 /// `#[repr(C)]` garantit la disposition mémoire attendue par le GPU,
@@ -12,6 +15,18 @@ use bytemuck::{Pod, Zeroable};
 pub struct Vertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
+    /// Pour les UV explicites, z choisit la bande de roulement (1) ou le flanc (2).
+    pub uv_surface: [f32; 3],
+}
+
+impl Vertex {
+    fn new(position: [f32; 3], normal: [f32; 3]) -> Self {
+        Self {
+            position,
+            normal,
+            uv_surface: [0.0; 3],
+        }
+    }
 }
 
 /// Un sommet de maillage coloré et éclairé, pour les chunks, en 24 octets. Le même
@@ -98,7 +113,7 @@ pub fn cube() -> (Vec<Vertex>, Vec<u16>) {
     let mut indices = Vec::with_capacity(36);
     for (normal, corners) in FACES {
         let base = vertices.len() as u16;
-        vertices.extend(corners.map(|position| Vertex { position, normal }));
+        vertices.extend(corners.map(|position| Vertex::new(position, normal)));
         // Deux triangles par face : 0-1-2 et 0-2-3.
         indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
     }
@@ -117,14 +132,8 @@ pub(crate) fn cylinder() -> (Vec<Vertex>, Vec<u16>) {
     let mut indices = Vec::with_capacity(SIDES * 12);
     for (z, normal) in [(0.0, [0.0, 0.0, -1.0]), (1.0, [0.0, 0.0, 1.0])] {
         let center = vertices.len() as u16;
-        vertices.push(Vertex {
-            position: [0.5, 0.5, z],
-            normal,
-        });
-        vertices.extend(rim.map(|[x, y]| Vertex {
-            position: [x, y, z],
-            normal,
-        }));
+        vertices.push(Vertex::new([0.5, 0.5, z], normal));
+        vertices.extend(rim.map(|[x, y]| Vertex::new([x, y, z], normal)));
         for i in 0..SIDES {
             let a = center + 1 + i as u16;
             let b = center + 1 + ((i + 1) % SIDES) as u16;
@@ -143,7 +152,7 @@ pub(crate) fn cylinder() -> (Vec<Vertex>, Vec<u16>) {
         let base = vertices.len() as u16;
         vertices.extend(
             [[ax, ay, 0.0], [bx, by, 0.0], [bx, by, 1.0], [ax, ay, 1.0]]
-                .map(|position| Vertex { position, normal }),
+                .map(|position| Vertex::new(position, normal)),
         );
         indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
     }
@@ -178,5 +187,29 @@ mod tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod wheel_tests {
+    use super::*;
+    use glam::Vec3;
+
+    #[test]
+    fn wheel_surfaces_face_outward_and_the_tread_wraps_once() {
+        let (vertices, indices) = road_wheel();
+        let mut tread = Vec::new();
+        for triangle in indices.chunks_exact(3) {
+            let [a, b, c] =
+                [triangle[0], triangle[1], triangle[2]].map(|index| vertices[index as usize]);
+            let [p, q, r] = [a, b, c].map(|v| Vec3::from(v.position));
+            let outward = (q - p).cross(r - p).normalize();
+            assert!(outward.dot(Vec3::from(a.normal)) > 0.99);
+            if a.uv_surface[2] == 1. {
+                tread.extend([a, b, c].map(|v| v.uv_surface[1]));
+                assert!((a.uv_surface[1] - b.uv_surface[1]).abs() <= 1. / 32.);
+            }
+        }
+        assert!(tread.contains(&0.) && tread.contains(&1.));
     }
 }

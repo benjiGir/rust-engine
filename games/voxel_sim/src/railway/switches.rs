@@ -4,6 +4,7 @@
 //! - Un clic droit fait passer le choix au suivant ; accroupi, il verrouille ou déverrouille le
 //!   levier contre les mains.
 //! - Chaque signal reçu (au moment où il arrive) fait aussi passer au choix suivant, verrou ou pas.
+//! - Si le tronçon le plus proche est sur une plaque tournante, il la fait tourner d'un cran.
 //! - Un conducteur est prévenu de l'aiguillage qui l'attend et de la voie qu'il va prendre.
 //!
 //! Le choix n'est pas dans le levier mais dans l'entité du tronçon (voir `track_entity_with`) : il
@@ -118,6 +119,11 @@ impl VoxelServer {
             self.toast("Aucune voie à portée de l'aiguilleur");
             return;
         };
+        // Près d'une plaque tournante, il la fait tourner.
+        if let Some(pivot) = self.turntable_under(track) {
+            self.turn_and_tell(pivot, 1);
+            return;
+        }
         match self.turn_switch(track) {
             Some(now) => {
                 self.sound("core:place_soft");

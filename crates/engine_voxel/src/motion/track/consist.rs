@@ -2,6 +2,9 @@
 //! voitures qu'ils tiennent ensemble font un **train**, de sa tête à sa queue. Le mouvement est
 //! dans `car/train.rs`.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::grid::GridId;
@@ -46,6 +49,9 @@ impl Consist {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Couplings {
     saved: Vec<SavedCoupling>,
+    /// Le jeu de chaque attelage, par son premier bout : il se retrouve à zéro au chargement.
+    #[serde(skip)]
+    play: RefCell<HashMap<(u32, bool), f32>>,
 }
 
 fn end(saved: (u32, bool)) -> CarEnd {
@@ -94,6 +100,7 @@ impl Couplings {
         let (other, _) = self.at(here)?;
         let here = (here.car.0, here.front);
         self.saved.retain(|(ends, _)| !ends.contains(&here));
+        self.drop_loose_play();
         Some(other)
     }
 
@@ -101,6 +108,45 @@ impl Couplings {
     pub fn forget(&mut self, car: GridId) {
         self.saved
             .retain(|(ends, _)| ends.iter().all(|e| e.0 != car.0));
+        self.drop_loose_play();
+    }
+
+    fn drop_loose_play(&mut self) {
+        let saved = &self.saved;
+        self.play
+            .get_mut()
+            .retain(|first, _| saved.iter().any(|(ends, _)| ends[0] == *first));
+    }
+
+    /// Le premier bout de l'attelage entre la voiture `i` du train et la suivante.
+    fn key(&self, train: &Consist, i: usize) -> Option<(u32, bool)> {
+        let (car, flipped) = *train.cars.get(i)?;
+        let end = (car.0, flipped);
+        self.saved
+            .iter()
+            .find(|(ends, _)| ends.contains(&end))
+            .map(|(ends, _)| ends[0])
+    }
+
+    /// Le jeu de chaque attelage du train, dans son ordre.
+    pub fn play(&self, train: &Consist) -> Vec<f32> {
+        let play = self.play.borrow();
+        (0..train.reaches.len())
+            .map(|i| {
+                self.key(train, i)
+                    .and_then(|k| play.get(&k).copied())
+                    .unwrap_or(0.0)
+            })
+            .collect()
+    }
+
+    /// Note le jeu des attelages du train, après un pas.
+    pub fn set_play(&self, train: &Consist, values: &[f32]) {
+        for (i, &value) in values.iter().enumerate() {
+            if let Some(key) = self.key(train, i) {
+                self.play.borrow_mut().insert(key, value);
+            }
+        }
     }
 
     /// Le train de la voiture `car` (elle seule si rien ne lui est attelé).

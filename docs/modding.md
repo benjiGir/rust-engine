@@ -196,6 +196,14 @@ sans passage par le script.
 lumière est arrêtée par défaut s'il est `solid`, et passe sinon (`light_opacity` pour régler).
 Les créatures le traitent encore comme un cube plein.
 
+`mass` (1 par défaut) est le poids du bloc dans une structure mobile : il place le centre de masse,
+donc le penchant d'un bateau ou d'un dirigeable, et ce que ses ballons doivent soulever (un ballon
+porte 4). Le fer et le cuivre pèsent 4, l'or 6, les feuilles 0,2.
+
+```ron
+(id: "mon_mod:lest", name: "Lest", color: (0.2, 0.2, 0.2), mass: 8.0),
+```
+
 ## La rotation : `kinetic:`
 
 Un bloc qui transmet un mouvement dit **par où** il passe. Le jeu relie les pièces en réseaux et
@@ -931,6 +939,57 @@ voie.
   vide au plus d'une voiture arrêtée, le premier range dans ses coffres ce que donnent les blocs
   qui le touchent, le second fait l'inverse, selon les règles des tubes. Un bras qui n'a plus rien
   à déplacer émet un signal.
+
+## Voler : `flight:`
+
+Un bloc peut tenir un rôle sur un vaisseau (le mod `envol` ne contient que des données) :
+
+```ron
+(id: "voile", name: "Voile", color: (0.6, 0.5, 0.4), mass: 0.15),
+(id: "brasero", name: "Brasero", color: (0.3, 0.2, 0.1), flight: Brazier),
+(id: "moyeu", name: "Moyeu", color: (0.4, 0.3, 0.2), boxes: [(from: (4, 4, 0), to: (12, 12, 16))],
+ states: [Facing6], flight: Rotor, kinetic: (links: [ShaftOn([PosZ])], impact: 3.0)),
+```
+
+- `Brazier` : chauffe l'air retenu au-dessus de lui par des **cubes pleins**. La poche se remplit
+  d'un plafond vers le bas tant que l'air ne s'échappe pas de la structure ; chaque case chaude porte
+  le poids d'un bloc de masse 1, moins en altitude.
+- `Engine` : un bloc à `kinetic:` qui tourne à 64 tr/min en brûlant la réserve du vaisseau, tant que
+  l'allure est poussée (ou la flamme, si un rotor est couché).
+- `Rotor` : à état `Facing4` ou `Facing6` et à `kinetic:`. Debout, il pousse à l'opposé de sa face ;
+  couché, il porte vers le haut. Sa poussée suit le nombre de `Blade` alignées dans son plan (quatre
+  par bras au plus) et la vitesse reçue.
+- `Deck` : le poste de pilotage (flamme, allure, cap, instruments).
+- `Altimeter` : émet un signal d'un cran tous les 16 blocs au-dessus de la mer.
+- `Wing`, `Fin`, `Elevator` : des surfaces à état `Facing4`, la face disant l'avant. L'aile porte avec
+  la vitesse, la dérive garde le cap, la gouverne cabre et pique au poste de pilotage.
+- `Gyroscope` : redresse le vaisseau et amortit ses rotations (deux comptent au plus).
+- `Aerolith` : tient une hauteur sans combustible. Il garde celle où il se trouve ; un signal
+  d'altimètre lui en donne une autre (64 blocs plus 16 par cran).
+- `Wheel` : à état `Facing4`, à `kinetic:` et sans collision (`solid: false`). La suspension se règle
+  sur la masse, les roues avant braquent, et la rotation reçue d'un moteur fait avancer.
+- `Winch` : clic droit, la corde prend la structure ou le sol à la verticale (32 blocs au plus) puis
+  s'enroule de deux blocs par clic ; accroupi elle se déroule, et se décroche quand elle est molle.
+- `Swivel` : clic droit, ce qui est bâti dessus sans toucher le reste devient un bras ; chaque clic le
+  tourne de 45°, dans l'autre sens accroupi.
+
+- `MooringOut`, `MooringIn` : les amarres de départ et d'arrivée, à état `Facing6` (la face avant
+  est la face d'amarrage), avec `behavior: "core:mooring_out"` ou `"core:mooring_in"` pour leurs
+  réserves (9 cases, 4 000 mB, 20 000 d'énergie). Deux faces qui se regardent à deux blocs au plus
+  s'amarrent d'un clic droit, entre deux vaisseaux ou entre un vaisseau et le sol ; ce qui est dans
+  le bloc derrière le départ (ou arrive à lui par un conduit) passe derrière l'arrivée.
+
+Sur un avion (des gouvernes, aucun brasero ni rotor couché), saut et accroupi tiennent la manche au
+lieu de la flamme. Un rotor debout pousse vers son arbre : il se place à l'arrière.
+
+La réserve se remplit d'un clic droit sur un brasero ou un moteur, un combustible en main ; basse,
+elle puise dans les coffres du bord.
+
+Un rotor couché porte : chaque pale y vaut quatre fois la poussée d'une pale d'un rotor debout. Le
+brasero allumé porte une flamme à sa face du dessus (dessinée à 10/16 de sa case : garder son
+modèle à cette forme). Au poste, le cap s'affiche dès qu'un rotor debout, une aile ou une roue dit
+où est l'avant. Accroupi, le poste de montage assemble à l'ancre. À bord, les coffres s'ouvrent, et
+un bloc cassé ou posé est annoncé aux scripts (`BlockBroken`, `BlockPlaced`) avec sa grille.
 
 ## Les blocs taillables
 

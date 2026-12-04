@@ -357,7 +357,8 @@ fn may_leave(
                 })
             })
         }
-        Departure::Pass => true,
+        // Réservées aux grands trains : un train de wagonnets ne s'y attarde pas.
+        Departure::Pass | Departure::Aboard | Departure::Nobody => true,
         Departure::Signal => atlas
             .stations()
             .filter(|(_, name)| *name == stop.station)

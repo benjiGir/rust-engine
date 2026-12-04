@@ -87,14 +87,18 @@ impl VoxelServer {
         if driving::train_speed(&subs, &other_train) != 0.0 {
             return Err("L'autre train roule encore".to_string());
         }
-        let (front, reach) = {
-            let streamer = self.streamer();
-            let sections = |cell| engine_voxel::section_at(&streamer, cell);
-            let mut first = subs.get(end.car).ok_or("voiture inconnue")?.borrow_mut();
-            let mut second = subs.get(other).ok_or("voiture inconnue")?.borrow_mut();
-            couple_cars(&mut first, end.front, &mut second, &sections)
-                .ok_or("Ces voitures ne s'attellent pas ici")?
-        };
+        drop(subs);
+        let cars = self.join(end, other)?;
+        Ok(format!("Voitures attelées : un train de {cars}"))
+    }
+
+    /// Attelle le bout `end` à la voiture `other`, sans rien bouger. Renvoie le nombre de voitures
+    /// du train obtenu.
+    pub(crate) fn join(&mut self, end: CarEnd, other: GridId) -> Result<usize, String> {
+        let shared = self.mods.subgrids.clone();
+        let mut subs = shared.borrow_mut();
+        let train = driving::train_of(&subs, end.car);
+        let other_train = driving::train_of(&subs, other);
         let scheduled = |cars: &engine_voxel::Consist| {
             self.ecs
                 .get_resource::<super::Railway>()
@@ -103,6 +107,14 @@ impl VoxelServer {
         if scheduled(&train) && scheduled(&other_train) {
             return Err("Retire d'abord l'horaire d'un des deux trains".to_string());
         }
+        let (front, reach) = {
+            let streamer = self.streamer();
+            let sections = |cell| engine_voxel::section_at(&streamer, cell);
+            let mut first = subs.get(end.car).ok_or("voiture inconnue")?.borrow_mut();
+            let mut second = subs.get(other).ok_or("voiture inconnue")?.borrow_mut();
+            couple_cars(&mut first, end.front, &mut second, &sections)
+                .ok_or("Ces voitures ne s'attellent pas ici")?
+        };
         let facing = CarEnd { car: other, front };
         if !subs.couplings.couple(end, facing, reach) {
             return Err("Ce bout-là de l'autre voiture est déjà attelé".to_string());
@@ -122,6 +134,6 @@ impl VoxelServer {
         for player in drivers.into_iter().skip(1) {
             self.release_controls(player);
         }
-        Ok(format!("Voitures attelées : un train de {}", cars.len()))
+        Ok(cars.len())
     }
 }

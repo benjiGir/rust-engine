@@ -4,6 +4,7 @@
 
 use engine_ecs::{Entity, Events, World};
 use engine_voxel::BlockId;
+use engine_voxel::GridId;
 use glam::IVec3;
 
 use crate::player::players::PlayerId;
@@ -14,6 +15,8 @@ use crate::player::players::PlayerId;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlockBroken {
+    /// La grille de la case : le monde, ou une structure (`pos` est alors dans son repère).
+    pub grid: GridId,
     pub pos: IVec3,
     pub block: BlockId,
     /// Le joueur qui l'a cassé.
@@ -22,6 +25,8 @@ pub struct BlockBroken {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlockPlaced {
+    /// La grille de la case : le monde, ou une structure (`pos` est alors dans son repère).
+    pub grid: GridId,
     pub pos: IVec3,
     pub block: BlockId,
     /// Le joueur qui l'a posé.

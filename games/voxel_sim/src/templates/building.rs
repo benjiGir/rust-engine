@@ -317,6 +317,7 @@ impl VoxelServer {
         crate::events::send(
             &self.ecs,
             crate::events::BlockPlaced {
+                grid: engine_voxel::GridId::WORLD,
                 pos,
                 block,
                 player: None,

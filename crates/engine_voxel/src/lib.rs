@@ -50,7 +50,7 @@ mod visibility;
 mod world;
 
 pub use block::BlockId;
-pub use blocks::block_rules::{Settled, is_supported, settle};
+pub use blocks::block_rules::{Settled, is_supported, is_supported_in, settle};
 pub use blocks::connections::ConnectedShape;
 pub use blocks::double_chest::storage_pos as chest_storage_pos;
 pub use blocks::farming::{
@@ -74,11 +74,22 @@ pub use mesh::{
     ChunkMesh, FLAG_AQUATIC, FLAG_CUTOUT, FLAG_FILLED, FLAG_SWAY, FLAG_TURN_SHIFT, MeshVertex,
     Mesher, Neighbourhood, TEXTURE_MASK, mesh_binary, mesh_culled, mesh_greedy,
 };
+pub use motion::air::wheel::{STEERING as WHEEL_STEERING, ground_contact as wheel_ground_contact};
+pub use motion::air::{
+    BLADE_THRUST, BRAZIER_BURN, ENGINE_BURN, Flight, FlightPart, MAX_CRUISE, MAX_FLAME, Pocket,
+    Rotor, air_density, parts_of as flight_parts, pocket as hot_pocket, rotor as rotor_at,
+    rotor_blades, surface, wheel_heading,
+};
 pub use motion::drive::{
     DrivenCell, MotionDef, StructureDrive, detach, obstacles, passable, rest_cells, settle_drive,
     step_drive, tool_clears,
 };
 pub use motion::gantry::{Gantry, beam_along};
+pub use motion::hull::{DECK_GRIP, boarding, carries, deck_gap, push_out_of_hulls, stays_aboard};
+pub use motion::link::{
+    Link, LinkEnd, LinkKind, Links, MAX_CABLE, MIN_ROPE, MOORING_REACH, MooringMiss, REEL_STEP,
+    SWIVEL_STEP, mooring_face,
+};
 pub use motion::pathfind::{Path, PathRules, find_path};
 pub use motion::pegs::{MAX_PEG_BOX, Peg, PegChange, Pegs, between as peg_between};
 pub use motion::piston::{MAX_STROKE, Piston, block_facing, turntable_cells};
@@ -97,16 +108,20 @@ pub use motion::rails::{
     RAIL_HEIGHT, Rail, RailBehavior, RailEnd, RailKind, RailShape, RailSide, SIDES as RAIL_SIDES,
     choose_shape, follow as follow_rail, forced_switch, links as rail_links, rail_at, set_switch,
 };
-pub use motion::ship::{ShipInput, StepReport, step as step_ship};
+pub use motion::ship::{ShipInput, StepReport, shaft_speed};
 pub use motion::subgrid::{
-    AssemblyError, MAX_BLOCKS, SubGrid, SubGrids, TurnAxis, extract, land, landing_cells,
-    load_grids, quarter_turns, rotate_facing, rotate_y, save_grids,
+    ANCHOR_REACH, AssemblyError, MAX_BLOCKS, MAX_LANDING_TILT, SubGrid, SubGrids, TurnAxis,
+    assemble as assemble_structure, extract, land, landing_cells, load_grids, quarter_turns,
+    restore_pegs, rotate_facing, rotate_y, save_grids,
 };
 pub use motion::track::atlas::{HALT, SIGNAL as TRACK_SIGNAL, TrackAtlas};
 pub use motion::track::cantons::{CantonId, Cantons};
+pub use motion::track::car::derail::{derail_car, is_wreck, rerail_car};
 pub use motion::track::car::train::{
-    MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap, drive_train,
+    COUPLING_PLAY, MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap,
+    drive_train,
 };
+pub use motion::track::car::turntable::{TURNTABLE, plate_cells, plate_reach};
 pub use motion::track::car::{
     BOGIE, CarPlace, RAILYARD, SLIDING_DOOR, TRAIN_CHIMNEY, TRAIN_CONTROLS, TRAIN_LOADER,
     TRAIN_UNLOADER, TRAIN_WHISTLE, TrainCar, TrainError, WHEEL_RADIUS, assemble_car, dock_car,
@@ -126,14 +141,15 @@ pub use motion::track::{
 };
 pub use physics::{GRAVITY, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerBody};
 pub use raycast::{RayHit, ray_aabb, raycast};
+pub use registry::RailFitting;
 pub use registry::{
     BlockBox, BlockDef, BlockRegistry, BlockRotation, BlockSounds, CORE_NAMESPACE, EnchantingStats,
     RotationAxis, Shape, StateKind, Support, Tint,
 };
 pub use save::{
-    AdventureSave, ChunkToSave, FORMAT_VERSION, LoadedChunk, PlayerFile, PlayerSave, REGION_SIZE,
-    SaveReport, SaveStore, SavedInventory, SavedStack, UNKNOWN_BLOCK, UnknownBlocks, WorldMeta,
-    write_atomic,
+    AdventureSave, ChunkToSave, DeckSave, FORMAT_VERSION, LoadedChunk, PlayerFile, PlayerSave,
+    REGION_SIZE, SaveReport, SaveStore, SavedInventory, SavedStack, UNKNOWN_BLOCK, UnknownBlocks,
+    WorldMeta, write_atomic,
 };
 pub use streaming::chunk_sender::{ChunkSender, DEFAULT_SEND_BUDGET};
 pub use streaming::pipeline_timing::{PipelineReport, Stage as PipelineStage, StageReport};
@@ -175,13 +191,14 @@ pub use tech::machines::{
     BlockBehavior, Clock, ItemTransfer, Lamp, MACHINE_TICKS_PER_SECOND, MAX_POWER, MachineAction,
     MachineContext, Machines, Scheduler, TickReport, received_power,
 };
+pub use tech::moorings::{MOORING_SLOTS, face_toward, pour};
 pub use tech::networks::{
     ENERGY_RATE, Endpoint, FLUID_RATE, Network, NetworkKind, NetworkStats, Networks,
 };
 pub use tech::parcels::{
-    ADDRESS_MAX, AddressOf, ORDER_DESK, PACKER, PACKER_OUTPUT, PACKER_SLOTS, PARCEL_SLOTS,
-    STOCKKEEPER, UNPACKER, UNPACKER_SLOTS, address_matches, block_label, clean_address,
-    filter_passes,
+    ADDRESS_MAX, AddressOf, MAILBOX, MAILBOX_RECEIVED, ORDER_DESK, PACKER, PACKER_OUTPUT,
+    PACKER_SLOTS, PARCEL_SLOTS, STOCKKEEPER, UNPACKER, UNPACKER_SLOTS, address_matches,
+    block_label, clean_address, filter_passes, mailbox_has_mail,
 };
 pub use tech::processor::burner::{BURNER, BurnerDef, burner_progress};
 pub use tech::processor::{

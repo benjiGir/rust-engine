@@ -48,6 +48,10 @@ pub struct BlockDef {
     pub color: [f32; 3],
     /// Le joueur ne peut pas le traverser.
     pub solid: bool,
+    /// Son poids dans une structure mobile (1 : un bloc de bois ; voir `motion/body.rs`).
+    pub mass: f32,
+    /// Son rôle dans un engin volant (`flight:`, voir `motion/air.rs`).
+    pub flight: Option<crate::motion::air::FlightPart>,
     /// On voit à travers : les faces des blocs voisins restent dessinées.
     pub transparent: bool,
     /// Le joueur peut le viser et le casser.
@@ -238,6 +242,33 @@ pub struct BlockBox {
     pub max: Vec3,
 }
 
+/// Le nombre de boîtes fixes correspond aux socles des modèles de cabine.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RailFitting {
+    Brake { engaged: bool },
+    Dial,
+    Controls,
+    Coupler { closed: bool },
+    Buffer,
+    Firebox,
+    Drum,
+    SafetyValve,
+    WaterColumn,
+}
+
+impl RailFitting {
+    pub(crate) fn base_boxes(self) -> usize {
+        match self {
+            Self::Brake { .. } => 3,
+            Self::Dial => 2,
+            Self::Controls => 4,
+            Self::Coupler { .. } => 2,
+            Self::Buffer => 3,
+            Self::Firebox | Self::Drum | Self::SafetyValve | Self::WaterColumn => 0,
+        }
+    }
+}
+
 impl BlockDef {
     /// Une courroie ou un établi de pose : un bloc qui porte une pile sur son dessus.
     pub fn is_carrier(&self) -> bool {
@@ -270,6 +301,32 @@ impl BlockDef {
             self.key.as_str(),
             "mecanique:dock_loader" | "mecanique:dock_unloader"
         )
+    }
+
+    /// Les deux dernières boîtes sont le drapeau au repos, utilisé par le modèle fixe.
+    pub fn has_animated_mail_flag(&self) -> bool {
+        self.key.split('[').next() == Some("mecanique:mailbox")
+    }
+
+    pub fn rail_fitting(&self) -> Option<RailFitting> {
+        let key = self
+            .key
+            .split_once('[')
+            .map_or(self.key.as_str(), |(key, _)| key);
+        match key {
+            "mecanique:handbrake" => Some(RailFitting::Brake { engaged: false }),
+            "mecanique:handbrake_on" => Some(RailFitting::Brake { engaged: true }),
+            "mecanique:train_dial" => Some(RailFitting::Dial),
+            "mecanique:train_controls" => Some(RailFitting::Controls),
+            "mecanique:auto_coupler" => Some(RailFitting::Coupler { closed: false }),
+            "mecanique:auto_coupler_closed" => Some(RailFitting::Coupler { closed: true }),
+            "mecanique:buffer" => Some(RailFitting::Buffer),
+            "mecanique:firebox" => Some(RailFitting::Firebox),
+            "mecanique:boiler_drum" => Some(RailFitting::Drum),
+            "mecanique:safety_valve" => Some(RailFitting::SafetyValve),
+            "mecanique:water_column" => Some(RailFitting::WaterColumn),
+            _ => None,
+        }
     }
 
     pub fn has_end_textures(&self) -> bool {
@@ -586,6 +643,8 @@ struct BlockFileEntry {
     color: (f32, f32, f32),
     #[serde(default = "yes")]
     solid: bool,
+    #[serde(default = "one")]
+    mass: f32,
     #[serde(default)]
     transparent: bool,
     #[serde(default = "yes")]
@@ -669,6 +728,8 @@ struct BlockFileEntry {
     #[serde(default)]
     boiler: Option<crate::tech::processor::boiler::BoilerDef>,
     #[serde(default)]
+    flight: Option<crate::motion::air::FlightPart>,
+    #[serde(default)]
     motion: Option<crate::motion::drive::MotionDef>,
     #[serde(default)]
     blower: Option<crate::tech::processor::blower::BlowerDef>,
@@ -737,6 +798,7 @@ impl BlockRegistry {
             name: "Air".into(),
             color: [0.0; 3],
             solid: false,
+            mass: 0.0,
             transparent: true,
             selectable: false,
             placeable: false,
@@ -775,6 +837,7 @@ impl BlockRegistry {
             heat: 0,
             burner: None,
             boiler: None,
+            flight: None,
             motion: None,
             blower: None,
             belt: None,
@@ -1270,6 +1333,11 @@ impl BlockRegistry {
                 color: [r, g, b],
                 // Un rail se traverse.
                 solid: entry.solid && entry.rail.is_none(),
+                mass: if entry.mass.is_finite() && entry.mass > 0.0 {
+                    entry.mass
+                } else {
+                    1.0
+                },
                 // Une forme à boîtes ne remplit pas son cube : les voisins gardent leurs faces.
                 transparent: entry.transparent || model,
                 selectable: entry.selectable,
@@ -1323,6 +1391,7 @@ impl BlockRegistry {
                 heat: entry.heat,
                 burner: burner.clone(),
                 boiler: entry.boiler.clone().map(Arc::new),
+                flight: entry.flight,
                 motion: entry.motion.clone().map(Arc::new),
                 blower,
                 belt: entry.belt.clone().map(Arc::new),

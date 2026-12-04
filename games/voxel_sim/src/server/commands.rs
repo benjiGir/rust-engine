@@ -95,6 +95,18 @@ impl VoxelServer {
                 self.day.time = time.rem_euclid(1.0);
                 Ok("heure changée".into())
             }
+            "derail" => {
+                self.derailment = match args.first().copied() {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("derail <on|off>"),
+                };
+                Ok(if self.derailment {
+                    "les trains peuvent dérailler".into()
+                } else {
+                    "les trains ne déraillent plus".into()
+                })
+            }
             "weather" => {
                 let sky = match args.first().copied() {
                     Some("clear") => Sky::Clear,

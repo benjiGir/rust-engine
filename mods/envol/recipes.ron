@@ -1,0 +1,22 @@
+// L'artisanat d'Envol.
+(
+    shaped: [
+        (pattern: ["sws", "w w", "sws"], key: {"s": "core:stick", "w": "#wools"}, result: ("canvas", 12)),
+        (pattern: ["i i", "ici", "###"], key: {"i": "core:iron_ingot", "c": "core:coal", "#": "core:cobblestone"}, result: ("brazier", 1)),
+        (pattern: ["ppp", "pgp", "#h#"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear", "h": "mecanique:hearth", "#": "core:cobblestone"}, result: ("ember_engine", 1)),
+        (pattern: [" p ", "psp", " p "], key: {"p": "mecanique:iron_plate", "s": "mecanique:shaft"}, result: ("rotor", 1)),
+        (pattern: ["ss", "pp"], key: {"s": "core:stick", "p": "#planks"}, result: ("blade", 4)),
+        (pattern: ["g g", "ppp", "p p"], key: {"g": "mecanique:gear", "p": "#planks"}, result: ("flight_deck", 1)),
+        (pattern: [" g ", "cpc", " c "], key: {"g": "core:glass", "p": "mecanique:gear", "c": "mecanique:copper_plate"}, result: ("altimeter", 1)),
+        (pattern: ["ccc", "sss"], key: {"c": "canvas", "s": "core:stick"}, result: ("wing", 4)),
+        (pattern: ["cs", "cs"], key: {"c": "canvas", "s": "core:stick"}, result: ("fin", 4)),
+        (pattern: ["ccc", "sgs"], key: {"c": "canvas", "s": "core:stick", "g": "mecanique:gear"}, result: ("elevator", 2)),
+        (pattern: ["ccc", "cgc", "ccc"], key: {"c": "mecanique:copper_plate", "g": "mecanique:gear"}, result: ("gyroscope", 1)),
+        (pattern: [" p ", "psp", " p "], key: {"p": "#planks", "s": "mecanique:shaft"}, result: ("wheel", 2)),
+        (pattern: ["ppp", "sgs", " s "], key: {"p": "#planks", "s": "core:stick", "g": "mecanique:gear"}, result: ("winch", 1)),
+        (pattern: ["ppp", " g ", "ppp"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear"}, result: ("swivel", 1)),
+        (pattern: [" s ", "sis", " s "], key: {"s": "aerolith_shard", "i": "core:iron_ingot"}, result: ("aerolith", 1)),
+        (pattern: ["i i", "pcp", "iii"], key: {"i": "mecanique:iron_plate", "p": "mecanique:shaft", "c": "core:chest"}, result: ("mooring_out", 1)),
+        (pattern: ["iii", "pcp", "i i"], key: {"i": "mecanique:iron_plate", "p": "mecanique:shaft", "c": "core:chest"}, result: ("mooring_in", 1)),
+    ],
+)

@@ -13,6 +13,13 @@ pub const SPLASH: &str = "core:splash";
 
 pub const THUNDER: &str = "core:thunder";
 
+pub const TRAIN_DERAIL: &str = "core:train_derail";
+pub const TRAIN_VALVE_HISS: &str = "core:train_valve_hiss";
+pub const MAIL_FLAG_RAISE: &str = "core:mail_flag_raise";
+pub const TRAIN_COUPLE: &str = "core:train_couple";
+pub const TRAIN_BUFFER_HIT: &str = "core:train_buffer_hit";
+pub const TRAIN_CLANK: &str = "core:train_clank";
+pub const TRAIN_RELEASE: &str = "core:train_release";
 pub const TRAIN_WHISTLE: &str = "core:train_whistle";
 
 /// Les portes coulissantes : les prises de porte des coffres.

@@ -1,0 +1,4 @@
+// L'aérolithe : rare et profond (voir assets/core/ores.ron pour les champs).
+[
+    (block: "aerolith_ore", height: (4, 22), size: 3, per_chunk: 0.8, deep: (-110, -60)),
+]

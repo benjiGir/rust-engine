@@ -5,12 +5,14 @@
 use engine_voxel::{ChunkStreamer, Consist, GridId, SubGrid, SubGrids};
 use glam::{IVec3, Vec3};
 
+use super::driving::Pull;
+
 /// Le comportement d'un heurtoir.
 pub const BUFFER_STOP: &str = "core:buffer_stop";
 /// Jusqu'où on le cherche devant le bogie de tête, en blocs.
-const LOOK: f32 = 24.0;
-/// La décélération de l'approche, en blocs par seconde par seconde.
-const SLOWING: f32 = 2.0;
+const LOOK: f32 = 40.0;
+/// La part du freinage possible que prend l'approche.
+const SLOWING: f32 = 0.4;
 /// La vitesse la plus lente de l'approche : celle du contact.
 const CREEP: f32 = 0.8;
 /// Le pas de la recherche le long de la voie.
@@ -21,6 +23,7 @@ pub(crate) fn approach(
     streamer: &ChunkStreamer,
     grids: &SubGrids,
     train: &Consist,
+    pull: Pull,
     speed: f32,
 ) -> f32 {
     if speed == 0.0 {
@@ -37,7 +40,8 @@ pub(crate) fn approach(
     };
     match gap(streamer, grids, leader, toward_head != flipped) {
         Some(gap) => {
-            let cap = (2.0 * SLOWING * gap.max(0.0)).sqrt().max(CREEP);
+            let slowing = SLOWING * pull.braking(speed);
+            let cap = (2.0 * slowing * gap.max(0.0)).sqrt().max(CREEP);
             speed.signum() * speed.abs().min(cap)
         }
         None => speed,

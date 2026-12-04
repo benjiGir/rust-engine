@@ -236,8 +236,13 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             for source in sources {
                 let name = source.file_stem().unwrap().to_string_lossy();
                 let (size, source_pixels) = read(&source)?;
-                let native = if namespace == "mecanique" {
-                    crate::mechanical_art::draw(&name, SIDE, kind == "items").map(|pixels_native| {
+                let native = if matches!(namespace.as_str(), "mecanique" | "envol") {
+                    let artwork = if namespace == "envol" {
+                        crate::textures::flight::draw(&name, SIDE, kind == "items")
+                    } else {
+                        crate::mechanical_art::draw(&name, SIDE, kind == "items")
+                    };
+                    artwork.map(|pixels_native| {
                         let mut canvas = draw::Canvas(pixels_native);
                         harmonize(&mut canvas, &source_pixels, None);
                         canvas.finish()

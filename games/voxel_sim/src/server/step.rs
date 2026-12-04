@@ -17,9 +17,13 @@ use crate::server::VoxelServer;
 impl VoxelServer {
     /// Un pas fixe du monde.
     pub fn fixed_step(&mut self, dt: f32) {
+        self.weigh_cars();
         self.run_timetables(dt);
         self.schedule.run(Stage::FixedUpdate, &mut self.ecs);
+        self.resolve_knocks();
+        self.run_over();
         self.update_contraptions(dt);
+        self.update_flight(dt);
         self.update_cart_stops();
         // Les machines : un tick tous les 3 pas (20 par seconde).
         let eye = player::eye(&self.ecs, self.players.entity(), 1.0);
@@ -53,13 +57,17 @@ impl VoxelServer {
         self.step_fluids();
         self.update_cart_blocks();
         self.run_docks();
+        self.run_moorings();
         self.close_moving_chests();
         self.update_vitals(dt);
         self.update_hunger(dt);
         // Le minage et le repas de chaque joueur (voir `server/intents.rs`).
         self.tick_digs(dt);
         self.tick_eating(dt);
+        self.run_water_columns();
         self.tend_boilers(dt);
+        self.run_turntables(dt);
+        self.tend_dials();
         self.announce_forks();
         self.tire_pedallers(dt);
         self.drop_mob_loot();
@@ -159,6 +167,8 @@ impl VoxelServer {
             .readers
             .broken
             .read(&self.ecs.resource::<Events<BlockBroken>>())
+            // À bord, le son est joué sur place, au moment du geste.
+            .filter(|e| e.grid == engine_voxel::GridId::WORLD)
         {
             let kind = crate::world::sound_ids::BlockSound::Break;
             sounds.push((
@@ -173,6 +183,8 @@ impl VoxelServer {
             .readers
             .placed
             .read(&self.ecs.resource::<Events<BlockPlaced>>())
+            // À bord, le son est joué sur place, au moment du geste.
+            .filter(|e| e.grid == engine_voxel::GridId::WORLD)
         {
             let kind = crate::world::sound_ids::BlockSound::Place;
             sounds.push((
@@ -221,7 +233,7 @@ impl VoxelServer {
             .read(&self.ecs.resource::<Events<BlockBroken>>())
         {
             events.push(ModEvent::BlockBroken {
-                at: GridPos::world(e.pos),
+                at: GridPos::new(e.grid, e.pos),
                 block: e.block,
             });
         }
@@ -245,7 +257,7 @@ impl VoxelServer {
                 .unwrap_or_else(|| self.players.local())
                 .look;
             events.push(ModEvent::BlockPlaced {
-                at: GridPos::world(e.pos),
+                at: GridPos::new(e.grid, e.pos),
                 block: e.block,
                 facing: facing_of(look),
             });

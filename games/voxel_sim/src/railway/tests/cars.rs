@@ -42,6 +42,7 @@ pub(super) fn click_on(server: &mut VoxelServer, at: Vec3) {
     let entity = server.players.entity();
     let eye = crate::player::eye(&server.ecs, entity, 1.0);
     let aim = Aim {
+        frame: None,
         eye,
         forward: (at - eye).normalize(),
     };
@@ -63,6 +64,8 @@ pub(super) fn build(server: &mut VoxelServer) -> IVec3 {
 
 /// Comme `build`, la voie de chaque case étant choisie par `key`.
 fn build_on(server: &mut VoxelServer, key: impl Fn(i32) -> &'static str) -> IVec3 {
+    // Les essais de conduite vont au bout de la voie à fond : le déraillement a les siens.
+    server.derailment = false;
     let origin = ground(server);
     for x in 0..=22 {
         let track = block(server, key(x), &[2]);
@@ -101,12 +104,14 @@ pub(super) fn car(server: &VoxelServer, id: GridId) -> (Vec3, f32) {
 
 /// Monte sur le plancher, à l'ouest du poste, et prend les commandes.
 pub(super) fn board_and_drive(server: &mut VoxelServer, origin: IVec3, id: GridId) {
+    // Sans fenêtre ici : le serveur simule le joueur, et le fait monter à bord.
+    let entity = server.players.entity();
+    server.ecs.remove::<crate::components::Predicted>(entity);
     feet_to(server, origin.as_vec3() + Vec3::new(3.5, 2.0, 0.5));
     step(server, 5);
-    let entity = server.players.entity();
     assert_eq!(server.ecs.get::<OnGrid>(entity).map(|g| g.0), Some(id));
     click_on(server, origin.as_vec3() + Vec3::new(5.5, 2.6, 0.5));
-    assert!(server.driving_speed(server.players.current_id()).is_some());
+    assert!(server.train_gauge(server.players.current_id()).is_some());
 }
 
 #[test]
@@ -148,15 +153,16 @@ fn a_car_is_assembled_driven_with_its_driver_and_put_back() {
     assert!(here.x - start.x > 4.0 && speed > 4.0, "{here} {speed}");
     assert!(aboard(&server).distance(before) < 0.1, "le conducteur suit");
 
-    // Lâchée, elle s'arrête d'elle-même.
+    // Au point mort, le frein serré, elle s'arrête.
     server.handle(player, ClientMsg::Throttle(0.0));
+    server.handle(player, ClientMsg::TrainBrake(true));
     step(&mut server, 200);
     let (stopped, speed) = car(&server, id);
     assert_eq!(speed, 0.0);
 
     // On quitte le poste, puis on la démonte là où elle est.
     click_on(&mut server, stopped + Vec3::new(1.0, 1.6, 0.0));
-    assert_eq!(server.driving_speed(player), None);
+    assert_eq!(server.train_gauge(player), None);
     server.handle(player, ClientMsg::Throttle(1.0));
     step(&mut server, 30);
     assert_eq!(car(&server, id).1, 0.0, "plus de conducteur");
@@ -292,7 +298,9 @@ fn two_cars_are_coupled_driven_as_one_train_and_parted() {
     step(&mut server, 400);
     let here = [car(&server, first).0, car(&server, second).0];
     for (here, start) in here.iter().zip(start) {
-        assert!((here.x - start.x - 7.0).abs() < 0.05, "{start} {here}");
+        // À un jeu d'attelage près : celle qui suit attend qu'il se tende.
+        let off = (here.x - start.x - 7.0).abs();
+        assert!(off < 0.05 + engine_voxel::COUPLING_PLAY, "{start} {here}");
     }
     assert_eq!(car(&server, second).1, 0.0, "au bout");
     server.handle(player, ClientMsg::Throttle(-1.0));
@@ -300,7 +308,7 @@ fn two_cars_are_coupled_driven_as_one_train_and_parted() {
     let back = car(&server, first).0;
     assert!((back.x - origin.x as f32 - 2.5).abs() < 0.05, "{back}");
 
-    // Détachée, la première part seule et bute contre l'autre.
+    // Détachée, la première part seule, rejoint l'autre et la pousse devant elle.
     server.handle(player, ClientMsg::Throttle(0.0));
     step(&mut server, 5);
     server
@@ -312,14 +320,18 @@ fn two_cars_are_coupled_driven_as_one_train_and_parted() {
     let left = car(&server, second).0;
     server.handle(player, ClientMsg::Throttle(1.0));
     step(&mut server, 300);
-    assert_eq!(car(&server, second).0, left, "elle reste là");
-    let (moved, speed) = car(&server, first);
-    assert_eq!(speed, 0.0, "arrêtée contre l'autre");
-    assert!(moved.x < left.x - 3.0, "{moved} {left}");
+    let pushed = car(&server, second).0;
+    assert!(pushed.x > left.x + 0.5, "poussée : {pushed} {left}");
+    let moved = car(&server, first).0;
+    assert!(
+        moved.x < pushed.x - 3.0,
+        "sans la traverser : {moved} {pushed}"
+    );
 
     // Réattelées, puis la première démontée : plus d'attelage.
     server.handle(player, ClientMsg::Throttle(0.0));
-    step(&mut server, 2);
+    server.handle(player, ClientMsg::TrainBrake(true));
+    step(&mut server, 200);
     // La seconde, assemblée sans poste, a son avant à l'ouest.
     server
         .hitch(engine_voxel::CarEnd {
@@ -329,7 +341,7 @@ fn two_cars_are_coupled_driven_as_one_train_and_parted() {
         .expect("attelées");
     server.dismantle_train(first).expect("démontée");
     assert!(server.mods.subgrids.borrow().couplings.is_empty());
-    assert_eq!(server.driving_speed(player), None);
+    assert_eq!(server.train_gauge(player), None);
 }
 
 #[test]

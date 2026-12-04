@@ -16,7 +16,9 @@
 //!
 //! - l'**emballeuse** ([`PACKER`]) : neuf cases d'entrée et une de sortie, une adresse ;
 //! - la **déballeuse** ([`UNPACKER`]) : une case pour le colis et neuf cases de sortie ;
-//! - le **magasinier** ([`STOCKKEEPER`]) et le **guichet** ([`ORDER_DESK`]) : un nom de réseau.
+//! - le **magasinier** ([`STOCKKEEPER`]) et le **guichet** ([`ORDER_DESK`]) : un nom de réseau ;
+//! - la **boîte à courrier** ([`MAILBOX`]) : les cases d'une emballeuse, pour envoyer, et neuf
+//!   cases pour les colis reçus.
 
 use std::sync::Arc;
 
@@ -30,6 +32,7 @@ pub const PACKER: &str = "core:packer";
 pub const UNPACKER: &str = "core:unpacker";
 pub const STOCKKEEPER: &str = "core:stockkeeper";
 pub const ORDER_DESK: &str = "core:order_desk";
+pub const MAILBOX: &str = "core:mailbox";
 
 /// Les cases d'entrée d'une emballeuse (ce que contient au plus un colis).
 pub const PARCEL_SLOTS: usize = 9;
@@ -39,6 +42,17 @@ pub const PACKER_OUTPUT: usize = PARCEL_SLOTS;
 pub const PACKER_SLOTS: usize = PARCEL_SLOTS + 1;
 /// Les cases d'une déballeuse : le colis, puis ce qui en sort.
 pub const UNPACKER_SLOTS: usize = 1 + PARCEL_SLOTS;
+/// Les cases des colis reçus par une boîte à courrier, après celles d'une emballeuse.
+pub const MAILBOX_RECEIVED: std::ops::Range<usize> = PACKER_SLOTS..PACKER_SLOTS + PARCEL_SLOTS;
+/// Le drapeau indique le courrier à retirer dans les cases de réception.
+pub fn mailbox_has_mail(slots: &[Option<ItemStack>]) -> bool {
+    slots
+        .iter()
+        .skip(MAILBOX_RECEIVED.start)
+        .take(MAILBOX_RECEIVED.len())
+        .flatten()
+        .any(|stack| stack.count > 0)
+}
 /// La longueur d'une adresse, d'un motif ou d'un nom de réseau.
 pub const ADDRESS_MAX: usize = 32;
 
@@ -118,6 +132,11 @@ pub(crate) fn ports(behavior: Option<&str>) -> Option<InventoryPorts> {
             ..InventoryPorts::default()
         }),
         Some(STOCKKEEPER | ORDER_DESK) => Some(InventoryPorts::default()),
+        Some(MAILBOX) => Some(InventoryPorts {
+            inputs: (0..PARCEL_SLOTS).collect(),
+            outputs: MAILBOX_RECEIVED.collect(),
+            ..InventoryPorts::default()
+        }),
         _ => None,
     }
 }
@@ -127,6 +146,7 @@ pub(crate) fn slots_of(behavior: &str) -> Option<usize> {
     match behavior {
         PACKER => Some(PACKER_SLOTS),
         UNPACKER => Some(UNPACKER_SLOTS),
+        MAILBOX => Some(MAILBOX_RECEIVED.end),
         _ => None,
     }
 }

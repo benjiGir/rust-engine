@@ -14,7 +14,12 @@ impl crate::VoxelGame {
         self.client.body.place(feet);
         let entity = self.server.players.entity();
         voxel_sim::player::set_eye(&self.server.ecs, entity, eye);
-        self.server.players.local_mut().synced = Some(feet);
+        self.server
+            .ecs
+            .remove::<voxel_sim::components::OnGrid>(entity);
+        let state = self.server.players.local_mut();
+        state.synced = Some(feet);
+        state.deck = None;
     }
 
     /// Marche ou vol, ici et au serveur.
@@ -33,9 +38,14 @@ impl crate::VoxelGame {
                 .ecs
                 .get_resource::<voxel_sim::components::GravityScale>()
                 .map_or(1.0, |g| g.0);
+        let ships = self.client.view.entities.ships();
         self.client
             .body
-            .step(self.client.view.replica(), walk, jump, gravity, dt);
-        self.send_local_move(walk, jump);
+            .step(self.client.view.replica(), &ships, walk, jump, gravity, dt);
+        // En attente de sa structure, le serveur nous porte : un `Move` d'ici nous en ferait
+        // descendre.
+        if !self.client.body.awaiting_deck() {
+            self.send_local_move(walk, jump);
+        }
     }
 }

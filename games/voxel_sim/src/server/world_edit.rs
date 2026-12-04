@@ -116,6 +116,14 @@ impl crate::server::VoxelServer {
                     let entity = engine_voxel::track_entity(&[]);
                     self.streamer_mut().set_block_entity(pos, Some(entity));
                 }
+                // Un palier aussi : la fenêtre y suivra son compteur de crans.
+                if self.registry.def(block).behavior.as_deref() == Some(engine_voxel::TURNTABLE) {
+                    let entity = engine_voxel::BlockEntity {
+                        data: vec![0; 4],
+                        ..Default::default()
+                    };
+                    self.streamer_mut().set_block_entity(pos, Some(entity));
+                }
             }
             if let Some(rod) = rod {
                 self.drop_stack(pos, inventory::ItemStack::new(rod, 1));
@@ -132,13 +140,22 @@ impl crate::server::VoxelServer {
                 events::send(
                     &self.ecs,
                     BlockBroken {
+                        grid: engine_voxel::GridId::WORLD,
                         pos,
                         block: old,
                         player,
                     },
                 );
             } else {
-                events::send(&self.ecs, BlockPlaced { pos, block, player });
+                events::send(
+                    &self.ecs,
+                    BlockPlaced {
+                        grid: engine_voxel::GridId::WORLD,
+                        pos,
+                        block,
+                        player,
+                    },
+                );
             }
             let joined = (!block.is_air()).then(|| self.join_chest(pos)).flatten();
             self.after_edit(pos);
@@ -314,6 +331,7 @@ impl crate::server::VoxelServer {
                     self.observe_rails(pos);
                     self.observe_track(pos);
                     self.watch_switch(pos);
+                    self.watch_turntable(pos);
                     self.observe_depot(pos);
                 }
                 action @ (MachineAction::PlayerHeal { .. }
@@ -399,6 +417,7 @@ impl crate::server::VoxelServer {
                     events::send(
                         &self.ecs,
                         BlockBroken {
+                            grid: engine_voxel::GridId::WORLD,
                             pos,
                             block,
                             player: None,

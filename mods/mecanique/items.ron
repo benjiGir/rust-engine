@@ -10,6 +10,9 @@
         // attelle ce bout à la voiture voisine, ou le détache.
         (id: "mecanique:call_whistle", name: "Sifflet d'appel", category: Tool, color: (0.4100, 0.2600, 0.0900), icon: "call_whistle", max_stack: 1, train_call: true),
         (id: "mecanique:drawbar", name: "Barre d'attelage", category: Tool, color: (0.2000, 0.2100, 0.2200), icon: "drawbar", max_stack: 1, drawbar: true),
+        // Le cric de relevage : un clic droit sur une ligne droite y repose la voiture déraillée
+        // la plus proche.
+        (id: "mecanique:rerail_jack", name: "Cric de relevage", category: Tool, color: (0.4100, 0.2600, 0.0900), icon: "rerail_jack", max_stack: 1),
         // L'horaire des grands trains : on y écrit des gares, puis on le range dans un poste de
         // conduite, et le train roule seul.
         (id: "mecanique:timetable", name: "Horaire de train", category: Tool, color: (0.4600, 0.3900, 0.2700), icon: "timetable", max_stack: 1, timetable: true),

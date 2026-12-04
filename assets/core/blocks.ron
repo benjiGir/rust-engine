@@ -235,7 +235,7 @@
     ),
     // Les feuilles laissent passer un peu de lumière et disparaissent loin d'un tronc.
     (
-        id: "core:oak_leaves", name: "Feuilles de chêne", color: (0.0854, 0.2350, 0.0486),
+        id: "core:oak_leaves", mass: 0.2, name: "Feuilles de chêne", color: (0.0854, 0.2350, 0.0486),
         texture: "oak_leaves", transparent: true, light_opacity: 1, cutout: true, tint: Foliage,
         sway: true, behavior: "core:leaves",
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
@@ -261,7 +261,7 @@
     ),
     // Les feuilles laissent passer un peu de lumière et disparaissent loin d'un tronc.
     (
-        id: "core:birch_leaves", name: "Feuilles de bouleau", color: (0.1896, 0.3383, 0.0837),
+        id: "core:birch_leaves", mass: 0.2, name: "Feuilles de bouleau", color: (0.1896, 0.3383, 0.0837),
         texture: "birch_leaves", transparent: true, light_opacity: 1, cutout: true, tint: None,
         sway: true, behavior: "core:leaves",
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
@@ -287,7 +287,7 @@
     ),
     // Les feuilles laissent passer un peu de lumière et disparaissent loin d'un tronc.
     (
-        id: "core:spruce_leaves", name: "Feuilles de sapin", color: (0.0549, 0.1428, 0.0622),
+        id: "core:spruce_leaves", mass: 0.2, name: "Feuilles de sapin", color: (0.0549, 0.1428, 0.0622),
         texture: "spruce_leaves", transparent: true, light_opacity: 1, cutout: true, tint: None,
         sway: true, behavior: "core:leaves",
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
@@ -313,7 +313,7 @@
     ),
     // Les feuilles laissent passer un peu de lumière et disparaissent loin d'un tronc.
     (
-        id: "core:acacia_leaves", name: "Feuilles de acacia", color: (0.1332, 0.2503, 0.0479),
+        id: "core:acacia_leaves", mass: 0.2, name: "Feuilles de acacia", color: (0.1332, 0.2503, 0.0479),
         texture: "acacia_leaves", transparent: true, light_opacity: 1, cutout: true, tint: Foliage,
         sway: true, behavior: "core:leaves",
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
@@ -339,7 +339,7 @@
     ),
     // Les feuilles laissent passer un peu de lumière et disparaissent loin d'un tronc.
     (
-        id: "core:jungle_leaves", name: "Feuilles de bois tropical", color: (0.0598, 0.2886, 0.0390),
+        id: "core:jungle_leaves", mass: 0.2, name: "Feuilles de bois tropical", color: (0.0598, 0.2886, 0.0390),
         texture: "jungle_leaves", transparent: true, light_opacity: 1, cutout: true, tint: Foliage,
         sway: true, behavior: "core:leaves",
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
@@ -1332,17 +1332,17 @@
         hardness: 3.0, tool: Pickaxe,
     ),
     (
-        id: "core:iron_block", name: "Bloc de fer", color: (0.3769, 0.4724, 0.4725), texture: "iron_block",
+        id: "core:iron_block", mass: 4.0, name: "Bloc de fer", color: (0.3769, 0.4724, 0.4725), texture: "iron_block",
         sounds: (step: "step_metal", break: "break_metal", place: "place_metal"),
         hardness: 4.0, tool: Pickaxe,
     ),
     (
-        id: "core:copper_block", name: "Bloc de cuivre", color: (0.5201, 0.1985, 0.0748), texture: "copper_block",
+        id: "core:copper_block", mass: 4.0, name: "Bloc de cuivre", color: (0.5201, 0.1985, 0.0748), texture: "copper_block",
         sounds: (step: "step_metal", break: "break_metal", place: "place_metal"),
         hardness: 4.0, tool: Pickaxe,
     ),
     (
-        id: "core:gold_block", name: "Bloc d'or", color: (0.8305, 0.5675, 0.0608), texture: "gold_block",
+        id: "core:gold_block", mass: 6.0, name: "Bloc d'or", color: (0.8305, 0.5675, 0.0608), texture: "gold_block",
         sounds: (step: "step_metal", break: "break_metal", place: "place_metal"),
         hardness: 4.0, tool: Pickaxe,
     ),
@@ -1546,7 +1546,7 @@
         hardness: 2.0, tool: Axe,
     ),
     (
-        id: "core:redwood_leaves", name: "Feuilles de séquoia", color: (0.10, 0.24, 0.12),
+        id: "core:redwood_leaves", mass: 0.2, name: "Feuilles de séquoia", color: (0.10, 0.24, 0.12),
         texture: "redwood_leaves", transparent: true, light_opacity: 1, cutout: true,
         sway: true, behavior: "core:leaves",
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
@@ -1565,7 +1565,7 @@
         hardness: 0.0, support: Floor,
     ),
     (
-        id: "core:maple_leaves", name: "Feuilles d'érable", color: (0.62, 0.22, 0.07),
+        id: "core:maple_leaves", mass: 0.2, name: "Feuilles d'érable", color: (0.62, 0.22, 0.07),
         texture: "maple_leaves", transparent: true, light_opacity: 1, cutout: true,
         sway: true, behavior: "core:leaves",
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
@@ -2669,5 +2669,19 @@
         id: "core:blue_slate_tiles", name: "Tuiles d'ardoise", color: (0.082, 0.124, 0.198), texture: "blue_slate_tiles",
         sounds: (step: "step_hard", break: "break_hard", place: "place_hard"),
         hardness: 1.8, tool: Pickaxe, tier: 1,
+    ),
+    // L'ancre d'un vaisseau.
+    (
+        id: "core:anchor", mass: 3.0, name: "Ancre", color: (0.0953, 0.1022, 0.1119), texture: "anchor",
+        boxes: [
+            (from: (2, 0, 7), to: (14, 2, 9)),
+            (from: (2, 2, 7), to: (4, 6, 9)),
+            (from: (12, 2, 7), to: (14, 6, 9)),
+            (from: (7, 2, 7), to: (9, 15, 9)),
+            (from: (4, 11, 7), to: (12, 13, 9)),
+            (from: (6, 13, 6), to: (10, 16, 10)),
+        ],
+        sounds: (step: "step_metal", break: "break_metal", place: "place_metal"),
+        hardness: 2.0,
     ),
 ]

@@ -1,0 +1,152 @@
+// Les blocs d'Envol. `flight:` dit le rôle de chacun sur un vaisseau (voir docs/modding.md).
+[
+    // La voilure : très légère, elle retient l'air chaud comme tout cube plein.
+    (
+        id: "envol:canvas", name: "Voilure", color: (0.62, 0.55, 0.38), texture: "canvas",
+        mass: 0.15, hardness: 0.5,
+        sounds: (step: "core:step_soft", break: "core:break_soft", place: "core:place_soft"),
+    ),
+    (
+        id: "envol:brazier", name: "Brasero de gonflage", color: (0.35, 0.20, 0.12),
+        textures: (top: "brazier_top", side: "brazier", bottom: "brazier"),
+        boxes: [
+            (from: (3, 0, 3), to: (13, 3, 13)),
+            (from: (6, 3, 6), to: (10, 8, 10)),
+            (from: (2, 8, 2), to: (14, 10, 14)),
+            (from: (2, 10, 2), to: (14, 14, 4)),
+            (from: (2, 10, 12), to: (14, 14, 14)),
+            (from: (2, 10, 4), to: (4, 14, 12)),
+            (from: (12, 10, 4), to: (14, 14, 12)),
+        ],
+        flight: Brazier, mass: 2.0, hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le moteur de bord : il brûle la réserve du vaisseau et fait tourner ses deux bouts d'arbre
+    // dès que l'allure est poussée (ou la flamme, si un rotor est couché).
+    (
+        id: "envol:ember_engine", name: "Moteur à braise", color: (0.22, 0.20, 0.19),
+        textures: (top: "ember_engine_top", side: "ember_engine", bottom: "ember_engine_top"),
+        boxes: [(from: (1, 0, 1), to: (15, 16, 15))],
+        states: [Axis], flight: Engine, mass: 4.0, hardness: 2.5, tool: Pickaxe,
+        kinetic: (links: [ShaftEnds], capacity: 8.0),
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le moyeu : son arbre sort par l'arrière, les pales se posent autour, dans son plan.
+    (
+        id: "envol:rotor", name: "Moyeu de rotor", color: (0.45, 0.33, 0.22),
+        textures: (top: "rotor", side: "rotor", bottom: "rotor", front: "rotor_front"),
+        boxes: [
+            (from: (4, 4, 2), to: (12, 12, 12)),
+            (from: (6, 6, 0), to: (10, 10, 2)),
+            (from: (6, 6, 12), to: (10, 10, 16)),
+        ],
+        states: [Facing6], flight: Rotor, mass: 2.0, hardness: 1.5, tool: Pickaxe,
+        kinetic: (links: [ShaftOn([PosZ])], impact: 3.0),
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "envol:blade", name: "Pale", color: (0.60, 0.46, 0.28), texture: "blade",
+        boxes: [(from: (6, 0, 2), to: (10, 16, 14))],
+        states: [Axis], flight: Blade, mass: 0.3, hardness: 0.8, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    (
+        id: "envol:flight_deck", name: "Poste de pilotage", color: (0.30, 0.22, 0.14),
+        textures: (top: "flight_deck_top", side: "flight_deck", bottom: "flight_deck"),
+        boxes: [
+            (from: (5, 0, 5), to: (11, 9, 11)),
+            (from: (1, 9, 3), to: (15, 12, 13)),
+            (from: (3, 12, 6), to: (5, 16, 8)),
+            (from: (11, 12, 6), to: (13, 16, 8)),
+        ],
+        flight: Deck, mass: 2.0, hardness: 1.5, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    // L'altimètre émet un signal d'un cran de plus tous les 16 blocs au-dessus de la mer.
+    (
+        id: "envol:altimeter", name: "Altimètre", color: (0.55, 0.45, 0.25),
+        textures: (top: "altimeter_top", side: "altimeter", bottom: "altimeter"),
+        boxes: [(from: (3, 0, 3), to: (13, 10, 13))],
+        flight: Altimeter, mass: 1.0, hardness: 1.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Les surfaces : leur bord d'attaque est du côté où regardait celui qui les a posées.
+    (
+        id: "envol:wing", name: "Aile", color: (0.66, 0.60, 0.45), texture: "wing",
+        boxes: [(from: (0, 6, 0), to: (16, 9, 16))],
+        states: [Facing4], flight: Wing, mass: 0.2, hardness: 0.6, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    (
+        id: "envol:fin", name: "Dérive", color: (0.60, 0.52, 0.40), texture: "fin",
+        boxes: [(from: (7, 0, 0), to: (9, 16, 16))],
+        states: [Facing4], flight: Fin, mass: 0.2, hardness: 0.6, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    (
+        id: "envol:elevator", name: "Gouverne", color: (0.62, 0.42, 0.30), texture: "elevator",
+        boxes: [(from: (0, 6, 0), to: (16, 9, 16))],
+        states: [Facing4], flight: Elevator, mass: 0.2, hardness: 0.6, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    (
+        id: "envol:gyroscope", name: "Gyroscope", color: (0.50, 0.38, 0.22),
+        textures: (top: "gyroscope_top", side: "gyroscope", bottom: "gyroscope"),
+        boxes: [(from: (2, 0, 2), to: (14, 14, 14))],
+        flight: Gyroscope, mass: 3.0, hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le cristal assemblé : il porte et tient sa hauteur (celle d'un signal, s'il en reçoit un).
+    (
+        id: "envol:aerolith", name: "Aérolithe", color: (0.45, 0.75, 0.80), texture: "aerolith",
+        boxes: [(from: (3, 0, 3), to: (13, 3, 13)), (from: (5, 3, 5), to: (11, 14, 11))],
+        flight: Aerolith, mass: 1.0, hardness: 2.0, tool: Pickaxe, light_emission: 7,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "envol:aerolith_ore", name: "Minerai d'aérolithe", color: (0.40, 0.48, 0.52),
+        texture: "aerolith_ore", hardness: 4.0, tool: Pickaxe, tier: 3, xp: (2, 4), light_emission: 2,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La roue : son essieu sort par les flancs ; entraînée par un arbre, elle pousse. Elle ne
+    // heurte rien : c'est sa suspension qui tient le châssis au-dessus du sol.
+    (
+        id: "envol:wheel", name: "Roue", color: (0.30, 0.24, 0.18), textures: (top: "wheel", side: "wheel_side", bottom: "wheel"),
+        solid: false,
+        boxes: [(from: (4, 0, 2), to: (12, 16, 14)), (from: (4, 2, 0), to: (12, 14, 16))],
+        states: [Facing4], flight: Wheel, mass: 1.0, hardness: 1.0, tool: Axe,
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 2.0),
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    // Le treuil : sa corde prend ce qui est à la verticale en dessous, structure ou sol.
+    (
+        id: "envol:winch", name: "Treuil", color: (0.40, 0.30, 0.20),
+        textures: (top: "winch_top", side: "winch", bottom: "winch_top"),
+        boxes: [(from: (2, 2, 2), to: (14, 16, 14))],
+        flight: Winch, mass: 2.0, hardness: 1.5, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    // Le pivot de bord : ce qui est bâti dessus, détaché du reste, devient un bras qui tourne.
+    (
+        id: "envol:swivel", name: "Pivot de bord", color: (0.35, 0.36, 0.38),
+        textures: (top: "swivel_top", side: "swivel", bottom: "swivel"),
+        flight: Swivel, mass: 3.0, hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Les amarres : deux faces qui se regardent tiennent leurs structures et font passer objets,
+    // fluide et énergie du départ vers l'arrivée.
+    (
+        id: "envol:mooring_out", name: "Amarre de départ", color: (0.55, 0.36, 0.22),
+        textures: (top: "mooring_out_top", side: "mooring_out", bottom: "mooring_out_top", front: "mooring_out_front", back: "mooring_out_back"),
+        boxes: [(from: (0, 0, 3), to: (16, 16, 16)), (from: (3, 3, 0), to: (13, 13, 3))],
+        states: [Facing6], flight: MooringOut, behavior: "core:mooring_out", mass: 2.0, hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "envol:mooring_in", name: "Amarre d'arrivée", color: (0.28, 0.40, 0.48),
+        textures: (top: "mooring_in_top", side: "mooring_in", bottom: "mooring_in_top", front: "mooring_in_front", back: "mooring_in_back"),
+        boxes: [(from: (0, 0, 3), to: (16, 16, 16)), (from: (3, 3, 0), to: (13, 13, 3))],
+        states: [Facing6], flight: MooringIn, behavior: "core:mooring_in", mass: 2.0, hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+]

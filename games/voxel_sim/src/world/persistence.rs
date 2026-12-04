@@ -9,11 +9,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use engine_voxel::{BlockRegistry, FORMAT_VERSION, PlayerFile, PlayerSave, SaveStore, WorldMeta};
+use engine_voxel::{
+    BlockRegistry, DeckSave, FORMAT_VERSION, GridId, PLAYER_EYE_HEIGHT, PlayerFile, PlayerSave,
+    SaveStore, WorldMeta,
+};
 use glam::Vec3;
 
+use crate::components::OnGrid;
+use crate::net::protocol::DeckMove;
 use crate::player::MoveMode;
-use crate::player::players::{PlayerState, uuid_name};
+use crate::player::players::{PlayerId, PlayerState, uuid_name};
 
 pub const AUTOSAVE_INTERVAL: Duration = Duration::from_secs(30);
 
@@ -196,7 +201,38 @@ impl crate::server::VoxelServer {
             saturation: Some(player.hunger.saturation),
             spawn_point: player.bed.map(|b| b.to_array()),
             xp: Some(player.experience.points),
+            deck: player.deck.map(|(grid, local)| DeckSave {
+                dimension: self.dims.current.key.clone(),
+                grid: grid.0,
+                local: local.to_array(),
+            }),
         }
+    }
+
+    /// Remet un joueur à la place qu'il avait à bord, si sa structure est toujours là et le porte.
+    /// `None` : il n'était pas à bord, ou sa structure n'est plus là.
+    pub(crate) fn restore_deck(&mut self, player: PlayerId, save: &PlayerSave) -> Option<DeckMove> {
+        let deck = save
+            .deck
+            .as_ref()
+            .filter(|d| d.dimension == self.dims.current.key)?;
+        let (grid, local) = (GridId(deck.grid), Vec3::from_array(deck.local));
+        let feet = {
+            let subs = self.mods.subgrids.borrow();
+            let ship = subs.get(grid)?.borrow();
+            engine_voxel::stays_aboard(&ship, local).then(|| ship.to_world(local))?
+        };
+        let entity = self.players.get(player)?.entity;
+        crate::player::set_eye(&self.ecs, entity, feet + Vec3::Y * PLAYER_EYE_HEIGHT);
+        self.ecs.insert(entity, OnGrid(grid));
+        let state = self.players.get_mut(player)?;
+        state.synced = Some(feet);
+        state.deck = Some((grid, local));
+        Some(DeckMove {
+            grid,
+            local,
+            velocity: Vec3::ZERO,
+        })
     }
 
     /// Le fichier d'un joueur (`players/<identifiant>.ron`).
@@ -223,6 +259,7 @@ impl crate::server::VoxelServer {
             inventory: Vec::new(),
             items: Some(host.inventory.to_save(&self.content.items)),
             difficulty: self.difficulty,
+            derailment: self.derailment,
             // En partance pour une autre dimension : `world.ron` annonce déjà l'arrivée (le jeu se
             // sauvegarde encore une fois en se déchargeant : il ne doit pas l'effacer).
             dimension: self
@@ -335,6 +372,7 @@ mod tests {
                 saturation: None,
                 spawn_point: None,
                 xp: None,
+                deck: None,
             },
             items: None,
             adventure: Default::default(),

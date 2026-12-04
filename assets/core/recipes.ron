@@ -63,6 +63,7 @@
         (pattern: ["iii", "isi", "iii"], key: {"i": "iron_ingot", "s": "sapphire"}, result: ("assembler", 1)),
         (pattern: ["ll", "ll"], key: {"l": "leather"}, result: ("balloon", 1)),
         (pattern: ["ppp", "psp", "ppp"], key: {"p": "#planks", "s": "stick"}, result: ("helm", 1)),
+        (pattern: [" i ", "sis", "iii"], key: {"i": "iron_ingot", "s": "stick"}, result: ("anchor", 1)),
         // Les rails et les wagons.
         (pattern: ["i i", "isi", "i i"], key: {"i": "iron_ingot", "s": "stick"}, result: ("rail", 16)),
         (pattern: ["g g", "gsg", "gcg"], key: {"g": "gold_ingot", "s": "stick", "c": "cinnabar_dust"}, result: ("booster_rail", 6)),

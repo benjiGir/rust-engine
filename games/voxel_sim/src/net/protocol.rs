@@ -24,9 +24,22 @@ use crate::player::inventory::{Click, Slot};
 use crate::storage::container_view::ContainerView;
 use crate::storage::ui::Op;
 
+/// Les pièces visibles d'une cabine, échantillonnées par le serveur.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrainInstruments {
+    /// Case de la chaudière en chauffe, et intensité du foyer sur 15.
+    pub heat: Option<(IVec3, u8)>,
+    pub lever: Option<(IVec3, i8)>,
+    /// Fraction de l'échelle de chaque cadran, sur 255.
+    pub dials: Vec<(IVec3, u8)>,
+}
+
 /// Ce que le joueur regarde : l'œil et la direction du regard, au moment de l'action.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Aim {
+    /// La structure dans le repère de laquelle l'œil et le regard sont donnés : celle qu'on vise,
+    /// ou le pont où l'on marche. `None` : le monde.
+    pub frame: Option<engine_voxel::GridId>,
     pub eye: Vec3,
     pub forward: Vec3,
 }
@@ -190,6 +203,68 @@ impl From<ClickButton> for Click {
     }
 }
 
+/// La place d'un joueur à bord d'une structure, dans le repère de celle-ci.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DeckMove {
+    pub grid: engine_voxel::GridId,
+    pub local: Vec3,
+    pub velocity: Vec3,
+}
+
+/// Ce que montre le poste de pilotage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FlightGauge {
+    pub altitude: i16,
+    /// La vitesse verticale et la vitesse au sol, en dixièmes de bloc par seconde.
+    pub climb: i8,
+    pub speed: u8,
+    pub flame: u8,
+    pub power: i8,
+    /// Le remplissage de l'enveloppe en air chaud, en pour cent, et sa contenance en cases.
+    pub heat: u8,
+    pub volume: u16,
+    /// Les secondes de combustible au régime actuel.
+    pub fuel: u16,
+    /// Saut et accroupi tiennent la manche (des gouvernes, ni brasero ni rotor couché).
+    pub stick: bool,
+    /// Le bord a des braseros ; la manette de flamme sert à quelque chose (brasero ou rotor
+    /// couché). Une charrette n'a ni l'un ni l'autre.
+    pub braziers: bool,
+    pub lever: bool,
+    /// Le cap de l'avant de l'appareil, en degrés depuis le nord (90 : l'est). `None` : rien à
+    /// bord ne dit où est l'avant (un ballon sans rotor debout, aile ni roue).
+    pub heading: Option<u16>,
+    /// La hauteur que tiennent les aérolithes du bord.
+    pub hold: Option<i16>,
+}
+
+/// Ce que montre le poste de conduite d'un grand train.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TrainGauge {
+    /// La vitesse, en km/h.
+    pub speed: u8,
+    /// Le cran de la manette : -1 (arrière), 0 (point mort) à 4.
+    pub notch: i8,
+    /// La pente en pour cent, positive quand l'avant du conducteur monte.
+    pub slope: i8,
+    pub weight: u16,
+    /// Les secondes de feu dans les chaudières (`None` : le train n'en a pas).
+    pub fire: Option<u16>,
+    pub braking: bool,
+    pub handbrake: bool,
+    /// Les chaudières sont éteintes.
+    pub dry: bool,
+    /// La grande chaudière du train, s'il en a une.
+    pub boiler: Option<BoilerGauge>,
+}
+
+/// Les cadrans d'une grande chaudière, en pour cent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BoilerGauge {
+    pub pressure: u8,
+    pub water: u8,
+}
+
 /// Ce que le client demande au simulateur.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ClientMsg {
@@ -210,6 +285,9 @@ pub enum ClientMsg {
         frozen: bool,
         mode: MoveMode,
         step: u64,
+        /// À bord d'une structure : la place dans son repère, qui fait foi (la position dans le
+        /// monde date de la pose de la structure que voit la fenêtre).
+        deck: Option<DeckMove>,
     },
     /// Le minage : `pos` et `face` sont ce que le client croit viser (le simulateur contrôle).
     Dig {
@@ -217,6 +295,8 @@ pub enum ClientMsg {
         phase: DigPhase,
         pos: IVec3,
         face: IVec3,
+        /// La structure creusée : `pos` est alors dans son repère.
+        grid: Option<engine_voxel::GridId>,
     },
     /// Le clic gauche du ciseau sur un bloc d'une famille (`reverse` : accroupi, la variante
     /// d'avant). Le simulateur refait le rayon et vérifie l'outil tenu.
@@ -246,9 +326,20 @@ pub enum ClientMsg {
     /// La barre d'une structure que le joueur pilote : -1 (gauche) à 1 (droite), envoyée quand elle
     /// change. Le serveur l'ignore si le joueur ne tient pas de barre.
     Steer(f32),
-    /// La commande d'une voiture de grand train : -1 (en arrière) à 1 (en avant), envoyée quand
-    /// elle change. Le serveur l'ignore si le joueur ne conduit pas.
+    /// Place la manette d'une voiture de grand train : -1 (en arrière) à 1 (en avant). Le
+    /// serveur l'ignore si le joueur ne conduit pas. La fenêtre la pousse cran par cran avec
+    /// [`ClientMsg::Lever`].
     Throttle(f32),
+    /// Le frein d'un grand train, serré tant que le conducteur le tient ; envoyé quand il change.
+    TrainBrake(bool),
+    /// Un cran sur les manettes du poste de pilotage tenu : la flamme (monter, descendre) et
+    /// La manche d'un poste de pilotage : 1 pour cabrer, -1 pour piquer.
+    Stick(f32),
+    /// l'allure (avancer, reculer). Seul le signe compte.
+    Lever {
+        flame: i8,
+        power: i8,
+    },
     /// Descendre du wagon.
     Dismount,
     /// Un geste sur la page d'options d'un mod (menu pause de l'hôte).
@@ -360,10 +451,14 @@ pub enum ServerMsg {
     Previews(Vec<crate::templates::Preview>),
     /// Le tronçon que le joueur a choisi pour tirer une grande voie (voir `railway.rs`).
     TrackAnchor(Option<[i32; 3]>),
-    /// La vitesse, en km/h, de la voiture que le joueur conduit (`None` : il ne conduit pas).
-    Driving(Option<u8>),
+    /// Les instruments du poste de conduite que le joueur tient (`None` : il ne conduit pas).
+    Driving(Option<TrainGauge>),
+    /// Les instruments du poste de pilotage que le joueur tient (`None` : il n'en tient pas).
+    Piloting(Option<FlightGauge>),
     /// Les attelages des grands trains, pour les dessiner.
     Couplings(Vec<crate::net::player_view::NetCoupling>),
+    /// Les cordes des treuils, pour les dessiner.
+    Ropes(Vec<crate::net::player_view::NetRope>),
     /// Un son, un message à l'écran, le bras qui frappe (voir `net/player_view.rs`).
     Feedback(Feedback),
     /// Le joueur est mort : l'écran de mort, avec sa cause.
@@ -408,6 +503,11 @@ pub enum ServerMsg {
         id: NetId,
         grid: GridSnapshot,
     },
+    /// Les seules cases changées d'une structure déjà reçue (voir `SubGrid::patch`).
+    GridCells {
+        id: NetId,
+        patch: Vec<u8>,
+    },
     /// Les définitions du livre de quêtes (chapitres, quêtes, récompenses), à l'ouverture. Le
     /// contenu du jeu : un client du réseau les chargera de ses propres mods.
     QuestBook(#[serde(with = "crate::net::wire::shared")] Arc<crate::quests::Quests>),
@@ -421,6 +521,15 @@ pub enum ServerMsg {
         chunk: Arc<Chunk>,
         edits: Vec<IVec3>,
         remesh: bool,
+    },
+    /// Rotation des moyeux à bord, envoyée quand elle change.
+    GridRotors {
+        id: NetId,
+        speeds: Vec<(IVec3, f32)>,
+    },
+    GridInstruments {
+        id: NetId,
+        instruments: TrainInstruments,
     },
 }
 
@@ -468,6 +577,7 @@ mod tests {
     #[test]
     fn messages_survive_postcard() {
         let aim = Aim {
+            frame: None,
             eye: Vec3::new(1.0, 2.0, 3.0),
             forward: Vec3::Z,
         };
@@ -477,6 +587,7 @@ mod tests {
                 phase: DigPhase::Finish,
                 pos: IVec3::new(4, 5, 6),
                 face: IVec3::Y,
+                grid: None,
             },
             ClientMsg::SlotClick {
                 slot: SlotTarget::Block {
@@ -498,6 +609,11 @@ mod tests {
                 frozen: false,
                 mode: MoveMode::Walk,
                 step: 12,
+                deck: Some(DeckMove {
+                    grid: engine_voxel::GridId(3),
+                    local: Vec3::ONE,
+                    velocity: Vec3::ZERO,
+                }),
             },
             ClientMsg::Command("tp 0 70 0".to_string()),
         ];
@@ -541,6 +657,18 @@ mod tests {
                 look: Look::default(),
             },
             ServerMsg::Moves(vec![(NetId(7), pose)]),
+            ServerMsg::GridRotors {
+                id: NetId(7),
+                speeds: vec![(IVec3::X, -32.0)],
+            },
+            ServerMsg::GridInstruments {
+                id: NetId(7),
+                instruments: TrainInstruments {
+                    heat: Some((IVec3::Y, 12)),
+                    lever: Some((IVec3::Z, -1)),
+                    dials: vec![(IVec3::X, 192)],
+                },
+            },
             ServerMsg::EntityState {
                 id: NetId(7),
                 look: Look {

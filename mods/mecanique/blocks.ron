@@ -1426,6 +1426,54 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La conduite à bord : le frein à main (serré : `handbrake_on`) et le cadran qui émet un
+    // signal au seuil choisi.
+    (
+        id: "mecanique:handbrake", name: "Frein à main", color: (0.4100, 0.2600, 0.0900), textures: (top: "handbrake_top", side: "handbrake", bottom: "handbrake_top", front: "handbrake"),
+        boxes: [
+            (from: (3, 0, 3), to: (13, 2, 14)),
+            (from: (4, 2, 4), to: (7, 6, 12)),
+            (from: (9, 2, 4), to: (12, 6, 12)),
+            (from: (7, 5, 6), to: (9, 9, 9)),
+            (from: (7, 9, 4), to: (9, 13, 7)),
+            (from: (6, 12, 3), to: (10, 14, 6)),
+        ],
+        states: [Facing4],
+        behavior: "core:train_handbrake",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:handbrake_on", name: "Frein à main", color: (0.4100, 0.2600, 0.0900), textures: (top: "handbrake_on_top", side: "handbrake_on", bottom: "handbrake_on_top", front: "handbrake_on"),
+        boxes: [
+            (from: (3, 0, 3), to: (13, 2, 14)),
+            (from: (4, 2, 4), to: (7, 6, 12)),
+            (from: (9, 2, 4), to: (12, 6, 12)),
+            (from: (7, 5, 8), to: (9, 9, 11)),
+            (from: (7, 8, 10), to: (9, 11, 13)),
+            (from: (6, 10, 12), to: (10, 12, 15)),
+        ],
+        states: [Facing4],
+        behavior: "core:train_handbrake",
+        placeable: false, transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:train_dial", name: "Cadran de bord", color: (0.4100, 0.2600, 0.0900), textures: (top: "train_dial_top", side: "train_dial", bottom: "train_dial_top", front: "train_dial_front", back: "train_dial"),
+        boxes: [
+            (from: (4, 0, 4), to: (12, 2, 12)),
+            (from: (6, 2, 7), to: (10, 7, 10)),
+            (from: (4, 6, 6), to: (12, 15, 11)),
+            (from: (3, 8, 6), to: (13, 13, 11)),
+        ],
+        states: [Facing4],
+        behavior: "core:train_dial",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // Le heurtoir, au bout d'une voie : sa traverse, au milieu de la case, arrête les trains
     // juste au contact. Et les tampons, qu'on bâtit aux bouts d'une voiture.
     (
@@ -1447,8 +1495,40 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // L'attelage automatique : les voitures s'accrochent en se touchant doucement. Fermé
+    // (`_closed`) quand il tient quelque chose.
     (
-        id: "mecanique:buffer", name: "Tampons", color: (0.1000, 0.1050, 0.1150), textures: (top: "buffer_top", side: "buffer", bottom: "buffer_top"),
+        id: "mecanique:auto_coupler", name: "Attelage automatique", color: (0.1500, 0.1550, 0.1650), textures: (top: "auto_coupler_top", side: "auto_coupler", bottom: "auto_coupler_top", front: "auto_coupler_front", back: "auto_coupler"),
+        boxes: [
+            (from: (4, 5, 12), to: (12, 11, 16)),
+            (from: (6, 6, 6), to: (10, 10, 12)),
+            (from: (3, 6, 0), to: (6, 10, 7)),
+            (from: (10, 6, 2), to: (14, 10, 7)),
+            (from: (12, 8, 11), to: (14, 13, 13)),
+        ],
+        states: [Facing4],
+        behavior: "core:train_auto_coupler",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:auto_coupler_closed", name: "Attelage automatique", color: (0.1500, 0.1550, 0.1650), textures: (top: "auto_coupler_closed_top", side: "auto_coupler_closed", bottom: "auto_coupler_closed_top", front: "auto_coupler_closed_front", back: "auto_coupler_closed"),
+        boxes: [
+            (from: (4, 5, 12), to: (12, 11, 16)),
+            (from: (6, 6, 6), to: (10, 10, 12)),
+            (from: (4, 6, 0), to: (7, 10, 7)),
+            (from: (7, 6, 0), to: (12, 10, 2)),
+            (from: (12, 8, 11), to: (14, 13, 13)),
+        ],
+        states: [Facing4],
+        behavior: "core:train_auto_coupler",
+        placeable: false, transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:buffer", name: "Tampons", color: (0.1000, 0.1050, 0.1150), textures: (top: "buffer_top", side: "buffer", bottom: "buffer_top", front: "buffer_front", back: "buffer"),
         boxes: [
             (from: (1, 5, 13), to: (15, 11, 16)),
             (from: (2, 6, 9), to: (6, 10, 13)),
@@ -1461,6 +1541,7 @@
             (from: (9, 5, 2), to: (15, 11, 3)),
         ],
         states: [Facing4],
+        behavior: "core:train_buffer",
         transparent: true, light_opacity: 0,
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
@@ -1533,6 +1614,87 @@
         hardness: 2.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La grande chaudière : un foyer, les corps qui le touchent (leur nombre fait sa force), une
+    // soupape et une cheminée. Elle brûle le combustible des coffres du train et boit l'eau des
+    // corps et des réservoirs ; la colonne d'eau, au sol près de la voie, fait le plein.
+    (
+        id: "mecanique:firebox", name: "Foyer de locomotive", color: (0.2200, 0.0800, 0.0500), textures: (top: "firebox_top", side: "firebox", bottom: "firebox_top", front: "firebox_front", back: "firebox"),
+        boxes: [
+            (from: (0, 0, 0), to: (16, 4, 16)),
+            (from: (1, 4, 1), to: (15, 14, 15)),
+            (from: (0, 14, 0), to: (16, 16, 16)),
+        ],
+        behavior: "core:train_firebox", mass: 4.0,
+        transparent: true, light_opacity: 0,
+        hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:boiler_drum", name: "Corps de chaudière", color: (0.2600, 0.1000, 0.0600), textures: (top: "boiler_drum_top", side: "boiler_drum", bottom: "boiler_drum_top", front: "boiler_drum_front", back: "boiler_drum"),
+        boxes: [
+            (from: (0, 2, 2), to: (16, 14, 14)),
+            (from: (0, 4, 0), to: (16, 12, 16)),
+            (from: (0, 0, 4), to: (16, 16, 12)),
+        ],
+        behavior: "core:train_drum", mass: 3.0,
+        transparent: true, light_opacity: 0,
+        hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:safety_valve", name: "Soupape de sûreté", color: (0.4200, 0.2600, 0.0800), textures: (top: "safety_valve_top", side: "safety_valve", bottom: "safety_valve_top", front: "safety_valve_front", back: "safety_valve"),
+        boxes: [
+            (from: (4, 0, 4), to: (12, 3, 12)),
+            (from: (6, 3, 6), to: (10, 8, 10)),
+            (from: (5, 8, 5), to: (11, 10, 11)),
+            (from: (2, 10, 7), to: (14, 11, 9)),
+        ],
+        behavior: "core:train_valve", mass: 1.0,
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:water_column", name: "Colonne d'eau", color: (0.1200, 0.1700, 0.2200), textures: (top: "water_column_top", side: "water_column", bottom: "water_column_top", front: "water_column_front", back: "water_column"),
+        boxes: [
+            (from: (3, 0, 3), to: (13, 3, 13)),
+            (from: (6, 3, 6), to: (10, 16, 10)),
+            (from: (4, 10, 4), to: (12, 12, 12)),
+            (from: (7, 13, 0), to: (9, 15, 16)),
+        ],
+        behavior: "core:water_column",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le palier de la plaque tournante : enterré sous le tronçon du milieu du plateau.
+    (
+        id: "mecanique:turntable", name: "Palier de plaque tournante", color: (0.2400, 0.2300, 0.2200), textures: (top: "bearing_top", side: "bearing", bottom: "bearing_top"),
+        behavior: "core:turntable",
+        hardness: 3.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La boîte à courrier : près d'un panneau de gare, elle envoie des colis par le train.
+    (
+        id: "mecanique:mailbox", name: "Boîte à courrier", color: (0.105, 0.225, 0.175),
+        textures: (top: "mailbox_top", side: "mailbox", bottom: "mailbox_top", front: "mailbox_front", back: "mailbox_back"),
+        boxes: [
+            (from: (4, 0, 4), to: (12, 2, 12)),
+            (from: (6, 2, 6), to: (10, 7, 10)),
+            (from: (5, 6, 5), to: (11, 7, 11)),
+            (from: (2, 7, 3), to: (13, 14, 13)),
+            (from: (3, 14, 4), to: (12, 15, 12)),
+            (from: (4, 15, 5), to: (11, 16, 11)),
+            (from: (3, 8, 2), to: (12, 13, 3)),
+            (from: (13, 10, 7), to: (14, 11, 13)),
+            (from: (13, 10, 12), to: (14, 13, 14)),
+        ],
+        states: [Facing4],
+        behavior: "core:mailbox",
+        transparent: true, light_opacity: 0,
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // La cheminée : à bord d'une voiture, elle fume, plus fort quand le train roule.
     (
         id: "mecanique:chimney", name: "Cheminée de locomotive", color: (0.1000, 0.1050, 0.1150), textures: (top: "chimney_top", side: "chimney", bottom: "chimney_top"),
@@ -1558,7 +1720,7 @@
     // Le poste de conduite : à bord d'une voiture, il la fait avancer et reculer. Son pupitre
     // regarde le joueur qui le pose ; « en avant », c'est dans le dos du pupitre.
     (
-        id: "mecanique:train_controls", name: "Poste de conduite", color: (0.1000, 0.1900, 0.2400), textures: (top: "train_controls_top", side: "train_controls", bottom: "train_controls_top"),
+        id: "mecanique:train_controls", name: "Poste de conduite", color: (0.1000, 0.1900, 0.2400), textures: (top: "train_controls_top", side: "train_controls", bottom: "train_controls_top", front: "train_controls_front", back: "train_controls"),
         boxes: [
             (from: (3, 0, 4), to: (13, 2, 13)),
             (from: (5, 2, 6), to: (11, 9, 12)),

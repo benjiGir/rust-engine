@@ -8,10 +8,12 @@
 //! - Un **magasinier** posé sur un coffre l'inscrit dans un réseau ; le **guichet** montre ce que
 //!   ce réseau contient et passe des **commandes**, qu'une emballeuse posée contre un de ses
 //!   coffres prépare ([`packing`]).
+//! - Une **boîte à courrier** en gare envoie des colis par le train ([`mail`]).
 //!
 //! L'état ([`Depots`]) est écrit dans `parcels.bin`, un par dimension : les blocs connus, le
 //! dernier stock vu de chaque magasinier (un chunk déchargé reste consultable) et les commandes.
 
+pub mod mail;
 pub mod packing;
 pub mod play;
 
@@ -21,7 +23,7 @@ use std::sync::{LazyLock, Mutex};
 
 use anyhow::{Context as _, Result};
 use engine_ecs::World;
-use engine_voxel::{ItemStack, ORDER_DESK, PACKER, PARCEL_SLOTS, STOCKKEEPER, UNPACKER};
+use engine_voxel::{ItemStack, MAILBOX, ORDER_DESK, PACKER, PARCEL_SLOTS, STOCKKEEPER, UNPACKER};
 use glam::{IVec3, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -112,6 +114,7 @@ pub enum DepotKind {
     Unpacker,
     Stockkeeper,
     Desk,
+    Mailbox,
 }
 
 impl DepotKind {
@@ -121,6 +124,7 @@ impl DepotKind {
             UNPACKER => Some(Self::Unpacker),
             STOCKKEEPER => Some(Self::Stockkeeper),
             ORDER_DESK => Some(Self::Desk),
+            MAILBOX => Some(Self::Mailbox),
             _ => None,
         }
     }

@@ -94,7 +94,7 @@ impl VoxelGame {
                 })
                 .to_string(),
             Screen::Controller(_) => "Contrôleur de stockage".to_string(),
-            Screen::CarChest { .. } => "Coffre de la voiture".to_string(),
+            Screen::CarChest { .. } => "Coffre de bord".to_string(),
             _ => "Conteneur".to_string(),
         }
     }

@@ -217,6 +217,7 @@ impl crate::server::VoxelServer {
         events::send(
             &self.ecs,
             BlockPlaced {
+                grid: engine_voxel::GridId::WORLD,
                 pos,
                 block,
                 player: Some(self.players.current_id()),
@@ -291,6 +292,7 @@ impl crate::server::VoxelServer {
             events::send(
                 &self.ecs,
                 BlockBroken {
+                    grid: engine_voxel::GridId::WORLD,
                     pos,
                     block: id,
                     player: Some(self.players.current_id()),

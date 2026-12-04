@@ -10,7 +10,8 @@
 //! - `Moves` : les poses de ce qui a bougé, toutes les `interval` pas fixes ;
 //! - `EntityState` : un changement d'apparence (une créature blessée, un petit qui grandit) ;
 //! - `Despawn` : elle sort de la portée, ou elle meurt ;
-//! - `GridBlocks` : les blocs d'une structure mobile, quand ils changent.
+//! - `GridBlocks` : les blocs d'une structure mobile, à sa première vue ; ensuite `GridCells`, les
+//!   seules cases changées.
 //!
 //! Chaque entité répliquée porte un [`NetId`], numéro du serveur jamais réutilisé dans une partie :
 //! le client désigne ce qu'il voit par ce numéro (un coup, un wagon ouvert) et le serveur retrouve
@@ -25,12 +26,12 @@ use std::sync::Arc;
 
 use engine_ecs::{Entity, World};
 use engine_voxel::{CHUNK_SIZE, GridId, SubGrid, SubGrids};
-use glam::{IVec2, Vec3};
+use glam::{IVec2, IVec3, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Baby, Collider, Hurt, Mob, MobAnim, Player, Transform};
 use crate::mobs::projectiles::Projectile;
-use crate::net::protocol::ServerMsg;
+use crate::net::protocol::{ServerMsg, TrainInstruments};
 use crate::player::drops::DroppedItem;
 use crate::player::inventory::ItemStack;
 use crate::player::players::PlayerId;
@@ -81,7 +82,7 @@ pub enum EntityKind {
 
 /// Où est l'entité et comment elle bouge, à un pas du serveur. Une créature envoie sa phase de
 /// marche, l'ampleur de ses pas et le tour de sa tête ; un wagon, son lacet et son inclinaison ;
-/// une structure, son lacet.
+/// une structure, son lacet et son penchant.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Pose {
     /// Les pieds (le pivot d'une structure).
@@ -89,10 +90,14 @@ pub struct Pose {
     pub yaw: f32,
     /// L'inclinaison d'un wagon.
     pub pitch: f32,
+    /// Le penchant d'un vaisseau (roulis et tangage), avant son lacet.
+    pub tilt: Quat,
     pub phase: f32,
     pub stride: f32,
     /// Le tour de la tête d'une créature.
     pub look: f32,
+    /// La commande de direction des roues avant, de -1 à 1.
+    pub steer: f32,
 }
 
 /// Ce qui d'une élite se voit : sa teinte, et le faisceau d'un envahisseur.
@@ -162,6 +167,7 @@ pub struct NetIds {
     grids: HashMap<GridId, NetId>,
     /// Le dernier instantané de chaque structure (refait quand ses blocs changent).
     snapshots: HashMap<GridId, (u64, GridSnapshot)>,
+    rotors: HashMap<GridId, Vec<IVec3>>,
 }
 
 impl NetIds {
@@ -246,6 +252,9 @@ pub struct Replicated {
     pub range: f32,
     /// Pour une structure : sa révision et ses blocs.
     pub blocks: Option<(u64, GridSnapshot)>,
+    /// Les vitesses réellement reçues par les moyeux, en tr/min.
+    rotors: Vec<(IVec3, f32)>,
+    instruments: TrainInstruments,
 }
 
 /// Décrit toutes les entités répliquées (`NetIds::assign` doit avoir tourné). `player` donne le nom
@@ -315,6 +324,8 @@ pub fn collect(
                 },
                 range: MOB_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         });
     world
@@ -332,6 +343,8 @@ pub fn collect(
                 look: Look::default(),
                 range: ITEM_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         });
     world
@@ -353,6 +366,8 @@ pub fn collect(
                 },
                 range: CART_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         });
     world.query::<(&Transform, &Projectile, &NetId)>().for_each(
@@ -370,6 +385,8 @@ pub fn collect(
                 look: Look::default(),
                 range: PROJECTILE_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         },
     );
@@ -392,8 +409,12 @@ pub fn collect(
                 look,
                 range: PLAYER_RANGE,
                 blocks: None,
+                rotors: Vec::new(),
+                instruments: TrainInstruments::default(),
             });
         });
+    let control = world.get_resource::<crate::vehicles::ships::ShipControl>();
+    let railway = world.get_resource::<crate::railway::Railway>();
     let mut ids = world.resource_mut::<NetIds>();
     for grid_id in subs.ids() {
         let net = ids.grid(grid_id);
@@ -406,6 +427,12 @@ pub fn collect(
         if fresh {
             ids.snapshots
                 .insert(grid_id, (revision, GridSnapshot(Arc::new(grid.clone()))));
+            let mut animated = engine_voxel::flight_parts(&grid, engine_voxel::FlightPart::Rotor);
+            animated.extend(engine_voxel::flight_parts(
+                &grid,
+                engine_voxel::FlightPart::Brazier,
+            ));
+            ids.rotors.insert(grid_id, animated);
         }
         let snapshot = ids.snapshots[&grid_id].clone();
         out.push(Replicated {
@@ -417,17 +444,37 @@ pub fn collect(
                 yaw: grid.yaw,
                 // Pour une voiture de grand train : son penchant, ses roues et ses bogies.
                 pitch: grid.pitch,
+                tilt: grid.tilt,
                 phase: grid.roll,
                 stride: grid.swivel[0],
                 look: grid.swivel[1],
+                steer: control
+                    .as_ref()
+                    .map_or(0.0, |control| control.steer(grid_id)),
             },
             look: Look::default(),
             range: GRID_RANGE,
             blocks: Some(snapshot),
+            instruments: railway
+                .as_ref()
+                .map_or_else(TrainInstruments::default, |railway| TrainInstruments {
+                    heat: railway.boiler_heat.get(&grid_id).copied(),
+                    lever: railway.cab_lever(grid_id),
+                    dials: railway
+                        .dial_readings
+                        .get(&grid_id)
+                        .cloned()
+                        .unwrap_or_default(),
+                }),
+            rotors: ids.rotors[&grid_id]
+                .iter()
+                .map(|&cell| (cell, animation_of(&grid, cell)))
+                .collect(),
         });
     }
     let live: Vec<GridId> = subs.ids();
     ids.snapshots.retain(|id, _| live.contains(id));
+    ids.rotors.retain(|id, _| live.contains(id));
     out.sort_by_key(|r| r.id);
     out
 }
@@ -454,6 +501,8 @@ struct Seen {
     look: Look,
     /// La révision des blocs d'une structure, la dernière envoyée.
     revision: Option<u64>,
+    rotors: Vec<(IVec3, f32)>,
+    instruments: TrainInstruments,
 }
 
 impl EntityTracker {
@@ -529,16 +578,44 @@ impl EntityTracker {
                         });
                         *revision
                     });
+                    if !r.rotors.is_empty() {
+                        out.push(ServerMsg::GridRotors {
+                            id: r.id,
+                            speeds: r.rotors.clone(),
+                        });
+                    }
+                    if r.instruments != TrainInstruments::default() {
+                        out.push(ServerMsg::GridInstruments {
+                            id: r.id,
+                            instruments: r.instruments.clone(),
+                        });
+                    }
                     self.seen.insert(
                         r.id,
                         Seen {
                             pose: r.pose,
                             look: r.look,
                             revision,
+                            rotors: r.rotors.clone(),
+                            instruments: r.instruments.clone(),
                         },
                     );
                 }
                 Some(seen) => {
+                    if seen.rotors != r.rotors {
+                        seen.rotors.clone_from(&r.rotors);
+                        out.push(ServerMsg::GridRotors {
+                            id: r.id,
+                            speeds: r.rotors.clone(),
+                        });
+                    }
+                    if seen.instruments != r.instruments {
+                        seen.instruments.clone_from(&r.instruments);
+                        out.push(ServerMsg::GridInstruments {
+                            id: r.id,
+                            instruments: r.instruments.clone(),
+                        });
+                    }
                     if seen.look != r.look {
                         seen.look = r.look;
                         out.push(ServerMsg::EntityState {
@@ -549,11 +626,8 @@ impl EntityTracker {
                     if let Some((revision, blocks)) = &r.blocks
                         && seen.revision != Some(*revision)
                     {
+                        out.push(grid_update(r.id, seen.revision, blocks));
                         seen.revision = Some(*revision);
-                        out.push(ServerMsg::GridBlocks {
-                            id: r.id,
-                            grid: blocks.clone(),
-                        });
                     }
                     if send_moves && seen.pose != r.pose {
                         seen.pose = r.pose;
@@ -586,6 +660,39 @@ fn column_of(position: Vec3) -> IVec2 {
         (position.x / size).floor() as i32,
         (position.z / size).floor() as i32,
     )
+}
+
+/// Au-delà de ce nombre de cases changées, la structure repart entière.
+const PATCH_CELLS: usize = 64;
+
+/// Ce qui amène à jour un client qui a la structure à la révision `known`.
+fn grid_update(id: NetId, known: Option<u64>, blocks: &GridSnapshot) -> ServerMsg {
+    let changed = known.and_then(|since| blocks.0.changed_since(since));
+    match changed {
+        Some(cells) if cells.len() <= PATCH_CELLS => ServerMsg::GridCells {
+            id,
+            patch: blocks.0.patch(&cells),
+        },
+        _ => ServerMsg::GridBlocks {
+            id,
+            grid: blocks.clone(),
+        },
+    }
+}
+
+/// Ce qui anime un bloc d'une structure à l'écran : la vitesse de l'arbre d'un rotor, la hauteur
+/// de la flamme d'un brasero (de 0, éteint, à 1).
+fn animation_of(grid: &engine_voxel::SubGrid, cell: IVec3) -> f32 {
+    use engine_voxel::BlockAccess as _;
+    let def = grid.registry().def(grid.block(cell));
+    if def.flight != Some(engine_voxel::FlightPart::Brazier) {
+        return engine_voxel::shaft_speed(grid, cell);
+    }
+    let flight = grid.flight;
+    if flight.fuel <= 0.0 {
+        return 0.0;
+    }
+    f32::from(flight.flame.min(engine_voxel::MAX_FLAME)) / f32::from(engine_voxel::MAX_FLAME)
 }
 
 #[cfg(test)]
@@ -932,13 +1039,23 @@ mod tests {
         subs.get(id).unwrap().borrow_mut().position.x += 0.5;
         let out = step(&mut tracker, 3, &mut world, &subs, &viewer);
         assert_eq!((blocks(&out), moved(&out)), (0, 1));
-        // On casse un bloc : ses blocs repartent (la révision change).
+        // Un bloc change : seule sa case repart, et elle met la copie à jour.
         subs.get(id)
             .unwrap()
             .borrow_mut()
             .set_block(glam::IVec3::X, stone);
         let out = step(&mut tracker, 4, &mut world, &subs, &viewer);
-        assert_eq!(blocks(&out), 1);
+        let patches: Vec<&Vec<u8>> = out
+            .iter()
+            .filter_map(|m| match m {
+                ServerMsg::GridCells { patch, .. } => Some(patch),
+                _ => None,
+            })
+            .collect();
+        assert_eq!((blocks(&out), patches.len()), (0, 1));
+        let mut copy = subs.get(id).unwrap().borrow().clone();
+        copy.apply_patch(patches[0]).unwrap();
+        assert_eq!(copy.block(glam::IVec3::X), stone);
         // Posée dans le monde, elle disparaît.
         let mut subs = subs;
         subs.remove(id);

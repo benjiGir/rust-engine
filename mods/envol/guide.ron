@@ -1,0 +1,47 @@
+// Les pages d'Envol dans le Guide du voyageur.
+(
+    chapters: [
+        (
+            id: "envol:flight",
+            title: "Voler",
+            icon: "canvas",
+            pages: [
+                (
+                    title: "L'air chaud",
+                    text: "Un brasero chauffe l'air retenu au-dessus de lui : une cloche de voilure ouverte en dessous suffit, tant qu'aucun trou ne la perce. Plus la poche est grande, plus elle porte. L'air porte moins en altitude : chaque cran de flamme a sa hauteur de croisière.\n\nPour partir, jette l'ancre ou laisse la flamme à zéro, assemble, garnis le brasero, puis monte la flamme depuis le poste de pilotage.",
+                    items: ["canvas", "brazier", "flight_deck"],
+                ),
+                (
+                    title: "Les rotors",
+                    text: "Un rotor tourne grâce à un arbre arrivé par son dos : le moteur à braise brûle la même réserve que les braseros, qu'on garnit à la main ou depuis les coffres du bord. Un rotor debout pousse là où regardait celui qui l'a posé ; un rotor couché porte vers le haut (comptez au moins deux pales par bras sur un petit appareil, quatre sur un gros). Les pales se rangent en ligne autour de lui, quatre par bras au plus.",
+                    items: ["rotor", "ember_engine", "blade"],
+                ),
+                (
+                    title: "Les ailes",
+                    text: "Une aile porte dès qu'elle avance et freine la chute. La dérive empêche de glisser de côté, la gouverne obéit à la manche (saut et accroupissement au poste, s'il n'y a ni brasero ni rotor couché), le gyroscope redresse. Comptez environ une aile pour deux blocs lourds, et de la vitesse.",
+                    items: ["wing", "fin", "elevator", "gyroscope"],
+                ),
+                (
+                    title: "Les roues",
+                    text: "Une roue porte le véhicule sur sa suspension, tient sa trace et gravit dalles et escaliers. Celles de devant braquent. Reliée par ses flancs à l'arbre d'un moteur à braise, elle pousse selon l'allure ; libre, elle roule et laisse faire le rotor.",
+                    items: ["wheel"],
+                ),
+                (
+                    title: "Treuil et pivot",
+                    text: "Le treuil laisse descendre sa corde jusqu'à la première chose à sa verticale : une structure assemblée, qu'il soulèvera, ou le sol, qui amarre le vaisseau. Clic droit : enrouler ; accroupi : dérouler, puis décrocher quand la corde est molle. Un pivot fait un bras de ce qui est bâti sur lui : chaque clic le tourne d'un huitième de tour.",
+                    items: ["winch", "swivel"],
+                ),
+                (
+                    title: "Les amarres",
+                    text: "Pose une amarre de départ d'un côté et une amarre d'arrivée de l'autre, faces tournées l'une vers l'autre, deux blocs d'écart au plus. Un clic droit sur l'une les amarre : les structures ne bougent plus l'une par rapport à l'autre. Ce qui entre au départ (tubes, tuyaux, câbles, ou le coffre posé derrière) ressort à l'arrivée.",
+                    items: ["mooring_out", "mooring_in"],
+                ),
+                (
+                    title: "L'aérolithe",
+                    text: "Chaque cristal porte six blocs de masse ordinaire et tient la hauteur où il était à l'assemblage. S'il reçoit un signal de force n, il vise la hauteur 64 + 16 n. Il amortit tout : un îlot ne tangue guère.",
+                    items: ["aerolith", "aerolith_ore", "aerolith_shard"],
+                ),
+            ],
+        ),
+    ],
+)
