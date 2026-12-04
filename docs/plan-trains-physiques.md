@@ -1,7 +1,7 @@
 # Plan : des trains qui pèsent, à la manière de Create: Loconautics
 
 Rédigé le 3 décembre 2026. benji a donné le dépôt de **Create: Loconautics**, un addon de Create qui
-fait de chaque voiture un corps physique. **Choix A validé par benji le 3 décembre ; P1 à P5 sont faites.** On en prend des
+fait de chaque voiture un corps physique. **Choix A validé par benji le 3 décembre ; P1 à P6 sont faites.** On en prend des
 idées de jeu, jamais le code, les textures, les modèles, les sons ni les noms. Tout vit dans le mod
 Mécanique et dans le moteur de voie ; tout marche à plusieurs.
 
@@ -223,6 +223,31 @@ Limites :
   crans de 45°, au clic ou au signal, elle repart dans l'autre direction.
 - Elle ne tourne que si la voiture tient entièrement dessus.
 
+**Fait** (4 décembre). Le code : `track/car/turntable.rs` (plateau, voiture reposée),
+`railway/turntable.rs` (conditions, rotation), `client/world/turntables.rs` (tablier, animation).
+
+- Le **palier** (`mecanique:turntable`) s'enterre sous le tronçon du milieu. Plateau : 9 voies
+  droites, 7 en diagonale, même voie, sans liaison. Les lignes extérieures commencent à 5 cases du
+  milieu en droite ligne, à 4 en diagonale.
+- Un cran de 45° dure 2 s : clic droit mains vides sur le palier ou un rail libre du plateau
+  (accroupi : l'autre sens), **aiguilleur** posé près du plateau (clic ou signal), ou signal sur le
+  palier. Le plateau tourne aussi à vide.
+- La voiture doit être seule, détachée, arrêtée, tenir dans les 9 cases, et rien ne doit gêner son
+  débattement ni la place du nouveau plateau. Passagers et conducteur tournent avec elle ; la
+  manette revient au point mort.
+- Les tronçons changent d'axe dès le départ du cran : une sauvegarde en pleine rotation reste juste.
+
+Limites :
+
+- une locomotive plus longue que 9 blocs ne tourne pas ; pas de taille de plateau au choix ;
+- un aiguilleur et le clic ne tournent que dans un sens, sauf clic accroupi sur le plateau ;
+- à l'écran : un cran à vide de conducteur ; conduite après rotation, signaux et clics accroupis
+  essayés sans fenêtre ; deux joueurs non essayés.
+
+Pour Codex : textures du palier (il réemploie celles du roulement) et du tablier (aujourd'hui une
+dalle d'acier unie, `STEEL` dans `turntables.rs`), un garde-corps ou des butoirs de bout, et un son
+de rotation (aujourd'hui `core:place_metal`).
+
 ### P7. Le service (à confirmer le moment venu)
 
 - Horaires : « un joueur à bord », « personne à bord ».
@@ -236,7 +261,7 @@ Limites :
 | P3 | fait : modèles et textures dédiés, mâchoire et levier animés, tampons télescopiques et bruitages de contact |
 | P4 | fait : icône et animation du cric, poussière, étincelles et bruitage de déraillement |
 | P5 | fait : foyer, corps, soupape et colonne, avec modèles, textures, animations et sifflement. Bogie moteur et bielles en attente d'accord |
-| P6 | palier et plateau qui tourne |
+| P6 | à faire : textures du palier et du tablier, garde-corps ou butoirs, son de rotation (voir P6) |
 | P7 | boîte à courrier |
 
 ## 5. Contraintes et risques

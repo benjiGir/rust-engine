@@ -121,6 +121,7 @@ pub use motion::track::car::train::{
     COUPLING_PLAY, MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap,
     drive_train,
 };
+pub use motion::track::car::turntable::{TURNTABLE, plate_cells, plate_reach};
 pub use motion::track::car::{
     BOGIE, CarPlace, RAILYARD, SLIDING_DOOR, TRAIN_CHIMNEY, TRAIN_CONTROLS, TRAIN_LOADER,
     TRAIN_UNLOADER, TRAIN_WHISTLE, TrainCar, TrainError, WHEEL_RADIUS, assemble_car, dock_car,

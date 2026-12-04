@@ -152,14 +152,15 @@ pub fn update(world: &mut Ecs) {
             if !turned.contains_key(&id) {
                 let railway = world.get_resource::<Railway>();
                 let railway = railway.as_deref();
-                turned.extend(driving::step(
-                    &streamer,
-                    &subs,
-                    railway,
-                    id,
-                    dt,
-                    &mut knocks,
-                ));
+                // Un plateau tournant l'emporte : elle ne roule pas.
+                let swung = railway.and_then(|r| {
+                    let mut grid = subs.get(id)?.borrow_mut();
+                    r.swing(id, &mut grid, dt)
+                });
+                turned.extend(match swung {
+                    Some(angle) => vec![(id, angle)],
+                    None => driving::step(&streamer, &subs, railway, id, dt, &mut knocks),
+                });
             }
             continue;
         }

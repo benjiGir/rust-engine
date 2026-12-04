@@ -16,6 +16,7 @@ pub mod derail;
 #[cfg(test)]
 mod tests;
 pub mod train;
+pub mod turntable;
 
 use super::route::{Run, Sections, Steering, section_at};
 use super::{Heading, TRACK};

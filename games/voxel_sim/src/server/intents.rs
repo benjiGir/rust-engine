@@ -394,6 +394,7 @@ impl crate::server::VoxelServer {
                     || self.use_depot()
                     || self.use_template_block()))
             || (sneaking && self.use_address_filter())
+            || self.use_turntable(sneaking)
             || self.use_template(sneaking)
             || self.use_handcar()
             || self.use_rerail_jack()

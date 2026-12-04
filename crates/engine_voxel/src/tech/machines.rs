@@ -712,9 +712,10 @@ impl Machines {
                     | crate::motion::track::atlas::HALT
                     | crate::motion::track::atlas::SIGNAL,
                 ) => machines.register(id, rail_side.clone()),
-                Some(crate::motion::track::TRACK_SWITCH) => {
-                    machines.register(id, powered_side.clone())
-                }
+                Some(
+                    crate::motion::track::TRACK_SWITCH
+                    | crate::motion::track::car::turntable::TURNTABLE,
+                ) => machines.register(id, powered_side.clone()),
                 Some(
                     crate::tech::parcels::PACKER
                     | crate::tech::parcels::UNPACKER

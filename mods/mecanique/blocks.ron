@@ -1667,6 +1667,13 @@
         hardness: 2.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // Le palier de la plaque tournante : enterré sous le tronçon du milieu du plateau.
+    (
+        id: "mecanique:turntable", name: "Palier de plaque tournante", color: (0.2400, 0.2300, 0.2200), textures: (top: "bearing_top", side: "bearing", bottom: "bearing_top"),
+        behavior: "core:turntable",
+        hardness: 3.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // La cheminée : à bord d'une voiture, elle fume, plus fort quand le train roule.
     (
         id: "mecanique:chimney", name: "Cheminée de locomotive", color: (0.1000, 0.1050, 0.1150), textures: (top: "chimney_top", side: "chimney", bottom: "chimney_top"),

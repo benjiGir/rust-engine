@@ -22,6 +22,7 @@
 //! - [`doors`] : les portes coulissantes ;
 //! - [`signals`] : les cantons, les réservations et les signaux ;
 //! - [`switches`] : les aiguilleurs ;
+//! - [`turntable`] : la plaque tournante ;
 //! - [`couplers`] : les coupleurs de voie ;
 //! - [`steam`] : les chaudières et leur combustible ;
 //! - [`conductor`] : le contrôleur à bord, ses annonces et ses courses ;
@@ -47,8 +48,11 @@ pub(crate) mod steam;
 pub(crate) mod switches;
 #[cfg(test)]
 mod tests;
+pub(crate) mod turntable;
 pub(crate) mod whistle;
 pub mod yard;
+
+pub use turntable::TURN_SECONDS;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
@@ -94,6 +98,8 @@ pub struct Railway {
     pub(crate) docked: HashSet<IVec3>,
     /// Dernier transfert montré à chaque bras, pour éviter de superposer les cycles.
     pub(crate) dock_animation: HashMap<IVec3, u64>,
+    /// Les plateaux en train de tourner.
+    pub(crate) turning: Vec<turntable::Turning>,
     /// Les sifflets qui viennent de siffler.
     pub(crate) whistles: whistle::Whistles,
     /// Les voitures des trains dont toutes les chaudières sont éteintes : ils ne roulent pas.

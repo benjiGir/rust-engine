@@ -12,6 +12,7 @@ use engine_voxel::{
 };
 use glam::{IVec3, Vec3};
 
+use super::turntables::Plates;
 use crate::VoxelGame;
 
 /// Au-delà, une voie ne se dessine plus.
@@ -34,6 +35,8 @@ struct Section {
 
 /// Une case droite ou une liaison, prête à dessiner.
 struct Run {
+    /// Le tronçon dont c'est la case droite (`None` : une liaison).
+    cell: Option<IVec3>,
     middle: Vec3,
     radius: f32,
     /// De la voie fantôme : dessinée seulement pour qui tient une voie.
@@ -48,11 +51,14 @@ pub struct Tracks {
     chunks: HashMap<IVec3, Vec<Section>>,
     runs: Vec<Run>,
     stale: bool,
+    /// Les plaques tournantes.
+    plates: Plates,
 }
 
 impl Tracks {
     /// Un chunk reçu ou changé : ses tronçons et leurs liaisons.
     pub fn read_chunk(&mut self, pos: IVec3, chunk: &Chunk, registry: &BlockRegistry) {
+        self.plates.read_chunk(pos, chunk, registry);
         let side = CHUNK_SIZE;
         let sections: Vec<Section> = chunk
             .block_entities()
@@ -68,7 +74,7 @@ impl Tracks {
                 })
             })
             .collect();
-        self.forget_chunk(pos);
+        self.forget_sections(pos);
         if !sections.is_empty() {
             self.chunks.insert(pos, sections);
             self.stale = true;
@@ -76,6 +82,11 @@ impl Tracks {
     }
 
     pub fn forget_chunk(&mut self, pos: IVec3) {
+        self.plates.forget_chunk(pos);
+        self.forget_sections(pos);
+    }
+
+    fn forget_sections(&mut self, pos: IVec3) {
         self.stale |= self.chunks.remove(&pos).is_some();
     }
 
@@ -121,11 +132,14 @@ impl Tracks {
                     let other = Self::phantom_at(world, section.cell + link.other());
                     Some((link.path(section.cell)?, phantom || other))
                 });
-            let straight = segment_path(section.cell, axis).map(|path| (path, phantom));
-            for (path, phantom) in straight.into_iter().chain(links) {
+            let straight =
+                segment_path(section.cell, axis).map(|path| (path, phantom, Some(section.cell)));
+            let links = links.map(|(path, phantom)| (path, phantom, None));
+            for (path, phantom, cell) in straight.into_iter().chain(links) {
                 boxes.clear();
                 track_boxes(&path, gauge, &mut boxes);
                 let mut run = run(world, textures, &path, &boxes);
+                run.cell = cell;
                 if phantom {
                     run.phantom = true;
                     run.parts.iter_mut().for_each(|part| part.opacity = GHOST);
@@ -137,13 +151,24 @@ impl Tracks {
         self.stale = false;
     }
 
-    fn draw(&mut self, world: &World, eye: Vec3, reveal: bool, out: &mut Vec<CubeInstance>) {
+    fn draw(
+        &mut self,
+        world: &World,
+        eye: Vec3,
+        now: f32,
+        reveal: bool,
+        out: &mut Vec<CubeInstance>,
+    ) {
         if self.stale {
             self.rebuild(world);
         }
+        let hidden = self.plates.draw(world, eye, now, out);
         let limit = out.len() + LIMIT;
         for run in &self.runs {
-            if (run.phantom && !reveal) || run.middle.distance(eye) - run.radius > REACH {
+            if (run.phantom && !reveal)
+                || run.cell.is_some_and(|cell| hidden.contains(&cell))
+                || run.middle.distance(eye) - run.radius > REACH
+            {
                 continue;
             }
             if out.len() >= limit {
@@ -160,22 +185,29 @@ fn cube(part: &TrackBox) -> CubeInstance {
         .with_swing(part.pitch, 0.0)
 }
 
-/// Les morceaux texturés et éclairés d'un tracé.
+/// Les boîtes d'une voie, texturées et éclairées.
+pub(super) fn track_parts<'a>(
+    world: &'a World,
+    textures: [u32; 3],
+    boxes: &'a [TrackBox],
+) -> impl Iterator<Item = CubeInstance> + 'a {
+    boxes.iter().map(move |part| {
+        let (sky, block) = world.light((part.center + Vec3::Y * 0.5).floor().as_ivec3());
+        // Dessus et côtés d'un rail : le métal ; d'une traverse : le bois.
+        let layer = textures[usize::from(part.rail)];
+        cube(part)
+            .with_surface([layer; 3], Vec3::ZERO, part.size.min(Vec3::ONE), false, 1.0)
+            .with_light(f32::from(sky) / 15.0, f32::from(block) / 15.0)
+    })
+}
+
+/// Une case droite ou une liaison d'après ses boîtes.
 fn run(world: &World, textures: [u32; 3], path: &TrackPath, boxes: &[TrackBox]) -> Run {
     let length = path.length();
     let middle = path.point(length / 2.0).0;
-    let parts = boxes
-        .iter()
-        .map(|part| {
-            let (sky, block) = world.light((part.center + Vec3::Y * 0.5).floor().as_ivec3());
-            // Dessus et côtés d'un rail : le métal ; d'une traverse : le bois.
-            let layer = textures[usize::from(part.rail)];
-            cube(part)
-                .with_surface([layer; 3], Vec3::ZERO, part.size.min(Vec3::ONE), false, 1.0)
-                .with_light(f32::from(sky) / 15.0, f32::from(block) / 15.0)
-        })
-        .collect();
+    let parts = track_parts(world, textures, boxes).collect();
     Run {
+        cell: None,
         middle,
         radius: length / 2.0 + 2.0,
         phantom: false,
@@ -294,10 +326,12 @@ impl VoxelGame {
 
     pub(crate) fn draw_tracks(&mut self, out: &mut Vec<CubeInstance>) {
         let eye = self.client.camera.position;
+        let now = self.client.renderer.time;
         let planned = self.track_preview();
         let reveal = self.holds_track();
         let view = &mut self.client.view;
-        view.tracks.draw(view.replica.world(), eye, reveal, out);
+        view.tracks
+            .draw(view.replica.world(), eye, now, reveal, out);
         if let Some(anchor) = self.client.view.tracks.anchor {
             let center = anchor.as_vec3() + Vec3::new(0.5, 0.34, 0.5);
             out.push(marker(center, Vec3::new(0.45, 0.08, 0.45), CHOSEN, 0.85));

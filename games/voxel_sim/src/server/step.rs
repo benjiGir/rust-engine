@@ -66,6 +66,7 @@ impl VoxelServer {
         self.tick_eating(dt);
         self.run_water_columns();
         self.tend_boilers(dt);
+        self.run_turntables(dt);
         self.tend_dials();
         self.announce_forks();
         self.tire_pedallers(dt);

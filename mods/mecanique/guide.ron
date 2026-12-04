@@ -297,6 +297,11 @@
                     items: ["firebox", "boiler_drum", "safety_valve", "water_column"],
                 ),
                 (
+                    title: "La plaque tournante",
+                    text: "Alignez neuf voies droites (sept en diagonale) et posez un palier sous celle du milieu. Faites-y monter une voiture, détachez-la, arrêtez-la : le plateau pivote d'un huitième de tour par clic droit, mains vides, sur un de ses rails libres (accroupi : dans l'autre sens). Un aiguilleur posé près du plateau le fait aussi tourner, au clic ou au signal, comme un signal arrivant sur le palier. La voiture tourne avec ses passagers et repart sur la voie qui prolonge le nouveau sens : en droite ligne à cinq cases du milieu, en diagonale à quatre. Elle doit tenir tout entière sur neuf cases, et rien ne doit gêner son débattement.",
+                    items: ["turntable", "track_switch"],
+                ),
+                (
                     title: "Bout de ligne",
                     text: "Un heurtoir se pose sur la voie, en vous tenant dans son axe : un train qui arrive ralentit à son approche, puis sa traverse l'arrête au contact. Les tampons se bâtissent aux bouts d'une voiture, face vers l'extérieur ; posez-les en visant le bout de la caisse.",
                     items: ["buffer_stop", "buffer"],

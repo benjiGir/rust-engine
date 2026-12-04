@@ -195,5 +195,6 @@ mod handcar;
 mod schedules;
 mod steam;
 mod switches;
+mod turntable;
 mod weight;
 mod whistle;

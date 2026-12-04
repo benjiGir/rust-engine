@@ -23,6 +23,7 @@ pub mod smoke;
 pub mod spinning;
 pub mod sway;
 pub mod tracks;
+mod turntables;
 
 use crate::VoxelGame;
 use crate::client::entities::ClientEntities;
