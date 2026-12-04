@@ -303,6 +303,11 @@ impl BlockDef {
         )
     }
 
+    /// Les deux dernières boîtes sont le drapeau au repos, utilisé par le modèle fixe.
+    pub fn has_animated_mail_flag(&self) -> bool {
+        self.key.split('[').next() == Some("mecanique:mailbox")
+    }
+
     pub fn rail_fitting(&self) -> Option<RailFitting> {
         let key = self
             .key

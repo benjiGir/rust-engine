@@ -2,6 +2,7 @@
 //! L'atlas source a été créé pour ce projet ; aucun pixel de Create n'est utilisé.
 use std::{io::Cursor, sync::LazyLock};
 type Pixel = [u8; 4];
+mod mailbox;
 mod rail_contact;
 mod steam_train;
 mod train_cab;
@@ -143,6 +144,7 @@ pub fn texture_names() -> Vec<String> {
                 .chain(train_cab::FACES)
                 .chain(rail_contact::FACES)
                 .chain(steam_train::FACES)
+                .chain(mailbox::FACES)
                 .map(|name| (*name).to_owned()),
         )
         .collect()
@@ -193,6 +195,7 @@ pub(crate) enum Mat {
     Signal,
     Linen,
     Enamel,
+    GreenEnamel,
     Brass,
     Oxide,
     CastIron,
@@ -250,6 +253,10 @@ fn material(mat: Mat, x: f32, y: f32, side: usize, shade: f32) -> Pixel {
         Mat::Enamel => {
             let g = (sum[0] + sum[1] + sum[2]) / 3.;
             [22. + g * 0.45, 54. + g * 0.49, 73. + g * 0.54]
+        }
+        Mat::GreenEnamel => {
+            let g = (sum[0] + sum[1] + sum[2]) / 3.;
+            [22. + g * 0.39, 61. + g * 0.55, 45. + g * 0.48]
         }
         Mat::Brass => [
             sum[0] * 0.68 + 113.,
@@ -1690,6 +1697,9 @@ pub fn draw(name: &str, side: usize, is_item: bool) -> Option<Vec<Pixel>> {
     }
     if steam_train::FACES.contains(&name) {
         return Some(steam_train::draw(name, side));
+    }
+    if mailbox::FACES.contains(&name) {
+        return Some(mailbox::draw(name, side));
     }
     let (kind, face) = if let Some(n) = name.strip_suffix("_top") {
         (n, "top")

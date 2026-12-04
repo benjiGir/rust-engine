@@ -196,9 +196,9 @@ pub use tech::networks::{
     ENERGY_RATE, Endpoint, FLUID_RATE, Network, NetworkKind, NetworkStats, Networks,
 };
 pub use tech::parcels::{
-    ADDRESS_MAX, AddressOf, ORDER_DESK, PACKER, PACKER_OUTPUT, PACKER_SLOTS, PARCEL_SLOTS,
-    STOCKKEEPER, UNPACKER, UNPACKER_SLOTS, address_matches, block_label, clean_address,
-    filter_passes,
+    ADDRESS_MAX, AddressOf, MAILBOX, MAILBOX_RECEIVED, ORDER_DESK, PACKER, PACKER_OUTPUT,
+    PACKER_SLOTS, PARCEL_SLOTS, STOCKKEEPER, UNPACKER, UNPACKER_SLOTS, address_matches,
+    block_label, clean_address, filter_passes, mailbox_has_mail,
 };
 pub use tech::processor::burner::{BURNER, BurnerDef, burner_progress};
 pub use tech::processor::{

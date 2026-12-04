@@ -98,6 +98,10 @@ impl VoxelServer {
             match self.depot_kind(pos) {
                 Some(DepotKind::Packer) => self.pack(pos, EVERY as f32 / 60.0),
                 Some(DepotKind::Unpacker) => self.unpack(pos),
+                Some(DepotKind::Mailbox) => {
+                    self.pack(pos, EVERY as f32 / 60.0);
+                    self.exchange_mail(pos);
+                }
                 _ => {}
             }
         }
@@ -128,7 +132,11 @@ impl VoxelServer {
     }
 
     /// Change l'inventaire du bloc `pos` et réveille les machines autour.
-    fn with_slots<R>(&mut self, pos: IVec3, f: impl FnOnce(&mut Inventory) -> R) -> Option<R> {
+    pub(super) fn with_slots<R>(
+        &mut self,
+        pos: IVec3,
+        f: impl FnOnce(&mut Inventory) -> R,
+    ) -> Option<R> {
         let result = {
             let mut streamer = self.streamer_mut();
             let inventory = streamer
@@ -391,6 +399,10 @@ impl VoxelServer {
             return;
         }
         let address = block_label(&*self.streamer(), pos);
+        // Une boîte à courrier attend qu'on lui dise où envoyer.
+        if address.is_empty() && self.depot_kind(pos) == Some(DepotKind::Mailbox) {
+            return;
+        }
         let contents = loose.iter().filter_map(|&i| inputs[i].clone()).collect();
         let Some(stack) = self.parcel_stack(Parcel { address, contents }) else {
             return;

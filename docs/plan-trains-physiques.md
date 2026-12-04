@@ -1,7 +1,7 @@
 # Plan : des trains qui pèsent, à la manière de Create: Loconautics
 
 Rédigé le 3 décembre 2026. benji a donné le dépôt de **Create: Loconautics**, un addon de Create qui
-fait de chaque voiture un corps physique. **Choix A validé par benji le 3 décembre ; P1 à P6 sont faites.** On en prend des
+fait de chaque voiture un corps physique. **Choix A validé par benji le 3 décembre ; P1 à P7 sont faites.** On en prend des
 idées de jeu, jamais le code, les textures, les modèles, les sons ni les noms. Tout vit dans le mod
 Mécanique et dans le moteur de voie ; tout marche à plusieurs.
 
@@ -248,10 +248,32 @@ Pour Codex : textures du palier (il réemploie celles du roulement) et du tablie
 dalle d'acier unie, `STEEL` dans `turntables.rs`), un garde-corps ou des butoirs de bout, et un son
 de rotation (aujourd'hui `core:place_metal`).
 
-### P7. Le service (à confirmer le moment venu)
+### P7. Le service
 
 - Horaires : « un joueur à bord », « personne à bord ».
 - **Courrier** : une boîte en gare adresse un colis à une autre gare, un train l'emporte.
+
+**Fait** (4 décembre). Le code : `logistics/mail.rs` (courrier), `tech/parcels.rs`
+(la boîte), `railway/autopilot.rs` (départs). Protocole 29.
+
+- Deux départs de plus dans l'horaire des grands trains : **un joueur à bord** et **personne à
+  bord** (n'importe quelle voiture du train, après 3 s à quai).
+- La **boîte à courrier** (`mecanique:mailbox`) appartient à la gare du panneau le plus proche, à
+  8 blocs. On y choisit la destination ; 9 cases d'envoi, le colis en attente, 9 cases de réception
+  (que trémies et tubes vident).
+- Un train arrêté à 4 blocs, coffre à bord, emporte le colis : sans horaire, toujours ; avec un
+  horaire, seulement si la destination y figure. La boîte de la gare d'arrivée le retire de
+  n'importe quel coffre du train. Les colis d'emballeuse adressés au nom d'une gare voyagent pareil.
+
+**Passe visuelle et sonore.** La boîte orientable a un corps en fonte émaillée, une fente en
+laiton et une porte de service. Le drapeau se lève avec un claquement au premier colis reçu et
+redescend au retrait du dernier. Les textures existent en 16, 32, 64 et 128 px.
+
+Limites :
+
+- une boîte n'atteint qu'un train qui s'arrête près d'elle ; pas de correspondance entre trains ;
+- les arrivées sont signalées à la boîte ;
+- deux gares du même nom sont une seule destination ; deux joueurs non essayés.
 
 ## 4. Pour Codex
 
@@ -262,7 +284,7 @@ de rotation (aujourd'hui `core:place_metal`).
 | P4 | fait : icône et animation du cric, poussière, étincelles et bruitage de déraillement |
 | P5 | fait : foyer, corps, soupape et colonne, avec modèles, textures, animations et sifflement. Bogie moteur et bielles en attente d'accord |
 | P6 | à faire : textures du palier et du tablier, garde-corps ou butoirs, son de rotation (voir P6) |
-| P7 | boîte à courrier |
+| P7 | fait : boîte à courrier orientable, modèle, textures, drapeau animé et bruitage de levée |
 
 ## 5. Contraintes et risques
 

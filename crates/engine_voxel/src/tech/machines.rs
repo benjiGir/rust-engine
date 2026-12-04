@@ -719,6 +719,7 @@ impl Machines {
                 Some(
                     crate::tech::parcels::PACKER
                     | crate::tech::parcels::UNPACKER
+                    | crate::tech::parcels::MAILBOX
                     | crate::tech::parcels::STOCKKEEPER
                     | crate::tech::parcels::ORDER_DESK,
                 ) => machines.register(id, parcels.clone()),

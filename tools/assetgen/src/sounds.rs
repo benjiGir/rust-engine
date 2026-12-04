@@ -20,6 +20,7 @@ enum Kind {
     RailRelease,
     RailDerail,
     SteamHiss,
+    MailFlag,
 }
 #[derive(Debug, Deserialize)]
 struct Recipe {
@@ -273,6 +274,10 @@ fn rail_foley(source: &Clip, kind: Kind) -> Clip {
             (0.136, 1.15, 0.52, 6900., 0.089),
             (0.227, 0.85, 0.33, 3300., 0.16),
         ],
+        Kind::MailFlag => &[
+            (0., 1.24, 0.30, 2400., 0.075),
+            (0.195, 1.32, 0.74, 5400., 0.065),
+        ],
         _ => unreachable!("recette ferroviaire"),
     };
     let rate = source.rate as f32;
@@ -355,6 +360,7 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
             | Kind::RailClank
             | Kind::RailRelease
             | Kind::RailDerail
+            | Kind::MailFlag
     ) {
         clip = rail_foley(&clip, recipe.kind);
     }
@@ -377,7 +383,7 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
         Kind::RailBuffer => (-20.0, -6.0),
         Kind::RailClank | Kind::RailRelease => (-24.0, -8.0),
         Kind::RailDerail => (-18.0, -6.0),
-        Kind::SteamHiss => (-24.0, -8.0),
+        Kind::SteamHiss | Kind::MailFlag => (-24.0, -8.0),
         Kind::Music => unreachable!("les morceaux sont des masters OGG versionnés"),
     };
     let rms = (clip

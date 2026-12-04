@@ -1149,6 +1149,7 @@ fn model_boxes(
         None
     };
     let articulated_dock = hood.spinning && def.has_animated_dock_arm();
+    let mail_flag = hood.spinning && def.has_animated_mail_flag();
     let (block, own_sky, own_light) = hood.cell(p);
     let spinning = if hood.spinning {
         crate::tech::kinetics::shape::spinning_boxes(def)
@@ -1164,6 +1165,7 @@ fn model_boxes(
         || !belt_surface.is_empty()
         || articulated_dock
         || road_wheel
+        || mail_flag
         || rail_fitting.is_some()
     {
         // La plus forte lumière autour : la pièce n'a qu'une lumière pour toutes ses faces.
@@ -1204,6 +1206,7 @@ fn model_boxes(
     for (box_index, b) in solid.iter().chain(windows).enumerate() {
         if (box_index < 64 && spinning & (1 << box_index) != 0)
             || (articulated_dock && box_index >= 3)
+            || (mail_flag && box_index >= def.boxes.len().saturating_sub(2))
             || rail_fitting.is_some_and(|part| box_index >= part.base_boxes())
         {
             continue;

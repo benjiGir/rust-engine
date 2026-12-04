@@ -165,6 +165,7 @@ impl Spinning {
         for spinner in self.chunks.values().flatten() {
             let def = registry.def(spinner.block);
             if def.has_animated_dock_arm()
+                || def.has_animated_mail_flag()
                 || def.flight == Some(engine_voxel::FlightPart::Wheel)
                 || def.rail_fitting().is_some()
             {

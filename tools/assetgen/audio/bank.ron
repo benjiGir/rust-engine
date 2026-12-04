@@ -70,6 +70,7 @@
     (name: "rain", source: "water/rain.wav", kind: Loop),
     (name: "thunder", source: "nature/thunder.wav", kind: Ambient),
     (name: "train_whistle", source: "water/rain.wav", kind: Whistle),
+    (name: "mail_flag_raise", source: "kenney/impactMetal_light_003.wav", kind: MailFlag),
     (name: "train_derail", source: "kenney/impactMetal_heavy_001.wav", kind: RailDerail),
     (name: "train_derail_1", source: "kenney/impactMetal_heavy_003.wav", kind: RailDerail),
     (name: "train_valve_hiss", source: "water/rain.wav", kind: SteamHiss),

@@ -1674,6 +1674,27 @@
         hardness: 3.0, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La boîte à courrier : près d'un panneau de gare, elle envoie des colis par le train.
+    (
+        id: "mecanique:mailbox", name: "Boîte à courrier", color: (0.105, 0.225, 0.175),
+        textures: (top: "mailbox_top", side: "mailbox", bottom: "mailbox_top", front: "mailbox_front", back: "mailbox_back"),
+        boxes: [
+            (from: (4, 0, 4), to: (12, 2, 12)),
+            (from: (6, 2, 6), to: (10, 7, 10)),
+            (from: (5, 6, 5), to: (11, 7, 11)),
+            (from: (2, 7, 3), to: (13, 14, 13)),
+            (from: (3, 14, 4), to: (12, 15, 12)),
+            (from: (4, 15, 5), to: (11, 16, 11)),
+            (from: (3, 8, 2), to: (12, 13, 3)),
+            (from: (13, 10, 7), to: (14, 11, 13)),
+            (from: (13, 10, 12), to: (14, 13, 14)),
+        ],
+        states: [Facing4],
+        behavior: "core:mailbox",
+        transparent: true, light_opacity: 0,
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // La cheminée : à bord d'une voiture, elle fume, plus fort quand le train roule.
     (
         id: "mecanique:chimney", name: "Cheminée de locomotive", color: (0.1000, 0.1050, 0.1150), textures: (top: "chimney_top", side: "chimney", bottom: "chimney_top"),

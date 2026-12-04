@@ -2,7 +2,7 @@
 //! horaire vers sa gare, lui commande sa vitesse et ses aiguillages, et attend à quai la condition
 //! de départ. Le mouvement lui-même est celui de la conduite à la main (`driving.rs`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use engine_voxel::{
     ChunkStreamer, GridId, ItemRegistry, Steering, SubGrids, TrackRun, find_route, received_power,
@@ -13,6 +13,7 @@ use super::driving::Pull;
 use super::schedule::Timetable;
 use super::signals::{Traffic, train_number};
 use super::{Railway, cargo, driving};
+use crate::components::OnGrid;
 use crate::server::VoxelServer;
 use crate::vehicles::trains::{Departure, Status, Stop, route_of};
 
@@ -31,6 +32,8 @@ const AT_SIGNAL: f32 = 3.0;
 const PATIENCE: f32 = 5.0;
 /// Secondes à quai avant de regarder les coffres : le temps que les bras commencent.
 const SETTLE: f32 = 2.0;
+/// Secondes à quai avant de regarder qui est à bord : le temps de monter ou de descendre.
+const BOARDING: f32 = 3.0;
 /// Les secondes qu'un train appelé au sifflet reste à quai.
 pub(crate) const CALL_WAIT: u16 = 20;
 
@@ -64,6 +67,8 @@ struct Scene<'a> {
     atlas: &'a engine_voxel::TrackAtlas,
     items: &'a ItemRegistry,
     weights: &'a HashMap<GridId, f32>,
+    /// Les voitures qui ont un joueur à bord.
+    ridden: &'a HashSet<GridId>,
 }
 
 impl Scene<'_> {
@@ -202,6 +207,13 @@ impl Scene<'_> {
                     .halt
                     .is_some_and(|halt| received_power(self.streamer, halt) > 0),
                 Departure::Wait(seconds) => waited >= f32::from(seconds),
+                Departure::Aboard | Departure::Nobody => {
+                    let aboard = driving::train_of(self.grids, car)
+                        .cars
+                        .iter()
+                        .any(|c| self.ridden.contains(&c.0));
+                    waited >= BOARDING && aboard == (stop.departure == Departure::Aboard)
+                }
                 // Un train à l'arrêt sur un quai « sans arrêt » repart aussitôt.
                 Departure::Pass => true,
                 Departure::Full | Departure::Empty => {
@@ -341,6 +353,11 @@ impl VoxelServer {
         let grids = self.mods.subgrids.clone();
         let grids = grids.borrow();
         let items = self.content.items.clone();
+        let ridden: HashSet<GridId> = self
+            .players
+            .iter()
+            .filter_map(|p| self.ecs.get::<OnGrid>(p.entity).map(|on| on.0))
+            .collect();
         let Some(mut railway) = self.ecs.get_resource_mut::<Railway>() else {
             return stopping;
         };
@@ -355,6 +372,7 @@ impl VoxelServer {
             atlas,
             items: &items,
             weights: &railway.weights,
+            ridden: &ridden,
         };
         let mut orders = HashMap::new();
         for (&number, timetable) in &mut railway.timetables {

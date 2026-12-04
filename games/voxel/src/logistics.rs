@@ -5,6 +5,7 @@
 use engine_render::egui;
 use glam::IVec3;
 use voxel_sim::logistics::DepotKind;
+use voxel_sim::logistics::mail::STATION_REACH;
 use voxel_sim::logistics::play::{DepotView, ParcelAction};
 use voxel_sim::net::protocol::{ClientMsg, ScreenAction};
 use voxel_sim::server::screen_actions::ScreenView;
@@ -53,6 +54,7 @@ impl crate::VoxelGame {
             Some(DepotKind::Unpacker) => "Déballeuse",
             Some(DepotKind::Stockkeeper) => "Magasinier",
             Some(DepotKind::Desk) => "Guichet de commande",
+            Some(DepotKind::Mailbox) => "Boîte à courrier",
             None => "Colis",
         }
         .to_string()
@@ -64,6 +66,10 @@ impl crate::VoxelGame {
             ui.label("...");
             return;
         };
+        if view.kind == DepotKind::Mailbox {
+            self.mailbox_panel(ui, &view);
+            return;
+        }
         let packer = view.kind == DepotKind::Packer;
         if packer {
             let mut fields = self.fields(pos, &view.label, "");
@@ -99,6 +105,50 @@ impl crate::VoxelGame {
         } else {
             "Le colis se vide dans les neuf cases ; trémies et tubes les reprennent."
         });
+    }
+
+    /// La boîte à courrier : la destination, ce qui part et ce qui est arrivé.
+    fn mailbox_panel(&mut self, ui: &mut egui::Ui, view: &DepotView) {
+        match &view.station {
+            Some(station) => ui.label(format!("Gare : {station}")),
+            None => ui.label(
+                egui::RichText::new(format!(
+                    "Aucun panneau de gare à {STATION_REACH} blocs : le courrier ne circule pas."
+                ))
+                .color(skin::RED),
+            ),
+        };
+        let mut chosen = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Envoyer à");
+            let own = view.station.as_deref();
+            for name in view.stations.iter().filter(|n| Some(n.as_str()) != own) {
+                if ui.selectable_label(*name == view.label, name).clicked() {
+                    chosen = Some(name.clone());
+                }
+            }
+        });
+        if let Some(name) = chosen {
+            self.parcel(ParcelAction::SetLabel(name));
+        }
+        ui.add_space(4.0);
+        // L'envoi à gauche, la réception à droite : l'inventaire reste visible dessous.
+        let first = engine_voxel::MAILBOX_RECEIVED.start;
+        ui.horizontal_top(|ui| {
+            crate::ui::layout::slots(ui, engine_voxel::PARCEL_SLOTS, 3, |ui, index| {
+                self.container_slot(ui, index);
+            });
+            ui.label("→");
+            self.container_slot(ui, engine_voxel::PACKER_OUTPUT);
+            // Pas de séparateur : il prendrait toute la hauteur de l'écran.
+            ui.add_space(16.0);
+            crate::ui::layout::slots(ui, engine_voxel::PARCEL_SLOTS, 3, |ui, index| {
+                self.container_slot(ui, index + first);
+            });
+        });
+        if view.label.is_empty() {
+            ui.label("Choisis une gare : rien n'est emballé avant.");
+        }
     }
 
     /// Le magasinier ou le guichet.

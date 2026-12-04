@@ -52,7 +52,7 @@ fn chest_at(grid: &SubGrid, pos: IVec3) -> Option<IVec3> {
 }
 
 /// Les coffres d'une voiture.
-pub(super) fn car_chests(grid: &SubGrid) -> Vec<IVec3> {
+pub(crate) fn car_chests(grid: &SubGrid) -> Vec<IVec3> {
     let mut found: Vec<IVec3> = grid.cells().filter_map(|c| chest_at(grid, c)).collect();
     found.sort_unstable_by_key(IVec3::to_array);
     found.dedup();

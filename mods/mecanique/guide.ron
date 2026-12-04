@@ -302,6 +302,11 @@
                     items: ["turntable", "track_switch"],
                 ),
                 (
+                    title: "Le courrier",
+                    text: "Une boîte à courrier appartient à la gare du panneau le plus proche (huit blocs). Ouvrez-la, choisissez la destination, mettez-y vos objets : deux secondes après, ils partent en colis. Un train arrêté à quatre blocs, avec un coffre à bord, l'emporte (s'il a un horaire, seulement si cette gare y figure), et la boîte de la gare d'arrivée l'en retire. Les colis reçus se prennent dans la boîte, ou par une trémie vers une déballeuse. Les horaires savent aussi attendre « un joueur à bord » ou « personne à bord ».",
+                    items: ["mailbox", "halt", "timetable"],
+                ),
+                (
                     title: "Bout de ligne",
                     text: "Un heurtoir se pose sur la voie, en vous tenant dans son axe : un train qui arrive ralentit à son approche, puis sa traverse l'arrête au contact. Les tampons se bâtissent aux bouts d'une voiture, face vers l'extérieur ; posez-les en visant le bout de la caisse.",
                     items: ["buffer_stop", "buffer"],

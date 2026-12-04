@@ -193,6 +193,7 @@ mod derail;
 mod doors;
 mod handcar;
 mod schedules;
+mod service;
 mod steam;
 mod switches;
 mod turntable;
