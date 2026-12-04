@@ -54,6 +54,15 @@ fn regulator_speed() -> f32 {
 pub struct Spin {
     /// Dans le repère du modèle (variante de base).
     pub face: Face,
+    /// L'axe visuel, s'il diffère de la prise de force.
+    #[serde(default)]
+    pub around: Option<Face>,
+    /// Le point de l'axe dans le modèle, en seizièmes de bloc (le centre par défaut).
+    #[serde(default)]
+    pub pivot: Option<(f32, f32, f32)>,
+    /// La pièce tourne en sens inverse de la prise de force.
+    #[serde(default)]
+    pub reverse: bool,
     /// Les numéros des boîtes du bloc qui tournent (0 : la première). Absent : toutes.
     #[serde(default)]
     pub boxes: Vec<usize>,
@@ -144,6 +153,12 @@ impl KineticDef {
         for spin in &self.spin {
             if !(0.0..=24.0).contains(&spin.face_radius) {
                 return Err("`spin.face_radius` va de 0 à 24".into());
+            }
+            if spin
+                .pivot
+                .is_some_and(|(x, y, z)| [x, y, z].iter().any(|v| !(0.0..=16.0).contains(v)))
+            {
+                return Err("`spin.pivot` va de 0 à 16".into());
             }
             for i in spin.turning(boxes).chain(spin.hide.iter().copied()) {
                 if i >= boxes.min(64) {

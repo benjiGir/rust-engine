@@ -1,0 +1,91 @@
+// Les blocs du courant. Les comportements viennent du jeu : `core:dynamo` (génératrice),
+// `core:insulator` (un conduit d'énergie, comme le câble, qui porte des fils), `core:accumulator` (en banc) et
+// `core:coil` (recharge et arcs). Voir « Le courant » dans docs/modding.md.
+[
+    // La génératrice : un arbre la traverse, ses bobinages rendent de l'énergie. Elle rend
+    // moins qu'un moteur électrique n'en dépense.
+    (
+        id: "courant:dynamo", name: "Génératrice", color: (0.0584, 0.0731, 0.0908), textures: (top: "dynamo_top", side: "dynamo_end", bottom: "dynamo_top", front: "dynamo", back: "dynamo"),
+        boxes: [
+            (from: (0, 0, 0), to: (16, 3, 16)),
+            (from: (2.5, 3, 1), to: (13.5, 14, 15)),
+            (from: (5, 14, 5), to: (11, 16, 11)),
+            (from: (0, 6, 6), to: (2.5, 10, 10)),
+            (from: (13.5, 6, 6), to: (16, 10, 10)),
+            (from: (1.7, 4, 4), to: (3, 12, 12)),
+            (from: (13, 4, 4), to: (14.3, 12, 12)),
+        ],
+        behavior: "core:dynamo",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 24.0, spin: [(face: NegX, boxes: [3]), (face: PosX, boxes: [4])]),
+        hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "courant:insulator", name: "Isolateur", color: (0.2894, 0.2586, 0.1657), textures: (top: "insulator_top", side: "insulator", bottom: "wire_strand"),
+        boxes: [
+            (from: (4, 0, 4), to: (12, 2, 12)),
+            (from: (6, 2, 6), to: (10, 12, 10)),
+            (from: (4, 3, 4), to: (12, 5, 12)),
+            (from: (4, 10, 4), to: (12, 12, 12)),
+            (from: (6, 7, 6), to: (10, 9, 10)),
+            (from: (7, 12, 7), to: (9, 14, 9)),
+        ],
+        behavior: "core:insulator",
+        hardness: 1.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Les accumulateurs qui se touchent partagent leur charge : un banc grandit bloc par bloc.
+    (
+        id: "courant:accumulator", name: "Accumulateur", color: (0.0431, 0.0708, 0.0977), textures: (top: "accumulator_top", side: "accumulator", bottom: "accumulator_top"),
+        behavior: "core:accumulator",
+        hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "courant:coil", name: "Bobine de charge", color: (0.1578, 0.1197, 0.0821), textures: (top: "coil_top", side: "coil", bottom: "coil_bottom"),
+        boxes: [
+            (from: (6, 0, 6), to: (10, 1, 10)),
+            (from: (3, 1, 3), to: (13, 3, 13)),
+            (from: (5, 3, 5), to: (11, 12, 11)),
+            (from: (4, 4, 4), to: (12, 5, 12)),
+            (from: (4, 10, 4), to: (12, 11, 12)),
+            (from: (2, 12, 2), to: (14, 16, 14)),
+        ],
+        behavior: "core:coil",
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le laminoir : étire un lingot en fil ou en barres. Posé au-dessus d'une courroie, il
+    // lamine leur pile sur place.
+    (
+        id: "courant:rolling_mill", name: "Laminoir", color: (0.0365, 0.0675, 0.0596), textures: (top: "mill_top", side: "mill_end", bottom: "mill_top", front: "mill", back: "mill"),
+        boxes: [
+            (from: (0, 0, 0), to: (16, 2, 16)),
+            (from: (1, 2, 2), to: (4, 14, 14)),
+            (from: (12, 2, 2), to: (15, 14, 14)),
+            (from: (4, 3, 6.95), to: (12, 8, 9.05)),
+            (from: (4, 8.5, 6.95), to: (12, 13.5, 9.05)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
+        ],
+        states: [Facing4],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 6.0,
+            spin: [
+                (face: NegX, boxes: [5]), (face: PosX, boxes: [6]),
+                (face: PosX, pivot: (8, 5.5, 8), boxes: [3], extra: [
+                    (from: (4, 3, 6.95), to: (12, 8, 9.05), turn: 45),
+                    (from: (4, 3, 6.95), to: (12, 8, 9.05), turn: 90),
+                    (from: (4, 3, 6.95), to: (12, 8, 9.05), turn: 135),
+                ]),
+                (face: PosX, pivot: (8, 11, 8), reverse: true, boxes: [4], extra: [
+                    (from: (4, 8.5, 6.95), to: (12, 13.5, 9.05), turn: 45),
+                    (from: (4, 8.5, 6.95), to: (12, 13.5, 9.05), turn: 90),
+                    (from: (4, 8.5, 6.95), to: (12, 13.5, 9.05), turn: 135),
+                ]),
+            ]),
+        processor: (recipes: "roll", on_carrier: true),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+]

@@ -32,22 +32,29 @@ fn palette(kind: Grain, stage: usize) -> (Rgb, Rgb, Rgb) {
     }
 }
 
-fn cereal(p: &mut Plant, kind: Grain, stage: usize, wild: bool) {
+fn cereal(p: &mut Plant, kind: Grain, stage: usize, wild: bool, natural: bool) {
     let (stem, leaf, grain) = palette(kind, stage);
     for i in 0..4 {
         let left = i as f32 * 16.0;
         let center = left + 8.0;
-        let tilt = [-2.1, 0.65, 2.0, -0.9][i] * if wild { 1.4 } else { 1.0 };
-        let tip_y = [8.3, 10.7, 6.3, 13.0][i];
+        let (tilt, tip_y) = if natural {
+            ([2.2, -2.7, 1.2, -2.95][i], [13.3, 5.9, 15.8, 8.9][i])
+        } else {
+            ([-2.1, 0.65, 2.0, -0.9][i], [8.3, 10.7, 6.3, 13.0][i])
+        };
+        let tilt = tilt * if wild { 1.4 } else { 1.0 };
         let head = match (kind, stage) {
             (_, 0 | 1) => tip_y,
             (Grain::Wheat, _) => tip_y + 4.0,
             (Grain::Barley | Grain::Oats, _) => tip_y + 11.0,
         };
         let bend = tilt * 0.9;
-        let stipe = p.stem((center, 65.0), (center + tilt, head), 1.46, bend, stem);
+        let thickness = if natural { 1.03 } else { 1.46 };
+        let stipe = p.stem((center, 65.0), (center + tilt, head), thickness, bend, stem);
         let leaves: &[f32] = if stage == 0 {
             &[0.12, 0.56]
+        } else if natural {
+            &[0.12, 0.32, 0.54, 0.69]
         } else {
             &[0.14, 0.40, 0.62]
         };
@@ -62,7 +69,13 @@ fn cereal(p: &mut Plant, kind: Grain, stage: usize, wild: bool) {
             p.blade(
                 at,
                 tip,
-                if stage == 0 { 2.0 } else { 2.25 },
+                if natural {
+                    1.48
+                } else if stage == 0 {
+                    2.0
+                } else {
+                    2.25
+                },
                 direction * 1.85,
                 color,
                 0.0,
@@ -95,11 +108,29 @@ fn cereal(p: &mut Plant, kind: Grain, stage: usize, wild: bool) {
 
         let barley = matches!(kind, Grain::Barley);
         for j in 0..8 {
-            let a = stipe(0.70 + 0.0355 * j as f32);
+            let a = stipe(if natural {
+                0.68 + 0.041 * j as f32
+            } else {
+                0.70 + 0.0355 * j as f32
+            });
             let taper = 0.55 + 0.45 * (std::f32::consts::PI * (j as f32 + 1.0) / 9.0).sin();
             for side in [-1.0, 1.0] {
-                let width = taper * if barley { 1.57 } else { 2.22 };
-                let offset = taper * if barley { 1.40 } else { 2.62 };
+                let width = taper
+                    * if barley {
+                        1.57
+                    } else if natural {
+                        1.61
+                    } else {
+                        2.22
+                    };
+                let offset = taper
+                    * if barley {
+                        1.40
+                    } else if natural {
+                        1.47
+                    } else {
+                        2.62
+                    };
                 let knot = (a.0 + side * offset, a.1 - 1.0 + side * 0.60);
                 let tint = shade(grain, 0.88 + 0.13 * (1.0 - j as f32 / 8.0) + side * 0.07);
                 p.ellipse(
@@ -123,7 +154,7 @@ fn cereal(p: &mut Plant, kind: Grain, stage: usize, wild: bool) {
     }
 }
 
-fn lavender(p: &mut Plant) {
+fn lavender(p: &mut Plant, natural: bool) {
     let stems = [
         (8., 24.),
         (15., 13.),
@@ -136,8 +167,8 @@ fn lavender(p: &mut Plant) {
     for (i, (x, y)) in stems.into_iter().enumerate() {
         let at = p.stem(
             (24.0 + i as f32 * 2.75, 65.0),
-            (x, y + 3.0),
-            1.35,
+            (x, y + if natural { 0. } else { 3.0 }),
+            if natural { 1.04 } else { 1.35 },
             (32.0 - x) * 0.11,
             [78, 111, 73],
         );
@@ -157,7 +188,7 @@ fn lavender(p: &mut Plant) {
         }
         for j in 0..7 {
             let (bx, by) = at(0.64 + j as f32 * 0.059);
-            let width = 2.4 * (1.0 - j as f32 * 0.064);
+            let width = (if natural { 1.92 } else { 2.4 }) * (1.0 - j as f32 * 0.064);
             for side in [-1.0, 1.0] {
                 let center = (bx + width * side, by - 1.15);
                 p.ellipse(
@@ -180,7 +211,7 @@ fn lavender(p: &mut Plant) {
 pub(in crate::texture_pack64) fn draw(name: &str, resolution: usize) -> Option<Vec<[u8; 4]>> {
     if name == "lavender" {
         let mut plant = Plant::with_resolution(SIDE, resolution);
-        lavender(&mut plant);
+        lavender(&mut plant, resolution > SIDE);
         return Some(plant.pixels);
     }
     let (kind, stage, wild) = if let Some(species) = name.strip_prefix("wild_") {
@@ -194,6 +225,6 @@ pub(in crate::texture_pack64) fn draw(name: &str, resolution: usize) -> Option<V
         (Grain::of(species)?, stage, false)
     };
     let mut plant = Plant::with_resolution(SIDE, resolution);
-    cereal(&mut plant, kind, stage, wild);
+    cereal(&mut plant, kind, stage, wild, resolution > SIDE);
     Some(plant.pixels)
 }

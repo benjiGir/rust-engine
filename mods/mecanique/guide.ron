@@ -81,6 +81,40 @@
             ],
         ),
         (
+            id: "mecanique:farming",
+            title: "Arroser et traiter",
+            icon: "sprinkler",
+            pages: [
+                (
+                    title: "L'arroseur",
+                    text: "Alimenté par un tuyau, il pleut sur un carré de cinq cases, jusqu'à quatre cases sous lui, au sol comme sur un navire. L'eau garde la terre labourée humide. L'engrais liquide (un engrais et de l'eau malaxés en cuve) fait en plus pousser les cultures. Une potion malaxée avec de l'eau donne une brume qui en répand l'effet sur qui passe dessous.",
+                    items: ["sprinkler", "basin", "mixer", "core:fertilizer"],
+                ),
+                (
+                    title: "Trois souffles de plus",
+                    text: "La soufflerie qui traverse de la neige gèle, celle qui traverse du sable ponce. Si le passage est un établi qui tient un échantillon, elle teint les laines : coquelicot rouge, pissenlit jaune, bleuet bleu, charbon noir... L'échantillon ne s'use pas. À travers l'eau, la laine redevient blanche.",
+                    items: ["fan", "depot", "core:snow", "core:sand", "core:poppy"],
+                ),
+            ],
+        ),
+        (
+            id: "mecanique:veins",
+            title: "Les gisements",
+            icon: "derrick",
+            pages: [
+                (
+                    title: "Chercher",
+                    text: "Sous certaines colonnes du monde dort un gisement qui ne s'épuise jamais : charbon, fer, cuivre, étain, nickel, or, eau ou lave. Rien ne le montre en surface. La sonde en main, un clic droit dit ce qui est sous vos pieds et où sont les plus proches, avec leurs coordonnées. La commande /veins fait de même.",
+                    items: ["probe"],
+                ),
+                (
+                    title: "Forer",
+                    text: "Posez le derrick au sol sur le gisement, un arbre par le côté, un trépan dans sa case. Chaque trépan en tire un lot ; plus il tourne vite, plus le lot arrive tôt. Les minerais sortent par trémies et tubes, l'eau et la lave par tuyaux. Le derrick ne travaille que près d'un joueur ou là où le monde reste chargé.",
+                    items: ["derrick", "drill_bit", "shaft"],
+                ),
+            ],
+        ),
+        (
             id: "mecanique:structures",
             title: "Les structures mobiles",
             icon: "piston",

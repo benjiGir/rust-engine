@@ -42,6 +42,7 @@
 //! (voir les tests).
 
 use crate::tech::network_visual::{Movement, TransferVisuals, TransitContent, pair_flows};
+use crate::tech::power::{INSULATOR, wire_ends};
 use std::borrow::Cow;
 use std::collections::VecDeque;
 
@@ -87,7 +88,7 @@ impl NetworkKind {
     /// La sorte de conduit d'un comportement de bloc (`core:cable`...).
     pub fn of_behavior(behavior: &str) -> Option<Self> {
         match behavior {
-            "core:cable" => Some(Self::Energy),
+            "core:cable" | INSULATOR => Some(Self::Energy),
             "core:pipe" => Some(Self::Fluid),
             "core:shaft" => Some(Self::Kinetic),
             _ => None,
@@ -360,8 +361,13 @@ impl Networks {
             if members.len() >= MAX_NETWORK {
                 break;
             }
-            for d in FACINGS {
-                let n = cell_pos + d;
+            // Un fil relie deux isolateurs comme s'ils se touchaient.
+            let strung = if kind == NetworkKind::Energy {
+                wired(&*grid, cell_pos)
+            } else {
+                Vec::new()
+            };
+            for n in FACINGS.map(|d| cell_pos + d).into_iter().chain(strung) {
                 if seen.contains(&n) || self.class_of(grid.block(n)) != Some(class) {
                     continue;
                 }
@@ -891,6 +897,15 @@ fn tick_items(
     changed.sort_by_key(|p| p.to_array());
     changed.dedup();
     changed
+}
+
+/// Les isolateurs reliés à celui-ci par un fil que les deux bouts notent.
+fn wired(grid: &(impl BlockAccess + ?Sized), pos: IVec3) -> Vec<IVec3> {
+    wire_ends(grid.block_entity(pos))
+        .into_iter()
+        .filter(|&end| wire_ends(grid.block_entity(pos + end)).contains(&-end))
+        .map(|end| pos + end)
+        .collect()
 }
 
 // ----- Le comportement des conduits -----

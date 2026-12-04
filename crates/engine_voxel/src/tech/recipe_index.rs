@@ -89,6 +89,10 @@ pub enum RecipeLayout {
         fluid_outputs: Vec<(String, u32)>,
         extras: Vec<(ItemId, u32, f32)>,
         heat: u8,
+        /// La veine qu'il faut sous la machine.
+        vein: Option<String>,
+        /// L'échantillon que le passage de la soufflerie doit tenir.
+        sample: Option<ItemId>,
     },
     /// Une pièce qui passe par ces étapes (le type de recette de la machine et les pièces
     /// qu'elle ajoute), `loops` fois ; `seconds` en tout.
@@ -214,6 +218,8 @@ impl RecipeIndex {
                         fluid_outputs: r.fluid_outputs.clone(),
                         extras: r.extras.clone(),
                         heat: r.heat,
+                        vein: r.vein.clone(),
+                        sample: r.sample,
                     },
                     outputs: r.outputs.clone(),
                     crafting: None,

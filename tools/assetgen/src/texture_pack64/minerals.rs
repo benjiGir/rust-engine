@@ -190,12 +190,52 @@ pub(super) fn paint(name: &str, stone: &mut [Pixel]) {
     paint_scaled(name, stone, SIDE);
 }
 
-/// Dessine les mêmes pépites et cristaux dans le repère du bloc à la résolution voulue.
-pub(crate) fn paint_scaled(name: &str, stone: &mut [Pixel], side: usize) {
-    let material = Mineral::of(name);
-    let seed = name.bytes().fold(2677u64, |a, b| {
+fn mineral_seed(name: &str) -> u64 {
+    name.bytes().fold(2677u64, |a, b| {
         a.wrapping_mul(41).wrapping_add(u64::from(b))
-    });
+    })
+}
+
+/// Dans la roche du 128, les éclats suivent la même fracture inclinée.
+pub(crate) fn paint_vein(name: &str, stone: &mut [Pixel], side: usize) {
+    let material = Mineral::of(name);
+    let seed = mineral_seed(name);
+    let angle: f32 = [0.21, 0.94, 1.77, 2.64][(seed % 4) as usize];
+    let (sin, cos) = angle.sin_cos();
+    for (i, (along, across, size)) in [
+        (-20.0, -0.5, 4.2),
+        (-13.0, 1.3, 5.25),
+        (-4.2, -1.7, 7.30),
+        (6.6, 0.5, 6.00),
+        (15.9, -1.0, 6.12),
+        (23.0, 1.2, 3.40),
+        (-10.0, 8.5, 2.35),
+        (9.1, -8.0, 3.04),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let grain = texel_hash(i, 7, seed);
+        let shift = (grain % 25) as f32 * 0.17 - 2.0;
+        let width = size * (0.91 + (grain >> 9) as u8 as f32 * 0.00094);
+        draw(
+            stone,
+            side,
+            &material,
+            Inclusion {
+                x: 32.0 + along * cos - (across + shift) * sin,
+                y: 32.0 + along * sin + (across + shift) * cos,
+                scale: width,
+                angle: angle - 0.6 + shift * 0.20,
+                profile: grain,
+            },
+        );
+    }
+}
+
+fn paint_scaled(name: &str, stone: &mut [Pixel], side: usize) {
+    let material = Mineral::of(name);
+    let seed = mineral_seed(name);
 
     // Centres décalés et tournés selon le minerai pour distinguer les gisements.
     for (index, (x, y, size)) in [

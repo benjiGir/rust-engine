@@ -1,0 +1,10 @@
+// Les fluides de l'arrosage : malaxés dans une cuve à partir d'eau, puis menés par tuyau à un
+// arroseur. `fertilizes` fait pousser les cultures, `potion` répand l'effet de cette potion.
+[
+    (id: "mecanique:liquid_fertilizer", name: "Engrais liquide", color: (0.35, 0.26, 0.10, 0.9), viscosity: 8, density: 1100, temperature: 300, fertilizes: true),
+    (id: "mecanique:mist_healing", name: "Brume de soin", color: (0.85, 0.35, 0.35, 0.7), viscosity: 5, density: 1000, temperature: 300, potion: "core:potion_healing"),
+    (id: "mecanique:mist_regeneration", name: "Brume de régénération", color: (0.80, 0.45, 0.70, 0.7), viscosity: 5, density: 1000, temperature: 300, potion: "core:potion_regeneration"),
+    (id: "mecanique:mist_speed", name: "Brume de vitesse", color: (0.40, 0.75, 0.85, 0.7), viscosity: 5, density: 1000, temperature: 300, potion: "core:potion_speed"),
+    (id: "mecanique:mist_strength", name: "Brume de force", color: (0.55, 0.35, 0.25, 0.7), viscosity: 5, density: 1000, temperature: 300, potion: "core:potion_strength"),
+    (id: "mecanique:mist_fire_resistance", name: "Brume ignifuge", color: (0.95, 0.60, 0.20, 0.7), viscosity: 5, density: 1000, temperature: 300, potion: "core:potion_fire_resistance"),
+]

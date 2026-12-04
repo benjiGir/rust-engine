@@ -238,6 +238,11 @@ impl VoxelServer {
             content.brewing.clone(),
             &content.recipes,
         );
+        // Les gisements se placent d'après la graine du terrain ouvert.
+        let veins = Arc::new(engine_voxel::VeinField::new(
+            world.borrow().generator().seed(),
+            (*content.veins).clone(),
+        ));
         // Les machines à données des mods, leurs cuves, leurs outils et leurs foyers.
         engine_voxel::register_processors(
             &mut mods.machines,
@@ -246,6 +251,7 @@ impl VoxelServer {
             content.machine_recipes.clone(),
             content.smelting.clone(),
             content.recipes.clone(),
+            veins.clone(),
         );
         enchanting::library::register(&mut mods.machines, &registry);
         // Les chevilles d'assemblage du monde.
@@ -418,6 +424,7 @@ impl VoxelServer {
         let players = players::Players::new(local);
         players.sync_ecs(&mut ecs);
         let mut server = VoxelServer {
+            veins,
             contraptions: Default::default(),
             cart_stops: Default::default(),
             sends: Default::default(),

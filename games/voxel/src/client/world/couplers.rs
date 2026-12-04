@@ -26,7 +26,7 @@ fn bar(from: Vec3, to: Vec3, layer: u32) -> CubeInstance {
     cord(from, to, THICK, layer)
 }
 
-fn cord(from: Vec3, to: Vec3, thick: f32, layer: u32) -> CubeInstance {
+pub(super) fn cord(from: Vec3, to: Vec3, thick: f32, layer: u32) -> CubeInstance {
     let along = to - from;
     let flat = glam::Vec2::new(along.x, along.z).length();
     let size = Vec3::new(along.length(), thick, thick);

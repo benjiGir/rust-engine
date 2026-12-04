@@ -40,7 +40,8 @@ use crate::server::VoxelServer;
 /// 21 : la manche (ailes), la hauteur tenue (aérolithes) et les cordes.
 /// 26 : compression des tampons et mouvement du levier de décrochage.
 /// 28 : déraillement, cric et effets de chaudière répliqués.
-pub const PROTOCOL: u32 = 29;
+/// 30 : effets d’atelier répliqués.
+pub const PROTOCOL: u32 = 30;
 /// Le port par défaut (le suivant s'il est pris).
 pub const DEFAULT_PORT: u16 = 25600;
 /// Au-delà de ces octets en attente vers un joueur, ses chunks neufs attendent.

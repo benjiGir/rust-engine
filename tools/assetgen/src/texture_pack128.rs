@@ -72,7 +72,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             .unwrap();
         let name = relative.file_stem().unwrap().to_str().unwrap();
         let (native, base) = read(&input)?;
-        let pixels = if namespace == "core" && kind == "textures" {
+        let mut pixels = if namespace == "core" && kind == "textures" {
             match name {
                 "stone" => stone.clone(),
                 "dirt" => dirt.clone(),
@@ -106,7 +106,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
                         crate::ore_veins::ORES.iter().find(|ore| ore.name == name)
                     {
                         let mut pixels = stone.clone();
-                        crate::texture_pack64::paint_mineral(ore.name, &mut pixels, SIDE);
+                        crate::texture_pack64::paint_vein(ore.name, &mut pixels, SIDE);
                         pixels
                     } else {
                         material::draw(&atlas, namespace, kind, name, &base, native)
@@ -116,6 +116,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         } else {
             material::draw(&atlas, namespace, kind, name, &base, native)
         };
+        crate::pack_style::Style::Raw.apply(namespace, kind, name, &mut pixels, SIDE);
         let path = assets.join("assets").join(relative);
         save(&path, SIDE as u32, &pixels)?;
         written.push(path);
@@ -124,7 +125,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     let manifest = assets.join("pack.ron");
     fs::write(
         &manifest,
-        "(id: \"earth-copper-128\", name: \"Terres et matières\", resolution: 128, description: \"Pierre poreuse, bois veiné et métaux patinés. Les matières réalistes, les biomes et les ateliers dans leur version 128 × 128.\")\n",
+        "(id: \"earth-copper-128\", name: \"Terres et matières\", resolution: 128, description: \"Pierre poreuse, fibres visibles, acier brossé et cuivre nu. Des matières naturelles aux nuances plus neutres.\")\n",
     )?;
     written.push(manifest);
     Ok(written)
@@ -168,7 +169,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hd_ores_keep_the_64_pack_deposits_and_join_their_host_rock() {
+    fn hd_ores_draw_new_deposits_with_the_same_host_rock() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../texture_packs");
         let original = root.join("earth-copper-64/assets/core/textures");
         let detailed = root.join(ID).join("assets/core/textures");
@@ -179,7 +180,7 @@ mod tests {
             let (_, reference) = read(&original.join(&file)).unwrap();
             let (side, pixels) = read(&detailed.join(&file)).unwrap();
             assert_eq!(side, SIDE);
-            let (mut overlap, mut union) = (0, 0);
+            let (mut overlap, mut union, mut visibly_changed) = (0, 0, 0);
             for (i, pixel) in pixels.iter().enumerate() {
                 let (x, y) = (i % SIDE, i / SIDE);
                 let old = x / 2 + y / 2 * 64;
@@ -190,10 +191,18 @@ mod tests {
                 }
                 overlap += usize::from(old_deposit && new_deposit);
                 union += usize::from(old_deposit || new_deposit);
+                visibly_changed += usize::from(
+                    (0..3).any(|channel| pixel[channel].abs_diff(detailed_rock[i][channel]) >= 40),
+                );
             }
             assert!(
-                union > 0 && overlap * 100 > union * 88,
-                "gisement de {}",
+                visibly_changed >= side * side / 30,
+                "{} : le minerai doit rester lisible dans la roche",
+                ore.name
+            );
+            assert!(
+                overlap * 100 < union * 72,
+                "{} : les filons du 128 doivent avoir une nouvelle disposition",
                 ore.name
             );
         }

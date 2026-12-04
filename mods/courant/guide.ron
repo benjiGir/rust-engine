@@ -1,0 +1,31 @@
+(
+    chapters: [
+        (
+            id: "courant:basics",
+            title: "Le courant",
+            icon: "dynamo",
+            pages: [
+                (
+                    title: "Produire",
+                    text: "La génératrice prend un arbre par le côté et rend de l'énergie, d'autant plus qu'il tourne vite et qu'elle pèse sur lui. Un câble ou un isolateur posé contre elle l'emporte. Elle rend toujours moins qu'un moteur électrique n'en dépense.",
+                    items: ["dynamo", "mecanique:shaft"],
+                ),
+                (
+                    title: "Transporter et garder",
+                    text: "Deux isolateurs se relient par un fil : le fil en main, accroupi, un clic droit sur le premier puis sur le second, jusqu'à 24 cases. Chaque tranche de huit cases prend un fil, rendu quand un isolateur est cassé. Les accumulateurs qui se touchent partagent leur charge : posez-en autant qu'il faut pour un plus grand banc.",
+                    items: ["insulator", "wire", "accumulator"],
+                ),
+                (
+                    title: "La bobine",
+                    text: "Reliée au courant au-dessus d'une courroie ou d'un établi de pose, la bobine retient la foreuse électrique qui passe et la recharge. Chargée, elle foudroie les créatures qui s'en approchent. La foreuse à bout de charge ne casse pas : elle ne mine plus mieux que la main.",
+                    items: ["coil", "electric_drill"],
+                ),
+                (
+                    title: "Le laminoir",
+                    text: "Entraîné par un arbre, il étire un lingot de cuivre en fil et un lingot de fer en barres, dans ses cases ou sur la courroie qui passe dessous.",
+                    items: ["rolling_mill", "wire", "rod"],
+                ),
+            ],
+        ),
+    ],
+)

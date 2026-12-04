@@ -63,6 +63,47 @@ pub struct ItemTransfer {
     pub item: ItemStack,
 }
 
+/// Un effet visuel déclenché par le travail d’un atelier. Tous les points sont dans le monde.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum WorkshopEffect {
+    Spray {
+        at: Vec3,
+        right: Vec3,
+        forward: Vec3,
+        tint: [f32; 4],
+        mist: bool,
+    },
+    Arc {
+        from: Vec3,
+        to: Vec3,
+    },
+    Charge {
+        from: Vec3,
+        to: Vec3,
+    },
+    Air {
+        from: Vec3,
+        to: Vec3,
+        kind: WorkshopAir,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum WorkshopAir {
+    Frost,
+    Grit,
+    Dye([f32; 3]),
+}
+
+impl WorkshopEffect {
+    pub fn origin(self) -> Vec3 {
+        match self {
+            Self::Spray { at, .. } => at,
+            Self::Arc { from, .. } | Self::Charge { from, .. } | Self::Air { from, .. } => from,
+        }
+    }
+}
+
 /// Ce qu'une machine demande au jeu, et que le moteur ne sait pas faire lui-même.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MachineAction {
@@ -100,6 +141,17 @@ pub enum MachineAction {
         slot: usize,
         pos: IVec3,
         look: IVec3,
+    },
+    /// Un arroseur répand la potion `potion` sur les joueurs qui sont sous lui.
+    Mist {
+        pos: IVec3,
+        potion: String,
+        tint: [f32; 4],
+    },
+    Workshop(WorkshopEffect),
+    /// Une bobine chargée cherche une créature à foudroyer autour de `pos`.
+    Arc {
+        pos: IVec3,
     },
     /// Le joueur du clic échange ce qu'il tient avec la case `slot` de ce bloc
     /// (`exchange_held`) : les piles passent entières, usure comprise.

@@ -16,7 +16,13 @@ mod tools;
 mod workshop;
 
 pub(crate) use meadow::draw_cultivated;
-pub(crate) use minerals::paint_scaled as paint_mineral;
+pub(crate) use minerals::paint_vein;
+
+pub(crate) fn draw_tool(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
+    let (tier, tool) = name.split_once('_')?;
+    (tools::MATERIALS.contains(&tier) && tools::TOOLS.contains(&tool))
+        .then(|| tools::draw(tier, tool, side))
+}
 
 const SIDE: usize = 64;
 const FOLDER: &str = "texture_packs/earth-copper-64";
@@ -75,6 +81,7 @@ impl Pack {
             crate::biome_art::finish(name, &mut packed, SIDE);
         }
         packed.iter_mut().for_each(|pixel| *pixel = grade(*pixel));
+        crate::pack_style::Style::Kiln.apply(ns, kind, name, &mut packed, SIDE);
         save(&path, SIDE as u32, &packed)?;
         self.paths.push(path);
         Ok(())
@@ -238,7 +245,7 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
     for tier in tools::MATERIALS {
         for kind in tools::TOOLS {
             let name = format!("{tier}_{kind}");
-            pack.write("core", "items", &name, &tools::draw(tier, kind))?;
+            pack.write("core", "items", &name, &tools::draw(tier, kind, SIDE))?;
         }
     }
     let wand = magic_items::draw("wand", SIDE).expect("baguette connue");
@@ -271,11 +278,15 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
                 {
                     continue;
                 }
-                let native = if matches!(ns.as_str(), "mecanique" | "envol") {
+                let native = if matches!(ns.as_str(), "mecanique" | "envol" | "courant") {
                     let artwork = if ns == "envol" {
                         crate::textures::flight::draw(&name, SIDE, kind == "items")
                     } else {
-                        crate::mechanical_art::draw(&name, SIDE, kind == "items")
+                        if crate::textures::industry::contains(&ns, kind, &name) {
+                            crate::textures::industry::draw(&name, SIDE, kind == "items")
+                        } else {
+                            crate::mechanical_art::draw(&name, SIDE, kind == "items")
+                        }
                     };
                     artwork.map(|pixels| {
                         pixels
@@ -317,7 +328,7 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
     let manifest = pack.folder.join("pack.ron");
     fs::write(
         &manifest,
-        "(id: \"earth-copper-64\", name: \"Sous-bois et forge\", resolution: 64, description: \"Roches fracturées, sous-bois moussus, bois vieilli, maçonnerie et métal patinés.\")\n",
+        "(id: \"earth-copper-64\", name: \"Sous-bois et forge\", resolution: 64, description: \"Sous-bois chauds, pierre stratifiée, bois vieilli et ateliers en émail vert et laiton patiné.\")\n",
     )?;
     pack.paths.push(manifest);
     Ok(pack.paths)

@@ -14,6 +14,7 @@
 use glam::IVec3;
 
 use crate::block::BlockId;
+use crate::blocks::sprinkler::sprinkled;
 use crate::grid::GridPos;
 use crate::registry::BlockRegistry;
 use crate::tech::machines::{BlockBehavior, MachineContext};
@@ -50,14 +51,15 @@ pub fn is_farmland(registry: &BlockRegistry, block: BlockId) -> bool {
 /// De l'eau assez près de `pos` pour l'irriguer ?
 pub fn is_irrigated(world: &World, registry: &BlockRegistry, pos: IVec3) -> bool {
     let r = IRRIGATION_REACH;
-    (0..=1).any(|dy| {
-        (-r..=r).any(|dx| {
-            (-r..=r).any(|dz| {
-                let block = world.block(pos + IVec3::new(dx, dy, dz));
-                registry.def(block).fluid.as_deref() == Some("core:water")
+    sprinkled(world, pos)
+        || (0..=1).any(|dy| {
+            (-r..=r).any(|dx| {
+                (-r..=r).any(|dz| {
+                    let block = world.block(pos + IVec3::new(dx, dy, dz));
+                    registry.def(block).fluid.as_deref() == Some("core:water")
+                })
             })
         })
-    })
 }
 
 /// Ce que devient le bloc en `pos` sous la houe : de la terre labourée (déjà humide

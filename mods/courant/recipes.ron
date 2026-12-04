@@ -1,0 +1,10 @@
+(
+    shaped: [
+        (pattern: [" p ", "sgs", "###"], key: {"p": "mecanique:iron_plate", "s": "mecanique:shaft", "g": "mecanique:gear", "#": "#planks"}, result: ("rolling_mill", 1)),
+        (pattern: [" r ", "wsw", "ppp"], key: {"r": "rod", "w": "wire", "s": "mecanique:shaft", "p": "mecanique:iron_plate"}, result: ("dynamo", 1)),
+        (pattern: ["g", "g", "r"], key: {"g": "core:glass", "r": "rod"}, result: ("insulator", 2)),
+        (pattern: ["pwp", "pbp", "pwp"], key: {"p": "mecanique:iron_plate", "w": "wire", "b": "core:battery"}, result: ("accumulator", 1)),
+        (pattern: ["www", "wrw", "ppp"], key: {"w": "wire", "r": "rod", "p": "mecanique:iron_plate"}, result: ("coil", 1)),
+        (pattern: ["ppp", " b ", " r "], key: {"p": "mecanique:iron_plate", "b": "core:battery", "r": "rod"}, result: ("electric_drill", 1)),
+    ],
+)

@@ -42,6 +42,10 @@ impl VoxelGame {
                     f64::from(self.client.renderer.time),
                 );
             }
+            Feedback::Workshop(effect) => self
+                .client
+                .machine_fx
+                .workshop(effect, self.client.renderer.time),
             Feedback::RailMotion(motion) => {
                 self.client
                     .grid_meshes

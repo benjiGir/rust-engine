@@ -59,6 +59,7 @@ pub use blocks::farming::{
 };
 pub use blocks::machine_placement::machine_placement;
 pub use blocks::machine_use::{BUCKET, FERTILIZER, MachineUse, machine_use};
+pub use blocks::sprinkler::{MIST_USE, SPRINKLER, SPRINKLER_DROP, SPRINKLER_REACH};
 pub use chisel::{ChiselGroup, ChiselGroups, ChiselMode};
 pub use chunk::{BlockEntity, CHUNK_SIZE, Chunk, DEFAULT_LIGHT, WireError};
 pub use edited_surface::{ChunkSurface, EditedSurfaces};
@@ -189,7 +190,7 @@ pub use tech::kinetics::stroke::{direction as stroke_direction, posed_boxes as s
 pub use tech::kinetics::{KineticNetwork, KineticState, KineticStatus, Kinetics, MAX_SPEED};
 pub use tech::machines::{
     BlockBehavior, Clock, ItemTransfer, Lamp, MACHINE_TICKS_PER_SECOND, MAX_POWER, MachineAction,
-    MachineContext, Machines, Scheduler, TickReport, received_power,
+    MachineContext, Machines, Scheduler, TickReport, WorkshopAir, WorkshopEffect, received_power,
 };
 pub use tech::moorings::{MOORING_SLOTS, face_toward, pour};
 pub use tech::networks::{
@@ -200,7 +201,12 @@ pub use tech::parcels::{
     PACKER_SLOTS, PARCEL_SLOTS, STOCKKEEPER, UNPACKER, UNPACKER_SLOTS, address_matches,
     block_label, clean_address, filter_passes, mailbox_has_mail,
 };
+pub use tech::power::{
+    ACCUMULATOR, DYNAMO, INSULATOR, ITEM_WEAR_MASK, MAX_WIRES, set_wire_ends, wire_cost, wire_ends,
+};
 pub use tech::processor::burner::{BURNER, BurnerDef, burner_progress};
+pub use tech::processor::coil::{ARC_COST, COIL};
+pub use tech::processor::veins::{Vein, VeinField, Veins};
 pub use tech::processor::{
     HeadDef, PROCESSOR, ProcessorDef, processor_cycles, processor_progress,
     register as register_processors,

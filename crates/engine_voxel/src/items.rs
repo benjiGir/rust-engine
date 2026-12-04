@@ -154,6 +154,15 @@ pub struct ItemDef {
     /// Un **sifflet d'appel** (`train_call: true`) : sur un panneau de gare, il fait venir un
     /// train en horaire.
     pub train_call: bool,
+    /// Une **sonde** (`probe: true`) : un clic droit dit le gisement sous les pieds et les plus
+    /// proches.
+    pub probe: bool,
+    /// Un objet **à tendre** (`wire: 24`) : accroupi, il relie deux isolateurs distants d'au
+    /// plus tant de cases.
+    pub wire: Option<u32>,
+    /// Un outil **rechargeable** (`rechargeable: true`) : à bout d'usure il ne casse pas, il
+    /// s'arrête, et une bobine lui rend sa charge.
+    pub rechargeable: bool,
     /// Sa couleur, pour l'objet posé au sol.
     pub color: [f32; 3],
     pub icon: Icon,
@@ -201,6 +210,12 @@ struct ItemEntry {
     timetable: bool,
     #[serde(default)]
     train_call: bool,
+    #[serde(default)]
+    probe: bool,
+    #[serde(default)]
+    wire: Option<u32>,
+    #[serde(default)]
+    rechargeable: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -297,6 +312,9 @@ impl ItemRegistry {
                 drawbar: false,
                 timetable: false,
                 train_call: false,
+                probe: false,
+                wire: None,
+                rechargeable: false,
                 color: def.color,
                 icon: Icon::Block(id),
             };
@@ -346,6 +364,12 @@ impl ItemRegistry {
                 bail!("trop d'objets");
             }
             let (r, g, b) = e.color;
+            if e.rechargeable && e.durability.is_none() {
+                bail!(
+                    "{origin} : l'objet « {} » est rechargeable sans `durability`",
+                    e.id
+                );
+            }
             let stackable = e.durability.is_none() && !e.parcel && !e.template;
             for old in &e.formerly {
                 if self.by_key.contains_key(old)
@@ -377,6 +401,9 @@ impl ItemRegistry {
                 drawbar: e.drawbar,
                 timetable: e.timetable,
                 train_call: e.train_call,
+                probe: e.probe,
+                wire: e.wire,
+                rechargeable: e.rechargeable,
                 color: [r, g, b],
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,

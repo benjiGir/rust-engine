@@ -222,6 +222,7 @@ pub enum Feedback {
         item: String,
     },
     RailMotion(RailMotion),
+    Workshop(engine_voxel::WorkshopEffect),
 }
 
 /// Ce que la fenêtre a reçu de son joueur.
@@ -636,6 +637,16 @@ impl crate::server::VoxelServer {
             .push((id, ServerMsg::Feedback(Feedback::Toast(text.to_string()))));
     }
 
+    /// Les joueurs proches reçoivent le même effet, y compris l'hôte.
+    pub(crate) fn workshop(&mut self, effect: engine_voxel::WorkshopEffect) {
+        let origin = effect.origin();
+        self.replies.extend(self.players.iter().filter_map(|p| {
+            let at = crate::player::body(&self.ecs, p.entity).position;
+            (at.distance_squared(origin) <= 64.0 * 64.0)
+                .then_some((p.id, ServerMsg::Feedback(Feedback::Workshop(effect))))
+        }));
+    }
+
     /// Un son à un endroit du monde, pour les joueurs à moins de [`SOUND_REACH`] blocs.
     pub fn sound_at(&mut self, key: &str, position: glam::Vec3) {
         self.sound_within(key, position, SOUND_REACH);
@@ -846,6 +857,10 @@ mod tests {
             Feedback::RailMotion(RailMotion::Release {
                 car: engine_voxel::GridId(1),
                 cell: glam::IVec3::Z,
+            }),
+            Feedback::Workshop(engine_voxel::WorkshopEffect::Arc {
+                from: Vec3::Y,
+                to: Vec3::X,
             }),
             Feedback::Punch,
         ] {

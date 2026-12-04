@@ -63,6 +63,8 @@ pub struct VoxelServer {
     /// Les lignes de console à exécuter par la fenêtre hôte (voir
     /// `server/intents.rs::handle_command`).
     pub pending_commands: Vec<String>,
+    /// Les gisements du monde ouvert, placés d'après sa graine.
+    pub veins: Arc<engine_voxel::VeinField>,
     /// Les blocs, et le reste du contenu (objets, recettes...) : partagés par `Arc`.
     pub registry: Arc<engine_voxel::BlockRegistry>,
     pub content: crate::content::Content,

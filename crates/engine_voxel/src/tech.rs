@@ -29,6 +29,7 @@ pub(crate) mod moorings;
 pub(crate) mod network_visual;
 pub(crate) mod networks;
 pub(crate) mod parcels;
+pub(crate) mod power;
 pub(crate) mod processor;
 pub(crate) mod recipe_index;
 pub(crate) mod storage;
@@ -434,6 +435,13 @@ pub fn natives(registry: &BlockRegistry) -> Vec<(&'static str, Rc<dyn BlockBehav
         out.push(("core:water_column", Rc::new(WaterColumn { water })));
     }
     out.push(("core:motor", Rc::new(Motor)));
+    out.push((power::DYNAMO, Rc::new(power::Dynamo)));
+    out.push((
+        crate::blocks::sprinkler::SPRINKLER,
+        Rc::new(crate::blocks::sprinkler::Sprinkler),
+    ));
+    out.push((power::ACCUMULATOR, Rc::new(power::Accumulator)));
+    out.push((power::INSULATOR, Rc::new(networks::Conduit)));
     out.push(("core:propeller", Rc::new(Propeller)));
     out.push(("core:mooring_out", Rc::new(moorings::Mooring(Io::In))));
     out.push(("core:mooring_in", Rc::new(moorings::Mooring(Io::Out))));

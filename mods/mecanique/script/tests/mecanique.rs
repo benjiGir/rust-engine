@@ -383,15 +383,23 @@ fn the_press_works_over_the_depot_and_the_belts() {
 }
 
 #[test]
-fn the_fan_has_three_winds_and_the_crusher_doubles_the_ore() {
+fn the_fan_has_six_winds_and_the_crusher_doubles_the_ore() {
     let h = Harness::for_mod("mecanique").unwrap();
     let def = |key: &str| h.registry.def(h.block_id(key));
     let blower = def("mecanique:fan").blower.as_ref().unwrap();
     let recipes: Vec<_> = blower.winds.iter().map(|w| w.recipes.as_deref()).collect();
-    // L'eau lave, la lave prend les recettes du four, la chaleur fume.
+    // L'eau lave, la lave prend les recettes du four, la chaleur fume, la neige gèle, le sable
+    // ponce et un échantillon teint.
     assert_eq!(
         recipes,
-        [Some("mecanique:wash"), None, Some("mecanique:smoke")]
+        [
+            Some("mecanique:wash"),
+            None,
+            Some("mecanique:smoke"),
+            Some("mecanique:freeze"),
+            Some("mecanique:sand"),
+            Some("mecanique:dye"),
+        ]
     );
     let crusher = def("mecanique:crusher").processor.as_ref().unwrap();
     assert_eq!(crusher.recipes.as_deref(), Some("mecanique:crush"));

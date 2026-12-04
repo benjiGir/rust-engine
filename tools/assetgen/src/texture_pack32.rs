@@ -116,6 +116,37 @@ fn harmonize(
         }
     }
 }
+/// Corrige un saut de palette lorsque tous les pixels d'un aplat prennent le même cran.
+fn balance_palette(
+    canvas: &mut draw::Canvas,
+    source: &[Pixel],
+    trim: Option<crate::machine_faces::Trim>,
+) {
+    let opaque = canvas.0.iter().filter(|p| p[3] != 0).count() as f64;
+    for channel in 0..3 {
+        let delta = mean(source, channel) - mean(&canvas.0, channel);
+        if delta.abs() < 0.019 {
+            continue;
+        }
+        let step = if delta > 0.0 { 8 } else { -8 };
+        let mut error = delta * opaque;
+        for i in 0..canvas.0.len() {
+            // Le pas impair parcourt la grille 32 × 32 sans former une bordure.
+            let i = (i * 181) % canvas.0.len();
+            let pixel = &mut canvas.0[i];
+            if pixel[3] == 0 || trim.is_some_and(|t| t.contains(i, SIDE)) {
+                continue;
+            }
+            let next = quantize(i32::from(pixel[channel]) + step);
+            let change = linear(next) - linear(pixel[channel]);
+            if (error - change).abs() < error.abs() {
+                pixel[channel] = next;
+                error -= change;
+            }
+        }
+    }
+}
+
 fn refine(source: &[Pixel], name: &str, item: bool) -> Vec<Pixel> {
     if !item && let Some(pixels) = crate::natural_surfaces::draw(name, SIDE) {
         let mut canvas = draw::Canvas(pixels);
@@ -236,7 +267,11 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             for source in sources {
                 let name = source.file_stem().unwrap().to_string_lossy();
                 let (size, source_pixels) = read(&source)?;
-                let native = if matches!(namespace.as_str(), "mecanique" | "envol") {
+                let atelier = crate::textures::industry::contains(&namespace, kind, &name);
+                let native = if atelier {
+                    crate::textures::industry::draw(&name, SIDE, kind == "items")
+                        .map(|pixels| draw::Canvas(pixels).finish())
+                } else if matches!(namespace.as_str(), "mecanique" | "envol" | "courant") {
                     let artwork = if namespace == "envol" {
                         crate::textures::flight::draw(&name, SIDE, kind == "items")
                     } else {
@@ -271,6 +306,21 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
                     harmonize(&mut canvas, &source_pixels, None);
                     pixels = canvas.finish();
                 }
+                crate::pack_style::Style::Slate.apply(&namespace, kind, &name, &mut pixels, SIDE);
+                if !atelier
+                    && !name.ends_with("_tint")
+                    && !crate::pack_style::shares_pixels(&namespace, kind, &name)
+                {
+                    let mut canvas = draw::Canvas(pixels);
+                    let trim = if kind == "textures" {
+                        crate::machine_faces::join_trim(&name, &mut canvas.0, SIDE)
+                    } else {
+                        None
+                    };
+                    harmonize(&mut canvas, &source_pixels, trim);
+                    balance_palette(&mut canvas, &source_pixels, trim);
+                    pixels = canvas.finish();
+                }
                 let target = pack
                     .join("assets")
                     .join(&namespace)
@@ -286,7 +336,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     let manifest = pack.join("pack.ron");
     fs::write(
         &manifest,
-        "(id: \"earth-copper-32\", name: \"Terre, ardoise et cuivre\", resolution: 32, description: \"Dessins natifs : herbe en touffes, roche éclatée, bois veiné, ferrures et outils forgés.\")\n",
+        "(id: \"earth-copper-32\", name: \"Terre, ardoise et cuivre\", resolution: 32, description: \"Aplats de pixel art, ardoise et acier froid, herbe en touffes et machines de chantier aux bandes ocre.\")\n",
     )?;
     paths.push(manifest);
     Ok(paths)
@@ -604,12 +654,25 @@ mod tests {
                 let (_, source) = read(&original).unwrap();
                 let (size, packed) = read(&path).unwrap();
                 assert_eq!(size, 32);
-                for channel in 0..3 {
-                    assert!(
-                        (mean(&source, channel) - mean(&packed, channel)).abs() < 0.02,
-                        "moyenne de repli : {}",
-                        relative.display()
-                    );
+                // Les machines d’atelier ont une peinture de chantier dédiée dans ce pack.
+                let atelier = crate::textures::industry::contains(
+                    namespace.to_str().unwrap(),
+                    path.parent()
+                        .unwrap()
+                        .file_name()
+                        .unwrap()
+                        .to_str()
+                        .unwrap(),
+                    path.file_stem().unwrap().to_str().unwrap(),
+                );
+                if !atelier {
+                    for channel in 0..3 {
+                        assert!(
+                            (mean(&source, channel) - mean(&packed, channel)).abs() < 0.02,
+                            "moyenne de repli : {}",
+                            relative.display()
+                        );
+                    }
                 }
                 assert!(
                     packed

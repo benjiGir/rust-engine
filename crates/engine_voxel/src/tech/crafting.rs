@@ -68,7 +68,7 @@ impl Ingredient {
     }
 }
 
-fn qualify(name: &str, namespace: &str) -> String {
+pub(crate) fn qualify(name: &str, namespace: &str) -> String {
     if name.contains(':') {
         name.to_string()
     } else {
@@ -431,6 +431,11 @@ pub struct MachineRecipe {
     pub fluid_outputs: Vec<(String, u32)>,
     /// La chaleur qu'il faut sous la machine (0 : aucune).
     pub heat: u8,
+    /// La veine sur laquelle la machine doit se tenir (voir `processor/veins.rs`).
+    pub vein: Option<String>,
+    /// L'échantillon qu'un support doit tenir dans le passage d'une soufflerie (une
+    /// teinture) ; il ne se consomme pas.
+    pub sample: Option<ItemId>,
     /// L'étape d'un assemblage (`sequences:`) que fait cette recette.
     pub stage: Option<Stage>,
 }
@@ -443,6 +448,8 @@ impl MachineRecipe {
             || !self.extras.is_empty()
             || !self.fluid_inputs.is_empty()
             || !self.fluid_outputs.is_empty()
+            || self.vein.is_some()
+            || self.sample.is_some()
     }
 
     /// Ce que la recette prendrait dans ces cases (objet, nombre) : une liste (case, nombre à
@@ -505,6 +512,12 @@ struct MachineEntry {
     time: f32,
     #[serde(default)]
     energy: u64,
+    /// Vide : n'importe où.
+    #[serde(default)]
+    vein: String,
+    /// Vide : aucun échantillon.
+    #[serde(default)]
+    sample: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -589,6 +602,10 @@ impl MachineRecipes {
                         fluid_inputs: fluids(&e.fluid_inputs),
                         fluid_outputs: fluids(&e.fluid_outputs),
                         heat: e.heat,
+                        vein: (!e.vein.is_empty()).then(|| qualify(&e.vein, namespace)),
+                        sample: (!e.sample.is_empty())
+                            .then(|| item(&e.sample))
+                            .transpose()?,
                         stage: None,
                     });
             }
@@ -627,6 +644,15 @@ impl MachineRecipes {
                     .sum();
                 have >= *need
             })
+        })
+    }
+
+    /// Les veines que réclament les recettes, avec leur type (pour vérifier les données).
+    pub fn veins_used(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.by_kind.iter().flat_map(|(kind, recipes)| {
+            recipes
+                .iter()
+                .filter_map(move |r| Some((kind.as_str(), r.vein.as_deref()?)))
         })
     }
 

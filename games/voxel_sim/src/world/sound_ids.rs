@@ -26,3 +26,11 @@ pub const TRAIN_WHISTLE: &str = "core:train_whistle";
 pub const DOOR_OPEN: &str = "core:chest_open";
 
 pub const DOOR_CLOSE: &str = "core:chest_close";
+
+pub const WIRE_TENSION: &str = "core:wire_tension";
+
+pub const PROSPECT_PING: &str = "core:prospect_ping";
+
+pub const ELECTRIC_ARC: &str = "core:electric_arc";
+
+pub const POTION_MIST: &str = "core:potion_mist";

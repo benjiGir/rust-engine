@@ -18,12 +18,13 @@
 //! Une machine à réservoir d'entrée est un **verseur** (`pourer.rs`) : elle seule y fait les
 //! recettes à fluide.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use glam::IVec3;
 
 use super::blower::BlowerDef;
+use super::coil;
 use super::{Processor, complete_progress, read_progress, write_progress};
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
@@ -40,10 +41,10 @@ use crate::tech::machines::MachineContext;
 pub(super) const IDLE: u32 = 8;
 pub(super) const FLAT_SIDES: [IVec3; 4] = [IVec3::NEG_Z, IVec3::X, IVec3::Z, IVec3::NEG_X];
 /// La hauteur d'une machine au-dessus de son support : collée, ou avec une case d'air entre eux.
-const HEIGHTS: [i32; 2] = [1, 2];
+pub(super) const HEIGHTS: [i32; 2] = [1, 2];
 
 /// Rien ne sépare-t-il un support en `at` d'une machine à `height` cases au-dessus ?
-fn clear(ctx: &MachineContext, at: GridPos, height: i32) -> bool {
+pub(super) fn clear(ctx: &MachineContext, at: GridPos, height: i32) -> bool {
     (1..height).all(|y| ctx.block(at.offset(IVec3::Y * y)) == BlockId::AIR)
 }
 
@@ -68,6 +69,8 @@ pub(crate) struct Workers {
     kinds: HashMap<BlockId, (String, bool)>,
     /// Chaque variante de soufflerie : son orientation et ses réglages.
     pub(super) blowers: HashMap<BlockId, (u8, Arc<BlowerDef>)>,
+    /// Les bobines, qui rechargent les outils.
+    pub(super) coils: HashSet<BlockId>,
     pub(super) blocks: Arc<BlockRegistry>,
     pub(super) items: Arc<ItemRegistry>,
     recipes: Arc<MachineRecipes>,
@@ -93,9 +96,15 @@ impl Workers {
             .iter()
             .filter_map(|(id, def)| Some((id, (def.facing_turns(), def.blower.clone()?))))
             .collect();
+        let coils = blocks
+            .iter()
+            .filter(|(_, def)| def.behavior.as_deref() == Some(coil::COIL))
+            .map(|(id, _)| id)
+            .collect();
         Self {
             kinds,
             blowers,
+            coils,
             blocks: blocks.clone(),
             items,
             recipes,
@@ -142,7 +151,9 @@ impl Workers {
         if !self.blocks.def(ctx.block(at)).is_carrier() {
             return None;
         }
-        self.above(ctx, at).or_else(|| self.blowing_on(ctx, at))
+        self.above(ctx, at)
+            .or_else(|| self.charging(ctx, at))
+            .or_else(|| self.blowing_on(ctx, at))
     }
 
     fn above(&self, ctx: &MachineContext, at: GridPos) -> Option<GridPos> {

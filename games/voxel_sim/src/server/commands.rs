@@ -95,6 +95,7 @@ impl VoxelServer {
                 self.day.time = time.rem_euclid(1.0);
                 Ok("heure changée".into())
             }
+            "veins" => Ok(self.veins_report(feet.floor().as_ivec3())),
             "derail" => {
                 self.derailment = match args.first().copied() {
                     Some("on") => true,

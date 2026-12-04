@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 mod dock_fx;
 mod mail_flag;
+mod workshop;
 use dock_fx::DockMotion;
 
 fn smooth(t: f32) -> f32 {
@@ -64,11 +65,16 @@ pub struct MachineFx {
     machines: HashMap<IVec3, Machine>,
     docks: HashMap<IVec3, DockMotion>,
     mail_flags: mail_flag::Flags,
+    workshop: workshop::WorkshopFx,
     models: HashMap<ItemId, Vec<CubeInstance>>,
     registry: Option<Arc<BlockRegistry>>,
     last: Option<f64>,
 }
 impl MachineFx {
+    pub fn workshop(&mut self, effect: engine_voxel::WorkshopEffect, now: f32) {
+        self.workshop.receive(effect, now);
+    }
+
     pub fn dock_transfer(
         &mut self,
         cell: IVec3,
@@ -145,6 +151,7 @@ impl MachineFx {
         now: f64,
         out: &mut Vec<CubeInstance>,
     ) {
+        self.workshop.draw(world.world(), eye, now as f32, out);
         let registry = world.world().registry();
         if self
             .registry

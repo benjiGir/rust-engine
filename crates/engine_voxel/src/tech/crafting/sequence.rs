@@ -84,6 +84,8 @@ impl Sequence {
                 fluid_inputs: Vec::new(),
                 fluid_outputs: Vec::new(),
                 heat: 0,
+                vein: None,
+                sample: None,
                 stage: Some(Stage { done, total }),
             };
             (step.kind.as_str(), recipe)

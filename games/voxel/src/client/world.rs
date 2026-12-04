@@ -19,11 +19,13 @@
 pub mod belts;
 pub mod bogies;
 pub mod couplers;
+mod gauges;
 pub mod smoke;
 pub mod spinning;
 pub mod sway;
 pub mod tracks;
 mod turntables;
+pub mod wires;
 
 use crate::VoxelGame;
 use crate::client::entities::ClientEntities;
@@ -51,6 +53,9 @@ pub struct ClientWorld {
     /// La grande voie des chunks reçus, et le tronçon choisi pour la tirer.
     pub tracks: tracks::Tracks,
     pub bogies: bogies::Bogies,
+    /// Les fils tendus entre isolateurs.
+    pub wires: wires::Wires,
+    gauges: gauges::Gauges,
     /// Le ballant des voitures.
     pub sway: sway::Sway,
     /// La vitesse (km/h) de la voiture qu'on conduit (`ServerMsg::Driving`).
@@ -78,6 +83,8 @@ impl ClientWorld {
             belts: belts::Belts::default(),
             tracks: tracks::Tracks::default(),
             bogies: bogies::Bogies::default(),
+            wires: wires::Wires::default(),
+            gauges: gauges::Gauges::default(),
             sway: sway::Sway::default(),
             driving: None,
             piloting: None,
@@ -164,11 +171,15 @@ impl ClientWorld {
                         self.belts.read_chunk(*pos, chunk, registry);
                         self.tracks.read_chunk(*pos, chunk, registry);
                         self.bogies.read_chunk(*pos, chunk, registry);
+                        self.wires.read_chunk(*pos, chunk, registry);
+                        self.gauges.read_chunk(*pos, chunk, registry);
                     }
                     ChunkUpdate::Empty(pos) | ChunkUpdate::Unload(pos) => {
                         self.belts.forget_chunk(*pos);
                         self.tracks.forget_chunk(*pos);
                         self.bogies.forget_chunk(*pos);
+                        self.wires.forget_chunk(*pos);
+                        self.gauges.forget_chunk(*pos);
                     }
                 }
             }

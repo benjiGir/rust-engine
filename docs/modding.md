@@ -276,7 +276,10 @@ kinetic: (links: [ShaftEnds, SmallTeeth], spin: [(face: PosY, boxes: [0, 1], hid
 
 | Champ | Rôle |
 |---|---|
-| `face` | la face du modèle dont le groupe tourne l'axe ; sans liaison de ce côté, il reste fixe |
+| `face` | la face du modèle qui fournit la rotation |
+| `around` | l'axe visuel, si la pièce tourne autour d'un autre axe que celui de `face` |
+| `pivot` | un point de l'axe visuel en seizièmes de bloc, `(8, 8, 8)` par défaut |
+| `reverse` | inverse le sens de rotation du groupe, par exemple pour le second rouleau d'un laminoir |
 | `boxes` | les numéros des boîtes du bloc qui tournent (absent : toutes) |
 | `hide` | des boîtes visibles à l'arrêt seulement (objet, structure mobile), remplacées en rotation |
 | `extra` | des boîtes en plus, de -8 à 24 (elles peuvent déborder de la case), avec `repeat` exemplaires autour de l'axe et `turn` degrés de départ |
@@ -452,6 +455,8 @@ produits au hasard :
 | `fluid_inputs`, `fluid_outputs` | `(fluide, mB)`, au plus un de chaque |
 | `heat` | la chaleur demandée (0 par défaut) |
 | `extras` | `(objet, nombre, chance)` : chance de 0 à 1 ; il faut la place même quand rien ne sort |
+| `vein` | la veine qu'il faut sous la machine (voir « Les gisements ») |
+| `sample` | l'objet que doit tenir le passage d'une soufflerie (`through: Sample`) ; il ne se consomme pas |
 
 Un script (`find_recipe`) ne voit pas les recettes qui utilisent ces champs.
 
@@ -568,14 +573,63 @@ des courroies et des établis situés au-delà, à sa hauteur.
 - Il faut `states: [Facing4]` (posée, elle souffle **dans le sens du regard**) et un `kinetic:`
   avec un `impact`.
 - `winds` : le premier souffle dont le passage et les recettes conviennent à la pile l'emporte.
-  `through` est un liquide (`Fluid("core:water")`) ou `Heat` (un bloc qui chauffe). Sans
-  `recipes`, ce sont les recettes du four (`smelting.ron`).
+  `through` est un liquide (`Fluid("core:water")`), `Heat` (un bloc qui chauffe), un bloc précis
+  (`Block("core:snow")`) ou `Sample` : le passage est un support chargé, et seules les recettes
+  dont le `sample` est l'objet qu'il tient se font (une teinture). Sans `recipes`, ce sont les
+  recettes du four (`smelting.ron`). Un traitement qui rendrait la pile telle quelle est ignoré.
 - Comme au-dessus d'un support, seules les recettes **d'un objet pour un objet**, sans fluide,
   chaleur ni hasard, se font. La pile entière demande la durée d'une recette par lot de `batch`
   objets (16 par défaut), à `speed` tr/min (16).
 - `range` : de 1 à 8 supports au-delà du passage (4). Le souffle les travaille tous à la fois ; un
   bloc plein qui n'est pas un support l'arrête.
 - Un foyer (`core:burner`) garni de combustible s'allume quand une pile l'attend.
+
+## L'arroseur : `core:sprinkler`
+
+```ron
+(id: "arroseur", name: "Arroseur", color: (0.2, 0.1, 0.05), behavior: "core:sprinkler",
+ boxes: [(from: (4, 7, 4), to: (12, 16, 12))]),
+```
+
+Il a un réservoir d'entrée de 4 000 mB, rempli par tuyau, et pleut sur un carré de 5 × 5 cases
+jusqu'à quatre cases sous lui, dans le monde comme sur une structure mobile. Ce que fait sa pluie
+dépend du fluide (`fluids.ron`) :
+
+- `core:water` : la terre labourée reste humide ;
+- un fluide `fertilizes: true` : en plus, les cultures gagnent parfois un stade ;
+- un fluide `potion: "core:potion_speed"` : les joueurs en dessous (dans le monde) reçoivent
+  l'effet de cette potion (`potions.ron`).
+
+Rien n'est dépensé quand il n'y a rien à arroser, ni personne sous une brume.
+
+## Les gisements : `veins.ron`
+
+```ron
+(veins: [
+    (id: "coal", name: "Charbon", chance: 30),
+])
+```
+
+Chaque colonne du monde porte au plus une veine, tirée de la graine ; `chance` est en millièmes.
+Une veine ne s'épuise pas. Une recette `vein: "coal"` ne se fait que dans une machine à données
+posée au sol, sur une colonne qui porte cette veine. Un objet `probe: true` dit au joueur les
+gisements proches, comme la commande `/veins`.
+
+## Le courant : génératrice, fils, accumulateurs, bobine
+
+| `behavior` | Rôle |
+|---|---|
+| `core:dynamo` | avec un `kinetic:` : rend de l'énergie, `impact × vitesse / 96` par tick |
+| `core:insulator` | un conduit d'énergie, comme le câble, qui porte jusqu'à six fils |
+| `core:accumulator` | un stockage ; ceux qui se touchent partagent leur charge |
+| `core:coil` | reçoit de l'énergie, recharge l'outil du support en dessous, foudroie les créatures proches |
+
+- Un objet `wire: 24` relie deux isolateurs distants d'au plus 24 cases (accroupi, un clic droit
+  sur chacun) ; il en coûte un par tranche de huit cases, rendu quand un isolateur est cassé.
+- Un objet `rechargeable: true` (avec `durability`) ne casse pas à bout d'usure : il cesse de
+  valoir comme outil jusqu'à ce qu'une bobine le recharge.
+
+Voir `mods/courant`.
 
 ## L'établi de pose : `core:depot`
 

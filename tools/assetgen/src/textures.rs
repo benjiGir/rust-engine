@@ -14,6 +14,7 @@ mod boreal;
 mod enchanting;
 pub(crate) mod flight;
 mod ground_cover;
+pub(crate) mod industry;
 mod items;
 mod machines;
 mod mod_assets;
@@ -2252,6 +2253,8 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             },
         ));
     }
+    // Après le tri de Mécanique ci-dessus : ces faces ne sont pas dans son atlas.
+    textures.extend(industry::generate(root));
     for (path, image) in &mut textures {
         if path.starts_with(&core)
             && let Some(name) = path.file_stem().and_then(|s| s.to_str())
@@ -2359,6 +2362,7 @@ mod seam_tests {
             "forge",
             "ciseau",
             "envol",
+            "courant",
         ] {
             let base = if namespace == "core" {
                 root.join("assets/core")

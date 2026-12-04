@@ -1,0 +1,15 @@
+// Les gisements : un au plus par colonne de chunks, calculé depuis la graine (le terrain ne
+// change pas). `chance` est en millièmes de colonnes. Un derrick posé au sol sur une veine en
+// tire sans fin ce que disent les recettes « bore » de `machine_recipes.ron`.
+(
+    veins: [
+        (id: "coal", name: "Veine de charbon", chance: 30),
+        (id: "iron", name: "Veine de fer", chance: 30),
+        (id: "copper", name: "Veine de cuivre", chance: 25),
+        (id: "tin", name: "Veine d'étain", chance: 18),
+        (id: "nickel", name: "Veine de nickel", chance: 14),
+        (id: "gold", name: "Veine d'or", chance: 6),
+        (id: "water", name: "Nappe d'eau", chance: 20),
+        (id: "lava", name: "Poche de lave", chance: 10),
+    ],
+)

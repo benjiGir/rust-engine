@@ -171,6 +171,15 @@ impl<'a> Grids<'a> {
             .map(|cell| cell as &RefCell<dyn BlockAccess>)
     }
 
+    /// Place un point du modèle dans le monde pour les effets déclenchés par une machine.
+    pub fn point_in_world(&self, at: GridPos, offset: glam::Vec3) -> Option<glam::Vec3> {
+        let local = at.pos.as_vec3() + offset;
+        if at.grid == GridId::WORLD {
+            return Some(local);
+        }
+        Some(self.subs?.get(at.grid)?.borrow().to_world(local))
+    }
+
     pub fn block(&self, at: GridPos) -> BlockId {
         self.get(at.grid)
             .map_or(BlockId::AIR, |g| g.borrow().block(at.pos))

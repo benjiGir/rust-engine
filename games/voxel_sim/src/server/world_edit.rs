@@ -102,12 +102,21 @@ impl crate::server::VoxelServer {
             .then(|| engine_voxel::track_links(self.streamer().block_entity(pos)))
             .filter(|_| engine_voxel::track_axis(&self.registry, old).is_some())
             .unwrap_or_default();
+        // Un isolateur cassé rend ses fils.
+        let wires = if replaced
+            && self.registry.def(old).behavior.as_deref() == Some(engine_voxel::INSULATOR)
+        {
+            engine_voxel::wire_ends(self.streamer().block_entity(pos))
+        } else {
+            Vec::new()
+        };
         let start = Instant::now();
         let done = self.streamer_mut().set_block(pos, block);
         if done {
             if replaced {
                 self.mods.pegs.remove_cell(pos);
                 self.unlink_track(pos, old, links);
+                self.unstring(pos, wires);
                 // Un tronçon neuf a toujours son entité : elle le signale à la fenêtre.
                 // Un bogie aussi.
                 let bogie =
@@ -294,6 +303,22 @@ impl crate::server::VoxelServer {
             .inventory
             .selected_item()
             .and_then(|i| self.content.items.get(i).tool)
+            .filter(|_| !self.held_tool_is_flat())
+    }
+
+    /// L'outil rechargeable en main est-il à bout de charge ?
+    fn held_tool_is_flat(&self) -> bool {
+        self.players
+            .me()
+            .inventory
+            .selected_stack()
+            .is_some_and(|stack| {
+                let def = self.content.items.get(stack.item);
+                def.rechargeable
+                    && def
+                        .durability
+                        .is_some_and(|d| crate::enchanting::wear(stack.damage) >= d)
+            })
     }
 
     /// Ce que les machines et les scripts demandent au jeu.
@@ -345,6 +370,9 @@ impl crate::server::VoxelServer {
                 | MachineAction::HudBar { .. }
                 | MachineAction::HudClear { .. }) => self.apply_player_action(action),
                 MachineAction::Build { pos } => self.build_step(pos),
+                MachineAction::Arc { pos } => self.coil_arc(pos),
+                MachineAction::Mist { pos, potion, tint } => self.mist(pos, &potion, tint),
+                MachineAction::Workshop(effect) => self.workshop(effect),
                 MachineAction::PlaySound { key, position } => self.sound_at(&key, position),
                 MachineAction::Explode {
                     center,

@@ -628,6 +628,8 @@ impl VoxelGame {
                     fluid_inputs,
                     fluid_outputs,
                     heat,
+                    vein,
+                    sample,
                     ..
                 } => {
                     for choice in inputs {
@@ -648,6 +650,15 @@ impl VoxelGame {
                     }
                     if let Some(heat) = heat_name(*heat) {
                         text.push_str(&format!("\n{heat}"));
+                    }
+                    if let Some(vein) = vein.as_deref() {
+                        let veins = &self.client.content.veins;
+                        let name = veins.get(vein).map_or(vein, |v| v.name.as_str());
+                        text.push_str(&format!("\nsur : {name}"));
+                    }
+                    if let Some(sample) = *sample {
+                        let name = &self.client.content.items.get(sample).name;
+                        text.push_str(&format!("\ndevant : {name}"));
                     }
                     text
                 }

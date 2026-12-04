@@ -23,8 +23,9 @@ use std::sync::Arc;
 use glam::IVec3;
 use serde::Deserialize;
 
+use crate::block::BlockId;
 use crate::chunk::BlockEntity;
-use crate::grid::GridPos;
+use crate::grid::{GridId, GridPos};
 use crate::items::{ItemId, ItemRegistry};
 use crate::registry::{BlockRegistry, InventoryPorts};
 use crate::tech::belt::Belt;
@@ -34,13 +35,16 @@ use crate::tech::capabilities::{
 use crate::tech::crafting::{MachineRecipe, MachineRecipes, Recipes, Smelting};
 use crate::tech::kinetics::def::KineticDef;
 use crate::tech::machines::{BlockBehavior, MachineContext, Machines};
+use veins::VeinField;
 
 pub(crate) mod blower;
 pub mod boiler;
 pub mod burner;
 pub(crate) mod carrier;
+pub mod coil;
 mod crafter;
 mod pourer;
+pub mod veins;
 
 /// Le nom du comportement dans `blocks.ron`.
 pub const PROCESSOR: &str = "core:processor";
@@ -263,6 +267,8 @@ struct Drive<'a> {
     /// De combien de ticks de recette elle avance par tick de jeu.
     rate: f32,
     heat: u8,
+    /// La veine sous la machine, si elle est posée au sol sur l'une d'elles.
+    vein: Option<&'a str>,
 }
 
 /// La recette à faire et ce qu'elle prendra dans les entrées : (case, nombre).
@@ -284,6 +290,7 @@ struct Processor {
     /// Les recettes d'artisanat, pour les assembleurs en grille.
     crafting: Arc<Recipes>,
     workers: Rc<carrier::Workers>,
+    veins: Arc<VeinField>,
 }
 
 impl Processor {
@@ -291,6 +298,12 @@ impl Processor {
     /// du dessous. `None` : une cuve sans outil.
     fn drive(&self, ctx: &MachineContext, at: GridPos) -> Option<Drive<'_>> {
         let below = ctx.block(at.offset(IVec3::NEG_Y));
+        // Un gisement ne se fore que depuis le sol du monde : ni en l'air, ni sur un véhicule.
+        let grounded = at.grid == GridId::WORLD && below != BlockId::AIR;
+        let vein = grounded
+            .then(|| self.veins.at(at.pos))
+            .flatten()
+            .map(|v| v.key.as_str());
         let heat = self.blocks.def(below).heat;
         let (recipes, reference, motor) = match &self.def.recipes {
             Some(recipes) => (recipes.as_str(), self.def.speed, at),
@@ -311,6 +324,7 @@ impl Processor {
             recipes,
             rate: rpm.abs() / reference,
             heat,
+            vein,
         })
     }
 
@@ -341,7 +355,12 @@ impl Processor {
                 .is_some_and(|b| demands(b.recipe) >= demands(recipe));
             // Les étapes d'assemblage ne se font que sur un support.
             let staged = recipe.stage.is_some();
-            if beaten || staged || recipe.heat > drive.heat || !self.has_fluid(&caps.tanks, recipe)
+            let elsewhere = recipe.vein.is_some() && recipe.vein.as_deref() != drive.vein;
+            if beaten
+                || staged
+                || elsewhere
+                || recipe.heat > drive.heat
+                || !self.has_fluid(&caps.tanks, recipe)
             {
                 continue;
             }
@@ -621,6 +640,7 @@ pub fn register(
     recipes: Arc<MachineRecipes>,
     smelting: Arc<Smelting>,
     crafting: Arc<Recipes>,
+    veins: Arc<VeinField>,
 ) {
     machines.set_fuels(smelting.clone());
     let mut processors = HashMap::new();
@@ -633,12 +653,18 @@ pub fn register(
     ));
     // Les courroies retiennent les piles qu'une machine posée sur elles sait travailler.
     let belt = Rc::new(Belt::new(blocks).with_workers(workers.clone()));
+    let coils = Rc::new(coil::Coil {
+        workers: workers.clone(),
+    });
     let blowers = Rc::new(blower::Blowers {
         workers: workers.clone(),
     });
     for (id, block) in blocks.iter() {
         if block.blower.is_some() {
             machines.register(id, blowers.clone());
+        }
+        if block.behavior.as_deref() == Some(coil::COIL) {
+            machines.register(id, coils.clone());
         }
         if block.belt.is_some() {
             machines.register(id, belt.clone());
@@ -655,6 +681,7 @@ pub fn register(
                 recipes: recipes.clone(),
                 crafting: crafting.clone(),
                 workers: workers.clone(),
+                veins: veins.clone(),
             };
             let processor = Rc::new(processor);
             processors.insert(id, processor.clone());

@@ -70,10 +70,11 @@ fn groups(def: &BlockDef) -> Vec<Group<'_>> {
         .filter_map(|spin| {
             let toward = oriented(def, normal(spin.face).as_vec3());
             let factor = ports.shafts[face_toward(toward) as usize];
+            let axis = oriented(def, normal(spin.around.unwrap_or(spin.face)).as_vec3());
             (factor != 0).then_some(Group {
                 spin,
-                axis: main_axis(toward),
-                factor,
+                axis: main_axis(axis),
+                factor: if spin.reverse { -factor } else { factor },
             })
         })
         .collect()
@@ -187,6 +188,9 @@ pub(super) fn push_box(
     angle: f32,
 ) {
     let turn = glam::Quat::from_axis_angle(Vec3::AXES[group.axis], angle);
+    let pivot = group.spin.pivot.map_or(Vec3::ZERO, |(x, y, z)| {
+        oriented(def, Vec3::new(x, y, z) / 16.0 - Vec3::splat(0.5))
+    });
     let projection_axes = Vec3::AXES.map(|v| oriented(def, v));
     let to_model = |v: Vec3| Vec3::from_array(projection_axes.map(|axis| v.dot(axis)));
     for face in Face::ALL {
@@ -216,7 +220,7 @@ pub(super) fn push_box(
         };
         let uv_axis = main_axis(uv_normal);
         shape.vertices.extend(corners.map(|corner| {
-            let position = turn * corner;
+            let position = pivot + turn * (corner - pivot);
             let uv = if projected && axis == group.axis {
                 to_model(position) * (8.0 / group.spin.face_radius)
             } else if projected {
@@ -232,7 +236,7 @@ pub(super) fn push_box(
                 texture: def.face_texture(uv_axis, uv_normal[uv_axis] > 0.0),
                 axis: group.axis as u8,
                 factor: group.factor,
-                pivot: Vec3::ZERO,
+                pivot,
                 rolling: false,
             }
         }));

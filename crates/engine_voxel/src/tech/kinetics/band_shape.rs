@@ -360,6 +360,9 @@ fn shafts(builder: &mut Builder<'_>, def: &BlockDef, variant: u8) {
         // L'axe se compte toujours autour de +X, comme le groupe d'un `spin:`.
         let spin = Spin {
             face: Face::PosX,
+            around: None,
+            pivot: None,
+            reverse: false,
             boxes: Vec::new(),
             extra: Vec::new(),
             hide: Vec::new(),

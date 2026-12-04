@@ -758,6 +758,8 @@ impl VoxelGame {
             &self.client.view.entities.grids(),
         );
         self.draw_ropes(&mut mob_boxes);
+        self.draw_wires(&mut mob_boxes);
+        self.draw_workshop_gauges(&mut mob_boxes);
         crate::vehicles::ships::draw_parked_wheels(
             &self.client.view.spinning,
             self.client.view.world(),

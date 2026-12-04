@@ -1,0 +1,9 @@
+// Le laminoir : `time` en secondes à 16 tr/min.
+(
+    machines: {
+        "roll": [
+            (inputs: [("core:copper_ingot", 1)], outputs: [("courant:wire", 3)], time: 2.0),
+            (inputs: [("core:iron_ingot", 1)], outputs: [("courant:rod", 2)], time: 3.0),
+        ],
+    },
+)

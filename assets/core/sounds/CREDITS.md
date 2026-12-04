@@ -32,3 +32,5 @@ un fondu d'entrée, puis encodés en Vorbis stéréo 44,1 kHz. Les identifiants 
 du jeu sont conservés. Le détail par prise, le nom du fichier amont, les conversions
 et les empreintes des sources PCM et OGG se trouvent dans `sources.json` à côté de
 ce fichier dans `tools/assetgen/audio/` du dépôt.
+
+Les effets d’atelier utilisent les prises Kenney pour le câble et la sonde, et la prise de pluie pour l’arc et la brume. Le montage et les résonances sont définis dans `tools/assetgen/src/sounds.rs`.

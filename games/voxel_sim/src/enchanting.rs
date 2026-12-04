@@ -41,7 +41,7 @@ use engine_voxel::ItemDef;
 use crate::player::item_data::{self, ItemData};
 
 /// L'usure : les 16 bits bas.
-pub const WEAR_MASK: u32 = 0xFFFF;
+pub const WEAR_MASK: u32 = engine_voxel::ITEM_WEAR_MASK;
 
 /// Une sorte d'enchantement : son numéro stable (voir `enchantments.ron`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

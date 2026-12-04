@@ -143,8 +143,13 @@ pub fn wear_stack(slot: &mut Option<ItemStack>, items: &ItemRegistry, roll: f32)
     if spared(stack.damage, roll) {
         return false;
     }
+    // Un outil rechargeable à bout de charge s'arrête là : il ne casse pas.
+    let rechargeable = items.get(stack.item).rechargeable;
+    if rechargeable && enchanting::wear(stack.damage) >= durability {
+        return false;
+    }
     enchanting::add_wear(&mut stack.damage, 1);
-    if enchanting::wear(stack.damage) >= durability {
+    if !rechargeable && enchanting::wear(stack.damage) >= durability {
         enchanting::release(stack.damage);
         *slot = None;
         return true;

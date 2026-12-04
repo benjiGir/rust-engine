@@ -69,6 +69,7 @@ pub const GAME_COMMANDS: &[(&str, &str, &str)] = &[
         "derail",
         "/derail <on|off> : les trains peuvent quitter la voie",
     ),
+    ("veins", "veins", "/veins : les gisements autour de soi"),
     (
         "weather",
         "weather",

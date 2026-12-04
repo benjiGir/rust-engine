@@ -1,0 +1,9 @@
+(
+    items: [
+        // `wire: 24` : accroupi, il relie deux isolateurs distants d'au plus 24 cases.
+        (id: "courant:wire", name: "Fil de cuivre", category: Material, color: (0.2820, 0.1013, 0.0308), icon: "wire", wire: 24),
+        (id: "courant:rod", name: "Barre de fer", category: Material, color: (0.0527, 0.0684, 0.0716), icon: "rod"),
+        // `rechargeable: true` : à bout de charge elle ne casse pas ; une bobine la recharge.
+        (id: "courant:electric_drill", name: "Foreuse électrique", category: Tool, color: (0.0586, 0.0872, 0.0798), icon: "electric_drill", durability: 800, rechargeable: true, tool: (kind: Pickaxe, tier: 3, speed: 14.0, damage: 3.0)),
+    ],
+)

@@ -2,6 +2,7 @@ use std::cell::RefCell;
 
 use glam::{IVec3, Vec3};
 
+use super::veins::Veins;
 use super::*;
 use crate::block::BlockId;
 use crate::grid::Grids;
@@ -43,6 +44,9 @@ const BLOCKS: &str = r#"[
     (id: "test:climb", name: "Montée", color: (1,1,1), behavior: "core:belt",
         states: [Facing4], boxes: [(from: (0, 0, 0), to: (16, 12, 16))], belt: (slope: Up),
         kinetic: (links: [ShaftOn([PosX, NegX])], impact: 0.25)),
+    (id: "test:derrick", name: "Derrick", color: (1,1,1), behavior: "core:processor",
+        kinetic: (links: [ShaftOn([NegX])], impact: 3.0),
+        processor: (recipes: "bore", fluid_output: 1000)),
     (id: "test:depot", name: "Établi", color: (1,1,1), behavior: "core:depot"),
     (id: "test:assembler", name: "Assembleur", color: (1,1,1), behavior: "core:processor",
         kinetic: (links: [ShaftOn([NegY])], impact: 4.0),
@@ -63,10 +67,16 @@ const BLOCKS: &str = r#"[
             (through: Fluid("core:water"), recipes: "flat"),
             (through: Fluid("core:lava")),
             (through: Heat, recipes: "flat"),
+            (through: Block("test:source"), recipes: "flat"),
+            (through: Sample, recipes: "tint"),
         ])),
+    (id: "test:rose", name: "Arroseur", color: (1,1,1), behavior: "core:sprinkler"),
 ]"#;
 
-const RECIPES: &str = r#"(machines: {
+const RECIPES: &str = r##"(machines: {
+    "tint": [
+        (inputs: [("#wools", 1)], outputs: [("core:wool_red", 1)], time: 0.5, sample: "core:poppy"),
+    ],
     "flat": [
         (inputs: [("core:iron_ingot", 1)], outputs: [("core:gold_ingot", 1)], time: 0.5),
         (inputs: [("core:copper_ingot", 1)], outputs: [("core:tin_ingot", 1)], time: 0.5),
@@ -88,6 +98,10 @@ const RECIPES: &str = r#"(machines: {
     "pour": [
         (inputs: [("core:stick", 1)], fluid_inputs: [("core:water", 250)], outputs: [("core:coal", 1)], time: 0.25),
     ],
+    "bore": [
+        (inputs: [("core:stick", 1)], outputs: [("core:coal", 4)], time: 0.5, vein: "coal"),
+        (inputs: [("core:stick", 1)], fluid_outputs: [("core:lava", 500)], time: 0.5, vein: "magma"),
+    ],
     "mix": [
         (inputs: [("core:iron_ingot", 1)], outputs: [("core:coal", 1)], time: 1.0),
         (inputs: [("core:iron_ingot", 1), ("core:stick", 1)], outputs: [("core:gold_ingot", 1)], time: 1.0),
@@ -97,7 +111,20 @@ const RECIPES: &str = r#"(machines: {
         (machine: "apply", add: [("core:stick", 1)], time: 0.5),
         (machine: "flat", time: 0.5),
     ]),
-])"#;
+])"##;
+
+/// Du charbon sous une colonne sur deux, de la lave sous les autres : toute colonne a sa veine.
+fn veins() -> Veins {
+    let mut veins = Veins::default();
+    veins
+        .add_source(
+            "test",
+            r#"(veins: [(id: "coal", name: "Charbon", chance: 1000), (id: "magma", name: "Magma", chance: 1000)])"#,
+            "test",
+        )
+        .unwrap();
+    veins
+}
 
 const AT: IVec3 = IVec3::new(8, 100, 8);
 
@@ -126,7 +153,16 @@ impl Rig {
         machines.set_item_rules(items.clone(), recipes.clone());
         let smelting = Arc::new(Smelting::builtin(&items).unwrap());
         let crafting = Arc::new(Recipes::builtin(&items).unwrap());
-        register(&mut machines, &registry, items, recipes, smelting, crafting);
+        let veins = Arc::new(VeinField::new(7, veins()));
+        register(
+            &mut machines,
+            &registry,
+            items,
+            recipes,
+            smelting,
+            crafting,
+            veins,
+        );
         Self {
             s: RefCell::new(s),
             machines,
@@ -1008,4 +1044,124 @@ fn chutes_wake_the_machine_they_feed_and_the_one_they_empty() {
     rig.machines.wake(GridPos::world(drain));
     rig.tick(60);
     assert_eq!(rig.slot(grinder, 0), None);
+}
+
+/// Une colonne de chunks qui porte la veine `key`, et un bloc à l'air libre dedans.
+fn on_vein(key: &str) -> IVec3 {
+    let field = VeinField::new(7, veins());
+    (-2..=2)
+        .flat_map(|x| (-2..=2).map(move |z| IVec3::new(x * 32 + 8, 100, z * 32 + 8)))
+        .find(|&at| field.at(at).is_some_and(|v| v.key == key))
+        .expect("une colonne de chaque sorte")
+}
+
+#[test]
+fn a_derrick_pulls_what_the_vein_under_it_holds() {
+    for (vein, coal, lava) in [("test:coal", Some(4), 0), ("test:magma", None, 500)] {
+        let mut rig = Rig::new();
+        let at = on_vein(vein);
+        // Posé au sol : un bloc le porte, l'arbre arrive par le côté.
+        rig.place(at - IVec3::Y, "test:hearth");
+        rig.place(at, "test:derrick");
+        let source = at - IVec3::X;
+        rig.place(source, "test:side");
+        rig.tick(2);
+        rig.write(source, |e| {
+            e.caps_mut().kinetic.as_mut().expect("capacité").speed = 16.0;
+        });
+        rig.put(at, 0, "core:stick", 1);
+        rig.tick(30);
+        assert_eq!(rig.slot(at, 1), coal.map(|n| ("core:coal".to_string(), n)));
+        let held = rig
+            .s
+            .borrow()
+            .block_entity(at)
+            .unwrap()
+            .caps
+            .as_ref()
+            .unwrap()
+            .tanks[0]
+            .amount;
+        assert_eq!(held, lava, "{vein}");
+        assert_eq!(rig.slot(at, 0), None, "le trépan est usé");
+    }
+}
+
+#[test]
+fn a_derrick_in_the_air_finds_nothing() {
+    let mut rig = Rig::new();
+    let at = on_vein("test:coal");
+    rig.place(at, "test:derrick");
+    let source = at - IVec3::X;
+    rig.place(source, "test:side");
+    rig.tick(2);
+    rig.write(source, |e| {
+        e.caps_mut().kinetic.as_mut().expect("capacité").speed = 16.0;
+    });
+    rig.put(at, 0, "core:stick", 1);
+    rig.tick(30);
+    assert_eq!(rig.slot(at, 0), stack("core:stick", 1));
+    assert_eq!(rig.slot(at, 1), None);
+}
+
+#[test]
+fn a_blower_dyes_wool_after_the_sample_held_in_its_passage() {
+    let mut rig = blowing("test:depot", &[2, 3]);
+    let sample = AT + IVec3::X;
+    let (white, red) = (AT + IVec3::X * 2, AT + IVec3::X * 3);
+    rig.put(white, 0, "core:wool", 4);
+    rig.put(red, 0, "core:wool_red", 4);
+    rig.tick(40);
+    assert_eq!(
+        rig.slot(white, 0),
+        stack("core:wool", 4),
+        "sans échantillon"
+    );
+    rig.put(sample, 0, "core:poppy", 1);
+    rig.machines.schedule(GridPos::world(AT), 1);
+    rig.tick(40);
+    assert_eq!(rig.slot(white, 0), stack("core:wool_red", 4));
+    assert_eq!(rig.slot(red, 0), stack("core:wool_red", 4), "déjà teinte");
+    assert_eq!(
+        rig.slot(sample, 0),
+        stack("core:poppy", 1),
+        "il ne s'use pas"
+    );
+}
+
+#[test]
+fn a_blower_works_through_a_named_block() {
+    let mut rig = blowing("test:source", &[2]);
+    let depot = AT + IVec3::X * 2;
+    rig.put(depot, 0, "core:iron_ingot", 1);
+    rig.tick(40);
+    assert_eq!(rig.slot(depot, 0), stack("core:gold_ingot", 1));
+}
+
+#[test]
+fn a_sprinkler_wets_the_farmland_under_it_and_spends_nothing_over_bare_ground() {
+    let mut rig = Rig::new();
+    rig.place(AT, "test:rose");
+    rig.tick(2);
+    rig.write(AT, |e| {
+        let caps = e.caps_mut();
+        assert_eq!(caps.fill(None, "core:water", 200, false), 200);
+    });
+    let water = |rig: &Rig| {
+        Grids::new(&rig.s)
+            .read(GridPos::world(AT), |e| {
+                e.caps.as_ref().map(|c| c.fluid_amount("core:water"))
+            })
+            .flatten()
+    };
+    rig.tick(90);
+    assert_eq!(water(&rig), Some(200), "rien à arroser");
+    let field = AT + IVec3::new(2, -3, -2);
+    rig.place(field, "core:farmland");
+    rig.tick(45);
+    assert_eq!(
+        rig.s.borrow().world().block(field),
+        rig.id("core:farmland_wet")
+    );
+    assert_eq!(water(&rig), Some(150));
 }

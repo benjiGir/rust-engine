@@ -3,6 +3,18 @@
 // allumé sous la cuve.
 (
     machines: {
+        // Le derrick, posé au sol sur un gisement : chaque trépan en tire un lot, sans que la
+        // veine s'épuise.
+        "bore": [
+            (inputs: [("mecanique:drill_bit", 1)], outputs: [("core:coal", 16)], time: 48.0, vein: "coal"),
+            (inputs: [("mecanique:drill_bit", 1)], outputs: [("core:raw_iron", 16)], time: 48.0, vein: "iron"),
+            (inputs: [("mecanique:drill_bit", 1)], outputs: [("core:raw_copper", 16)], time: 48.0, vein: "copper"),
+            (inputs: [("mecanique:drill_bit", 1)], outputs: [("core:raw_tin", 16)], time: 48.0, vein: "tin"),
+            (inputs: [("mecanique:drill_bit", 1)], outputs: [("core:raw_nickel", 12)], time: 48.0, vein: "nickel"),
+            (inputs: [("mecanique:drill_bit", 1)], outputs: [("core:raw_gold", 6)], time: 48.0, vein: "gold"),
+            (inputs: [("mecanique:drill_bit", 1)], fluid_outputs: [("core:water", 8000)], time: 48.0, vein: "water"),
+            (inputs: [("mecanique:drill_bit", 1)], fluid_outputs: [("core:lava", 4000)], time: 48.0, vein: "lava"),
+        ],
         // La presse.
         "press": [
             (inputs: [("core:iron_ingot", 1)], outputs: [("mecanique:iron_plate", 1)], time: 2.0),
@@ -49,6 +61,41 @@
             (inputs: [("core:sand", 1)], outputs: [("core:clay", 1)], time: 5.0),
             (inputs: [("core:red_sand", 1)], outputs: [("core:sand", 1)], time: 5.0),
             (inputs: [("core:mossy_cobblestone", 1)], outputs: [("core:cobblestone", 1)], time: 5.0),
+            // La teinture part à l'eau.
+            (inputs: [("#wools", 1)], outputs: [("core:wool", 1)], time: 3.0),
+        ],
+        // La soufflerie à travers de la neige : elle gèle.
+        "freeze": [
+            (inputs: [("core:snow", 1)], outputs: [("core:ice", 1)], time: 5.0),
+        ],
+        // À travers du sable : elle ponce.
+        "sand": [
+            (inputs: [("core:cobblestone", 1)], outputs: [("core:stone", 1)], time: 5.0),
+            (inputs: [("core:granite_bricks", 1)], outputs: [("core:granite", 1)], time: 5.0),
+            (inputs: [("core:basalt_bricks", 1)], outputs: [("core:basalt", 1)], time: 5.0),
+            (inputs: [("core:limestone_bricks", 1)], outputs: [("core:limestone", 1)], time: 5.0),
+            (inputs: [("core:ice", 1)], outputs: [("core:snow", 1)], time: 3.0),
+        ],
+        // Devant un établi qui tient un échantillon (`sample:`, jamais consommé) : la laine en
+        // prend la couleur.
+        "dye": [
+            (inputs: [("#wools", 1)], outputs: [("core:wool_red", 1)], time: 3.0, sample: "core:poppy"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_yellow", 1)], time: 3.0, sample: "core:dandelion"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_blue", 1)], time: 3.0, sample: "core:cornflower"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_pink", 1)], time: 3.0, sample: "core:tulip"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_light_gray", 1)], time: 3.0, sample: "core:daisy"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_purple", 1)], time: 3.0, sample: "core:lavender"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_magenta", 1)], time: 3.0, sample: "core:heather"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_orange", 1)], time: 3.0, sample: "core:marigold"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_brown", 1)], time: 3.0, sample: "core:brown_mushroom"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_black", 1)], time: 3.0, sample: "core:coal"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_gray", 1)], time: 3.0, sample: "core:charcoal"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_green", 1)], time: 3.0, sample: "core:cactus"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_cyan", 1)], time: 3.0, sample: "core:glowcap"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_light_blue", 1)], time: 3.0, sample: "core:crystal_cluster"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_lime", 1)], time: 3.0, sample: "core:fern"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_cream", 1)], time: 3.0, sample: "core:allium"),
+            (inputs: [("#wools", 1)], outputs: [("core:wool_fawn", 1)], time: 3.0, sample: "core:dead_bush"),
         ],
         // La soufflerie à travers un foyer allumé : la cuisine, deux fois plus vite qu'au four.
         "smoke": [
@@ -68,6 +115,13 @@
         ],
         // Le malaxeur, dans la cuve.
         "mix": [
+            // Pour l'arroseur : l'engrais liquide et les brumes de potion.
+            (inputs: [("core:fertilizer", 1)], fluid_inputs: [("core:water", 1000)], fluid_outputs: [("mecanique:liquid_fertilizer", 1000)], time: 3.0),
+            (inputs: [("core:potion_healing", 1)], fluid_inputs: [("core:water", 1000)], outputs: [("core:flask", 1)], fluid_outputs: [("mecanique:mist_healing", 1000)], time: 3.0),
+            (inputs: [("core:potion_regeneration", 1)], fluid_inputs: [("core:water", 1000)], outputs: [("core:flask", 1)], fluid_outputs: [("mecanique:mist_regeneration", 1000)], time: 3.0),
+            (inputs: [("core:potion_speed", 1)], fluid_inputs: [("core:water", 1000)], outputs: [("core:flask", 1)], fluid_outputs: [("mecanique:mist_speed", 1000)], time: 3.0),
+            (inputs: [("core:potion_strength", 1)], fluid_inputs: [("core:water", 1000)], outputs: [("core:flask", 1)], fluid_outputs: [("mecanique:mist_strength", 1000)], time: 3.0),
+            (inputs: [("core:potion_fire_resistance", 1)], fluid_inputs: [("core:water", 1000)], outputs: [("core:flask", 1)], fluid_outputs: [("mecanique:mist_fire_resistance", 1000)], time: 3.0),
             (inputs: [("mecanique:iron_grit", 1)], heat: 1, outputs: [("core:iron_ingot", 1)], time: 3.0),
             (inputs: [("mecanique:copper_grit", 1)], heat: 1, outputs: [("core:copper_ingot", 1)], time: 3.0),
             (inputs: [("mecanique:tin_grit", 1)], heat: 1, outputs: [("core:tin_ingot", 1)], time: 3.0),

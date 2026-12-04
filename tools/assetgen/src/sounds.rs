@@ -21,6 +21,10 @@ enum Kind {
     RailDerail,
     SteamHiss,
     MailFlag,
+    WireTension,
+    ProspectPing,
+    ElectricArc,
+    PotionMist,
 }
 #[derive(Debug, Deserialize)]
 struct Recipe {
@@ -246,7 +250,7 @@ fn whistle(source: &Clip) -> Clip {
 }
 /// Montage de chocs brefs à partir de la banque métallique enregistrée. Chaque frappe
 /// change de hauteur et de résonance suivant la pièce qui prend le contact.
-fn rail_foley(source: &Clip, kind: Kind) -> Clip {
+fn metal_foley(source: &Clip, kind: Kind) -> Clip {
     // (délai, vitesse de lecture, gain, coupure, amortissement)
     let layers: &[(f32, f32, f32, f32, f32)] = match kind {
         Kind::RailCouple => &[
@@ -278,7 +282,16 @@ fn rail_foley(source: &Clip, kind: Kind) -> Clip {
             (0., 1.24, 0.30, 2400., 0.075),
             (0.195, 1.32, 0.74, 5400., 0.065),
         ],
-        _ => unreachable!("recette ferroviaire"),
+        Kind::WireTension => &[
+            (0., 0.72, 0.40, 1700., 0.08),
+            (0.052, 1.88, 0.17, 4300., 0.08),
+            (0.095, 1.25, 0.60, 5600., 0.062),
+        ],
+        Kind::ProspectPing => &[
+            (0., 0.75, 0.56, 2350., 0.083),
+            (0.067, 1.65, 0.63, 5600., 0.12),
+        ],
+        _ => unreachable!("recette métallique"),
     };
     let rate = source.rate as f32;
     let input: Vec<f32> = source
@@ -308,6 +321,20 @@ fn rail_foley(source: &Clip, kind: Kind) -> Clip {
             *sample += gain * low * weight;
         }
     }
+    for (i, sample) in samples.iter_mut().enumerate() {
+        let t = i as f32 / rate;
+        let (onset, pitch, falloff, level) = match kind {
+            Kind::WireTension => (0.095, 310.0 + 420.0 * t, 14.0, 0.052),
+            Kind::ProspectPing => (0.066, 1120.0, 12.0, 0.083),
+            _ => continue,
+        };
+        let age = t - onset;
+        if age >= 0.0 {
+            let wave = std::f32::consts::TAU * pitch * age;
+            let envelope = (age / 0.004).min(1.0) * (-age * falloff).exp();
+            *sample += (wave.sin() + 0.29 * (wave * 1.93).sin()) * level * envelope;
+        }
+    }
     Clip {
         rate: source.rate,
         channels: 1,
@@ -315,9 +342,9 @@ fn rail_foley(source: &Clip, kind: Kind) -> Clip {
     }
 }
 
-fn steam_hiss(source: &Clip) -> Clip {
+fn steam_hiss(source: &Clip, mist: bool) -> Clip {
     let rate = source.rate as f32;
-    let duration = 0.81;
+    let duration = if mist { 0.54 } else { 0.81 };
     let mut low = 0.0;
     let mut high = 0.0;
     let samples = source
@@ -333,8 +360,46 @@ fn steam_hiss(source: &Clip) -> Clip {
             low += 0.12 * (source - low);
             high += 0.55 * (source - high);
             let edge = (t / 0.048).min(1.0) * ((duration - t) / 0.27).min(1.0);
-            let pulsing = 0.80 + 0.20 * (t * 53.0).sin().powi(2);
+            let pulsing = if mist {
+                0.62 + 0.38 * (t * 35.0).sin().powi(2)
+            } else {
+                0.80 + 0.20 * (t * 53.0).sin().powi(2)
+            };
             (high - low) * edge * pulsing
+        })
+        .collect();
+    Clip {
+        rate: source.rate,
+        channels: 1,
+        samples,
+    }
+}
+
+/// Amorçage, crépitement et claquement de l'arc, à partir d'une prise de pluie filtrée.
+fn electric_arc(source: &Clip) -> Clip {
+    let rate = source.rate as f32;
+    let mut slow = 0.0;
+    let mut fast = 0.0;
+    let samples = source
+        .samples
+        .chunks_exact(source.channels)
+        .cycle()
+        .skip(source.rate as usize * 2)
+        .take((rate * 0.245) as usize)
+        .enumerate()
+        .map(|(i, frame)| {
+            let t = i as f32 / rate;
+            let input = frame.iter().sum::<f32>() / frame.len() as f32;
+            slow += 0.09 * (input - slow);
+            fast += 0.64 * (input - fast);
+            let crack = [0.004, 0.032, 0.068, 0.102]
+                .iter()
+                .map(|delay| t - delay)
+                .filter(|&age| age >= 0.0)
+                .map(|age| (age / 0.0015).min(1.0) * (-age * 128.0).exp())
+                .sum::<f32>();
+            let resonance = (std::f32::consts::TAU * (1550.0 - 3200.0 * t) * t).sin();
+            (fast - slow) * (2.8 * crack + 0.32 * (-t * 16.0).exp()) + resonance * 0.034 * crack
         })
         .collect();
     Clip {
@@ -361,11 +426,16 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
             | Kind::RailRelease
             | Kind::RailDerail
             | Kind::MailFlag
+            | Kind::WireTension
+            | Kind::ProspectPing
     ) {
-        clip = rail_foley(&clip, recipe.kind);
+        clip = metal_foley(&clip, recipe.kind);
     }
-    if matches!(recipe.kind, Kind::SteamHiss) {
-        clip = steam_hiss(&clip);
+    if matches!(recipe.kind, Kind::SteamHiss | Kind::PotionMist) {
+        clip = steam_hiss(&clip, matches!(recipe.kind, Kind::PotionMist));
+    }
+    if matches!(recipe.kind, Kind::ElectricArc) {
+        clip = electric_arc(&clip);
     }
     if matches!(recipe.kind, Kind::Loop) {
         loop_crossfade(&mut clip);
@@ -384,6 +454,9 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
         Kind::RailClank | Kind::RailRelease => (-24.0, -8.0),
         Kind::RailDerail => (-18.0, -6.0),
         Kind::SteamHiss | Kind::MailFlag => (-24.0, -8.0),
+        Kind::WireTension | Kind::ProspectPing => (-24.0, -8.0),
+        Kind::ElectricArc => (-21.0, -6.0),
+        Kind::PotionMist => (-27.0, -10.0),
         Kind::Music => unreachable!("les morceaux sont des masters OGG versionnés"),
     };
     let rms = (clip

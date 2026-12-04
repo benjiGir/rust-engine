@@ -4,6 +4,15 @@ Dans le menu principal, ouvrir **Packs de textures…**, choisir un pack puis
 sélectionner **Appliquer** avant d'ouvrir ou de créer un monde. Le jeu mémorise
 la préférence. **Classique · 16 × 16** restaure le rendu d'origine.
 
+Les trois packs couvrent le même catalogue de blocs, d’objets et de créatures du
+jeu et des mods fournis. Leurs finitions sont dessinées par famille de matières.
+
+| Pack | Direction visuelle |
+|---|---|
+| Terre, ardoise et cuivre · 32 × 32 | Aplats nets, ardoise et acier froid. Les ateliers utilisent des carters sombres, du zinc et des bandes ocre. |
+| Sous-bois et forge · 64 × 64 | Sous-bois chauds, pierre stratifiée, bois vieilli et métal piqué. Les ateliers mêlent émail vert, laiton et céramique brune. |
+| Terres et matières · 128 × 128 | Pierre poreuse, fibres visibles, pelage, métal brossé et cuivre nu. Les teintes sont plus neutres. |
+
 ## Terres et matières · 128 × 128
 
 Ce pack s’appuie sur un atlas original de matières créé pour le jeu. Les sols,
@@ -27,7 +36,7 @@ de sélectionner le pack au lancement.
 
 ## Sous-bois et forge · 64 × 64
 
-**Sous-bois et forge · 64 × 64** propose 850 textures de blocs, de créatures et d’objets. Les pépites
+**Sous-bois et forge · 64 × 64** couvre 1 142 images de blocs, de créatures et d’objets. Les pépites
 métalliques et les éclats de cristal se détachent sur la roche fracturée. Les sols mêlent
 humus, aiguilles, brins et grains. Les nuances du bois suivent les fibres, le
 métal a des piqûres de surface et le four porte un dépôt de suie. Les ombres
@@ -35,8 +44,8 @@ de faible échelle sont calculées par le générateur à partir du relief des
 matières. Les fleurs, herbes, jeunes pousses, cultures, champignons et plantes
 aquatiques ont des textures dessinées en 64 × 64. Leurs maillages dans le monde
 épousent les plis du feuillage et varient en hauteur et en orientation. Les
-cactus ont des côtes en relief et les nénuphars une nervure relevée. Le reste du
-catalogue reprend les dessins existants avec un affinage des contours par Scale2x.
+cactus ont des côtes en relief et les nénuphars une nervure relevée. Les autres accessoires prennent les contours du dessin de base, avec les
+finitions de leur matière dans ce pack.
 
 Les packs 32 et 64 dessinent la laine, le pelage, les plumes et les écailles à
 leur résolution native. La lavande monte en grappes plus hautes. Le blé, l'orge
@@ -82,9 +91,10 @@ Le workflow Windows inclut le pack dans l'archive livrée.
 Les [planches de contrôle](../docs/visual/13-pack-comparaison.png) comparent les
 textures, leurs raccords et les objets en 3D. Une
 [seconde planche](../docs/visual/13-details-comparaison.png) montre les équipements,
-plantes et détails du mobilier, par paires 16/32. Les moyennes
-linéaires de toutes les images sont accordées à l'origine ; le terrain lointain
-garde ainsi sa teinte. Aucun motif ou fichier graphique de Minecraft n'est utilisé.
+plantes et détails du mobilier, par paires 16/32. Les teintes de repli du monde
+sont accordées aux textures d’origine. Les ateliers disposent de leurs propres
+peintures et matériaux de surface. Aucun motif ou fichier graphique de Minecraft
+n'est utilisé.
 
 Les [animaux et ennemis en 16](../docs/visual/15-bestiaire-16.png) et
 [en 32](../docs/visual/15-bestiaire-32.png) partagent leurs nouvelles formes et

@@ -23,6 +23,11 @@
         (pattern: ["c c", "cpc", "ccc"], key: {"c": "core:cobblestone", "p": "#planks"}, result: ("hearth", 1)),
         (pattern: [" t ", "tgt", "ppp"], key: {"t": "tinplate", "g": "gear", "p": "#planks"}, result: ("saw", 1)),
         (pattern: ["p", "t", "g"], key: {"p": "iron_plate", "t": "tinplate", "g": "gear"}, result: ("drill", 1)),
+        (pattern: [" p ", "ptp", " p "], key: {"p": "copper_plate", "t": "core:pipe"}, result: ("sprinkler", 1)),
+        // Les gisements : la sonde les trouve, le derrick les fore, un trépan par lot.
+        (pattern: ["g", "p", "s"], key: {"g": "core:glass", "p": "copper_plate", "s": "core:stick"}, result: ("probe", 1)),
+        (pattern: ["p p", " p ", " p "], key: {"p": "iron_plate"}, result: ("drill_bit", 4)),
+        (pattern: ["sgs", "tst", "t#t"], key: {"s": "shaft", "g": "gear", "t": "tinplate", "#": "#planks"}, result: ("derrick", 1)),
         (pattern: ["p p", "tgt", "###"], key: {"p": "iron_plate", "t": "tinplate", "g": "gear", "#": "#planks"}, result: ("tree_saw", 1)),
         (pattern: ["ppp", "tgt"], key: {"p": "iron_plate", "t": "tinplate", "g": "gear"}, result: ("harvester", 1)),
         (pattern: ["g", "t", "p"], key: {"p": "iron_plate", "t": "tinplate", "g": "gear"}, result: ("hand", 1)),

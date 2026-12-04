@@ -6,19 +6,23 @@
 //! Chaque pile de son souffle avance à part ; sa durée est celle d'une recette par lot de `batch`
 //! objets.
 
-use glam::IVec3;
+use glam::{IVec3, Vec3};
 use serde::Deserialize;
 
 use super::carrier::{self, Workers};
 use crate::chunk::BlockEntity;
 use crate::grid::GridPos;
+use crate::items::ItemId;
 use crate::registry::{BlockDef, StateKind};
 use crate::tech::belt::belt_load;
 use crate::tech::capabilities::{ItemStack, Kinetic, Sides};
+use crate::tech::crafting::MachineRecipe;
 use crate::tech::crafting::sequence::Stage;
 use crate::tech::funnel::front_of;
 use crate::tech::kinetics::def::KineticDef;
-use crate::tech::machines::{BlockBehavior, MachineContext};
+use crate::tech::machines::{
+    BlockBehavior, MachineAction, MachineContext, WorkshopAir, WorkshopEffect,
+};
 
 /// Le nom du comportement dans `blocks.ron`.
 pub const BLOWER: &str = "core:blower";
@@ -59,6 +63,10 @@ pub enum Catalyst {
     Fluid(String),
     /// Un bloc qui chauffe (`heat:`), comme un foyer allumé.
     Heat,
+    /// Un bloc précis (`core:snow`), quel que soit son état.
+    Block(String),
+    /// Un support qui tient un échantillon : chaque recette dit lequel (`sample:`).
+    Sample,
 }
 
 impl Catalyst {
@@ -66,6 +74,9 @@ impl Catalyst {
         match self {
             Self::Fluid(fluid) => block.fluid.as_deref() == Some(fluid),
             Self::Heat => block.heat > 0,
+            Self::Block(key) => block.key.split('[').next() == Some(key),
+            // Dépend de ce que le support tient, pas du bloc.
+            Self::Sample => false,
         }
     }
 }
@@ -189,16 +200,24 @@ impl Workers {
         def: &BlowerDef,
         stack: &ItemStack,
         passes: impl Fn(&Catalyst) -> bool,
+        sample: Option<ItemId>,
     ) -> Option<Job> {
         let item = self.items.id(&stack.item)?;
         def.winds
             .iter()
             .enumerate()
-            .filter(|(_, wind)| passes(&wind.through))
+            .filter(|(_, wind)| match wind.through {
+                Catalyst::Sample => sample.is_some(),
+                _ => passes(&wind.through),
+            })
             .find_map(|(index, wind)| {
                 let (output, damage, ticks) = match &wind.recipes {
                     Some(kind) => {
-                        let recipe = self.recipe(kind, stack)?;
+                        let recipe = if wind.through == Catalyst::Sample {
+                            self.sampled(kind, stack, sample?)?
+                        } else {
+                            self.recipe(kind, stack)?
+                        };
                         let damage = recipe.stage.map_or(0, Stage::made);
                         (recipe.outputs[0].0, damage, recipe.ticks)
                     }
@@ -207,12 +226,33 @@ impl Workers {
                         (recipe.output, 0, recipe.ticks)
                     }
                 };
+                // Un traitement qui rendrait la pile telle quelle ne la retient pas.
+                let changes = output != item || damage != stack.damage;
                 let output = self.items.get(output);
-                (stack.count <= output.max_stack).then(|| {
+                (changes && stack.count <= output.max_stack).then(|| {
                     let total = ticks.max(1) * stack.count.div_ceil(def.batch);
                     (index, (output.key.clone(), damage), total)
                 })
             })
+    }
+
+    /// La recette de ce type qui, devant cet échantillon, change cette pile en autre chose.
+    fn sampled(&self, kind: &str, stack: &ItemStack, sample: ItemId) -> Option<&MachineRecipe> {
+        let item = self.items.id(&stack.item)?;
+        self.on_load(kind, stack).find(|r| {
+            r.sample == Some(sample)
+                && matches!(r.inputs[..], [(_, 1)])
+                && matches!(r.outputs[..], [(made, 1)] if made != item)
+        })
+    }
+
+    /// L'échantillon que tient le passage, si c'est un support chargé.
+    fn sample(&self, ctx: &MachineContext, blower: Placed) -> Option<ItemId> {
+        let passage = blower.passage();
+        if !self.blocks.def(ctx.block(passage)).is_carrier() {
+            return None;
+        }
+        Self::load(ctx, passage).and_then(|s| self.items.id(&s.item))
     }
 
     /// Le passage convient-il tel qu'il est ?
@@ -238,14 +278,19 @@ impl Workers {
             return false;
         };
         if self
-            .blown(blower.def, &stack, self.open(ctx, blower))
+            .blown(
+                blower.def,
+                &stack,
+                self.open(ctx, blower),
+                self.sample(ctx, blower),
+            )
             .is_some()
         {
             return true;
         }
         self.fuelled_burner(ctx, blower.passage())
             && self
-                .blown(blower.def, &stack, |c| *c == Catalyst::Heat)
+                .blown(blower.def, &stack, |c| *c == Catalyst::Heat, None)
                 .is_some()
     }
 
@@ -273,7 +318,7 @@ impl Workers {
                     && carrier::speed(ctx, blower.at) != 0.0
                     && self.stream(ctx, blower).into_iter().any(|(_, p)| {
                         Self::load(ctx, p).is_some_and(|s| {
-                            self.blown(blower.def, &s, |c| *c == Catalyst::Heat)
+                            self.blown(blower.def, &s, |c| *c == Catalyst::Heat, None)
                                 .is_some()
                         })
                     })
@@ -301,8 +346,12 @@ impl Workers {
                 write_slot(ctx, blower.at, rank, 0.0, 0.0);
                 continue;
             };
-            let Some((_, made, total)) = self.blown(blower.def, &stack, self.open(ctx, blower))
-            else {
+            let Some((wind, made, total)) = self.blown(
+                blower.def,
+                &stack,
+                self.open(ctx, blower),
+                self.sample(ctx, blower),
+            ) else {
                 write_slot(ctx, blower.at, rank, 0.0, 0.0);
                 if self.pending(ctx, blower, at) {
                     // Le foyer regarde s'il doit s'allumer.
@@ -324,6 +373,29 @@ impl Workers {
                 .read(blower.at, |e| read_slot(e, rank))
                 .unwrap_or_default();
             let done = if before == total { done } else { 0.0 } + rpm / blower.def.speed;
+            if ctx.tick().is_multiple_of(5) || done >= total {
+                let kind = match blower.def.winds[wind].recipes.as_deref() {
+                    Some("freeze") => Some(WorkshopAir::Frost),
+                    Some("sand") => Some(WorkshopAir::Grit),
+                    Some("dye") => self
+                        .items
+                        .id(&made.0)
+                        .map(|id| WorkshopAir::Dye(self.items.get(id).color)),
+                    _ => None,
+                };
+                let vent = Vec3::splat(0.5) + blower.front.as_vec3() * 1.05 + Vec3::Y * 0.25;
+                if let (Some(kind), Some(from), Some(to)) = (
+                    kind,
+                    ctx.grids.point_in_world(blower.at, vent),
+                    ctx.grids.point_in_world(at, Vec3::new(0.5, 0.8, 0.5)),
+                ) {
+                    ctx.act(MachineAction::Workshop(WorkshopEffect::Air {
+                        from,
+                        to,
+                        kind,
+                    }));
+                }
+            }
             if done < total {
                 write_slot(ctx, blower.at, rank, done, total);
                 working = true;

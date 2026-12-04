@@ -282,6 +282,11 @@ pub(super) fn draw(
     {
         return pixels;
     }
+    if crate::textures::industry::contains(namespace, kind, name)
+        && let Some(pixels) = crate::textures::industry::draw(name, SIDE, item)
+    {
+        return pixels;
+    }
     let mechanics = namespace == "mecanique";
     let core = namespace == "core";
     if core && !item && name == "lava" {
@@ -293,7 +298,9 @@ pub(super) fn draw(
     {
         return panel;
     }
-    let drawn = if mechanics {
+    let drawn = if core && item {
+        crate::texture_pack64::draw_tool(name, SIDE)
+    } else if mechanics {
         crate::mechanical_art::draw(name, SIDE, item)
     } else if core && !item {
         crate::texture_pack64::draw_cultivated(name, SIDE)

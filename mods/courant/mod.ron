@@ -1,0 +1,11 @@
+// Courant : la rotation de Mécanique changée en électricité, des fils tendus au loin, des
+// accumulateurs en banc, une bobine qui recharge les outils et un laminoir. Des données
+// seulement : la mécanique du courant est celle du jeu (voir docs/modding.md).
+(
+    id: "courant",
+    name: "Courant",
+    version: "0.1.0",
+    authors: ["benji"],
+    description: "Génératrice, isolateurs et fils tendus, accumulateurs, bobine de charge, laminoir et foreuse électrique.",
+    dependencies: [(id: "core", version: "^0.1"), (id: "mecanique", version: "^0.3")],
+)

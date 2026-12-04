@@ -38,5 +38,9 @@
         (id: "mecanique:mechanism_blank", name: "Mécanisme inachevé", category: Material, color: (0.1967, 0.1885, 0.1172), icon: "mechanism_blank",
          formerly: ["mecanique:mechanism_pressed", "mecanique:mechanism_fitted"]),
         (id: "mecanique:precision_mechanism", name: "Mécanisme de précision", category: Material, color: (0.2529, 0.1783, 0.1184), icon: "precision_mechanism"),
+        // La sonde : un clic droit dit le gisement sous les pieds et les plus proches.
+        (id: "mecanique:probe", name: "Sonde", category: Tool, color: (0.2563, 0.2196, 0.1292), icon: "probe", max_stack: 1, probe: true),
+        // Le trépan : le derrick en use un par lot.
+        (id: "mecanique:drill_bit", name: "Trépan", category: Material, color: (0.0791, 0.0862, 0.0719), icon: "drill_bit"),
     ],
 )

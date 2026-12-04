@@ -43,6 +43,12 @@ pub struct FluidDef {
     /// Une règle de source infinie (désactivée par défaut).
     #[serde(default)]
     pub infinite: bool,
+    /// Un engrais liquide : un arroseur qui en reçoit fait pousser les cultures.
+    #[serde(default)]
+    pub fertilizes: bool,
+    /// La potion (l'identifiant de son objet) qu'un arroseur répand avec ce fluide.
+    #[serde(default)]
+    pub potion: Option<String>,
 }
 
 fn default_compressibility() -> f32 {
