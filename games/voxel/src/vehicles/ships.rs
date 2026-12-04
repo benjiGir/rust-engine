@@ -187,6 +187,9 @@ impl VoxelGame {
             Some(seconds) => format!(" · feu {seconds} s"),
             None => String::new(),
         };
+        let boiler = gauge.boiler.map_or_else(String::new, |b| {
+            format!(" · pression {} % · eau {} %", b.pressure, b.water)
+        });
         let brake = if gauge.handbrake {
             " · FREIN À MAIN SERRÉ"
         } else if gauge.braking {
@@ -195,7 +198,7 @@ impl VoxelGame {
             ""
         };
         let instruments = format!(
-            "{} km/h · {lever} · {slope} · poids {}{fire}{brake}",
+            "{} km/h · {lever} · {slope} · poids {}{fire}{boiler}{brake}",
             gauge.speed, gauge.weight
         );
         let help = format!(
@@ -234,16 +237,18 @@ use engine_voxel::{CHUNK_SIZE, GridId, SubGrid};
 mod flight_models;
 use flight_models::FlightModels;
 pub(crate) use flight_models::draw_parked_wheels;
+mod rail_effects;
 mod rail_ends;
+mod steam_models;
 mod train_cab;
 use train_cab::CabModels;
-pub(crate) use train_cab::draw_parked_cab;
 
 /// Les maillages des structures mobiles sur le GPU.
 #[derive(Default)]
 pub struct GridMeshes {
     built: HashMap<GridId, Built>,
     rail_ends: rail_ends::Motion,
+    rail_effects: rail_effects::Effects,
 }
 
 struct Built {
@@ -326,6 +331,7 @@ impl GridMeshes {
 
     pub fn rail_motion(&mut self, motion: voxel_sim::net::player_view::RailMotion, now: f32) {
         self.rail_ends.receive(motion, now);
+        self.rail_effects.receive(motion, now);
     }
 
     /// La face d'un appareil orienté vers le bout concerné, si la voiture en porte un.
@@ -352,6 +358,17 @@ impl GridMeshes {
             .map(|(_, tip)| grid.to_world(tip))
     }
 
+    pub fn draw_parked_cab(
+        &self,
+        spinning: &crate::client::world::spinning::Spinning,
+        world: &engine_voxel::World,
+        eye: Vec3,
+        now: f32,
+        out: &mut Vec<engine_render::CubeInstance>,
+    ) {
+        train_cab::draw_parked_cab(spinning, world, eye, now, &self.rail_effects, out);
+    }
+
     pub fn draw_train_cabs(
         &mut self,
         entities: &crate::client::entities::ClientEntities,
@@ -361,11 +378,14 @@ impl GridMeshes {
         out: &mut Vec<engine_render::CubeInstance>,
     ) {
         self.rail_ends.expire(now);
+        self.rail_effects.expire(now);
+        self.rail_effects.draw(world, eye, now, out);
         let frame = train_cab::Frame {
             scene: world,
             eye,
             now,
             ends: &self.rail_ends,
+            fx: &self.rail_effects,
         };
         for (grid, instruments) in entities.instrument_models() {
             if let Some(built) = self.built.get_mut(&grid.id) {

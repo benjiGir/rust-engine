@@ -21,6 +21,7 @@ pub mod bogies;
 pub mod couplers;
 pub mod smoke;
 pub mod spinning;
+pub mod sway;
 pub mod tracks;
 
 use crate::VoxelGame;
@@ -49,6 +50,8 @@ pub struct ClientWorld {
     /// La grande voie des chunks reçus, et le tronçon choisi pour la tirer.
     pub tracks: tracks::Tracks,
     pub bogies: bogies::Bogies,
+    /// Le ballant des voitures.
+    pub sway: sway::Sway,
     /// La vitesse (km/h) de la voiture qu'on conduit (`ServerMsg::Driving`).
     pub driving: Option<voxel_sim::net::protocol::TrainGauge>,
     /// Les instruments du poste de pilotage tenu (`ServerMsg::Piloting`).
@@ -74,6 +77,7 @@ impl ClientWorld {
             belts: belts::Belts::default(),
             tracks: tracks::Tracks::default(),
             bogies: bogies::Bogies::default(),
+            sway: sway::Sway::default(),
             driving: None,
             piloting: None,
             couplings: Vec::new(),

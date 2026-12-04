@@ -353,6 +353,18 @@ impl SubGrid {
         }
     }
 
+    /// La bascule du penchant vue du monde : ce qu'une pièce dessinée à part (un bogie) subit en
+    /// plus du lacet et de la pente pour rester avec la structure.
+    pub fn fallen(&self) -> Quat {
+        let level = Quat::from_rotation_y(self.yaw);
+        let level = match self.axis {
+            TurnAxis::Yaw => level.inverse(),
+            TurnAxis::X => Quat::from_rotation_x(self.yaw),
+            TurnAxis::Z => Quat::from_rotation_z(self.yaw),
+        } * self.lean();
+        (self.attitude() * level.inverse()).normalize()
+    }
+
     /// L'orientation complète : ce qui amène une direction locale dans le monde.
     pub fn attitude(&self) -> Quat {
         let turn = match self.axis {

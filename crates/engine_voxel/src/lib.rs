@@ -116,6 +116,7 @@ pub use motion::subgrid::{
 };
 pub use motion::track::atlas::{HALT, SIGNAL as TRACK_SIGNAL, TrackAtlas};
 pub use motion::track::cantons::{CantonId, Cantons};
+pub use motion::track::car::derail::{derail_car, is_wreck, rerail_car};
 pub use motion::track::car::train::{
     COUPLING_PLAY, MAX_COUPLING, Member as TrainMember, TrainStep, couple_cars, coupling_gap,
     drive_train,

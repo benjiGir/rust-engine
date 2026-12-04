@@ -458,6 +458,7 @@ pub fn collect(
             instruments: railway
                 .as_ref()
                 .map_or_else(TrainInstruments::default, |railway| TrainInstruments {
+                    heat: railway.boiler_heat.get(&grid_id).copied(),
                     lever: railway.cab_lever(grid_id),
                     dials: railway
                         .dial_readings

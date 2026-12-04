@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use engine_render::CubeInstance;
 use engine_voxel::{GridId, ItemId, SubGrid, ray_aabb};
-use glam::Vec3;
+use glam::{Quat, Vec3};
 
 use voxel_sim::net::entities::{EntityKind, Look, NetId, Pose};
 use voxel_sim::net::protocol::ServerMsg;
@@ -183,6 +183,37 @@ impl ClientEntities {
                     place_grid(grid, &pose);
                     grid.velocity = velocity;
                 }
+            }
+        }
+    }
+
+    /// Déplace les structures le temps de les dessiner : `sway` reçoit chacune et sa vitesse de
+    /// rotation, en radians par seconde. Rend leurs poses d'avant, à remettre avec
+    /// [`ClientEntities::settle`].
+    pub fn sway_grids(
+        &mut self,
+        mut sway: impl FnMut(&mut SubGrid, f32),
+    ) -> Vec<(NetId, Vec3, Quat)> {
+        let mut before = Vec::new();
+        for (&id, view) in &mut self.views {
+            let span = (view.to.tick - view.from.tick) as f32 * STEP_SECONDS;
+            let moving =
+                span > 0.0 && self.frame_now < (view.to.tick + u64::from(self.interval)) as f32;
+            let turned = lerp_angle(view.from.pose.yaw, view.to.pose.yaw, 1.0) - view.from.pose.yaw;
+            if let Some(grid) = &mut view.grid {
+                before.push((id, grid.position, grid.tilt));
+                sway(grid, if moving { turned / span } else { 0.0 });
+            }
+        }
+        before
+    }
+
+    /// Remet les structures à leur pose vraie.
+    pub fn settle(&mut self, before: Vec<(NetId, Vec3, Quat)>) {
+        for (id, position, tilt) in before {
+            if let Some(grid) = self.views.get_mut(&id).and_then(|v| v.grid.as_mut()) {
+                grid.position = position;
+                grid.tilt = tilt;
             }
         }
     }

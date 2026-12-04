@@ -65,6 +65,11 @@ pub const GAME_COMMANDS: &[(&str, &str, &str)] = &[
         "/time <0 à 1> : l'heure du jour (0,5 : midi)",
     ),
     (
+        "derail",
+        "derail",
+        "/derail <on|off> : les trains peuvent quitter la voie",
+    ),
+    (
         "weather",
         "weather",
         "/weather <clear|rain|storm> : le temps qu'il fait",

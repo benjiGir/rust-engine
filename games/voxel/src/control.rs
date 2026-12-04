@@ -186,6 +186,8 @@ pub enum Command {
     Lever(i8, i8),
     /// Le frein du grand train conduit : serré ou lâché.
     Brake(bool),
+    /// Le déraillement des trains permis ou non (voir `server/commands.rs`).
+    Derail(bool),
     Stick(u32, f32),
     /// Les capacités d'un bloc actif (énergie, fluides, rotation).
     Inspect(IVec3),
@@ -536,6 +538,14 @@ pub fn parse(line: &str) -> Result<Command> {
         "brake" => {
             count(&[1])?;
             Command::Brake(number(0)? != 0.0)
+        }
+        "derail" => {
+            count(&[1])?;
+            match args[0] {
+                "on" => Command::Derail(true),
+                "off" => Command::Derail(false),
+                other => bail!("derail : on ou off (pas « {other} »)"),
+            }
         }
         "structures" => {
             count(&[0, 1])?;
@@ -1459,6 +1469,10 @@ impl VoxelGame {
                     "{{\"ok\":true,\"structures\":[{}]}}",
                     list.join(",")
                 ))
+            }
+            Command::Derail(allowed) => {
+                self.server.derailment = allowed;
+                Ok(ok())
             }
             Command::Weather(sky) => {
                 self.server.weather.set(sky);

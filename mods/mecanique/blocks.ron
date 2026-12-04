@@ -1614,6 +1614,59 @@
         hardness: 2.5, tool: Pickaxe,
         sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
     ),
+    // La grande chaudière : un foyer, les corps qui le touchent (leur nombre fait sa force), une
+    // soupape et une cheminée. Elle brûle le combustible des coffres du train et boit l'eau des
+    // corps et des réservoirs ; la colonne d'eau, au sol près de la voie, fait le plein.
+    (
+        id: "mecanique:firebox", name: "Foyer de locomotive", color: (0.2200, 0.0800, 0.0500), textures: (top: "firebox_top", side: "firebox", bottom: "firebox_top", front: "firebox_front", back: "firebox"),
+        boxes: [
+            (from: (0, 0, 0), to: (16, 4, 16)),
+            (from: (1, 4, 1), to: (15, 14, 15)),
+            (from: (0, 14, 0), to: (16, 16, 16)),
+        ],
+        behavior: "core:train_firebox", mass: 4.0,
+        transparent: true, light_opacity: 0,
+        hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:boiler_drum", name: "Corps de chaudière", color: (0.2600, 0.1000, 0.0600), textures: (top: "boiler_drum_top", side: "boiler_drum", bottom: "boiler_drum_top", front: "boiler_drum_front", back: "boiler_drum"),
+        boxes: [
+            (from: (0, 2, 2), to: (16, 14, 14)),
+            (from: (0, 4, 0), to: (16, 12, 16)),
+            (from: (0, 0, 4), to: (16, 16, 12)),
+        ],
+        behavior: "core:train_drum", mass: 3.0,
+        transparent: true, light_opacity: 0,
+        hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:safety_valve", name: "Soupape de sûreté", color: (0.4200, 0.2600, 0.0800), textures: (top: "safety_valve_top", side: "safety_valve", bottom: "safety_valve_top", front: "safety_valve_front", back: "safety_valve"),
+        boxes: [
+            (from: (4, 0, 4), to: (12, 3, 12)),
+            (from: (6, 3, 6), to: (10, 8, 10)),
+            (from: (5, 8, 5), to: (11, 10, 11)),
+            (from: (2, 10, 7), to: (14, 11, 9)),
+        ],
+        behavior: "core:train_valve", mass: 1.0,
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    (
+        id: "mecanique:water_column", name: "Colonne d'eau", color: (0.1200, 0.1700, 0.2200), textures: (top: "water_column_top", side: "water_column", bottom: "water_column_top", front: "water_column_front", back: "water_column"),
+        boxes: [
+            (from: (3, 0, 3), to: (13, 3, 13)),
+            (from: (6, 3, 6), to: (10, 16, 10)),
+            (from: (4, 10, 4), to: (12, 12, 12)),
+            (from: (7, 13, 0), to: (9, 15, 16)),
+        ],
+        behavior: "core:water_column",
+        transparent: true, light_opacity: 0,
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
     // La cheminée : à bord d'une voiture, elle fume, plus fort quand le train roule.
     (
         id: "mecanique:chimney", name: "Cheminée de locomotive", color: (0.1000, 0.1050, 0.1150), textures: (top: "chimney_top", side: "chimney", bottom: "chimney_top"),

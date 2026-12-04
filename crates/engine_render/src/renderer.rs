@@ -31,6 +31,7 @@ const SURFACE_TORCH_FLAME: u32 = 2;
 const SURFACE_TORCH_WOOD: u32 = 3;
 const SURFACE_LAVA_BUBBLE: u32 = 4;
 const SURFACE_LAVA_DROP: u32 = 5;
+const SURFACE_SOFT_PARTICLE: u32 = 6;
 /// Côté par défaut des textures de blocs.
 pub const TEXTURE_SIZE: u32 = 16;
 
@@ -152,6 +153,12 @@ impl CubeInstance {
         } else {
             SURFACE_LAVA_DROP
         };
+        self
+    }
+
+    /// Vapeur et poussière sur un panneau face caméra, avec un bord progressif.
+    pub fn with_soft_particle(mut self) -> Self {
+        self.cutout = SURFACE_SOFT_PARTICLE;
         self
     }
 

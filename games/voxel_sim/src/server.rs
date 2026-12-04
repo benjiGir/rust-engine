@@ -114,6 +114,8 @@ pub struct VoxelServer {
     pub mod_settings_saved: std::time::Instant,
     /// 0 paisible, 1 normale, 2 difficile.
     pub difficulty: u8,
+    /// Les trains peuvent quitter la voie (réglage du monde).
+    pub derailment: bool,
     /// Les définitions des potions.
     pub potions: potions::Potions,
     /// Ce que propose la table d'enchantement : change après chaque enchantement.

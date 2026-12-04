@@ -15,6 +15,7 @@ use engine_voxel::{BlockAccess, CarEnd, GridId, SubGrid, SubGrids};
 use glam::{IVec3, Vec3};
 
 use super::super::Railway;
+use super::derail::Spill;
 use super::train_of;
 use crate::net::player_view::{Feedback, RailMotion};
 use crate::net::protocol::ServerMsg;
@@ -54,10 +55,18 @@ pub(crate) enum Knock {
     },
     /// Un attelage vient de finir son jeu.
     Clank(Vec3),
+    /// La voie manque à la voiture `car`, qui allait vite.
+    OffTrack { car: GridId, speed: f32 },
+    /// La voiture `car` prend sa courbe trop vite.
+    Lean {
+        car: GridId,
+        speed: f32,
+        yaw_rate: f32,
+    },
 }
 
 /// L'avant de la voiture, à plat, dans le monde.
-fn nose(grid: &SubGrid) -> Vec3 {
+pub(super) fn nose(grid: &SubGrid) -> Vec3 {
     let ahead = grid.direction_to_world(grid.nose);
     Vec3::new(ahead.x, 0.0, ahead.z).normalize_or_zero()
 }
@@ -87,7 +96,7 @@ fn struck(grids: &SubGrids, car: GridId, point: Vec3) -> Option<GridId> {
 }
 
 /// Donne à tout le train de `car` la vitesse qui fait aller cette voiture à `speed` vers son avant.
-fn set_train_speed(grids: &SubGrids, car: GridId, speed: f32) {
+pub(super) fn set_train_speed(grids: &SubGrids, car: GridId, speed: f32) {
     let train = train_of(grids, car);
     let Some((_, sense)) = train.place_of(car) else {
         return;
@@ -191,14 +200,29 @@ impl VoxelServer {
             match knock {
                 Knock::Clank(at) => self.sound_at(TRAIN_CLANK, at),
                 Knock::Hit { car, speed, point } => {
-                    // Contre le décor, le train reste arrêté net. Contre un autre, il reprend
-                    // son élan le temps de le partager.
-                    let subs = self.mods.subgrids.borrow();
-                    if let Some(other) = struck(&subs, car, point) {
-                        set_train_speed(&subs, car, speed);
-                        hits.push((car, other, point));
+                    // Contre le décor, le train reste arrêté net, ou déraille. Contre un autre,
+                    // il reprend son élan le temps de le partager.
+                    let other = {
+                        let subs = self.mods.subgrids.borrow();
+                        let other = struck(&subs, car, point);
+                        if other.is_some() {
+                            set_train_speed(&subs, car, speed);
+                        }
+                        other
+                    };
+                    match other {
+                        Some(other) => hits.push((car, other, point)),
+                        None => self.hit_scenery(car, speed),
                     }
                 }
+                Knock::OffTrack { car, speed } => {
+                    self.derail(car, speed, Spill::Ahead);
+                }
+                Knock::Lean {
+                    car,
+                    speed,
+                    yaw_rate,
+                } => self.lean_over(car, speed, yaw_rate),
             }
         }
         let mut met = HashSet::new();
@@ -252,10 +276,11 @@ impl VoxelServer {
         }
         let rebound = if met.cushioned { SPRUNG } else { REBOUND };
         let after = bounce(masses, met.speeds, rebound);
+        let speeds = [after[0] * met.senses[0], after[1] * met.senses[1]];
         {
             let subs = self.mods.subgrids.borrow();
-            set_train_speed(&subs, car, after[0] * met.senses[0]);
-            set_train_speed(&subs, other, after[1] * met.senses[1]);
+            set_train_speed(&subs, car, speeds[0]);
+            set_train_speed(&subs, other, speeds[1]);
         }
         if closing > AUDIBLE {
             let sound = if met.cushioned {
@@ -265,9 +290,10 @@ impl VoxelServer {
             };
             self.sound_at(sound, point);
         }
+        self.shock([car, other], speeds, closing, met.cushioned);
     }
 
-    fn show_rail_motion(&mut self, point: Vec3, motion: RailMotion) {
+    pub(crate) fn show_rail_motion(&mut self, point: Vec3, motion: RailMotion) {
         const REACH: f32 = 96.0;
         self.replies.extend(
             self.players

@@ -231,6 +231,60 @@ impl BlockBehavior for Tank {
     }
 }
 
+/// Un corps de chaudière de locomotive : l'eau qu'elle boit.
+struct Drum;
+
+impl BlockBehavior for Drum {
+    fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            ensure_caps(ctx, at, |c| c.tanks.push(tank(DRUM, Io::Both)));
+        }
+    }
+}
+
+/// Une colonne d'eau : un réservoir que les tuyaux remplissent, et qui puise de lui-même dans
+/// un bloc d'eau posé sous elle. Elle fait le plein des trains arrêtés à côté.
+struct WaterColumn {
+    water: BlockId,
+}
+
+impl BlockBehavior for WaterColumn {
+    fn placed(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            ensure_caps(ctx, at, |c| c.tanks.push(tank(COLUMN, Io::In)));
+            ctx.schedule(at, DRAW_PERIOD);
+        }
+    }
+
+    fn scheduled_tick(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
+        for &at in positions {
+            ctx.schedule(at, DRAW_PERIOD);
+            if ctx.block(at.offset(glam::IVec3::NEG_Y)) != self.water {
+                continue;
+            }
+            let room = ctx.grids.read(at, |e| {
+                e.caps
+                    .as_ref()
+                    .is_some_and(|c| c.tanks.iter().any(|t| t.amount < t.capacity))
+            });
+            if room == Some(true) {
+                ctx.grids.write(at, |e| {
+                    if let Some(caps) = e.caps.as_mut() {
+                        caps.fill(None, "core:water", DRAW, false);
+                    }
+                });
+            }
+        }
+    }
+}
+
+/// La contenance d'un corps de chaudière et d'une colonne d'eau, en millibuckets.
+const DRUM: u32 = 2_000;
+const COLUMN: u32 = 8_000;
+/// Ce que la colonne puise sous elle, et tous les combien de ticks.
+const DRAW: u32 = 500;
+const DRAW_PERIOD: u32 = 10;
+
 /// Verse un bloc d'eau au-dessus de lui chaque fois qu'il a 1 000 mB.
 struct Filler {
     water: BlockId,
@@ -375,6 +429,10 @@ pub fn natives(registry: &BlockRegistry) -> Vec<(&'static str, Rc<dyn BlockBehav
     out.push(("core:solar_panel", Rc::new(Solar)));
     out.push(("core:battery", Rc::new(Battery)));
     out.push(("core:tank", Rc::new(Tank)));
+    out.push(("core:train_drum", Rc::new(Drum)));
+    if let Some(water) = id("core:water") {
+        out.push(("core:water_column", Rc::new(WaterColumn { water })));
+    }
     out.push(("core:motor", Rc::new(Motor)));
     out.push(("core:propeller", Rc::new(Propeller)));
     out.push(("core:mooring_out", Rc::new(moorings::Mooring(Io::In))));

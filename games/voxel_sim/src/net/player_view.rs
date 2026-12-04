@@ -178,6 +178,25 @@ pub enum RailMotion {
         car: engine_voxel::GridId,
         cell: glam::IVec3,
     },
+    Derail {
+        contacts: [Vec3; 2],
+        travel: Vec3,
+    },
+    Jack {
+        base: Vec3,
+    },
+    FireDoor {
+        car: engine_voxel::GridId,
+        cell: glam::IVec3,
+    },
+    SteamJet {
+        car: engine_voxel::GridId,
+        cell: glam::IVec3,
+    },
+    FillColumn {
+        column: glam::IVec3,
+        target: Vec3,
+    },
 }
 
 /// Un retour du serveur au joueur, après une action ou un événement.

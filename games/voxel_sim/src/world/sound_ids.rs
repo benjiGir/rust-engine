@@ -13,6 +13,8 @@ pub const SPLASH: &str = "core:splash";
 
 pub const THUNDER: &str = "core:thunder";
 
+pub const TRAIN_DERAIL: &str = "core:train_derail";
+pub const TRAIN_VALVE_HISS: &str = "core:train_valve_hiss";
 pub const TRAIN_COUPLE: &str = "core:train_couple";
 pub const TRAIN_BUFFER_HIT: &str = "core:train_buffer_hit";
 pub const TRAIN_CLANK: &str = "core:train_clank";

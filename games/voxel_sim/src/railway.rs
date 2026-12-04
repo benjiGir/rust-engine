@@ -72,6 +72,7 @@ pub struct Railway {
     pub(crate) inputs: HashMap<PlayerId, f32>,
     /// Les conducteurs qui tiennent le frein (`ClientMsg::TrainBrake`).
     pub(crate) braking: HashSet<PlayerId>,
+    pub(crate) boiler_heat: HashMap<GridId, (IVec3, u8)>,
     pub(crate) dial_readings: HashMap<GridId, Vec<(IVec3, u8)>>,
     /// Le côté qu'il demande aux aiguillages (`ClientMsg::Steer`).
     pub(crate) turns: HashMap<PlayerId, f32>,
@@ -81,6 +82,8 @@ pub struct Railway {
     pub(crate) weights: HashMap<GridId, f32>,
     /// Les chocs et les claquements d'attelage du dernier mouvement (voir `driving/contact.rs`).
     pub(crate) knocks: Vec<driving::contact::Knock>,
+    /// Depuis combien de pas de suite une voiture penche trop : le dernier pas, et leur nombre.
+    pub(crate) leaning: HashMap<GridId, (u64, u32)>,
     /// Ce que le pilote commande pour ce pas.
     pub(crate) orders: HashMap<GridId, autopilot::Order>,
     /// La carte des voies, des panneaux de gare et des signaux.
@@ -94,7 +97,9 @@ pub struct Railway {
     /// Les sifflets qui viennent de siffler.
     pub(crate) whistles: whistle::Whistles,
     /// Les voitures des trains dont toutes les chaudières sont éteintes : ils ne roulent pas.
-    pub(crate) dry: HashSet<GridId>,
+    pub(crate) dry: HashMap<GridId, steam::Lack>,
+    /// La masse que la chaudière de chaque voiture à vapeur sait tirer à l'allure de base.
+    pub(crate) power: HashMap<GridId, f32>,
     /// L'embranchement déjà annoncé à chaque conducteur, et la voie annoncée.
     pub(crate) announced: HashMap<PlayerId, (IVec3, engine_voxel::Switch)>,
 }

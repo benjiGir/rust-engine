@@ -3,6 +3,7 @@
 use std::{io::Cursor, sync::LazyLock};
 type Pixel = [u8; 4];
 mod rail_contact;
+mod steam_train;
 mod train_cab;
 
 pub const BLOCKS: &[&str] = &[
@@ -129,6 +130,7 @@ pub const ITEMS: &[&str] = &[
     "parcel",
     "template",
     "drawbar",
+    "rerail_jack",
     "timetable",
 ];
 pub fn texture_names() -> Vec<String> {
@@ -140,6 +142,7 @@ pub fn texture_names() -> Vec<String> {
                 .iter()
                 .chain(train_cab::FACES)
                 .chain(rail_contact::FACES)
+                .chain(steam_train::FACES)
                 .map(|name| (*name).to_owned()),
         )
         .collect()
@@ -1674,6 +1677,9 @@ fn item(name: &str, side: usize) -> Vec<Pixel> {
 }
 pub fn draw(name: &str, side: usize, is_item: bool) -> Option<Vec<Pixel>> {
     if is_item {
+        if name == "rerail_jack" {
+            return Some(steam_train::jack(side));
+        }
         return ITEMS.contains(&name).then(|| item(name, side));
     }
     if train_cab::FACES.contains(&name) {
@@ -1681,6 +1687,9 @@ pub fn draw(name: &str, side: usize, is_item: bool) -> Option<Vec<Pixel>> {
     }
     if rail_contact::FACES.contains(&name) {
         return Some(rail_contact::draw(name, side));
+    }
+    if steam_train::FACES.contains(&name) {
+        return Some(steam_train::draw(name, side));
     }
     let (kind, face) = if let Some(n) = name.strip_suffix("_top") {
         (n, "top")

@@ -174,7 +174,13 @@ impl VoxelGame {
     pub(crate) fn update_smoke(&mut self, dt: f32) {
         let wind = self.wind();
         let eye = self.client.camera.position;
-        let grids = self.client.view.entities.grids();
+        let grids: Vec<_> = self
+            .client
+            .view
+            .entities
+            .instrument_models()
+            .filter_map(|(grid, state)| state.heat.is_some().then_some(grid))
+            .collect();
         self.client.smoke_fx.update(dt, &grids, eye, wind);
     }
 }

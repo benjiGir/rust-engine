@@ -4,7 +4,10 @@ use engine_voxel::{BlockAccess, GridId, ItemStack};
 use glam::IVec3;
 
 use super::cars::{assemble, block, board_and_drive, build, car, step};
-use crate::net::protocol::ClientMsg;
+use crate::net::player_view::{Feedback, RailMotion, Sound};
+use crate::net::protocol::{ClientMsg, ServerMsg};
+use crate::railway::Railway;
+use crate::railway::steam::Lack;
 use crate::server::VoxelServer;
 use crate::server::boot::tests::headless;
 
@@ -151,4 +154,143 @@ fn tank_amount(server: &VoxelServer, id: GridId, cell: IVec3) -> u32 {
     let entity = grid.block_entity(cell).expect("un réservoir");
     let tank = entity.caps.as_ref().and_then(|c| c.tanks.first());
     tank.map_or(0, |t| t.amount)
+}
+
+/// Une voiture à grande chaudière : un foyer, deux corps, la soupape (si `valve`), la cheminée,
+/// et un coffre.
+fn large_car(server: &mut VoxelServer, valve: bool) -> (IVec3, GridId) {
+    let origin = build(server);
+    let mut put = |key: &str, at: IVec3| {
+        let id = block(server, key, &[]);
+        server.edit(origin + at, id);
+    };
+    put("mecanique:firebox", IVec3::new(2, 2, 0));
+    put("mecanique:boiler_drum", IVec3::new(2, 3, 0));
+    put("mecanique:boiler_drum", IVec3::new(2, 4, 0));
+    if valve {
+        put("mecanique:safety_valve", IVec3::new(2, 5, 0));
+    }
+    put("mecanique:chimney", IVec3::new(2, 3, 1));
+    put("core:chest", IVec3::new(2, 2, 1));
+    let id = assemble(server, origin);
+    let chest = find(server, id, "core:chest")[0];
+    load_chest(server, id, chest, "core:coal", 8);
+    (origin, id)
+}
+
+fn find(server: &VoxelServer, id: GridId, key: &str) -> Vec<IVec3> {
+    let subs = server.mods.subgrids.borrow();
+    let grid = subs.get(id).expect("la voiture").borrow();
+    let wanted = server.registry.id(key).expect("le bloc");
+    let mut found: Vec<IVec3> = grid
+        .cells()
+        .filter(|&c| grid.world().block(c) == wanted)
+        .collect();
+    found.sort_by_key(IVec3::to_array);
+    found
+}
+
+/// L'eau des corps de la voiture.
+fn water_aboard(server: &VoxelServer, id: GridId) -> u32 {
+    let cells = find(server, id, "mecanique:boiler_drum");
+    let subs = server.mods.subgrids.borrow();
+    let grid = subs.get(id).expect("la voiture").borrow();
+    cells
+        .iter()
+        .filter_map(|&c| grid.block_entity(c)?.caps.as_ref()?.tanks.first())
+        .map(|t| t.amount)
+        .sum()
+}
+
+fn pour_into_drums(server: &VoxelServer, id: GridId, amount: u32) {
+    let cell = find(server, id, "mecanique:boiler_drum")[0];
+    let subs = server.mods.subgrids.borrow();
+    let mut grid = subs.get(id).expect("la voiture").borrow_mut();
+    let caps = grid.block_entity_mut(cell).and_then(|e| e.caps.as_mut());
+    let filled = caps
+        .expect("un réservoir")
+        .fill(None, "core:water", amount, false);
+    assert_eq!(filled, amount);
+}
+
+fn lack(server: &VoxelServer, id: GridId) -> Option<Lack> {
+    server.ecs.resource::<Railway>().dry.get(&id).copied()
+}
+
+#[test]
+fn a_large_boiler_needs_water_then_builds_pressure_and_pulls_more() {
+    let mut server = headless();
+    let (origin, id) = large_car(&mut server, true);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    let start = car(&server, id).0;
+    server.handle(player, ClientMsg::Throttle(0.25));
+    step(&mut server, 60);
+    assert_eq!(lack(&server, id), Some(Lack::Water));
+    assert_eq!(car(&server, id).1, 0.0);
+
+    pour_into_drums(&server, id, 2_000);
+    step(&mut server, 180);
+    assert_eq!(lack(&server, id), None);
+    assert!(car(&server, id).0.x > start.x + 0.5);
+    assert!(water_aboard(&server, id) < 2_000, "elle boit");
+    let power = server.ecs.resource::<Railway>().power[&id];
+    assert!(power > 55.0 && power < 112.0, "la pression monte : {power}");
+    server.handle(player, ClientMsg::Throttle(0.0));
+    step(&mut server, 720);
+    let hot = server.ecs.resource::<Railway>().power[&id];
+    assert!(
+        (hot - 112.0).abs() < 0.5,
+        "deux corps sous pression : {hot}"
+    );
+    let gauge = server.train_gauge(player).expect("aux commandes");
+    assert_eq!(gauge.boiler.expect("ses cadrans").pressure, 100);
+    let heat = server.ecs.resource::<Railway>().boiler_heat[&id];
+    assert_eq!(heat.1, 15);
+    assert!(server.replies.iter().any(|(_, msg)| matches!(msg,
+        ServerMsg::Feedback(Feedback::RailMotion(RailMotion::SteamJet { car, .. })) if *car == id
+    )));
+    assert!(server.replies.iter().any(|(_, msg)| matches!(msg,
+        ServerMsg::Feedback(Feedback::Sound(Sound::Key(key))) if key == crate::world::sound_ids::TRAIN_VALVE_HISS
+    )));
+    assert!(server.use_car_firebox(id, heat.0));
+    assert!(server.replies.iter().any(|(_, msg)| matches!(msg,
+        ServerMsg::Feedback(Feedback::RailMotion(RailMotion::FireDoor { car, cell }))
+        if *car == id && *cell == heat.0
+    )));
+}
+
+#[test]
+fn a_large_boiler_without_its_valve_does_nothing() {
+    let mut server = headless();
+    let (origin, id) = large_car(&mut server, false);
+    pour_into_drums(&server, id, 2_000);
+    board_and_drive(&mut server, origin, id);
+    let player = server.players.current_id();
+    server.handle(player, ClientMsg::Throttle(0.5));
+    step(&mut server, 90);
+    assert_eq!(lack(&server, id), Some(Lack::Parts));
+    assert_eq!(car(&server, id).1, 0.0);
+    assert_eq!(water_aboard(&server, id), 2_000);
+}
+
+#[test]
+fn a_water_column_standing_on_water_fills_a_stopped_car() {
+    let mut server = headless();
+    let (origin, id) = large_car(&mut server, true);
+    let at = origin + IVec3::new(4, 1, 2);
+    let water = block(&server, "core:water", &[]);
+    server.edit(at - IVec3::Y, water);
+    let column = block(&server, "mecanique:water_column", &[]);
+    server.edit(at, column);
+    step(&mut server, 600);
+    assert!(
+        water_aboard(&server, id) >= 3_000,
+        "{}",
+        water_aboard(&server, id)
+    );
+    assert!(server.replies.iter().any(|(_, msg)| matches!(msg,
+        ServerMsg::Feedback(Feedback::RailMotion(RailMotion::FillColumn { column, target }))
+        if *column == at && target.distance(at.as_vec3()) < 4.5
+    )));
 }

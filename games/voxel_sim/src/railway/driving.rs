@@ -3,6 +3,7 @@
 
 pub mod cab;
 pub(crate) mod contact;
+pub(crate) mod derail;
 pub(crate) mod dials;
 pub mod dynamics;
 pub(crate) mod handbrake;
@@ -92,7 +93,7 @@ pub(crate) fn step(
         |r| r.pull(grids, &train),
     );
     // Un train dont les chaudières sont éteintes ne tire plus.
-    let dry = railway.is_some_and(|r| train.cars.iter().any(|c| r.dry.contains(&c.0)));
+    let dry = railway.is_some_and(|r| train.cars.iter().any(|c| r.dry.contains_key(&c.0)));
     let current = train_speed(grids, &train);
     let (speed, steering) = match order {
         Some((order, flipped)) => {
@@ -164,6 +165,47 @@ pub(crate) fn step(
         dt,
     );
     grids.couplings.set_play(&train, &play);
+    let own = |index: usize| {
+        let (car, flipped) = train.cars[index];
+        (car, if flipped { -speed } else { speed })
+    };
+    // La voie qui manque sous un bogie, ou devant le train.
+    let fast = speed.abs() >= derail::END_SPEED;
+    let ran_out = done.stopped && done.hit.is_none();
+    let broken = members.iter().position(|m| {
+        m.grid.rail.as_ref().is_some_and(|rail| {
+            [false, true].into_iter().any(|front| {
+                rail.head(front)
+                    .is_some_and(|(run, _)| run.link.is_none() && sections(run.cell).is_none())
+            })
+        })
+    });
+    let leader = if speed > 0.0 {
+        0
+    } else {
+        members.len().saturating_sub(1)
+    };
+    if fast
+        && !members.is_empty()
+        && let Some(index) = broken.or(ran_out.then_some(leader))
+    {
+        let (car, speed) = own(index);
+        knocks.push(Knock::OffTrack { car, speed });
+    }
+    // Un train en horaire connaît sa ligne : il ne verse pas dans les courbes.
+    if !done.stopped && order.is_none() {
+        for (index, member) in members.iter().enumerate() {
+            let yaw_rate = member.grid.yaw_rate;
+            if (yaw_rate * speed).abs() > derail::LATERAL {
+                let (car, speed) = own(index);
+                knocks.push(Knock::Lean {
+                    car,
+                    speed,
+                    yaw_rate,
+                });
+            }
+        }
+    }
     if let Some((index, point)) = done.hit {
         let (car, flipped) = train.cars[index];
         knocks.push(Knock::Hit {

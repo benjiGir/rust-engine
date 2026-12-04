@@ -476,7 +476,9 @@ impl crate::server::VoxelServer {
             return true;
         }
         if car
-            && (self.use_car_tank(id, hit.block_pos) || self.use_car_conductor(id, hit.block_pos))
+            && (self.use_car_tank(id, hit.block_pos)
+                || self.use_car_firebox(id, hit.block_pos)
+                || self.use_car_conductor(id, hit.block_pos))
         {
             return true;
         }

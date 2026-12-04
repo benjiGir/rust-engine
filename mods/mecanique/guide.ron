@@ -207,6 +207,11 @@
                     items: ["train_controls"],
                 ),
                 (
+                    title: "Le déraillement",
+                    text: "Un train quitte la voie s'il arrive vite au bout, sur une voie cassée, contre un mur, s'il prend une courbe serrée à fond, ou s'il en heurte un autre très fort. La voiture glisse et bascule ; ses blocs et ses coffres restent. Le cric de relevage en main, un clic droit sur une ligne droite l'y repose. L'hôte peut couper le déraillement dans le menu pause.",
+                    items: ["rerail_jack", "buffer_stop"],
+                ),
+                (
                     title: "Le frein à main",
                     text: "Un levier à bâtir dans la voiture ; un clic droit le serre ou le desserre. Serré, il retient tout le train. Sans lui, un train que personne ne mène s'arrête de lui-même sur le plat, mais part dans une pente.",
                     items: ["handbrake"],
@@ -285,6 +290,11 @@
                     title: "La vapeur",
                     text: "Une chaudière bâtie dans une voiture fait rouler le train : elle brûle le combustible des coffres du train (charbon, bois, planches...), à plein régime en roulant, à petit feu à l'arrêt. Quand il n'y a plus ni feu ni combustible, le train freine et ne repart pas : un message le dit au conducteur. La lave marche aussi : un réservoir bâti à bord la garde, un seau s'y verse ou y puise (train arrêté), et la chaudière la prend avant les coffres, 100 secondes de feu par dixième de seau. Un train sans chaudière roule comme avant ; une seconde chaudière sert de rechange.",
                     items: ["boiler", "chimney"],
+                ),
+                (
+                    title: "La grande chaudière",
+                    text: "Bâtie dans une voiture : un foyer, des corps qui le touchent de proche en proche (huit au plus comptent), une soupape contre un corps et une cheminée. Chaque corps lui fait tirer plus lourd, une fois la pression montée (une douzaine de secondes). Elle brûle le combustible des coffres et boit de l'eau : celle de ses corps, puis des réservoirs et des amarres du train. À sec, elle s'éteint sans rien casser. Un clic droit sur le foyer dit son état. La colonne d'eau, posée près de la voie sur un bloc d'eau ou raccordée par des tuyaux, fait le plein d'un train arrêté à côté ; un seau sur un corps marche aussi.",
+                    items: ["firebox", "boiler_drum", "safety_valve", "water_column"],
                 ),
                 (
                     title: "Bout de ligne",

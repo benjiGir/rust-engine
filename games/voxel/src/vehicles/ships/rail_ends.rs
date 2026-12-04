@@ -60,6 +60,7 @@ impl Motion {
             RailMotion::Release { car, cell } => {
                 self.releases.insert((car, cell), now);
             }
+            _ => {}
         }
     }
 

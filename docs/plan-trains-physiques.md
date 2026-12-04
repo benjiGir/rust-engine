@@ -1,7 +1,7 @@
 # Plan : des trains qui pèsent, à la manière de Create: Loconautics
 
 Rédigé le 3 décembre 2026. benji a donné le dépôt de **Create: Loconautics**, un addon de Create qui
-fait de chaque voiture un corps physique. **Choix A validé par benji le 3 décembre ; P1, P2 et P3 sont faites.** On en prend des
+fait de chaque voiture un corps physique. **Choix A validé par benji le 3 décembre ; P1 à P5 sont faites.** On en prend des
 idées de jeu, jamais le code, les textures, les modèles, les sons ni les noms. Tout vit dans le mod
 Mécanique et dans le moteur de voie ; tout marche à plusieurs.
 
@@ -139,6 +139,45 @@ Limites :
 - Un **cric de relevage** (objet) repose une voiture déraillée sur la voie visée.
 - Une option du monde coupe le déraillement.
 
+**Fait.** Le code : `railway/driving/derail.rs` (causes, cric) et `track/car/derail.rs` dans le
+moteur. Une voiture déraillée est une structure mobile ordinaire (Rapier) qui garde son bogie.
+
+Corrigé le 4 décembre (retour de benji, « un bout de bogie dans le sol, l'autre couché ») : les
+châssis et les roues, dessinés à part, basculent maintenant avec la caisse (`SubGrid::fallen`), et
+la voiture déraillée les porte aussi comme volumes physiques sous leurs blocs
+(`motion/body/shapes.rs`). Avec cette base plus large, le bond de sortie de voie est monté à 4,5 et
+le roulis à 3,4 pour qu'elle verse encore.
+
+- Bout de voie ou voie manquante à 4 blocs/s ou plus ; mur ou structure sans rails à 5 ; choc entre
+  trains à 5,5 de rapprochement (7 avec tampons), sauf pour un train deux fois plus lourd que
+  l'autre ; courbe au-delà de 7,5 blocs/s² de côté (rayon 7 : environ 7 blocs/s). En dessous :
+  arrêt, comme avant.
+- Seule la voiture fautive est dételée et part ; le reste du train garde son élan et peut suivre.
+- `rerail_jack` : clic droit sur une ligne droite nord-sud ou est-ouest, la voiture déraillée la
+  plus proche (24 blocs) s'y repose.
+- Le menu pause de l'hôte et `/derail on|off` coupent le déraillement ; c'est gardé avec le monde
+  (permis par défaut, anciens mondes compris).
+
+**Passe visuelle et sonore.** Le cric a sa propre icône et déploie son vérin à la remise en voie.
+La sortie de voie déclenche une gerbe d'étincelles et un nuage de poussière aux bogies, avec un
+bruitage de déraillement.
+
+Limites :
+
+- les trains en horaire ne versent pas dans les courbes ;
+- pas de cric sur une diagonale ni dans une courbe ; une voiture à la fois ;
+- l'horaire d'une voiture déraillée reste sur elle et repart une fois reposée (non essayé) ;
+- aucun dégât aux passagers ni aux blocs ;
+- les rails n'arrêtent pas la physique : des roues retombées sur la voie la traversent d'un quart
+  de bloc ;
+- à l'écran : bout de voie et cric ; chocs et courbe sans fenêtre ; pas essayé à deux joueurs.
+
+**Ballant à l'écran** (4 décembre, benji préfère cela à une physique complète) :
+`games/voxel/src/client/world/sway.rs`. En courbe, la caisse penche vers le dehors (4,5 degrés au
+plus) et revient en se balançant ; elle tressaute tous les 4 blocs et dodeline selon la vitesse. À
+bord, le regard suit les secousses, pas le roulis. Les bogies restent sur la voie ; la simulation, la
+visée, le protocole et les sauvegardes ne changent pas.
+
 ### P5. La vraie chaudière
 
 - Chaudière en plusieurs blocs : **foyer**, **corps**, **cheminée**, **soupape**. Sa puissance vient
@@ -147,6 +186,36 @@ Limites :
 - Un foyer à sec s'éteint. Pas d'explosion.
 - Le bloc chaudière actuel reste valable comme petite chaudière : les mondes existants roulent.
 - En option : un **bogie moteur** sous la chaudière (rendu par Codex).
+
+**Fait** (4 décembre). Le code : `railway/steam.rs`, `steam/plant.rs` (la chaudière en blocs),
+`steam/water.rs` (eau et colonne), `dynamics.rs` (`Pull::traction`), `tech.rs` (réservoirs du corps
+et de la colonne). Protocole 27.
+
+- Grande chaudière : un **foyer**, les **corps** qui le touchent de proche en proche (8 comptent),
+  une **soupape** contre un corps, une **cheminée** contre un corps ou le foyer.
+- Traction : le train accélère comme un léger jusqu'à un poids de 48, plus 32 par corps à pleine
+  pression (12 s pour monter, 30 s pour retomber). Le frein et la vitesse de pointe ne changent pas.
+- Chaque corps garde 2 000 mB et en boit 8 par seconde de marche (10 fois moins à l'arrêt) ; ils
+  boivent ensuite dans tout réservoir ou amarre du train. Combustible : 25 % de plus par corps.
+- À sec ou incomplète, elle ne fait rien ; la petite chaudière du bord prend le relais. La petite
+  roule comme avant, sans eau.
+- **Colonne d'eau** (8 000 mB) : remplie par des tuyaux ou par un bloc d'eau sous elle ; verse
+  1 000 mB par demi-seconde dans un train arrêté à 3 blocs. Un seau sur un corps marche aussi.
+- Les tuyaux souples sont les amarres du mod Envol : l'eau passée dans une amarre de bord compte.
+- Clic droit sur le foyer : taille, pression, traction, feu, eau, ou la pièce qui manque. Le poste
+  de conduite montre la pression et l'eau.
+
+**Passe visuelle et sonore.** Le foyer a une porte articulée et des braises qui luisent pendant
+la chauffe. Le corps est cerclé de viroles rivetées. À haute pression, la soupape évacue un bref
+jet de vapeur avec un sifflement. Le bec de la colonne pivote et verse pendant les transferts.
+La cheminée fume quand une chaudière de sa voiture chauffe. Textures en 16, 32, 64 et 128 px.
+Le protocole 28 réplique les nouveaux effets de P4 et P5.
+
+Limites :
+
+- pas de bogie moteur (à accorder) ni de cadran de pression ou d'eau à signal ;
+- à l'écran : assemblage, plein à la colonne, état du foyer ; conduite et traction sans fenêtre ;
+  amarres et deux joueurs non essayés ; réglages à sentir en jeu.
 
 ### P6. La plaque tournante
 
@@ -165,8 +234,8 @@ Limites :
 |---|---|
 | P2 | fait : frein à main et cadran dédiés, aiguille et manette animées, trois packs de textures |
 | P3 | fait : modèles et textures dédiés, mâchoire et levier animés, tampons télescopiques et bruitages de contact |
-| P4 | cric de relevage ; poussière et étincelles au déraillement ; sons de choc |
-| P5 | foyer (porte, lueur), corps, soupape (jet de vapeur), colonne d'eau, bogie moteur (bielles) |
+| P4 | fait : icône et animation du cric, poussière, étincelles et bruitage de déraillement |
+| P5 | fait : foyer, corps, soupape et colonne, avec modèles, textures, animations et sifflement. Bogie moteur et bielles en attente d'accord |
 | P6 | palier et plateau qui tourne |
 | P7 | boîte à courrier |
 

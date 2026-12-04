@@ -155,6 +155,9 @@ pub struct WorldMeta {
     /// plus ancien est normal.
     #[serde(default = "normal_difficulty")]
     pub difficulty: u8,
+    /// Les trains peuvent dérailler. Un monde plus ancien : oui.
+    #[serde(default = "yes")]
+    pub derailment: bool,
     /// La dimension où se trouve le joueur (`mon_mod:ma_dimension`) ; vide : la dimension de
     /// départ. `world.ron` est toujours à la racine du monde, quelle que soit la dimension.
     #[serde(default)]
@@ -183,6 +186,10 @@ impl WorldMeta {
             None => Ok(GenerationVersion::LEGACY),
         }
     }
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn normal_difficulty() -> u8 {
@@ -1151,6 +1158,7 @@ pub(crate) mod tests {
             }),
             mods: vec!["core".into(), "example".into()],
             difficulty: 2,
+            derailment: true,
             inventory: vec![Some(("core:stone".into(), 12)), None],
             items: Some(SavedInventory {
                 palette: vec!["core:iron_pickaxe".into()],

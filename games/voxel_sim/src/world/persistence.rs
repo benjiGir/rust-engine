@@ -259,6 +259,7 @@ impl crate::server::VoxelServer {
             inventory: Vec::new(),
             items: Some(host.inventory.to_save(&self.content.items)),
             difficulty: self.difficulty,
+            derailment: self.derailment,
             // En partance pour une autre dimension : `world.ron` annonce déjà l'arrivée (le jeu se
             // sauvegarde encore une fois en se déchargeant : il ne doit pas l'effacer).
             dimension: self

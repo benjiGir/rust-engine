@@ -250,6 +250,10 @@ pub enum RailFitting {
     Controls,
     Coupler { closed: bool },
     Buffer,
+    Firebox,
+    Drum,
+    SafetyValve,
+    WaterColumn,
 }
 
 impl RailFitting {
@@ -260,6 +264,7 @@ impl RailFitting {
             Self::Controls => 4,
             Self::Coupler { .. } => 2,
             Self::Buffer => 3,
+            Self::Firebox | Self::Drum | Self::SafetyValve | Self::WaterColumn => 0,
         }
     }
 }
@@ -311,6 +316,10 @@ impl BlockDef {
             "mecanique:auto_coupler" => Some(RailFitting::Coupler { closed: false }),
             "mecanique:auto_coupler_closed" => Some(RailFitting::Coupler { closed: true }),
             "mecanique:buffer" => Some(RailFitting::Buffer),
+            "mecanique:firebox" => Some(RailFitting::Firebox),
+            "mecanique:boiler_drum" => Some(RailFitting::Drum),
+            "mecanique:safety_valve" => Some(RailFitting::SafetyValve),
+            "mecanique:water_column" => Some(RailFitting::WaterColumn),
             _ => None,
         }
     }

@@ -64,6 +64,8 @@ pub(super) fn build(server: &mut VoxelServer) -> IVec3 {
 
 /// Comme `build`, la voie de chaque case étant choisie par `key`.
 fn build_on(server: &mut VoxelServer, key: impl Fn(i32) -> &'static str) -> IVec3 {
+    // Les essais de conduite vont au bout de la voie à fond : le déraillement a les siens.
+    server.derailment = false;
     let origin = ground(server);
     for x in 0..=22 {
         let track = block(server, key(x), &[2]);

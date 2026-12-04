@@ -6,7 +6,8 @@ use std::collections::HashMap;
 
 use engine_render::CubeInstance;
 use engine_voxel::{BOGIE, BlockRegistry, CHUNK_SIZE, Chunk, GridId, Heading, SubGrid, World};
-use glam::{IVec3, Vec3};
+use glam::{IVec3, Quat, Vec3};
+use voxel_sim::net::entities::NetId;
 
 use crate::VoxelGame;
 
@@ -79,6 +80,8 @@ struct Truck {
     yaw: f32,
     pitch: f32,
     roll: f32,
+    /// La bascule de la voiture : nulle sur la voie, celle de la caisse une fois couchée.
+    lie: Quat,
     /// Resserre le bogie en travers : 1 sur la grande voie, moins sur la voie étroite.
     squeeze: f32,
 }
@@ -86,8 +89,8 @@ struct Truck {
 impl Truck {
     fn point(&self, local: Vec3) -> Vec3 {
         let local = Vec3::new(local.x, local.y, local.z * self.squeeze);
-        let rotated = glam::Quat::from_rotation_z(self.pitch) * local;
-        self.anchor + engine_voxel::rotate_y(rotated, self.yaw)
+        let rotated = Quat::from_rotation_z(self.pitch) * local;
+        self.anchor + self.lie * engine_voxel::rotate_y(rotated, self.yaw)
     }
 }
 
@@ -124,6 +127,7 @@ fn truck(
                 .with_yaw(truck.yaw)
                 .with_swing(truck.pitch + tilt, 0.0)
                 .with_surface([layers[0]; 3], Vec3::ZERO, size.min(Vec3::ONE), false, 1.0)
+                .with_orientation(truck.lie)
                 .with_light(light[0], light[1]),
         );
     };
@@ -198,6 +202,7 @@ fn truck(
                 .with_yaw(truck.yaw)
                 .with_swing(truck.pitch + spin, 0.0)
                 .with_surface(texture, Vec3::ZERO, Vec3::ONE, false, 1.0)
+                .with_orientation(truck.lie)
                 .with_light(light[0], light[1])
                 .with_cylinder(),
         );
@@ -279,6 +284,7 @@ fn truck(
                     )
                     .with_yaw(truck.yaw)
                     .with_swing(truck.pitch, 0.0)
+                    .with_orientation(truck.lie)
                     .with_light(light[0], light[1]),
                 );
             }
@@ -339,6 +345,23 @@ fn squeeze_on(world: &World, cell: IVec3) -> f32 {
 }
 
 impl VoxelGame {
+    /// Balance les voitures pour cette image (voir `sway.rs`) ; à bord, le regard suit les
+    /// secousses. Rend les poses à remettre ensuite.
+    pub(crate) fn sway_cars(&mut self) -> Vec<(NetId, Vec3, Quat)> {
+        let view = &mut self.client.view;
+        view.sway.begin(self.client.renderer.time);
+        let (bogies, sway) = (&mut view.bogies, &mut view.sway);
+        let before = view.entities.sway_grids(|grid, yaw_rate| {
+            if !bogies.of_car(grid).is_empty() {
+                sway.apply(grid, yaw_rate);
+            }
+        });
+        if let Some(deck) = self.client.body.deck() {
+            self.client.camera.position.y += self.client.view.sway.bob(deck.grid);
+        }
+        before
+    }
+
     pub(crate) fn draw_bogies(&mut self, out: &mut Vec<CubeInstance>) {
         let eye = self.client.camera.position;
         let view = &mut self.client.view;
@@ -362,6 +385,7 @@ impl VoxelGame {
                 yaw: unit.y.atan2(unit.x),
                 pitch: 0.0,
                 roll: 0.0,
+                lie: Quat::IDENTITY,
                 squeeze: squeeze_on(world, cell),
             };
             truck(
@@ -385,6 +409,7 @@ impl VoxelGame {
                     yaw: heading + grid.swivel[index.min(1)],
                     pitch: grid.pitch,
                     roll: grid.roll,
+                    lie: grid.fallen(),
                     squeeze: squeeze_on(world, (anchor + Vec3::Y * 0.1).floor().as_ivec3()),
                 };
                 let light = light_at(world, anchor + Vec3::Y * 0.5);
@@ -419,6 +444,7 @@ mod tests {
                 yaw: 0.0,
                 pitch: 0.0,
                 roll: 0.0,
+                lie: Quat::IDENTITY,
                 squeeze: gauge / engine_voxel::HALF_GAUGE,
             };
             truck(&level, [1, 2], [1.0, 0.0], true, &mut pieces);

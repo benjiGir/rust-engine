@@ -18,6 +18,8 @@ enum Kind {
     RailBuffer,
     RailClank,
     RailRelease,
+    RailDerail,
+    SteamHiss,
 }
 #[derive(Debug, Deserialize)]
 struct Recipe {
@@ -265,6 +267,12 @@ fn rail_foley(source: &Clip, kind: Kind) -> Clip {
             (0.071, 0.94, 0.72, 3450., 0.083),
             (0.168, 1.46, 0.26, 4200., 0.061),
         ],
+        Kind::RailDerail => &[
+            (0., 0.40, 0.95, 760., 0.24),
+            (0.047, 0.71, 0.68, 2100., 0.15),
+            (0.136, 1.15, 0.52, 6900., 0.089),
+            (0.227, 0.85, 0.33, 3300., 0.16),
+        ],
         _ => unreachable!("recette ferroviaire"),
     };
     let rate = source.rate as f32;
@@ -273,7 +281,12 @@ fn rail_foley(source: &Clip, kind: Kind) -> Clip {
         .chunks_exact(source.channels)
         .map(|frame| frame.iter().sum::<f32>() / source.channels as f32)
         .collect();
-    let mut samples = vec![0.0; (rate * 0.54) as usize];
+    let duration = if matches!(kind, Kind::RailDerail) {
+        0.78
+    } else {
+        0.54
+    };
+    let mut samples = vec![0.0; (rate * duration) as usize];
     for &(delay, pitch, gain, cutoff, decay) in layers {
         let start = (delay * rate) as usize;
         let alpha = 1.0 - (-std::f32::consts::TAU * cutoff / rate).exp();
@@ -297,6 +310,35 @@ fn rail_foley(source: &Clip, kind: Kind) -> Clip {
     }
 }
 
+fn steam_hiss(source: &Clip) -> Clip {
+    let rate = source.rate as f32;
+    let duration = 0.81;
+    let mut low = 0.0;
+    let mut high = 0.0;
+    let samples = source
+        .samples
+        .chunks_exact(source.channels)
+        .cycle()
+        .skip(source.rate as usize)
+        .take((rate * duration) as usize)
+        .enumerate()
+        .map(|(i, frame)| {
+            let t = i as f32 / rate;
+            let source = frame.iter().sum::<f32>() / frame.len() as f32;
+            low += 0.12 * (source - low);
+            high += 0.55 * (source - high);
+            let edge = (t / 0.048).min(1.0) * ((duration - t) / 0.27).min(1.0);
+            let pulsing = 0.80 + 0.20 * (t * 53.0).sin().powi(2);
+            (high - low) * edge * pulsing
+        })
+        .collect();
+    Clip {
+        rate: source.rate,
+        channels: 1,
+        samples,
+    }
+}
+
 fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
     let mut clip = read_wav(&root.join("tools/assetgen/audio").join(&recipe.source))?;
     filter(&mut clip, recipe.lowpass);
@@ -308,9 +350,16 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
     }
     if matches!(
         recipe.kind,
-        Kind::RailCouple | Kind::RailBuffer | Kind::RailClank | Kind::RailRelease
+        Kind::RailCouple
+            | Kind::RailBuffer
+            | Kind::RailClank
+            | Kind::RailRelease
+            | Kind::RailDerail
     ) {
         clip = rail_foley(&clip, recipe.kind);
+    }
+    if matches!(recipe.kind, Kind::SteamHiss) {
+        clip = steam_hiss(&clip);
     }
     if matches!(recipe.kind, Kind::Loop) {
         loop_crossfade(&mut clip);
@@ -327,6 +376,8 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
         Kind::RailCouple => (-20.0, -6.0),
         Kind::RailBuffer => (-20.0, -6.0),
         Kind::RailClank | Kind::RailRelease => (-24.0, -8.0),
+        Kind::RailDerail => (-18.0, -6.0),
+        Kind::SteamHiss => (-24.0, -8.0),
         Kind::Music => unreachable!("les morceaux sont des masters OGG versionnés"),
     };
     let rms = (clip

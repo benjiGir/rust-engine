@@ -11,6 +11,7 @@ struct Camera {
 
 const SURFACE_LAVA_BUBBLE: u32 = 4u;
 const SURFACE_LAVA_DROP: u32 = 5u;
+const SURFACE_SOFT_PARTICLE: u32 = 6u;
 
 @group(0) @binding(0)
 var<uniform> camera: Camera;
@@ -89,8 +90,9 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
         normal = rotate_z(normal, instance.swing.x);
     }
     var world = instance.center + rotate_quat(rotate_y(local, instance.yaw), instance.orientation);
-    let lava_particle = instance.cutout == SURFACE_LAVA_BUBBLE || instance.cutout == SURFACE_LAVA_DROP;
-    if lava_particle {
+    let billboard = instance.cutout == SURFACE_LAVA_BUBBLE
+        || instance.cutout == SURFACE_LAVA_DROP || instance.cutout == SURFACE_SOFT_PARTICLE;
+    if billboard {
         // Le cube devient un panneau face à la caméra. Ses chants sont dégénérés,
         // une seule des deux faces XY survit au culling ; aucune double transparence.
         let toward = normalize(camera.position_fog_start.xyz - instance.center);
@@ -123,7 +125,7 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     }
     out.cutout = instance.cutout;
     out.opacity = instance.opacity;
-    if lava_particle {
+    if billboard {
         out.uv = vertex.position.xy;
         out.texture = 0u;
     }
@@ -171,5 +173,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     }
     let offset = in.world_position.xz - camera.position_fog_start.xz;
     let fog = smoothstep(camera.position_fog_start.w, camera.fog_color_end.w, length(offset));
-    return vec4<f32>(mix(lit, camera.fog_color_end.rgb, fog), texel.a * in.opacity);
+    var opacity = texel.a * in.opacity;
+    if in.cutout == SURFACE_SOFT_PARTICLE {
+        let p = in.uv * 2.0 - 1.0;
+        opacity *= 1.0 - smoothstep(0.06, 1.0, dot(p, p));
+    }
+    return vec4<f32>(mix(lit, camera.fog_color_end.rgb, fog), opacity);
 }

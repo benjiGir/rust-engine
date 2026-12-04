@@ -5,7 +5,7 @@
 
 use super::Railway;
 use super::dynamics::{self, Pull};
-use crate::net::protocol::TrainGauge;
+use crate::net::protocol::{BoilerGauge, TrainGauge};
 use crate::player::players::PlayerId;
 use crate::server::VoxelServer;
 
@@ -104,7 +104,9 @@ impl VoxelServer {
                 .map(|seconds| seconds.ceil().min(f32::from(u16::MAX)) as u16),
             braking: railway.braking.contains(&player),
             handbrake: super::handbrake::engaged(&subs, &train),
-            dry: railway.dry.contains(&id),
+            dry: railway.dry.contains_key(&id),
+            boiler: crate::railway::steam::boiler_gauges(&subs, &train)
+                .map(|(pressure, water)| BoilerGauge { pressure, water }),
         })
     }
 }

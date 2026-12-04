@@ -64,6 +64,7 @@ impl VoxelServer {
         // Le minage et le repas de chaque joueur (voir `server/intents.rs`).
         self.tick_digs(dt);
         self.tick_eating(dt);
+        self.run_water_columns();
         self.tend_boilers(dt);
         self.tend_dials();
         self.announce_forks();

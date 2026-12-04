@@ -11,6 +11,7 @@ use voxel_sim::net::protocol::TrainInstruments;
 use crate::client::world::spinning::Spinning;
 
 use super::rail_ends::{self, Motion};
+use super::{rail_effects, steam_models};
 
 const DRAW_RANGE: f32 = 96.0;
 pub(super) const STEEL: Vec3 = Vec3::new(0.25, 0.29, 0.31);
@@ -31,6 +32,7 @@ pub(super) struct Frame<'a> {
     pub eye: Vec3,
     pub now: f32,
     pub ends: &'a Motion,
+    pub fx: &'a rail_effects::Effects,
 }
 
 fn brake_angle(engaged: bool) -> f32 {
@@ -49,7 +51,14 @@ fn needle_angle(value: f32) -> f32 {
 fn target(part: RailFitting, cell: IVec3, input: &TrainInstruments) -> f32 {
     match part {
         RailFitting::Brake { engaged } => brake_angle(engaged),
-        RailFitting::Buffer => 0.0,
+        RailFitting::Buffer
+        | RailFitting::Drum
+        | RailFitting::SafetyValve
+        | RailFitting::WaterColumn => 0.0,
+        RailFitting::Firebox => input
+            .heat
+            .filter(|&(at, _)| at == cell)
+            .map_or(0.0, |(_, heat)| f32::from(heat) / 15.0),
         RailFitting::Coupler { closed } => f32::from(u8::from(closed)),
         RailFitting::Controls => {
             notch_angle(input.lever.filter(|&(at, _)| at == cell).map_or(0, |p| p.1))
@@ -86,6 +95,7 @@ impl CabModels {
             eye,
             now,
             ends,
+            fx,
         } = *frame;
         let dt = (now - self.last_time.replace(now).unwrap_or(now)).clamp(0.0, 0.1);
         let easing = 1.0 - (-18.0 * dt).exp();
@@ -117,21 +127,33 @@ impl CabModels {
             };
             let (sky, block) = scene.light((at + Vec3::Y).floor().as_ivec3());
             let light = [sky, block.max(spinner.light[1])];
-            Fitting::new(at, grid.attitude(), def, light).draw(
-                part,
-                def,
-                value,
-                release.map_or(0.0, rail_ends::handle_pull),
-                out,
-            );
+            let value = if part == RailFitting::Firebox {
+                value * (0.945 + 0.036 * (now * 15.0).sin() + 0.019 * (now * 29.0).cos())
+            } else {
+                value
+            };
+            let animated = match part {
+                RailFitting::Firebox => fx.door(grid.id, spinner.cell, now),
+                RailFitting::SafetyValve => {
+                    fx.vent(grid.id, spinner.cell, now).map_or(0.0, |age| {
+                        let up = grid.attitude() * Vec3::Y;
+                        rail_effects::steam(scene, at + up * 0.245, up, age, out);
+                        (age / 0.09).clamp(0.0, 1.0) * (1.0 - ((age - 0.60) / 0.31).clamp(0.0, 1.0))
+                    })
+                }
+                _ => release.map_or(0.0, rail_ends::handle_pull),
+            };
+            Fitting::new(at, grid.attitude(), def, light).draw(part, def, value, animated, out);
         }
     }
 }
 
-pub(crate) fn draw_parked_cab(
+pub(super) fn draw_parked_cab(
     spinning: &Spinning,
     world: &World,
     eye: Vec3,
+    now: f32,
+    fx: &rail_effects::Effects,
     out: &mut Vec<CubeInstance>,
 ) {
     for spinner in spinning.animated_cells() {
@@ -143,8 +165,13 @@ pub(crate) fn draw_parked_cab(
             continue;
         }
         if let Some(part) = def.rail_fitting() {
-            let value = target(part, spinner.cell, &TrainInstruments::default());
-            Fitting::new(at, Quat::IDENTITY, def, spinner.light).draw(part, def, value, 0.0, out);
+            let frame = Fitting::new(at, Quat::IDENTITY, def, spinner.light);
+            if part == RailFitting::WaterColumn {
+                steam_models::column(&frame, def, fx.spout(spinner.cell, now), out);
+            } else {
+                let value = target(part, spinner.cell, &TrainInstruments::default());
+                frame.draw(part, def, value, 0.0, out);
+            }
         }
     }
 }
@@ -189,6 +216,12 @@ impl Fitting {
             RailFitting::Dial => self.dial(def, value, out),
             RailFitting::Coupler { .. } => rail_ends::coupling(self, def, value, release, out),
             RailFitting::Buffer => rail_ends::buffer(self, def, value, out),
+            RailFitting::Firebox => steam_models::firebox(self, def, value, release, out),
+            RailFitting::Drum => steam_models::drum(self, def, out),
+            RailFitting::SafetyValve => steam_models::valve(self, def, release, out),
+            RailFitting::WaterColumn => {
+                steam_models::column(self, def, steam_models::Spout::default(), out)
+            }
         }
     }
 
@@ -399,6 +432,7 @@ mod tests {
     #[test]
     fn only_the_occupied_post_follows_the_notch() {
         let input = TrainInstruments {
+            heat: None,
             lever: Some((IVec3::X, 4)),
             dials: vec![(IVec3::Z, 128)],
         };

@@ -285,6 +285,7 @@ mod tests {
             inventory: Vec::new(),
             items: None,
             difficulty: 1,
+            derailment: true,
             dimension: dimension.into(),
             arriving,
             adventure: Default::default(),

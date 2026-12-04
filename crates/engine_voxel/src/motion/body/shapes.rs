@@ -11,6 +11,8 @@ use crate::motion::air::{self, FlightPart, Pocket};
 use crate::motion::body::{to_rapier, to_rapier_matrix};
 use crate::motion::ship::{BALLOON_LIFT, Part};
 use crate::motion::subgrid::SubGrid;
+use crate::motion::track::car::derail::is_wreck;
+use crate::motion::track::car::{BOGIE, TRUCK_DEPTH, TRUCK_HALF_LENGTH, TRUCK_HALF_WIDTH};
 use crate::world::World;
 
 /// Les cubes pleins et les boîtes des blocs partiels (dalles, escaliers, barrières).
@@ -80,6 +82,29 @@ impl Solids {
     }
 }
 
+/// Les boîtes des bogies d'une voiture, sous leurs blocs, en coordonnées de la grille.
+fn trucks(grid: &SubGrid) -> Vec<(Vec3, Vec3)> {
+    if grid.nose == Vec3::ZERO {
+        return Vec::new();
+    }
+    let registry = grid.world().registry();
+    let along = grid.nose.abs();
+    let across = Vec3::new(along.z, 0.0, along.x);
+    let half = along * TRUCK_HALF_LENGTH + across * TRUCK_HALF_WIDTH;
+    let mut cells: Vec<IVec3> = grid
+        .cells()
+        .filter(|&c| registry.def(grid.world().block(c)).behavior.as_deref() == Some(BOGIE))
+        .collect();
+    cells.sort_by_key(IVec3::to_array);
+    cells
+        .iter()
+        .map(|c| {
+            let under = c.as_vec3() + Vec3::new(0.5, 0.0, 0.5);
+            (under - half - Vec3::Y * TRUCK_DEPTH, under + half)
+        })
+        .collect()
+}
+
 /// La forme, la masse et les cases actives d'une structure. Tout est relatif à son pivot.
 #[derive(Default)]
 pub(super) struct Shape {
@@ -130,6 +155,10 @@ impl Shape {
             masses.push((cell.as_vec3() + Vec3::splat(0.5) - grid.pivot, def.mass));
             parts.push(part);
             (cell, block.0).hash(&mut hasher);
+        }
+        // Hors de la voie, les bogies reposent sur leurs roues : elles heurtent aussi.
+        if is_wreck(grid) {
+            solids.boxes.extend(trucks(grid));
         }
         solids.hash(&mut hasher);
         for v in grid.pivot.to_array() {

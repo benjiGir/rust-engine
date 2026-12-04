@@ -27,6 +27,8 @@ use crate::storage::ui::Op;
 /// Les pièces visibles d'une cabine, échantillonnées par le serveur.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrainInstruments {
+    /// Case de la chaudière en chauffe, et intensité du foyer sur 15.
+    pub heat: Option<(IVec3, u8)>,
     pub lever: Option<(IVec3, i8)>,
     /// Fraction de l'échelle de chaque cadran, sur 255.
     pub dials: Vec<(IVec3, u8)>,
@@ -252,6 +254,15 @@ pub struct TrainGauge {
     pub handbrake: bool,
     /// Les chaudières sont éteintes.
     pub dry: bool,
+    /// La grande chaudière du train, s'il en a une.
+    pub boiler: Option<BoilerGauge>,
+}
+
+/// Les cadrans d'une grande chaudière, en pour cent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BoilerGauge {
+    pub pressure: u8,
+    pub water: u8,
 }
 
 /// Ce que le client demande au simulateur.
@@ -653,6 +664,7 @@ mod tests {
             ServerMsg::GridInstruments {
                 id: NetId(7),
                 instruments: TrainInstruments {
+                    heat: Some((IVec3::Y, 12)),
                     lever: Some((IVec3::Z, -1)),
                     dials: vec![(IVec3::X, 192)],
                 },

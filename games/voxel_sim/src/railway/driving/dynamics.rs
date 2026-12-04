@@ -71,6 +71,9 @@ pub fn car_mass(grid: &SubGrid, items: Option<&ItemRegistry>) -> f32 {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Pull {
     pub mass: f32,
+    /// La masse que le moteur tire aux valeurs de base : [`FREE_MASS`], ou plus avec une grande
+    /// chaudière sous pression. Le frein et le roulement n'y gagnent rien.
+    pub traction: f32,
     /// Ce que la pente ajoute à la vitesse chaque seconde, positive dans le sens choisi.
     pub grade: f32,
 }
@@ -79,6 +82,7 @@ impl Pull {
     /// Un train léger sur du plat.
     pub const FLAT: Self = Self {
         mass: 0.0,
+        traction: FREE_MASS,
         grade: 0.0,
     };
 
@@ -110,6 +114,15 @@ impl Pull {
     fn rate(self, base: f32, help: f32) -> f32 {
         let own = base * self.lightness();
         (own + help).max(own * LEFT)
+    }
+
+    /// Comme [`Pull::rate`], pour le moteur.
+    fn drive(self, base: f32, help: f32) -> f32 {
+        let engine = Self {
+            mass: self.mass * FREE_MASS / self.traction.max(FREE_MASS),
+            ..self
+        };
+        engine.rate(base, help)
     }
 
     /// Le sinus de la pente, positif quand on monte dans le sens choisi.
@@ -151,7 +164,7 @@ pub fn next_speed(speed: f32, throttle: f32, pull: Pull, dt: f32) -> f32 {
     let climbing = (1.0 + CLIMB * (along / GRADE)).clamp(LEFT, 1.0);
     let target = throttle * TOP_SPEED * climbing;
     let rate = if speed.abs() < target.abs() {
-        pull.rate(ACCELERATION, along)
+        pull.drive(ACCELERATION, along)
     } else {
         pull.rate(ACCELERATION, -along)
     };
@@ -199,7 +212,11 @@ fn toward(speed: f32, target: f32, step: f32) -> f32 {
 impl Railway {
     /// La masse et la pente du train, comptées vers sa tête.
     pub(crate) fn pull(&self, grids: &SubGrids, train: &Consist) -> Pull {
-        pull_of(grids, train, &self.weights)
+        let power = train.cars.iter().find_map(|c| self.power.get(&c.0));
+        Pull {
+            traction: power.copied().unwrap_or(FREE_MASS),
+            ..pull_of(grids, train, &self.weights)
+        }
     }
 }
 
@@ -221,6 +238,7 @@ pub(crate) fn pull_of(grids: &SubGrids, train: &Consist, weights: &HashMap<GridI
     }
     Pull {
         mass,
+        traction: FREE_MASS,
         grade: if mass > 0.0 { grade / mass } else { 0.0 },
     }
 }
@@ -275,7 +293,11 @@ mod tests {
     const DT: f32 = 0.5;
 
     fn heavy(mass: f32, grade: f32) -> Pull {
-        Pull { mass, grade }
+        Pull {
+            mass,
+            traction: FREE_MASS,
+            grade,
+        }
     }
 
     #[test]
@@ -294,6 +316,20 @@ mod tests {
         assert_eq!(next_speed(6.0, -1.0, load, DT), 6.0 - BRAKING * 0.5 * DT);
         assert_eq!(next_speed(6.0, 0.0, load, DT), 6.0 - COASTING * 0.5 * DT);
         assert_eq!(heavy(1e6, 0.0).lightness(), HEAVIEST);
+    }
+
+    #[test]
+    fn a_stronger_engine_starts_a_heavy_train_faster_but_brakes_it_no_better() {
+        let load = heavy(FREE_MASS * 4.0, 0.0);
+        let strong = Pull {
+            traction: FREE_MASS * 4.0,
+            ..load
+        };
+        assert_eq!(next_speed(0.0, 1.0, strong, DT), ACCELERATION * DT);
+        assert_eq!(
+            next_speed(6.0, -1.0, strong, DT),
+            next_speed(6.0, -1.0, load, DT)
+        );
     }
 
     #[test]

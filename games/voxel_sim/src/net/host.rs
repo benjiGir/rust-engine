@@ -39,7 +39,8 @@ use crate::server::VoxelServer;
 /// seules cases changées. 20 : le poste de pilotage (manettes et instruments de vol).
 /// 21 : la manche (ailes), la hauteur tenue (aérolithes) et les cordes.
 /// 26 : compression des tampons et mouvement du levier de décrochage.
-pub const PROTOCOL: u32 = 26;
+/// 28 : déraillement, cric et effets de chaudière répliqués.
+pub const PROTOCOL: u32 = 28;
 /// Le port par défaut (le suivant s'il est pris).
 pub const DEFAULT_PORT: u16 = 25600;
 /// Au-delà de ces octets en attente vers un joueur, ses chunks neufs attendent.

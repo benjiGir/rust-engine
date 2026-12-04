@@ -189,6 +189,7 @@ mod cargo;
 mod cars;
 mod contact;
 mod couplers;
+mod derail;
 mod doors;
 mod handcar;
 mod schedules;

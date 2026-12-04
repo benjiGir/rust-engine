@@ -396,6 +396,7 @@ impl crate::server::VoxelServer {
             || (sneaking && self.use_address_filter())
             || self.use_template(sneaking)
             || self.use_handcar()
+            || self.use_rerail_jack()
             || self.use_track(sneaking)
             || self.open_container()
             || self.use_machine()
