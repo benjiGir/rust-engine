@@ -33,6 +33,7 @@ pub mod books;
 pub mod data;
 pub mod effects;
 pub mod library;
+pub mod scribe;
 pub mod table;
 pub mod ui;
 

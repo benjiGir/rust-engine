@@ -219,7 +219,7 @@ Autres pages : [Ore Excavation](https://www.curseforge.com/minecraft/mc-mods/cre
 [Deep Seas](https://github.com/MaxCreateMC/Create-Deep-Seas),
 [Sound of Steam](https://www.curseforge.com/minecraft/mc-mods/create-sound-of-steam).
 
-## 9. Ce qui est fait (rangs 1 à 3)
+## 9. Ce qui est fait (rangs 1 à 4)
 
 - **Gisements** (Mécanique) : `veins.ron`, derrick, trépan, sonde, commande `/veins`, quêtes.
 - **Courant** (nouveau mod `courant`) : génératrice, isolateurs et fils tendus, accumulateurs en
@@ -234,3 +234,20 @@ d'objet générale ; la teinture passe par un échantillon (le jeu n'a pas de te
 Limites connues : un derrick ne travaille que dans un chunk chargé, et rien n'empêche d'en mettre
 plusieurs sur la même veine ; les fils ne se tendent que dans le monde, pas sur une structure ;
 les brumes ne touchent que les joueurs. Les textures sont provisoires.
+
+### Rang 4 : savoir liquide (nouveau mod `savoir`)
+
+Quintessence (`core:quintessence`), siphon, meule à désenchanter, enchanteur mécanique et presse à
+copier. Voir « Le savoir » dans modding.md pour les prix.
+
+Écarts avec la proposition : l'enchanteur prend son réglage d'un livre posé dans sa case ; la
+meule et la presse travaillent dans leurs cases (les tubes les alimentent), seul l'enchanteur est
+sur courroie.
+
+Limites connues : le compte payé d'une machine est perdu si on la casse ; la meule détruit les
+enchantements au lieu de les rendre en livre (le tome d'extraction reste là pour cela) ; ni
+trappe à expérience ni réparation par la quintessence.
+
+Les quatre machines ont des textures propres aux packs 32, 64 et 128. La fenêtre du siphon
+affiche le niveau du réservoir. La meule a un disque entraîné. La tête d'inscription et
+le plateau de copie suivent l'avancement du travail visible dans la réplique du client.

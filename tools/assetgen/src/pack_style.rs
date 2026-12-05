@@ -162,16 +162,17 @@ fn material(namespace: &str, kind: &str, name: &str) -> Material {
     ) {
         return Rock;
     }
-    if matches!(namespace, "mecanique" | "courant" | "forge" | "fonderie")
-        || contains(
-            name,
-            &[
-                "iron", "copper", "bronze", "gold", "steel", "lead", "tin_", "nickel", "silver",
-                "lead_", "_ingot", "_plate", "rail", "boiler", "shaft", "pipe", "anvil", "piston",
-                "gear", "wire", "pickaxe", "sword", "drill", "blade", "armor",
-            ],
-        )
-    {
+    if matches!(
+        namespace,
+        "mecanique" | "courant" | "savoir" | "forge" | "fonderie"
+    ) || contains(
+        name,
+        &[
+            "iron", "copper", "bronze", "gold", "steel", "lead", "tin_", "nickel", "silver",
+            "lead_", "_ingot", "_plate", "rail", "boiler", "shaft", "pipe", "anvil", "piston",
+            "gear", "wire", "pickaxe", "sword", "drill", "blade", "armor",
+        ],
+    ) {
         return Metal;
     }
     if contains(

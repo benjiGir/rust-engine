@@ -5,10 +5,21 @@ use crate::mechanical_art::{Canvas, Mat::*};
 
 use super::{Image, SIZE};
 
+mod lore;
 mod packs;
 
 /// (mod, nom), les faces des blocs.
-const BLOCKS: [(&str, &str); 18] = [
+const BLOCKS: [(&str, &str); 28] = [
+    ("savoir", "lore_siphon"),
+    ("savoir", "lore_siphon_top"),
+    ("savoir", "lore_grinder"),
+    ("savoir", "lore_grinder_top"),
+    ("savoir", "lore_grinder_end"),
+    ("savoir", "lore_enchanter"),
+    ("savoir", "lore_enchanter_top"),
+    ("savoir", "lore_enchanter_bottom"),
+    ("savoir", "lore_press"),
+    ("savoir", "lore_press_top"),
     ("mecanique", "sprinkler"),
     ("mecanique", "sprinkler_bottom"),
     ("mecanique", "derrick"),
@@ -313,7 +324,9 @@ fn item(name: &str, side: usize) -> Option<Canvas> {
 }
 
 pub(crate) fn draw(name: &str, side: usize, is_item: bool) -> Option<Vec<[u8; 4]>> {
-    let canvas = if matches!(side, 32 | 64) {
+    let canvas = if !is_item && name.starts_with("lore_") {
+        lore::draw(name, side)
+    } else if matches!(side, 32 | 64) {
         packs::draw(name, side, is_item)
     } else if is_item {
         item(name, side)

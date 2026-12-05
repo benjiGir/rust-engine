@@ -1217,6 +1217,9 @@ impl BlockRegistry {
             });
             let processor = entry.processor.clone().map(|mut p| {
                 p.recipes = p.recipes.map(|r| qualify(&r, namespace));
+                if let Some(lore) = &mut p.lore {
+                    lore.fluid = qualify(&lore.fluid, namespace);
+                }
                 Arc::new(p)
             });
             let blower = entry.blower.clone().map(|mut b| {

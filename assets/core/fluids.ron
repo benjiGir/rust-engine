@@ -23,4 +23,10 @@
         viscosity: 30, density: 3000, temperature: 1300, light_emission: 15, compressibility: 0.01,
         damage: 4.0,
     ),
+    // L'expérience devenue liquide : elle ne coule pas dans le monde, elle va de réservoir en
+    // tuyau (siphon et machines du savoir). Un point d'expérience en vaut dix millibuckets.
+    (
+        id: "core:quintessence", name: "Quintessence", color: (0.45, 0.95, 0.55, 0.85),
+        viscosity: 8, density: 900, temperature: 300, light_emission: 8,
+    ),
 ]

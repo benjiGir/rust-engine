@@ -400,6 +400,7 @@ impl crate::server::VoxelServer {
             || self.use_rerail_jack()
             || self.use_probe()
             || self.use_wire(sneaking)
+            || self.use_siphon(sneaking)
             || self.use_track(sneaking)
             || self.open_container()
             || self.use_machine()

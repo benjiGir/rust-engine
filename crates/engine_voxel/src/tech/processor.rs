@@ -43,6 +43,7 @@ pub mod burner;
 pub(crate) mod carrier;
 pub mod coil;
 mod crafter;
+pub mod lore;
 mod pourer;
 pub mod veins;
 
@@ -80,6 +81,9 @@ pub struct ProcessorDef {
     /// `processor/crafter.rs`).
     #[serde(default)]
     pub grid: bool,
+    /// Une machine du savoir, qui récrit les données d'un objet (voir `processor/lore.rs`).
+    #[serde(default)]
+    pub lore: Option<lore::LoreDef>,
 }
 
 /// Un **outil** de cuve (`head:`) : posé au-dessus d'elle, il y fait les recettes de son type.
@@ -129,6 +133,29 @@ impl ProcessorDef {
                 "`grid` : neuf cases d'entrée (`inputs: 9`), une de sortie, ni `recipes` ni fluide",
             );
         }
+        if let Some(lore) = &self.lore {
+            let fits = self.recipes.is_none()
+                && !self.grid
+                && self.outputs == 1
+                && match lore.work {
+                    lore::LoreWork::Strip => {
+                        !self.on_carrier && self.inputs == 1 && self.fluid_output > 0
+                    }
+                    lore::LoreWork::Inscribe => {
+                        self.on_carrier && self.inputs == 1 && self.fluid_input > 0
+                    }
+                    lore::LoreWork::Copy => {
+                        !self.on_carrier && self.inputs == 2 && self.fluid_input > 0
+                    }
+                }
+                && (self.fluid_input == 0 || self.fluid_output == 0);
+            if !fits {
+                return Err(
+                    "`lore:` : sans `recipes` ; Strip (1 entrée, `fluid_output`), Inscribe \
+                     (`on_carrier`, 1 entrée, `fluid_input`), Copy (2 entrées, `fluid_input`)",
+                );
+            }
+        }
         match (self.own_motor(), kinetic) {
             (true, k) if k.is_none_or(|k| k.impact <= 0.0) => {
                 return Err("une machine à données demande un `kinetic:` avec un `impact`");
@@ -138,7 +165,7 @@ impl ProcessorDef {
             }
             _ => {}
         }
-        if self.on_carrier && self.recipes.is_none() {
+        if self.on_carrier && self.recipes.is_none() && self.lore.is_none() {
             return Err("`on_carrier` demande des `recipes`");
         }
         if ports {
@@ -152,7 +179,7 @@ impl ProcessorDef {
 
     /// La machine tourne-t-elle avec son propre arbre (une cuve prend celui de son outil) ?
     pub fn own_motor(&self) -> bool {
-        self.recipes.is_some() || self.grid
+        self.recipes.is_some() || self.grid || self.lore.is_some()
     }
 
     /// Le nombre de cases de son inventaire.
@@ -180,6 +207,19 @@ impl ProcessorDef {
     /// (une cuve prend tout), et chaque objet n'occupe qu'une case d'entrée, pour laisser les
     /// autres aux autres.
     pub(crate) fn ports(&self) -> InventoryPorts {
+        // Le modèle d'une machine du savoir se pose à la main : les tubes n'y touchent pas.
+        if let Some(lore) = &self.lore {
+            let (inputs, outputs) = match lore.work {
+                lore::LoreWork::Strip => (vec![0], vec![1]),
+                lore::LoreWork::Inscribe => (Vec::new(), Vec::new()),
+                lore::LoreWork::Copy => (vec![1], vec![2]),
+            };
+            return InventoryPorts {
+                inputs,
+                outputs,
+                ..InventoryPorts::default()
+            };
+        }
         InventoryPorts {
             inputs: (0..self.inputs).collect(),
             outputs: (self.inputs..self.slots()).collect(),
@@ -571,6 +611,12 @@ impl BlockBehavior for Processor {
 
     fn scheduled_tick(&self, ctx: &mut MachineContext, positions: &[GridPos]) {
         for &at in positions {
+            if let Some(lore) = &self.def.lore {
+                if let Some(delay) = self.lore_tick(ctx, at, lore) {
+                    ctx.schedule(at, delay);
+                }
+                continue;
+            }
             if let Some(below) = self.support(ctx, at) {
                 if let Some(delay) = self.work_below(ctx, at, below) {
                     ctx.schedule(at, delay);
@@ -662,6 +708,9 @@ pub fn register(
     for (id, block) in blocks.iter() {
         if block.blower.is_some() {
             machines.register(id, blowers.clone());
+        }
+        if block.behavior.as_deref() == Some(lore::SIPHON) {
+            machines.register(id, Rc::new(lore::Siphon));
         }
         if block.behavior.as_deref() == Some(coil::COIL) {
             machines.register(id, coils.clone());

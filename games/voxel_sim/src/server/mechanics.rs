@@ -4,5 +4,6 @@
 mod hand;
 mod mist;
 mod prospect;
+mod siphon;
 mod stretch;
 mod wiring;

@@ -1,14 +1,20 @@
-//! Les cadrans du banc lisent la charge des blocs répliqués.
+//! Niveaux de charge et de fluide tirés des blocs répliqués.
 
 use std::collections::HashMap;
 
 use engine_render::CubeInstance;
-use engine_voxel::{ACCUMULATOR, BlockRegistry, CHUNK_SIZE, Chunk, World};
+use engine_voxel::{ACCUMULATOR, BlockRegistry, CHUNK_SIZE, Chunk, SIPHON, World};
 use glam::{IVec3, Vec3};
+
+#[derive(Clone, Copy)]
+enum Gauge {
+    Charge,
+    SightGlass,
+}
 
 #[derive(Default)]
 pub(super) struct Gauges {
-    chunks: HashMap<IVec3, Vec<IVec3>>,
+    chunks: HashMap<IVec3, Vec<(IVec3, Gauge)>>,
 }
 
 impl Gauges {
@@ -19,9 +25,13 @@ impl Gauges {
             .block_entities()
             .filter_map(|(index, _)| {
                 let (x, y, z) = (index % side, index / (side * side), index / side % side);
-                let is_bank =
-                    registry.def(chunk.get(x, y, z)).behavior.as_deref() == Some(ACCUMULATOR);
-                is_bank.then_some(origin + IVec3::new(x as i32, y as i32, z as i32))
+                let def = registry.def(chunk.get(x, y, z));
+                let gauge = match def.behavior.as_deref() {
+                    Some(ACCUMULATOR) => Gauge::Charge,
+                    Some(SIPHON) if def.key == "savoir:siphon" => Gauge::SightGlass,
+                    _ => return None,
+                };
+                Some((origin + IVec3::new(x as i32, y as i32, z as i32), gauge))
             })
             .collect();
         if cells.is_empty() {
@@ -36,6 +46,58 @@ impl Gauges {
     }
 }
 
+// Repères UV de la fenêtre au centre des quatre faces du carter (2..14/16).
+const SIGHT_OFFSET: f32 = 6.0 / 16.0;
+const SIGHT_BOTTOM: f32 = 5.13 / 16.0;
+const SIGHT_HEIGHT: f32 = 4.93 / 16.0;
+const SIGHT_WIDTH: f32 = 3.70 / 16.0;
+
+fn liquid(
+    out: &mut Vec<CubeInstance>,
+    foot: Vec3,
+    normal: Vec3,
+    ratio: f32,
+    color: Vec3,
+    time: f32,
+) {
+    let height = ratio * SIGHT_HEIGHT;
+    if height < 0.001 {
+        return;
+    }
+    let right = Vec3::Y.cross(normal);
+    let extent = |height, width| right.abs() * width + Vec3::Y * height + normal.abs() * 0.004;
+    out.push(
+        CubeInstance::new(
+            foot + Vec3::Y * (height / 2.0),
+            extent(height, SIGHT_WIDTH),
+            color * 0.60,
+        )
+        .with_light(0.7, 0.36),
+    );
+    let lip = height.min(0.015);
+    out.push(
+        CubeInstance::new(
+            foot + normal * 0.003 + Vec3::Y * (height - lip / 2.0),
+            extent(lip, SIGHT_WIDTH),
+            color.lerp(Vec3::ONE, 0.26),
+        )
+        .with_light(0.8, 0.64),
+    );
+    if height > 0.06 {
+        let phase = (time * 0.53).fract();
+        for (x, y) in [(-0.049, phase), (0.054, (phase + 0.55).fract())] {
+            out.push(
+                CubeInstance::new(
+                    foot + normal * 0.004 + right * x + Vec3::Y * (0.012 + y * (height - 0.034)),
+                    extent(0.013, 0.013),
+                    color.lerp(Vec3::ONE, 0.43),
+                )
+                .with_light(0.8, 0.48),
+            );
+        }
+    }
+}
+
 impl crate::VoxelGame {
     pub(crate) fn draw_workshop_gauges(&self, out: &mut Vec<CubeInstance>) {
         const RANGE: f32 = 34.0;
@@ -43,17 +105,59 @@ impl crate::VoxelGame {
         let eye = self.client.camera.position;
         let world = view.world();
         for cells in view.gauges.chunks.values() {
-            for &cell in cells {
+            for &(cell, gauge) in cells {
                 let centre = cell.as_vec3() + Vec3::new(0.5, 0.705, 0.5);
                 if centre.distance_squared(eye) > RANGE * RANGE {
                     continue;
                 }
-                let Some(energy) = view
+                let Some(caps) = view
                     .replica()
                     .block_entity(cell)
-                    .and_then(|e| e.caps.as_ref()?.energy.as_ref())
-                    .filter(|e| e.capacity != 0)
+                    .and_then(|e| e.caps.as_ref())
                 else {
+                    continue;
+                };
+                if matches!(gauge, Gauge::SightGlass) {
+                    let Some(tank) = caps
+                        .tanks
+                        .first()
+                        .filter(|t| t.amount > 0 && t.capacity > 0)
+                    else {
+                        continue;
+                    };
+                    let Some(key) = tank.fluid.as_deref() else {
+                        continue;
+                    };
+                    let tint = world
+                        .fluids()
+                        .and_then(|r| r.get(key))
+                        .map(|d| d.color)
+                        .or_else(|| {
+                            (key == "core:quintessence").then_some((0.45, 0.95, 0.55, 0.85))
+                        });
+                    let Some((r, g, b, _)) = tint else {
+                        continue;
+                    };
+                    let ratio = (tank.amount as f32 / tank.capacity as f32).clamp(0.0, 1.0);
+                    let base = cell.as_vec3() + Vec3::new(0.5, SIGHT_BOTTOM, 0.5);
+                    for face in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
+                        let normal = face.as_vec3();
+                        if (eye - base).dot(normal) > SIGHT_OFFSET && !world.is_solid(cell + face) {
+                            let foot = base + normal * (SIGHT_OFFSET + 0.003);
+                            liquid(
+                                out,
+                                foot,
+                                normal,
+                                ratio,
+                                Vec3::new(r, g, b),
+                                self.client.renderer.time,
+                            );
+                        }
+                    }
+                    continue;
+                }
+
+                let Some(energy) = caps.energy.as_ref().filter(|e| e.capacity != 0) else {
                     continue;
                 };
                 let ratio = (energy.amount as f32 / energy.capacity as f32).clamp(0.0, 1.0);

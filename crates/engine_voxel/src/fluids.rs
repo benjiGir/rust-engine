@@ -141,9 +141,11 @@ mod tests {
     use crate::BlockRegistry;
 
     #[test]
-    fn core_has_water_and_lava() {
+    fn core_has_water_lava_and_quintessence() {
         let fluids = FluidRegistry::builtin();
-        assert_eq!(fluids.len(), 2);
+        assert_eq!(fluids.len(), 3);
+        // La quintessence ne coule pas dans le monde.
+        assert!(fluids.get("core:quintessence").unwrap().block.is_none());
         assert!(
             fluids.get("core:lava").unwrap().temperature
                 > fluids.get("core:water").unwrap().temperature

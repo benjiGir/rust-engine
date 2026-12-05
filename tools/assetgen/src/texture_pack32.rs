@@ -271,7 +271,10 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
                 let native = if atelier {
                     crate::textures::industry::draw(&name, SIDE, kind == "items")
                         .map(|pixels| draw::Canvas(pixels).finish())
-                } else if matches!(namespace.as_str(), "mecanique" | "envol" | "courant") {
+                } else if matches!(
+                    namespace.as_str(),
+                    "mecanique" | "envol" | "courant" | "savoir"
+                ) {
                     let artwork = if namespace == "envol" {
                         crate::textures::flight::draw(&name, SIDE, kind == "items")
                     } else {

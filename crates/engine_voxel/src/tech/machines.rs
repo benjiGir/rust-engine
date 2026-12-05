@@ -416,6 +416,7 @@ pub struct MachineContext<'a> {
     transport: &'a crate::tech::networks::Networks,
     /// L'adresse d'un colis, si le jeu l'a donnée (filtres des trémies et des tunnels).
     addresses: Option<&'a crate::tech::parcels::AddressOf>,
+    scribe: Option<&'a crate::tech::processor::lore::ScribeRef>,
     pub actions: &'a mut Vec<MachineAction>,
 }
 
@@ -460,6 +461,11 @@ impl MachineContext<'_> {
     /// La fonction qui donne l'adresse d'un colis (une copie : elle sert pendant qu'on écrit).
     pub fn addresses(&self) -> Option<crate::tech::parcels::AddressOf> {
         self.addresses.cloned()
+    }
+
+    /// Ce que le jeu sait écrire sur un objet (une copie, comme les adresses).
+    pub fn scribe(&self) -> Option<crate::tech::processor::lore::ScribeRef> {
+        self.scribe.cloned()
     }
 
     /// Prend dans le bloc `at` au plus `max` objets d'une pile que `wanted` accepte.
@@ -674,6 +680,7 @@ pub struct Machines {
     kinetics: crate::tech::kinetics::Kinetics,
     /// L'adresse d'un colis, donnée par le jeu.
     addresses: Option<crate::tech::parcels::AddressOf>,
+    scribe: Option<crate::tech::processor::lore::ScribeRef>,
 }
 
 impl Machines {
@@ -1010,6 +1017,11 @@ impl Machines {
         self.addresses = Some(addresses);
     }
 
+    /// Ce qui lit et écrit les données des objets (voir `processor/lore.rs`).
+    pub fn set_scribe(&mut self, scribe: crate::tech::processor::lore::ScribeRef) {
+        self.scribe = Some(scribe);
+    }
+
     pub fn set_fuels(&mut self, smelting: std::sync::Arc<crate::tech::crafting::Smelting>) {
         self.networks.set_fuels(smelting);
     }
@@ -1132,6 +1144,7 @@ impl Machines {
             active_blocks: &self.active_blocks,
             transport: &self.networks,
             addresses: self.addresses.as_ref(),
+            scribe: self.scribe.as_ref(),
             actions,
         }
     }

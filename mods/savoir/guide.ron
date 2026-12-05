@@ -1,0 +1,31 @@
+(
+    chapters: [
+        (
+            id: "savoir:basics",
+            title: "Le savoir",
+            icon: "siphon",
+            pages: [
+                (
+                    title: "La quintessence",
+                    text: "Un clic droit sur un siphon y verse cent points de votre expérience, qui deviennent un fluide : la quintessence. Accroupi, vous les reprenez. Des tuyaux la mènent aux réservoirs et aux machines.",
+                    items: ["siphon"],
+                ),
+                (
+                    title: "La meule à désenchanter",
+                    text: "Entraînée par un arbre, elle retire les enchantements de l'objet de sa première case et le rend, avec son usure, ses affixes et ses gemmes. La quintessence coule dans son réservoir. Un livre enchanté redevient un livre vierge.",
+                    items: ["grindstone"],
+                ),
+                (
+                    title: "L'enchanteur mécanique",
+                    text: "Posez un livre enchanté dans sa case : c'est son modèle, jamais consommé. Au-dessus d'une courroie ou d'un établi de pose, il applique à l'objet qui passe les enchantements du livre qui lui conviennent, un à un, contre de la quintessence.",
+                    items: ["enchanter", "core:enchanted_book"],
+                ),
+                (
+                    title: "La presse à copier",
+                    text: "Le modèle dans la première case (un livre enchanté, un horaire écrit ou un gabarit rempli), des vierges de la même sorte dans la deuxième : chaque copie sort dans la troisième. Le modèle reste. Un trésor coûte trois fois plus à copier.",
+                    items: ["copier", "core:book", "mecanique:template"],
+                ),
+            ],
+        ),
+    ],
+)

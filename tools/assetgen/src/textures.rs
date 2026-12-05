@@ -2363,6 +2363,7 @@ mod seam_tests {
             "ciseau",
             "envol",
             "courant",
+            "savoir",
         ] {
             let base = if namespace == "core" {
                 root.join("assets/core")

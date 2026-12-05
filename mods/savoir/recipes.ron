@@ -1,0 +1,8 @@
+(
+    shaped: [
+        (pattern: ["g g", "gmg", "ppp"], key: {"g": "core:glass", "m": "core:copper_ingot", "p": "mecanique:iron_plate"}, result: ("siphon", 1)),
+        (pattern: [" g ", "sas", "ppp"], key: {"g": "mecanique:gear", "s": "mecanique:shaft", "a": "core:sapphire", "p": "mecanique:iron_plate"}, result: ("grindstone", 1)),
+        (pattern: ["pgp", "sts", " a "], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear", "s": "mecanique:shaft", "t": "core:enchanting_table", "a": "core:sapphire"}, result: ("enchanter", 1)),
+        (pattern: ["pgp", "sbs", "###"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear", "s": "mecanique:shaft", "b": "core:book", "#": "#planks"}, result: ("copier", 1)),
+    ],
+)

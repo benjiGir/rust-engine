@@ -1,0 +1,46 @@
+(
+    chapters: [(
+        id: "savoir:lore",
+        group: "core:mods",
+        title: "Savoir",
+        icon: "siphon",
+        quests: [
+            (
+                id: "savoir:lore/siphon",
+                title: "Mettre son savoir en bouteille",
+                text: "Du verre, un lingot de cuivre et trois plaques de fer. Un clic droit y verse votre expérience.",
+                x: 0.0, y: 0.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/press"],
+                tasks: [Item(item: "siphon")],
+                rewards: [Xp(40)],
+            ),
+            (
+                id: "savoir:lore/grindstone",
+                title: "Rien ne se perd",
+                text: "La meule à désenchanter rend la quintessence des objets dont vous ne voulez plus.",
+                x: 3.0, y: -2.0,
+                after: ["savoir:lore/siphon"],
+                tasks: [Item(item: "grindstone")],
+                rewards: [Xp(30)],
+            ),
+            (
+                id: "savoir:lore/enchanter",
+                title: "Enchanter à la chaîne",
+                text: "Un livre enchanté pour modèle, de la quintessence, et les outils qui passent sur la courroie en ressortent enchantés.",
+                x: 6.0, y: 0.0, shape: Diamond,
+                after: ["savoir:lore/grindstone"],
+                tasks: [Item(item: "enchanter")],
+                rewards: [Xp(50)],
+            ),
+            (
+                id: "savoir:lore/copier",
+                title: "Recopier",
+                text: "La presse recopie un livre enchanté, un horaire ou un gabarit sur un vierge.",
+                x: 3.0, y: 2.0,
+                after: ["savoir:lore/siphon"],
+                tasks: [Item(item: "copier")],
+                rewards: [Xp(30)],
+            ),
+        ],
+    )],
+)

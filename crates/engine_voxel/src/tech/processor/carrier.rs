@@ -25,6 +25,8 @@ use glam::IVec3;
 
 use super::blower::BlowerDef;
 use super::coil;
+use super::lore::LoreDef;
+use super::lore::LoreWork;
 use super::{Processor, complete_progress, read_progress, write_progress};
 use crate::block::BlockId;
 use crate::chunk::BlockEntity;
@@ -71,6 +73,8 @@ pub(crate) struct Workers {
     pub(super) blowers: HashMap<BlockId, (u8, Arc<BlowerDef>)>,
     /// Les bobines, qui rechargent les outils.
     pub(super) coils: HashSet<BlockId>,
+    /// Les machines à inscrire (`lore: Inscribe`).
+    pub(super) inscribers: HashMap<BlockId, LoreDef>,
     pub(super) blocks: Arc<BlockRegistry>,
     pub(super) items: Arc<ItemRegistry>,
     recipes: Arc<MachineRecipes>,
@@ -101,10 +105,18 @@ impl Workers {
             .filter(|(_, def)| def.behavior.as_deref() == Some(coil::COIL))
             .map(|(id, _)| id)
             .collect();
+        let inscribers = blocks
+            .iter()
+            .filter_map(|(id, def)| {
+                let lore = def.processor.as_ref()?.lore.as_ref()?;
+                (lore.work == LoreWork::Inscribe).then(|| (id, lore.clone()))
+            })
+            .collect();
         Self {
             kinds,
             blowers,
             coils,
+            inscribers,
             blocks: blocks.clone(),
             items,
             recipes,
@@ -153,6 +165,7 @@ impl Workers {
         }
         self.above(ctx, at)
             .or_else(|| self.charging(ctx, at))
+            .or_else(|| self.inscribing(ctx, at))
             .or_else(|| self.blowing_on(ctx, at))
     }
 

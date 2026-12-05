@@ -2,14 +2,15 @@
 use crate::client::world::spinning::Spinning;
 use engine_render::CubeInstance;
 use engine_voxel::{
-    BlockId, BlockRegistry, ChunkStreamer, ItemId, ItemRegistry, belt_load, processor_cycles,
-    processor_progress, stroke_boxes, stroke_direction,
+    BlockId, BlockRegistry, ChunkStreamer, ItemId, ItemRegistry, LoreWork, belt_load,
+    processor_cycles, processor_progress, stroke_boxes, stroke_direction,
 };
 use glam::{IVec3, Vec3};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 mod dock_fx;
+mod lore_fx;
 mod mail_flag;
 mod workshop;
 use dock_fx::DockMotion;
@@ -216,6 +217,11 @@ impl MachineFx {
             let entity = world.block_entity(cell);
             let progress = entity.map_or(0., processor_progress);
             let cycles = entity.map_or(0, processor_cycles);
+            let lore = def
+                .processor
+                .as_ref()
+                .and_then(|p| p.lore.as_ref())
+                .map(|l| l.work);
             let loaded = entity
                 .and_then(|e| e.caps.as_ref())
                 .and_then(|c| c.inventory.as_ref())
@@ -260,6 +266,15 @@ impl MachineFx {
                         travel = Vec3::Y * (top - cell.y as f32 - head).clamp(-3., 0.);
                     }
                 }
+                if lore == Some(LoreWork::Inscribe)
+                    && let Some(top) = support
+                {
+                    lore_fx::inscription(
+                        out,
+                        Vec3::new(cell.x as f32 + 0.5, top, cell.z as f32 + 0.5),
+                        motion.ending,
+                    );
+                }
                 for (bounds, uv) in stroke_boxes(def, group, amount, travel, support.is_some()) {
                     let mut part = CubeInstance::new(
                         cell.as_vec3() + (bounds.min + bounds.max) * 0.5,
@@ -276,29 +291,39 @@ impl MachineFx {
                     out.push(part);
                 }
             }
-            // Une presse sur son propre socle montre aussi l'ingrédient qu'elle travaille.
-            if support.is_none()
-                && def.processor.as_ref().is_some_and(|p| p.on_carrier)
-                && let Some(stack) = entity
-                    .and_then(|e| e.caps.as_ref())
-                    .and_then(|c| c.inventory.as_ref())
-                    .and_then(|i| i.slots.iter().flatten().next())
-                && let Some(item) = items.id(&stack.item)
-            {
+            // La presse à copier montre le vierge ou le document prêt sur sa table.
+            let inventory = entity
+                .and_then(|e| e.caps.as_ref())
+                .and_then(|c| c.inventory.as_ref());
+            let (top, stack) = if def.key.split('[').next() == Some("savoir:copier") {
+                let stack = inventory.and_then(|i| {
+                    i.slots
+                        .get(2)
+                        .and_then(Option::as_ref)
+                        .or_else(|| i.slots.get(1).and_then(Option::as_ref))
+                });
+                (def.boxes.first().map_or(0., |b| b.max.y), stack)
+            } else if support.is_none() && def.processor.as_ref().is_some_and(|p| p.on_carrier) {
                 let top = kinetic
                     .stroke
                     .iter()
                     .flat_map(|g| &g.carrier_hide)
                     .map(|&i| def.boxes[i].max.y)
                     .fold(0., f32::max);
-                if top > 0. {
-                    let surface = cell.as_vec3() + Vec3::new(0.5, top, 0.5);
-                    for part in self.model(item, items, registry) {
-                        let mut p = *part;
-                        p.center = (surface + Vec3::from_array(p.center)).to_array();
-                        p.light = spinner.light.map(|l| l as f32 / 15.);
-                        out.push(p);
-                    }
+                let stack = inventory.and_then(|i| i.slots.iter().flatten().next());
+                (top, stack)
+            } else {
+                (0., None)
+            };
+            if top > 0.
+                && let Some(item) = stack.and_then(|s| items.id(&s.item))
+            {
+                let surface = cell.as_vec3() + Vec3::new(0.5, top, 0.5);
+                for part in self.model(item, items, registry) {
+                    let mut p = *part;
+                    p.center = (surface + Vec3::from_array(p.center)).to_array();
+                    p.light = spinner.light.map(|l| l as f32 / 15.);
+                    out.push(p);
                 }
             }
         }

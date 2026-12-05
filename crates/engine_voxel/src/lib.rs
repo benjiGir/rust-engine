@@ -206,6 +206,7 @@ pub use tech::power::{
 };
 pub use tech::processor::burner::{BURNER, BurnerDef, burner_progress};
 pub use tech::processor::coil::{ARC_COST, COIL};
+pub use tech::processor::lore::{LoreDef, LoreWork, SIPHON, Scribe, ScribeRef, lore_account};
 pub use tech::processor::veins::{Vein, VeinField, Veins};
 pub use tech::processor::{
     HeadDef, PROCESSOR, ProcessorDef, processor_cycles, processor_progress,

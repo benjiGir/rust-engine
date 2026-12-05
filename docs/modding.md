@@ -631,6 +631,32 @@ gisements proches, comme la commande `/veins`.
 
 Voir `mods/courant`.
 
+## Le savoir : quintessence, `core:siphon`, `lore:`
+
+La **quintessence** (`core:quintessence`) est l'expérience devenue fluide : dix millibuckets par
+point. Le **siphon** (`behavior: "core:siphon"`) est un réservoir de 16 000 mB ouvert aux tuyaux
+dans les deux sens ; un clic droit y verse cent points, accroupi il les rend.
+
+Une machine à données qui porte `lore:` ne suit pas de recettes : elle récrit les données d'un
+objet. Elle a un `kinetic:` avec un `impact`.
+
+```ron
+processor: (lore: (work: Strip, fluid: "core:quintessence"), fluid_output: 16000),
+processor: (lore: (work: Inscribe, fluid: "core:quintessence"), on_carrier: true, fluid_input: 16000),
+processor: (lore: (work: Copy, fluid: "core:quintessence"), inputs: 2, fluid_input: 16000),
+```
+
+| `work` | Cases | Ce qu'elle fait |
+|---|---|---|
+| `Strip` | objet, sortie | retire les enchantements et rend 50 mB × 2^(niveau − 1) chacun ; un livre redevient vierge |
+| `Inscribe` | modèle (un livre enchanté) | applique à la pile du support le premier enchantement qui la ferait monter, pour 150 mB par part ; jamais plus haut que le livre |
+| `Copy` | modèle, vierges, sortie | copie un livre enchanté (200 mB par part), un horaire ou un gabarit (500 mB) |
+
+Un trésor coûte le triple à appliquer ou à copier. Le modèle n'est jamais consommé, et les tubes
+ne le touchent pas. Le fluide payé s'accumule sur la machine : un prix peut dépasser le
+réservoir, et rien n'est perdu quand il manque. Les deux machines à cases ne prennent qu'un
+exemplaire à la fois ; l'enchanteur laisse passer les piles de plus d'un objet.
+
 ## L'établi de pose : `core:depot`
 
 Un bloc `behavior: "core:depot"` garde une pile sur son dessus, que la fenêtre dessine aux 13/16 de
