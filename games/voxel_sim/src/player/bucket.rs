@@ -1,10 +1,48 @@
 //! Le seau, côté jeu : prendre un fluide, le reverser. (Sorti de `main.rs`, qui approche la limite
 //! de taille des fichiers.)
 
-use engine_voxel::ItemId;
+use engine_voxel::{Capabilities, ItemId, ItemRegistry};
 
 use crate::player::inventory;
 use crate::world::sound_ids as audio;
+
+/// Ce qu'un seau vide puise à un réservoir.
+const BUCKET_VOLUME: u32 = 1000;
+
+/// Un seau contre des réservoirs : plein, il y verse ce qui rentre (le reste reste dans le seau) ;
+/// vide, il y puise jusqu'à un seau. Rend ce que devient l'objet en main, ou `None` si rien ne
+/// bouge.
+pub(crate) fn exchange(
+    items: &ItemRegistry,
+    held: inventory::ItemStack,
+    caps: &mut Capabilities,
+) -> Option<inventory::ItemStack> {
+    let key = items.get(held.item).key.as_str();
+    if key == engine_voxel::BUCKET {
+        let fluid = caps.tanks.iter().find(|t| t.amount > 0)?.fluid.clone()?;
+        let full = items.id(&format!("{fluid}_bucket"))?;
+        let taken = caps.drain(None, Some(&fluid), BUCKET_VOLUME, false);
+        return (taken > 0).then_some(inventory::ItemStack {
+            item: full,
+            count: 1,
+            damage: taken,
+        });
+    }
+    let fluid = key.strip_suffix("_bucket")?;
+    let poured = caps.fill(None, fluid, held.damage, false);
+    if poured == 0 {
+        return None;
+    }
+    match held.damage.saturating_sub(poured) {
+        0 => items
+            .id(engine_voxel::BUCKET)
+            .map(|empty| inventory::ItemStack::new(empty, 1)),
+        left => Some(inventory::ItemStack {
+            damage: left,
+            ..held
+        }),
+    }
+}
 
 impl crate::server::VoxelServer {
     // (lot 4b) Méthodes du serveur.
@@ -78,5 +116,20 @@ impl crate::server::VoxelServer {
             self.sound(audio::SPLASH);
             self.punch();
         }
+    }
+
+    /// Remet en main ce qu'est devenu le seau après un échange avec un réservoir.
+    pub(crate) fn keep_bucket(&mut self, next: inventory::ItemStack) {
+        let items = self.content.items.clone();
+        let inventory = &mut self.players.me_mut().inventory;
+        if inventory.selected_stack().is_some_and(|s| s.count > 1) {
+            // Une pile de seaux vides : on en use un, le plein va ailleurs.
+            inventory.consume_selected();
+            inventory.add_stack(next, &items);
+        } else {
+            let slot = inventory.selected;
+            inventory.slots[slot] = Some(next);
+        }
+        self.sound(audio::SPLASH);
     }
 }

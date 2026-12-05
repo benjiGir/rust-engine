@@ -2,8 +2,10 @@
 //! monde et qui n'est ni une pose ni une casse ordinaire.
 
 mod hand;
+mod knife;
 mod mist;
 mod prospect;
 mod siphon;
+mod stove;
 mod stretch;
 mod wiring;

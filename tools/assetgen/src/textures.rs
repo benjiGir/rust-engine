@@ -2364,6 +2364,7 @@ mod seam_tests {
             "envol",
             "courant",
             "savoir",
+            "cuisine",
         ] {
             let base = if namespace == "core" {
                 root.join("assets/core")

@@ -76,8 +76,11 @@ impl VoxelServer {
             .context("chargement des objets")?;
         let trades = trading::TradeBook::load(&content.items, &mod_dirs)
             .context("chargement des échanges")?;
-        let potions =
+        let mut potions =
             potions::Potions::builtin(&content.items).context("chargement des potions")?;
+        potions
+            .add_meals(&mod_dirs, &content.items)
+            .context("chargement des plats")?;
         log::info!("{} types de créatures", mob_registry.len());
 
         let (store, meta) = match &launch.world {

@@ -1,0 +1,13 @@
+(
+    shaped: [
+        (pattern: ["i", "s"], key: {"i": "core:iron_ingot", "s": "core:stick"}, result: ("knife", 1)),
+        (pattern: ["###", "s s"], key: {"#": "#planks", "s": "core:stick"}, result: ("board", 1)),
+        (pattern: ["p p", "p p", "ppp"], key: {"p": "mecanique:iron_plate"}, result: ("pot", 1)),
+        (pattern: ["pgp", "sks", "p p"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear", "s": "mecanique:shaft", "k": "cuisine:knife"}, result: ("slicer", 1)),
+    ],
+    shapeless: [
+        // À la main, un épi fait une farine ; la meule en fait davantage.
+        (ingredients: ["core:wheat", "core:wheat"], result: ("flour", 1)),
+        (ingredients: ["shredded_cabbage", "diced_carrot", "core:nut"], result: ("salad", 1)),
+    ],
+)

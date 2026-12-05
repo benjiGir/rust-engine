@@ -5,11 +5,20 @@ use crate::mechanical_art::{Canvas, Mat::*};
 
 use super::{Image, SIZE};
 
+mod cuisine;
 mod lore;
 mod packs;
 
 /// (mod, nom), les faces des blocs.
-const BLOCKS: [(&str, &str); 28] = [
+const BLOCKS: [(&str, &str); 36] = [
+    ("cuisine", "kitchen_board"),
+    ("cuisine", "kitchen_board_top"),
+    ("cuisine", "kitchen_pot"),
+    ("cuisine", "kitchen_pot_top"),
+    ("cuisine", "kitchen_pot_bottom"),
+    ("cuisine", "kitchen_slicer"),
+    ("cuisine", "kitchen_slicer_top"),
+    ("cuisine", "kitchen_slicer_blade"),
     ("savoir", "lore_siphon"),
     ("savoir", "lore_siphon_top"),
     ("savoir", "lore_grinder"),
@@ -40,7 +49,32 @@ const BLOCKS: [(&str, &str); 28] = [
     ("courant", "mill_end"),
 ];
 /// (mod, nom), les icônes d'objets.
-const ITEMS: [(&str, &str); 5] = [
+const ITEMS: [(&str, &str); 30] = [
+    ("cuisine", "knife"),
+    ("cuisine", "flour"),
+    ("cuisine", "shredded_cabbage"),
+    ("cuisine", "diced_carrot"),
+    ("cuisine", "diced_potato"),
+    ("cuisine", "minced_meat"),
+    ("cuisine", "fish_fillet"),
+    ("cuisine", "sliced_mushroom"),
+    ("cuisine", "sliced_fruit"),
+    ("cuisine", "vegetable_soup"),
+    ("cuisine", "mushroom_soup"),
+    ("cuisine", "meat_stew"),
+    ("cuisine", "fish_soup"),
+    ("cuisine", "nut_porridge"),
+    ("cuisine", "barley_pot"),
+    ("cuisine", "berry_compote"),
+    ("cuisine", "fruit_compote"),
+    ("cuisine", "red_broth"),
+    ("cuisine", "stuffed_cabbage"),
+    ("cuisine", "mash"),
+    ("cuisine", "dumplings"),
+    ("cuisine", "fish_and_potatoes"),
+    ("cuisine", "salad"),
+    ("cuisine", "meat_pie"),
+    ("cuisine", "fruit_pie"),
     ("mecanique", "probe"),
     ("mecanique", "drill_bit"),
     ("courant", "wire"),
@@ -324,7 +358,9 @@ fn item(name: &str, side: usize) -> Option<Canvas> {
 }
 
 pub(crate) fn draw(name: &str, side: usize, is_item: bool) -> Option<Vec<[u8; 4]>> {
-    let canvas = if !is_item && name.starts_with("lore_") {
+    let canvas = if let Some(c) = cuisine::draw(name, side, is_item) {
+        Some(c)
+    } else if !is_item && name.starts_with("lore_") {
         lore::draw(name, side)
     } else if matches!(side, 32 | 64) {
         packs::draw(name, side, is_item)

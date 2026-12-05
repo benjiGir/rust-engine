@@ -20,6 +20,7 @@ pub mod belts;
 pub mod bogies;
 pub mod couplers;
 mod gauges;
+mod kitchen;
 pub mod smoke;
 pub mod spinning;
 pub mod sway;
@@ -56,6 +57,7 @@ pub struct ClientWorld {
     /// Les fils tendus entre isolateurs.
     pub wires: wires::Wires,
     gauges: gauges::Gauges,
+    kitchen: kitchen::Kitchen,
     /// Le ballant des voitures.
     pub sway: sway::Sway,
     /// La vitesse (km/h) de la voiture qu'on conduit (`ServerMsg::Driving`).
@@ -85,6 +87,7 @@ impl ClientWorld {
             bogies: bogies::Bogies::default(),
             wires: wires::Wires::default(),
             gauges: gauges::Gauges::default(),
+            kitchen: kitchen::Kitchen::default(),
             sway: sway::Sway::default(),
             driving: None,
             piloting: None,
@@ -173,6 +176,7 @@ impl ClientWorld {
                         self.bogies.read_chunk(*pos, chunk, registry);
                         self.wires.read_chunk(*pos, chunk, registry);
                         self.gauges.read_chunk(*pos, chunk, registry);
+                        self.kitchen.read_chunk(*pos, chunk, registry);
                     }
                     ChunkUpdate::Empty(pos) | ChunkUpdate::Unload(pos) => {
                         self.belts.forget_chunk(*pos);
@@ -180,6 +184,7 @@ impl ClientWorld {
                         self.bogies.forget_chunk(*pos);
                         self.wires.forget_chunk(*pos);
                         self.gauges.forget_chunk(*pos);
+                        self.kitchen.forget_chunk(*pos);
                     }
                 }
             }

@@ -2,7 +2,8 @@
 //! quelques dizaines de secondes. Les effets agissent sur la marche, les dégâts, la vie ou
 //! la résistance au feu ; l'écran en affiche la liste et le temps restant.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
 use anyhow::{Context as _, Result};
 use engine_voxel::{ItemId, ItemRegistry};
@@ -45,10 +46,18 @@ struct PotionsFile {
     potions: HashMap<String, PotionDef>,
 }
 
-/// Les potions du jeu, par objet.
+/// Les **plats** d'un mod (`meals.ron`) : un aliment qui lance un effet, sans fiole à rendre.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MealsFile {
+    meals: HashMap<String, PotionDef>,
+}
+
+/// Les potions et les plats à effet, par objet.
 #[derive(Debug, Clone, Default)]
 pub struct Potions {
     by_item: HashMap<ItemId, PotionDef>,
+    meals: HashSet<ItemId>,
 }
 
 impl Potions {
@@ -66,7 +75,42 @@ impl Potions {
                 .with_context(|| format!("{origin} : objet inconnu « {key} »"))?;
             by_item.insert(id, def);
         }
-        Ok(Self { by_item })
+        Ok(Self {
+            by_item,
+            meals: HashSet::new(),
+        })
+    }
+
+    /// Ajoute les plats des mods qui ont un `meals.ron`.
+    pub fn add_meals(&mut self, mods: &[(String, PathBuf)], items: &ItemRegistry) -> Result<()> {
+        for (_, dir) in mods {
+            let path = dir.join("meals.ron");
+            if !path.exists() {
+                continue;
+            }
+            let origin = path.display().to_string();
+            let text = std::fs::read_to_string(&path).with_context(|| origin.clone())?;
+            self.parse_meals(&text, &origin, items)?;
+        }
+        Ok(())
+    }
+
+    fn parse_meals(&mut self, text: &str, origin: &str, items: &ItemRegistry) -> Result<()> {
+        let file: MealsFile =
+            ron::from_str(text).with_context(|| format!("{origin} : RON invalide"))?;
+        for (key, def) in file.meals {
+            let id = items
+                .id(&key)
+                .with_context(|| format!("{origin} : objet inconnu « {key} »"))?;
+            self.by_item.insert(id, def);
+            self.meals.insert(id);
+        }
+        Ok(())
+    }
+
+    /// Cet objet est-il un plat (rien à rendre une fois mangé) ?
+    pub fn is_meal(&self, item: ItemId) -> bool {
+        self.meals.contains(&item)
     }
 
     pub fn get(&self, item: ItemId) -> Option<PotionDef> {

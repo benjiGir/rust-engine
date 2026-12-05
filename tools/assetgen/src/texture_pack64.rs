@@ -278,8 +278,10 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
                 {
                     continue;
                 }
-                let native = if matches!(ns.as_str(), "mecanique" | "envol" | "courant" | "savoir")
-                {
+                let native = if matches!(
+                    ns.as_str(),
+                    "mecanique" | "envol" | "courant" | "savoir" | "cuisine"
+                ) {
                     let artwork = if ns == "envol" {
                         crate::textures::flight::draw(&name, SIDE, kind == "items")
                     } else {

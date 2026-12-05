@@ -3,10 +3,12 @@
 //! d'autant plus vite que sa rotation est rapide. Un mod n'a rien à scripter : il écrit
 //! `processor:` dans `blocks.ron`.
 //!
-//! Elle existe sous trois formes :
+//! Elle existe sous quatre formes :
 //! - **autonome** (`processor: (recipes: "...")` et `kinetic:`) : une meule, une presse ;
 //! - **assembleur en grille** (`processor: (grid: true, inputs: 9)` et `kinetic:`) : il fait les
 //!   recettes d'artisanat du motif posé dans ses cases (`crafter.rs`) ;
+//! - **fourneau** (`processor: (recipes: "...", stove: true)`, sans `kinetic:`) : il cuit sans
+//!   rotation, à la seule chaleur du bloc du dessous (une marmite) ;
 //! - **cuve** (`processor:` sans `recipes`) : elle garde le contenu, et l'**outil** posé au-dessus
 //!   (`head: (recipes: "...")` et `kinetic:`) donne le type de recette et la vitesse.
 //!
@@ -81,6 +83,9 @@ pub struct ProcessorDef {
     /// `processor/crafter.rs`).
     #[serde(default)]
     pub grid: bool,
+    /// Un fourneau : pas de rotation, un tick de recette par tick de jeu tant qu'il est chauffé.
+    #[serde(default)]
+    pub stove: bool,
     /// Une machine du savoir, qui récrit les données d'un objet (voir `processor/lore.rs`).
     #[serde(default)]
     pub lore: Option<lore::LoreDef>,
@@ -156,11 +161,20 @@ impl ProcessorDef {
                 );
             }
         }
-        match (self.own_motor(), kinetic) {
+        if self.stove
+            && (self.recipes.is_none()
+                || self.on_carrier
+                || self.grid
+                || self.lore.is_some()
+                || kinetic.is_some())
+        {
+            return Err("`stove` : des `recipes`, sans `kinetic`, `on_carrier`, `grid` ni `lore`");
+        }
+        match (self.own_motor() && !self.stove, kinetic) {
             (true, k) if k.is_none_or(|k| k.impact <= 0.0) => {
                 return Err("une machine à données demande un `kinetic:` avec un `impact`");
             }
-            (false, Some(_)) => {
+            (false, Some(_)) if !self.stove => {
                 return Err("une cuve (`processor:` sans `recipes`) n'a pas de `kinetic:`");
             }
             _ => {}
@@ -360,9 +374,14 @@ impl Processor {
             })
             .flatten()
             .unwrap_or(0.0);
+        let rate = if self.def.stove {
+            1.0
+        } else {
+            rpm.abs() / reference
+        };
         Some(Drive {
             recipes,
-            rate: rpm.abs() / reference,
+            rate,
             heat,
             vein,
         })

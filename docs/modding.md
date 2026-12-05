@@ -310,8 +310,9 @@ Une machine qui transforme des objets en consommant de la rotation n'a besoin d'
 | `speed` | la vitesse (tr/min) à laquelle un tick de jeu avance la recette d'un tick (16 par défaut) |
 | `on_carrier` | posée sur une courroie ou un établi de pose, la machine travaille leur pile (faux par défaut) |
 | `grid` | un assembleur en grille, qui fait les recettes d'artisanat (faux par défaut, voir plus bas) |
+| `stove` | un fourneau : il cuit sans rotation, un tick de recette par tick de jeu, tant qu'il est chauffé (faux par défaut) |
 
-- Il faut `kinetic:` avec un `impact` : la demande de la machine, par tr/min. Deux faces d'arbre
+- Il faut `kinetic:` avec un `impact` (sauf `stove`, qui n'en prend pas) : la demande de la machine, par tr/min. Deux faces d'arbre
   font passer le mouvement à travers elle.
 - La durée d'une recette (`time`) est celle à `speed` ; deux fois plus vite, deux fois moins long.
 - Parmi les recettes que les entrées permettent et dont les produits tiennent dans les sorties, la
@@ -656,6 +657,27 @@ Un trésor coûte le triple à appliquer ou à copier. Le modèle n'est jamais c
 ne le touchent pas. Le fluide payé s'accumule sur la machine : un prix peut dépasser le
 réservoir, et rien n'est perdu quand il manque. Les deux machines à cases ne prennent qu'un
 exemplaire à la fois ; l'enchanteur laisse passer les piles de plus d'un objet.
+
+## La cuisine : `stove:`, `blade:`, `meals.ron`
+
+- Une machine `processor: (recipes: "cook", inputs: 4, fluid_input: 4000, stove: true)` est une
+  **marmite** : pas d'arbre, elle mijote quand sa recette demande `heat` et qu'un foyer allumé est
+  dessous. Le foyer ne brûle un nouveau combustible que si elle a quelque chose à cuire. Un clic droit avec
+  un seau plein verse dans son réservoir, avec un seau vide on reprend ; les tuyaux marchent aussi.
+- Un objet `blade: "cut"` est une **lame** : un clic droit sur la pile d'un support (courroie,
+  établi de pose, planche) lui applique la recette à un ingrédient de ce type, à toute la pile. La
+  lame s'use d'un point par objet (`durability`). Les mêmes recettes servent à une machine
+  `on_carrier`.
+- `meals.ron`, à la racine du mod, donne un effet à des aliments, avec les effets des potions
+  (`potions.ron`), sans fiole à rendre :
+
+```ron
+(meals: {
+    "cuisine:meat_stew": (effect: Strength, seconds: 60.0, power: 2.0),
+})
+```
+
+Les identifiants s'écrivent en entier. Voir `mods/cuisine`.
 
 ## L'établi de pose : `core:depot`
 

@@ -1,0 +1,39 @@
+// `cut` : la trancheuse et le couteau (le temps ne compte que pour la trancheuse). `cook` : la
+// marmite, sur un foyer allumé (`heat: 1`) ; la recette la plus précise vient en premier.
+(
+    machines: {
+        "cut": [
+            (inputs: [("core:cabbage", 1)], outputs: [("cuisine:shredded_cabbage", 1)], time: 2.0),
+            (inputs: [("core:carrot", 1)], outputs: [("cuisine:diced_carrot", 1)], time: 2.0),
+            (inputs: [("core:potato", 1)], outputs: [("cuisine:diced_potato", 1)], time: 2.0),
+            (inputs: [("core:raw_pork", 1)], outputs: [("cuisine:minced_meat", 1)], time: 2.0),
+            (inputs: [("core:raw_beef", 1)], outputs: [("cuisine:minced_meat", 1)], time: 2.0),
+            (inputs: [("core:raw_mutton", 1)], outputs: [("cuisine:minced_meat", 1)], time: 2.0),
+            (inputs: [("core:raw_chicken", 1)], outputs: [("cuisine:minced_meat", 1)], time: 2.0),
+            (inputs: [("core:raw_fish", 1)], outputs: [("cuisine:fish_fillet", 1)], time: 2.0),
+            (inputs: [("core:brown_mushroom", 1)], outputs: [("cuisine:sliced_mushroom", 1)], time: 2.0),
+            (inputs: [("core:apple", 1)], outputs: [("cuisine:sliced_fruit", 1)], time: 2.0),
+            (inputs: [("core:pear", 1)], outputs: [("cuisine:sliced_fruit", 1)], time: 2.0),
+        ],
+        "cook": [
+            (inputs: [("cuisine:diced_carrot", 1), ("cuisine:diced_potato", 1), ("cuisine:shredded_cabbage", 1)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:vegetable_soup", 1)], heat: 1, time: 8.0),
+            (inputs: [("cuisine:minced_meat", 1), ("cuisine:diced_potato", 1), ("cuisine:diced_carrot", 1)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:meat_stew", 1)], heat: 1, time: 8.0),
+            (inputs: [("cuisine:sliced_mushroom", 2), ("cuisine:flour", 1)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:mushroom_soup", 1)], heat: 1, time: 8.0),
+            (inputs: [("cuisine:fish_fillet", 1), ("cuisine:diced_potato", 1), ("core:salt", 1)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:fish_soup", 1)], heat: 1, time: 8.0),
+            (inputs: [("cuisine:fish_fillet", 1), ("cuisine:diced_potato", 2)], outputs: [("cuisine:fish_and_potatoes", 1)], heat: 1, time: 8.0),
+            (inputs: [("core:oats", 2), ("core:nut", 1)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:nut_porridge", 1)], heat: 1, time: 8.0),
+            (inputs: [("core:barley", 2), ("cuisine:minced_meat", 1)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:barley_pot", 1)], heat: 1, time: 8.0),
+            (inputs: [("core:sweet_berries", 1), ("core:blueberries", 1)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:berry_compote", 1)], heat: 1, time: 6.0),
+            (inputs: [("cuisine:flour", 2), ("cuisine:minced_meat", 1)], outputs: [("cuisine:meat_pie", 1)], heat: 1, time: 10.0),
+            (inputs: [("cuisine:flour", 2), ("cuisine:sliced_fruit", 1)], outputs: [("cuisine:fruit_pie", 1)], heat: 1, time: 10.0),
+            (inputs: [("cuisine:flour", 1), ("cuisine:minced_meat", 1)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:dumplings", 1)], heat: 1, time: 8.0),
+            (inputs: [("cuisine:sliced_fruit", 2)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:fruit_compote", 1)], heat: 1, time: 6.0),
+            (inputs: [("cuisine:shredded_cabbage", 1), ("cuisine:minced_meat", 1)], outputs: [("cuisine:stuffed_cabbage", 1)], heat: 1, time: 8.0),
+            (inputs: [("cuisine:diced_potato", 2), ("core:salt", 1)], outputs: [("cuisine:mash", 1)], heat: 1, time: 6.0),
+            (inputs: [("core:red_mushroom", 1), ("core:salt", 1)], fluid_inputs: [("core:water", 250)], outputs: [("cuisine:red_broth", 1)], heat: 1, time: 6.0),
+        ],
+        "mecanique:mill": [
+            (inputs: [("core:wheat", 1)], outputs: [("cuisine:flour", 1)], extras: [("cuisine:flour", 1, 0.5)], time: 3.0),
+        ],
+    },
+)

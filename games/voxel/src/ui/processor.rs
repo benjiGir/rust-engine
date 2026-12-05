@@ -30,7 +30,13 @@ impl VoxelGame {
         });
         let basin = !def.own_motor();
         let above = self.view_world().block(pos + IVec3::Y);
-        let mut status = if view.speed > 0.0 {
+        let mut status = if def.stove {
+            if view.heat > 0 {
+                "Au feu".to_string()
+            } else {
+                "Froide : pose un foyer dessous, avec du combustible".to_string()
+            }
+        } else if view.speed > 0.0 {
             format!("Rotation : {:.0} tr/min", view.speed)
         } else if basin && self.client.registry.def(above).head.is_none() {
             "Pose un outil au-dessus de la cuve".to_string()
@@ -54,7 +60,9 @@ impl VoxelGame {
                     "Posez le motif avec deux objets par case : il en reste un pour le garder.",
                 );
             }
-            if let Some(heat) = crate::ui::recipe_browser::heat_name(view.heat) {
+            if !def.stove
+                && let Some(heat) = crate::ui::recipe_browser::heat_name(view.heat)
+            {
                 status = format!("{status} · {heat}");
             }
             ui.label(status);

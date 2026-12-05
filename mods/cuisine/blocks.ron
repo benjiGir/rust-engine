@@ -1,0 +1,73 @@
+// La cuisine. La planche est un établi de pose bas (`core:depot`), la marmite une machine à
+// données qui mijote sur un foyer sans rotation (`stove:`), la trancheuse une machine entraînée
+// posée au-dessus d'une courroie ou d'une planche (voir docs/modding.md).
+[
+    // La planche : posez-y une pile, un clic droit au couteau la découpe d'un coup.
+    (
+        id: "cuisine:board", name: "Planche à découper", color: (0.1252, 0.0635, 0.0232), textures: (top: "kitchen_board_top", side: "kitchen_board", bottom: "kitchen_board"),
+        boxes: [
+            (from: (2, 0, 2), to: (5, 10, 5)),
+            (from: (11, 0, 2), to: (14, 10, 5)),
+            (from: (2, 0, 11), to: (5, 10, 14)),
+            (from: (11, 0, 11), to: (14, 10, 14)),
+            (from: (1, 10, 1), to: (15, 13, 15)),
+        ],
+        behavior: "core:depot",
+        hardness: 1.0, tool: Axe,
+        sounds: (step: "core:step_wood", break: "core:break_wood", place: "core:place_wood"),
+    ),
+    // La marmite : quatre ingrédients, de l'eau, un foyer allumé dessous.
+    (
+        id: "cuisine:pot", name: "Marmite", color: (0.0894, 0.0514, 0.0417), textures: (top: "kitchen_pot_top", side: "kitchen_pot", bottom: "kitchen_pot_bottom"),
+        boxes: [
+            (from: (2, 0, 2), to: (14, 2, 14)),
+            (from: (1.7, 2, 2.9), to: (3, 12, 13.1)),
+            (from: (13, 2, 2.9), to: (14.3, 12, 13.1)),
+            (from: (2.9, 2, 1.7), to: (13.1, 12, 3)),
+            (from: (2.9, 2, 13), to: (13.1, 12, 14.3)),
+            (from: (1, 11.1, 2), to: (3, 12, 14)),
+            (from: (13, 11.1, 2), to: (15, 12, 14)),
+            (from: (3, 11.1, 1), to: (13, 12, 3)),
+            (from: (3, 11.1, 13), to: (13, 12, 15)),
+            (from: (0, 8, 5), to: (2, 9.65, 6.5)),
+            (from: (0, 8, 9.5), to: (2, 9.65, 11)),
+            (from: (0, 8, 6.5), to: (0.75, 9.65, 9.5)),
+            (from: (14, 8, 5), to: (16, 9.65, 6.5)),
+            (from: (14, 8, 9.5), to: (16, 9.65, 11)),
+            (from: (15.25, 8, 6.5), to: (16, 9.65, 9.5)),
+        ],
+        behavior: "core:processor",
+        processor: (recipes: "cook", inputs: 4, outputs: 1, fluid_input: 4000, stove: true),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La trancheuse : posée au-dessus d'une courroie ou d'une planche, elle découpe ce qui passe.
+    (
+        id: "cuisine:slicer", name: "Trancheuse", color: (0.0488, 0.0596, 0.0631), textures: (top: "kitchen_slicer_top", side: "kitchen_slicer_blade", bottom: "kitchen_slicer_top", front: "kitchen_slicer", back: "kitchen_slicer"),
+        boxes: [
+            (from: (0, 13, 0), to: (16, 16, 16)),
+            (from: (1, 5, 5), to: (4, 13, 11)),
+            (from: (12, 5, 5), to: (15, 13, 11)),
+            (from: (0, 6, 6), to: (1, 10, 10)),
+            (from: (15, 6, 6), to: (16, 10, 10)),
+            (from: (4, 7, 7), to: (12, 9, 9)),
+            (from: (7.4, 3, 6.62), to: (8.6, 13, 9.38)),
+            (from: (7.4, 6.62, 3), to: (8.6, 9.38, 13)),
+        ],
+        states: [Facing4],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0,
+            spin: [
+                (face: NegX, pivot: (8, 8, 8), boxes: [3]),
+                (face: PosX, pivot: (8, 8, 8), boxes: [4, 5, 6], extra: [
+                    (from: (7.4, 3, 6.62), to: (8.6, 13, 9.38), turn: 30),
+                    (from: (7.4, 3, 6.62), to: (8.6, 13, 9.38), turn: 60),
+                    (from: (7.4, 3, 6.62), to: (8.6, 13, 9.38), turn: 120),
+                    (from: (7.4, 3, 6.62), to: (8.6, 13, 9.38), turn: 150),
+                ]),
+            ]),
+        processor: (recipes: "cut", on_carrier: true),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+]

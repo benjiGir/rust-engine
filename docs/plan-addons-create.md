@@ -219,7 +219,7 @@ Autres pages : [Ore Excavation](https://www.curseforge.com/minecraft/mc-mods/cre
 [Deep Seas](https://github.com/MaxCreateMC/Create-Deep-Seas),
 [Sound of Steam](https://www.curseforge.com/minecraft/mc-mods/create-sound-of-steam).
 
-## 9. Ce qui est fait (rangs 1 à 4)
+## 9. Ce qui est fait (rangs 1 à 5)
 
 - **Gisements** (Mécanique) : `veins.ron`, derrick, trépan, sonde, commande `/veins`, quêtes.
 - **Courant** (nouveau mod `courant`) : génératrice, isolateurs et fils tendus, accumulateurs en
@@ -251,3 +251,18 @@ trappe à expérience ni réparation par la quintessence.
 Les quatre machines ont des textures propres aux packs 32, 64 et 128. La fenêtre du siphon
 affiche le niveau du réservoir. La meule a un disque entraîné. La tête d'inscription et
 le plateau de copie suivent l'avancement du travail visible dans la réplique du client.
+
+### Rang 5 : cuisine mécanique (nouveau mod `cuisine`)
+
+Couteau, planche à découper, farine, sept ingrédients découpés, marmite sur le foyer, trancheuse,
+seize plats à effets, guide et quêtes. Voir « La cuisine » dans modding.md.
+
+Écarts avec la proposition : aucun bloc nouveau pour le bras (le bras, les tubes et les goulottes
+garnissent déjà la marmite) ; aucune culture nouvelle.
+
+Deux plats de même effet gardent la durée la plus longue et la puissance la plus forte. La
+pâtisserie reste limitée par l’absence d’œufs, de lait et de sucre.
+
+Les trois blocs, le couteau, les ingrédients et les plats ont des dessins pour chaque pack.
+La marmite ouverte montre son liquide et les ingrédients reçus par le client. Les bulles et
+la vapeur suivent la cuisson. La lame de la trancheuse tourne avec l'arbre.

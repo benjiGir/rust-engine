@@ -702,13 +702,15 @@ impl crate::server::VoxelServer {
                 .hunger
                 .eat(&self.hunger_rules, food.nutrition, food.saturation);
             if let Some(potion) = eaten.and_then(|item| self.potions.get(item)) {
-                // Une potion : l'effet démarre, la fiole vide revient.
+                // Une potion ou un plat : l'effet démarre, la fiole d'une potion revient.
                 let healed = self.players.me_mut().effects.drink(potion);
                 if healed > 0.0 {
                     self.heal(healed);
                 }
                 self.toast(potion.effect.name());
-                self.give_back_flask();
+                if !eaten.is_some_and(|item| self.potions.is_meal(item)) {
+                    self.give_back_flask();
+                }
                 self.sound("core:gulp");
             } else {
                 self.sound("core:place_soft");

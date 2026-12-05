@@ -1,0 +1,31 @@
+(
+    chapters: [
+        (
+            id: "cuisine:basics",
+            title: "La cuisine",
+            icon: "pot",
+            pages: [
+                (
+                    title: "Découper",
+                    text: "Posez une pile sur la planche à découper (ou un établi de pose, ou une courroie) et faites un clic droit avec le couteau : toute la pile est découpée d'un coup, et la lame s'use d'un point par pièce. Choux, carottes, pommes de terre, viandes crues, poisson cru, bolets, pommes et poires se découpent.",
+                    items: ["knife", "board", "diced_carrot"],
+                ),
+                (
+                    title: "La marmite",
+                    text: "Elle cuit seule, sans rotation, posée sur un foyer qui a du combustible. Mettez jusqu'à quatre ingrédients dans ses cases ; beaucoup de plats demandent aussi de l'eau, versée d'un clic avec un seau plein ou amenée par un tuyau. La farine vient du blé, à la main ou mieux à la meule.",
+                    items: ["pot", "mecanique:hearth", "flour"],
+                ),
+                (
+                    title: "Les plats",
+                    text: "Un plat nourrit bien et donne un effet : régénération pour les soupes de légumes et de champignons, force pour le ragoût et les raviolis, vitesse pour le poisson, soin pour les fruits, résistance au feu pour le chou farci et le bouillon rouge. La salade se prépare sur l'établi.",
+                    items: ["vegetable_soup", "meat_stew", "fish_soup", "fruit_pie", "red_broth", "salad"],
+                ),
+                (
+                    title: "La cuisine à la chaîne",
+                    text: "La trancheuse, entraînée par un arbre, découpe ce qui passe dessous sur une courroie ou une planche. Un bras articulé, un tube ou une goulotte garnit la marmite et en retire les plats.",
+                    items: ["slicer", "mecanique:arm", "mecanique:belt"],
+                ),
+            ],
+        ),
+    ],
+)

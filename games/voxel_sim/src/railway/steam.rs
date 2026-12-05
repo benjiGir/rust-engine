@@ -19,7 +19,7 @@ use glam::IVec3;
 
 use super::driving::dynamics::FREE_MASS;
 use super::{Railway, cargo, driving};
-use crate::player::inventory;
+use crate::player::bucket;
 use crate::server::VoxelServer;
 use crate::world::sound_ids as audio;
 
@@ -50,8 +50,6 @@ const TANK: &str = "core:tank";
 const LIQUID_FUELS: [(&str, f32); 1] = [("core:lava", 1.0)];
 /// Combien de millibuckets une chaudière puise d'un coup.
 const DOSE: u32 = 100;
-/// La contenance d'un seau.
-const BUCKET_VOLUME: u32 = 1000;
 
 /// Ce que garde l'entité d'une chaudière.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -408,62 +406,19 @@ impl VoxelServer {
         };
         let items = self.content.items.clone();
         let held = self.players.me().inventory.selected_stack();
-        let key = held.map(|s| items.get(s.item).key.clone());
         let grids = shared.borrow();
         let Some(grid) = grids.get(car) else {
             return false;
         };
-        let change = match (held, key.as_deref()) {
-            // Seau vide : on puise jusqu'à un seau.
-            (Some(_), Some(engine_voxel::BUCKET)) => fluid.as_deref().and_then(|fluid| {
-                let full = items.id(&format!("{fluid}_bucket"))?;
-                let taken = grid
-                    .borrow_mut()
-                    .block_entity_mut(pos)
-                    .and_then(|e| e.caps.as_mut())
-                    .map_or(0, |c| c.drain(None, Some(fluid), BUCKET_VOLUME, false));
-                (taken > 0).then_some(inventory::ItemStack {
-                    item: full,
-                    count: 1,
-                    damage: taken,
-                })
-            }),
-            // Seau plein : on verse ce qui rentre ; le reste reste dans le seau.
-            (Some(stack), Some(key)) if key.ends_with("_bucket") => {
-                let fluid = key.trim_end_matches("_bucket");
-                let poured = grid
-                    .borrow_mut()
-                    .block_entity_mut(pos)
-                    .and_then(|e| e.caps.as_mut())
-                    .map_or(0, |c| c.fill(None, fluid, stack.damage, false));
-                let left = stack.damage.saturating_sub(poured);
-                match (poured, left) {
-                    (0, _) => None,
-                    (_, 0) => items
-                        .id(engine_voxel::BUCKET)
-                        .map(|empty| inventory::ItemStack::new(empty, 1)),
-                    _ => Some(inventory::ItemStack {
-                        damage: left,
-                        ..stack
-                    }),
-                }
-            }
-            _ => None,
-        };
+        let change = held.and_then(|held| {
+            grid.borrow_mut()
+                .block_entity_mut(pos)
+                .and_then(|e| e.caps.as_mut())
+                .and_then(|caps| bucket::exchange(&items, held, caps))
+        });
         drop(grids);
         match change {
-            Some(next) => {
-                let slot = self.players.me().inventory.selected;
-                let several = held.is_some_and(|s| s.count > 1);
-                if several {
-                    // Une pile de seaux vides : on en use un, le plein va ailleurs.
-                    self.players.me_mut().inventory.consume_selected();
-                    self.players.me_mut().inventory.add_stack(next, &items);
-                } else {
-                    self.players.me_mut().inventory.slots[slot] = Some(next);
-                }
-                self.sound(audio::SPLASH);
-            }
+            Some(next) => self.keep_bucket(next),
             None => {
                 let name = fluid
                     .as_deref()

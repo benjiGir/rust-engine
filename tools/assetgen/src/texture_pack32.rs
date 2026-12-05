@@ -273,7 +273,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
                         .map(|pixels| draw::Canvas(pixels).finish())
                 } else if matches!(
                     namespace.as_str(),
-                    "mecanique" | "envol" | "courant" | "savoir"
+                    "mecanique" | "envol" | "courant" | "savoir" | "cuisine"
                 ) {
                     let artwork = if namespace == "envol" {
                         crate::textures::flight::draw(&name, SIDE, kind == "items")

@@ -1,0 +1,32 @@
+// La cuisine : le couteau, la farine, les ingrédients découpés et les plats. Un plat se mange
+// comme tout aliment et lance l'effet écrit dans `meals.ron`.
+(
+    items: [
+        // `blade:` : un clic droit applique ce type de recette à la pile d'une planche ou d'une courroie.
+        (id: "cuisine:knife", name: "Couteau de cuisine", category: Tool, color: (0.0893, 0.0992, 0.0907), icon: "knife", max_stack: 1, durability: 200, blade: "cut"),
+        (id: "cuisine:flour", name: "Farine", category: Material, color: (0.2933, 0.1786, 0.0988), icon: "flour"),
+        (id: "cuisine:shredded_cabbage", name: "Chou émincé", category: Food, color: (0.0951, 0.4625, 0.1095), icon: "shredded_cabbage", food: (nutrition: 1.0, saturation: 1.2)),
+        (id: "cuisine:diced_carrot", name: "Carotte en dés", category: Food, color: (0.6978, 0.1863, 0.0141), icon: "diced_carrot", food: (nutrition: 1.5, saturation: 1.8)),
+        (id: "cuisine:diced_potato", name: "Pomme de terre en dés", category: Food, color: (0.3996, 0.3319, 0.1870), icon: "diced_potato", food: (nutrition: 0.5, saturation: 0.3)),
+        (id: "cuisine:minced_meat", name: "Viande hachée", category: Food, color: (0.4702, 0.0527, 0.0327), icon: "minced_meat", food: (nutrition: 2.0, saturation: 1.2)),
+        (id: "cuisine:fish_fillet", name: "Filet de poisson", category: Food, color: (0.4927, 0.2648, 0.1518), icon: "fish_fillet", food: (nutrition: 1.5, saturation: 0.4)),
+        (id: "cuisine:sliced_mushroom", name: "Champignon émincé", category: Food, color: (0.2575, 0.2019, 0.1182), icon: "sliced_mushroom", food: (nutrition: 1.0, saturation: 0.6)),
+        (id: "cuisine:sliced_fruit", name: "Fruits en tranches", category: Food, color: (0.5699, 0.3774, 0.1907), icon: "sliced_fruit", food: (nutrition: 2.0, saturation: 1.2)),
+        (id: "cuisine:vegetable_soup", name: "Soupe de légumes", category: Food, color: (0.5162, 0.3746, 0.1434), icon: "vegetable_soup", max_stack: 16, food: (nutrition: 8.0, saturation: 9.6)),
+        (id: "cuisine:mushroom_soup", name: "Velouté de champignons", category: Food, color: (0.3961, 0.2705, 0.1636), icon: "mushroom_soup", max_stack: 16, food: (nutrition: 7.0, saturation: 8.4)),
+        (id: "cuisine:meat_stew", name: "Ragoût de viande", category: Food, color: (0.3167, 0.1999, 0.1250), icon: "meat_stew", max_stack: 16, food: (nutrition: 10.0, saturation: 12.8)),
+        (id: "cuisine:fish_soup", name: "Soupe de poisson", category: Food, color: (0.3628, 0.2740, 0.1476), icon: "fish_soup", max_stack: 16, food: (nutrition: 8.0, saturation: 9.6)),
+        (id: "cuisine:nut_porridge", name: "Gruau aux noix", category: Food, color: (0.4471, 0.3751, 0.2288), icon: "nut_porridge", max_stack: 16, food: (nutrition: 8.0, saturation: 9.6)),
+        (id: "cuisine:barley_pot", name: "Potée à l'orge", category: Food, color: (0.3341, 0.2677, 0.1402), icon: "barley_pot", max_stack: 16, food: (nutrition: 10.0, saturation: 12.0)),
+        (id: "cuisine:berry_compote", name: "Compote de baies", category: Food, color: (0.4781, 0.1866, 0.1206), icon: "berry_compote", max_stack: 16, food: (nutrition: 5.0, saturation: 4.8)),
+        (id: "cuisine:fruit_compote", name: "Compote de fruits", category: Food, color: (0.5684, 0.3098, 0.1553), icon: "fruit_compote", max_stack: 16, food: (nutrition: 6.0, saturation: 6.0)),
+        (id: "cuisine:red_broth", name: "Bouillon rouge", category: Food, color: (0.5616, 0.1959, 0.1224), icon: "red_broth", max_stack: 16, food: (nutrition: 3.0, saturation: 2.4)),
+        (id: "cuisine:stuffed_cabbage", name: "Chou farci", category: Food, color: (0.2140, 0.2385, 0.1434), icon: "stuffed_cabbage", max_stack: 16, food: (nutrition: 9.0, saturation: 11.2)),
+        (id: "cuisine:mash", name: "Purée salée", category: Food, color: (0.5223, 0.4450, 0.2765), icon: "mash", max_stack: 16, food: (nutrition: 7.0, saturation: 8.4)),
+        (id: "cuisine:dumplings", name: "Raviolis à la viande", category: Food, color: (0.4554, 0.3227, 0.1888), icon: "dumplings", max_stack: 16, food: (nutrition: 9.0, saturation: 11.2)),
+        (id: "cuisine:fish_and_potatoes", name: "Poisson aux pommes de terre", category: Food, color: (0.3749, 0.2975, 0.2019), icon: "fish_and_potatoes", max_stack: 16, food: (nutrition: 9.0, saturation: 10.8)),
+        (id: "cuisine:salad", name: "Salade aux noix", category: Food, color: (0.2080, 0.3201, 0.1471), icon: "salad", max_stack: 16, food: (nutrition: 6.0, saturation: 6.0)),
+        (id: "cuisine:meat_pie", name: "Tourte à la viande", category: Food, color: (0.3040, 0.1957, 0.0707), icon: "meat_pie", max_stack: 16, food: (nutrition: 10.0, saturation: 12.8)),
+        (id: "cuisine:fruit_pie", name: "Tarte aux fruits", category: Food, color: (0.2930, 0.1418, 0.0849), icon: "fruit_pie", max_stack: 16, food: (nutrition: 8.0, saturation: 8.0)),
+    ],
+)

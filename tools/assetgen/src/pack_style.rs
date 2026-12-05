@@ -164,7 +164,7 @@ fn material(namespace: &str, kind: &str, name: &str) -> Material {
     }
     if matches!(
         namespace,
-        "mecanique" | "courant" | "savoir" | "forge" | "fonderie"
+        "mecanique" | "courant" | "savoir" | "cuisine" | "forge" | "fonderie"
     ) || contains(
         name,
         &[

@@ -163,6 +163,9 @@ pub struct ItemDef {
     /// Un outil **rechargeable** (`rechargeable: true`) : à bout d'usure il ne casse pas, il
     /// s'arrête, et une bobine lui rend sa charge.
     pub rechargeable: bool,
+    /// Une **lame** (`blade: "mon_mod:decoupe"`) : un clic droit applique ce type de recette à la
+    /// pile d'une courroie ou d'un établi de pose.
+    pub blade: Option<String>,
     /// Sa couleur, pour l'objet posé au sol.
     pub color: [f32; 3],
     pub icon: Icon,
@@ -216,6 +219,8 @@ struct ItemEntry {
     wire: Option<u32>,
     #[serde(default)]
     rechargeable: bool,
+    #[serde(default)]
+    blade: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -315,6 +320,7 @@ impl ItemRegistry {
                 probe: false,
                 wire: None,
                 rechargeable: false,
+                blade: None,
                 color: def.color,
                 icon: Icon::Block(id),
             };
@@ -404,6 +410,7 @@ impl ItemRegistry {
                 probe: e.probe,
                 wire: e.wire,
                 rechargeable: e.rechargeable,
+                blade: e.blade.map(|k| qualify(&k, namespace)),
                 color: [r, g, b],
                 icon: Icon::Texture(qualify(&e.icon, namespace)),
                 key: e.id,
