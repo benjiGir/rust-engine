@@ -376,3 +376,28 @@ fn a_packer_with_loose_items_still_serves_an_order() {
         vec![stack(PLATE, 10)]
     );
 }
+
+#[test]
+fn a_gauge_orders_what_its_chest_lacks_and_only_once() {
+    let mut server = headless();
+    let at = ground(&mut server, IVec2::new(6, 4));
+    let (chest, packer, _) = warehouse(&mut server, at);
+    set_slot(&mut server, chest, 0, stack(PLATE, 50));
+    let shop = at + IVec3::Z * 3;
+    put(&mut server, shop, "core:chest");
+    set_slot(&mut server, shop, 0, stack(PLATE, 6));
+    let gauge = shop + IVec3::Y;
+    put(&mut server, gauge, "mecanique:restock_gauge");
+    steps(&mut server, 20);
+    server.set_target(gauge, Some((PLATE, 16)));
+    server.open_screen(Screen::Depot(gauge));
+    server.parcel_action(ParcelAction::SetDelivery("boutique".to_string()));
+    steps(&mut server, 300);
+    let parcel = slots(&server, packer)[PACKER_OUTPUT]
+        .clone()
+        .expect("le colis");
+    let content = parcel_of(parcel.damage).unwrap();
+    assert_eq!(content.address, "boutique");
+    assert_eq!(content.contents, vec![stack(PLATE, 10)]);
+    assert_eq!(count(&server, chest, PLATE), 40, "commandé une seule fois");
+}

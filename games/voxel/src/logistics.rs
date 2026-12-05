@@ -55,6 +55,7 @@ impl crate::VoxelGame {
             Some(DepotKind::Stockkeeper) => "Magasinier",
             Some(DepotKind::Desk) => "Guichet de commande",
             Some(DepotKind::Mailbox) => "Boîte à courrier",
+            Some(DepotKind::Gauge) => "Jauge de réapprovisionnement",
             None => "Colis",
         }
         .to_string()
@@ -151,12 +152,51 @@ impl crate::VoxelGame {
         }
     }
 
+    /// La jauge : son réseau, son adresse de livraison et ce qu'elle garde.
+    fn gauge_panel(&mut self, ui: &mut egui::Ui, pos: IVec3, view: &DepotView) {
+        let mut fields = self.fields(pos, &view.label, &view.delivery);
+        if let Some(text) = named_field(ui, "Réseau", &mut fields.label, "Noter") {
+            self.parcel(ParcelAction::SetLabel(text));
+        }
+        if let Some(text) = named_field(ui, "Livrer à", &mut fields.delivery, "Noter") {
+            self.parcel(ParcelAction::SetDelivery(text));
+        }
+        self.client.ui.depot_fields = Some(fields);
+        ui.add_space(6.0);
+        if !view.on_chest {
+            ui.label(egui::RichText::new("Pose la jauge sur un coffre.").color(skin::RED));
+        }
+        let Some((item, wanted)) = &view.target else {
+            ui.label("Ferme, puis clic droit avec une pile : la jauge en gardera autant.");
+            return;
+        };
+        let items = &self.client.content.items;
+        let name = items
+            .id(item)
+            .map_or_else(|| item.clone(), |id| items.get(id).name.clone());
+        ui.strong(format!("Garder {wanted} × {name}"));
+        ui.label(format!(
+            "Dans le coffre : {} · attendu : {}",
+            view.held, view.expected
+        ));
+        if view.delivery.is_empty() {
+            ui.label("Sans adresse de livraison, rien n'est commandé.");
+        }
+        if ui.button("Ne plus surveiller").clicked() {
+            self.parcel(ParcelAction::ForgetTarget);
+        }
+    }
+
     /// Le magasinier ou le guichet.
     pub(crate) fn desk_panel(&mut self, ui: &mut egui::Ui, pos: IVec3) {
         let Some(view) = self.depot_shown() else {
             ui.label("...");
             return;
         };
+        if view.kind == DepotKind::Gauge {
+            self.gauge_panel(ui, pos, &view);
+            return;
+        }
         let mut fields = self.fields(pos, &view.label, &view.delivery);
         if let Some(text) = named_field(ui, "Réseau", &mut fields.label, "Noter") {
             self.parcel(ParcelAction::SetLabel(text));

@@ -219,7 +219,7 @@ Autres pages : [Ore Excavation](https://www.curseforge.com/minecraft/mc-mods/cre
 [Deep Seas](https://github.com/MaxCreateMC/Create-Deep-Seas),
 [Sound of Steam](https://www.curseforge.com/minecraft/mc-mods/create-sound-of-steam).
 
-## 9. Ce qui est fait (rangs 1 à 5)
+## 9. Ce qui est fait (rangs 1 à 6)
 
 - **Gisements** (Mécanique) : `veins.ron`, derrick, trépan, sonde, commande `/veins`, quêtes.
 - **Courant** (nouveau mod `courant`) : génératrice, isolateurs et fils tendus, accumulateurs en
@@ -266,3 +266,22 @@ pâtisserie reste limitée par l’absence d’œufs, de lait et de sucre.
 Les trois blocs, le couteau, les ingrédients et les plats ont des dessins pour chaque pack.
 La marmite ouverte montre son liquide et les ingrédients reçus par le client. Les bulles et
 la vapeur suivent la cuisson. La lame de la trancheuse tourne avec l'arbre.
+
+### Rang 6 : pièces de confort (mod `mecanique`)
+
+Frein, goupille de rupture, ressort moteur, émetteur et récepteur radio, jauge de
+réapprovisionnement, réservoir et coffre couchés, recettes, guide et quatre quêtes. Voir « Les
+pièces de confort » dans modding.md.
+
+Écarts avec la proposition : la jauge est un bloc à part posé sur un coffre, et non un réglage du
+guichet ; son seuil se donne avec une pile en main ; tout est écrit dans le moteur, sans script.
+
+Limites connues : la radio ne porte qu'entre chunks chargés ; les quantités commandées par une
+jauge et pas encore arrivées ne sont pas sauvegardées (après un rechargement elle peut recommander) ;
+un ressort cassé perd sa charge ; le coffre couché ne se jumelle pas.
+
+Les pièces ont des finitions propres aux packs 32, 64 et 128. Le frein serré, la goupille rompue
+et le récepteur actif se distinguent au premier regard. Le ressort est hélicoïdal et suit la
+rotation de l'arbre ainsi que la charge. L'aiguille de la jauge indique le stock du coffre sous
+le bloc par rapport au seuil. Le hublot du réservoir affiche son niveau et le couvercle du coffre
+s'ouvre quand son inventaire est consulté.

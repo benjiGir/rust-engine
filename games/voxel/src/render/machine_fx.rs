@@ -3,12 +3,13 @@ use crate::client::world::spinning::Spinning;
 use engine_render::CubeInstance;
 use engine_voxel::{
     BlockId, BlockRegistry, ChunkStreamer, ItemId, ItemRegistry, LoreWork, belt_load,
-    processor_cycles, processor_progress, stroke_boxes, stroke_direction,
+    processor_cycles, processor_progress, spring_charge, stroke_boxes, stroke_direction,
 };
 use glam::{IVec3, Vec3};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod comfort;
 mod dock_fx;
 mod lore_fx;
 mod mail_flag;
@@ -179,6 +180,20 @@ impl MachineFx {
             let def = registry.def(spinner.block);
             if out.len() >= limit {
                 break;
+            }
+            let key = def.key.split('[').next().unwrap_or(&def.key);
+            if matches!(key, "mecanique:spring" | "mecanique:spring_release") {
+                let angle = spinning.angle_of(cell, now).unwrap_or_default();
+                comfort::coil(
+                    out,
+                    cell.as_vec3() + Vec3::splat(0.5),
+                    def.state_values.first().copied().unwrap_or_default(),
+                    angle.rem_euclid(std::f64::consts::TAU) as f32,
+                    spring_charge(world, cell),
+                    key == "mecanique:spring_release",
+                    spinner.light.map(|l| f32::from(l) / 15.0),
+                );
+                continue;
             }
             if def.has_animated_mail_flag() {
                 let inbox = world

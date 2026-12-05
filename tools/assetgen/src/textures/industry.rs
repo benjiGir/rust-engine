@@ -5,12 +5,40 @@ use crate::mechanical_art::{Canvas, Mat::*};
 
 use super::{Image, SIZE};
 
+mod comfort;
 mod cuisine;
 mod lore;
 mod packs;
 
 /// (mod, nom), les faces des blocs.
-const BLOCKS: [(&str, &str); 36] = [
+const BLOCKS: [(&str, &str); 63] = [
+    ("mecanique", "brake"),
+    ("mecanique", "brake_top"),
+    ("mecanique", "brake_on"),
+    ("mecanique", "brake_on_top"),
+    ("mecanique", "shear_pin"),
+    ("mecanique", "shear_pin_top"),
+    ("mecanique", "shear_pin_broken"),
+    ("mecanique", "shear_pin_broken_top"),
+    ("mecanique", "spring"),
+    ("mecanique", "spring_top"),
+    ("mecanique", "spring_release"),
+    ("mecanique", "spring_release_top"),
+    ("mecanique", "radio_transmitter"),
+    ("mecanique", "radio_transmitter_top"),
+    ("mecanique", "radio_receiver"),
+    ("mecanique", "radio_receiver_top"),
+    ("mecanique", "radio_receiver_on"),
+    ("mecanique", "radio_receiver_on_top"),
+    ("mecanique", "restock_gauge"),
+    ("mecanique", "restock_gauge_top"),
+    ("mecanique", "lying_tank"),
+    ("mecanique", "lying_tank_end"),
+    ("mecanique", "lying_tank_top"),
+    ("mecanique", "lying_chest"),
+    ("mecanique", "lying_chest_side"),
+    ("mecanique", "lying_chest_top"),
+    ("mecanique", "lying_chest_inside"),
     ("cuisine", "kitchen_board"),
     ("cuisine", "kitchen_board_top"),
     ("cuisine", "kitchen_pot"),
@@ -359,6 +387,8 @@ fn item(name: &str, side: usize) -> Option<Canvas> {
 
 pub(crate) fn draw(name: &str, side: usize, is_item: bool) -> Option<Vec<[u8; 4]>> {
     let canvas = if let Some(c) = cuisine::draw(name, side, is_item) {
+        Some(c)
+    } else if let Some(c) = (!is_item).then(|| comfort::draw(name, side)).flatten() {
         Some(c)
     } else if !is_item && name.starts_with("lore_") {
         lore::draw(name, side)

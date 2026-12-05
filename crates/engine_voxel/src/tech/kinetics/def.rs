@@ -31,6 +31,13 @@ pub struct KineticDef {
     /// vitesse choisie.
     #[serde(default)]
     pub regulator: Option<RegulatorDef>,
+    /// Un frein serré : tout réseau qui le contient est arrêté.
+    #[serde(default)]
+    pub brake: bool,
+    /// Une goupille de rupture : le bloc qu'elle devient (`mon_mod:cassee`) quand son réseau
+    /// reste en surcharge.
+    #[serde(default)]
+    pub fuse: Option<String>,
 }
 
 /// La sortie d'un régulateur d'allure.

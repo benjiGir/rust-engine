@@ -26,6 +26,8 @@ pub enum ParcelAction {
     Cancel(u32),
     /// Le filtre d'adresse de la trémie ou du tunnel ouvert (vide : plus de filtre).
     SetFilter(String),
+    /// Jauge : ne plus rien surveiller.
+    ForgetTarget,
 }
 
 /// Une ligne du stock d'un réseau.
@@ -63,6 +65,10 @@ pub struct DepotView {
     /// Boîte à courrier : sa gare, et les gares connues.
     pub station: Option<String>,
     pub stations: Vec<String>,
+    /// Jauge : l'objet à garder et sa quantité, ce que contient le coffre et ce qui est attendu.
+    pub target: Option<(String, u32)>,
+    pub held: u32,
+    pub expected: u32,
 }
 
 fn beside(a: IVec3, b: IVec3) -> bool {
@@ -138,6 +144,49 @@ impl Depots {
     }
 }
 
+impl Depots {
+    /// Commande au réseau, dans la limite de ce qu'il a de libre ; deux commandes semblables n'en
+    /// font qu'une. Rend la quantité commandée.
+    pub(super) fn order(
+        &mut self,
+        network: String,
+        address: String,
+        item: String,
+        damage: u32,
+        count: u32,
+    ) -> Result<u32, &'static str> {
+        let available = self
+            .network_stock(&network)
+            .iter()
+            .find(|s| s.item == item && s.damage == damage)
+            .map_or(0, |s| s.available);
+        let count = count.min(available).min(MAX_ORDERED);
+        if count == 0 {
+            return Err("Plus rien de disponible dans le réseau");
+        }
+        let same = self.orders.iter_mut().find(|o| {
+            o.network == network && o.address == address && o.item == item && o.damage == damage
+        });
+        if let Some(order) = same {
+            order.remaining = order.remaining.saturating_add(count).min(MAX_ORDERED);
+        } else if self.orders.len() >= MAX_ORDERS {
+            return Err("Trop de commandes en cours");
+        } else {
+            self.next_order = self.next_order.wrapping_add(1);
+            self.orders.push(Order {
+                id: self.next_order,
+                network,
+                address,
+                item,
+                damage,
+                remaining: count,
+            });
+        }
+        self.touch();
+        Ok(count)
+    }
+}
+
 impl VoxelServer {
     /// Un clic droit sur un bloc de logistique : son écran.
     pub fn use_depot(&mut self) -> bool {
@@ -150,11 +199,16 @@ impl VoxelServer {
         };
         self.observe_depot(hit.block_pos);
         self.punch();
+        if kind == DepotKind::Gauge && self.watch_held(hit.block_pos) {
+            return true;
+        }
         self.open_screen(match kind {
             DepotKind::Packer | DepotKind::Unpacker | DepotKind::Mailbox => {
                 Screen::Packing(hit.block_pos)
             }
-            DepotKind::Stockkeeper | DepotKind::Desk => Screen::Depot(hit.block_pos),
+            DepotKind::Stockkeeper | DepotKind::Desk | DepotKind::Gauge => {
+                Screen::Depot(hit.block_pos)
+            }
         });
         true
     }
@@ -254,6 +308,9 @@ impl VoxelServer {
             on_chest: false,
             station: None,
             stations: Vec::new(),
+            target: None,
+            held: 0,
+            expected: 0,
         };
         if matches!(depot.kind, DepotKind::Packer | DepotKind::Unpacker) {
             return Some(view);
@@ -271,6 +328,10 @@ impl VoxelServer {
         let (chests, served) = depots.network_chests(network);
         view.keepers = chests.len() as u32;
         view.served = served.len() as u32;
+        if depot.kind == DepotKind::Gauge {
+            self.gauge_view(pos, &depots, &mut view);
+            return Some(view);
+        }
         if depot.kind == DepotKind::Stockkeeper {
             view.on_chest = self.slots_at(pos - IVec3::Y).is_some();
             view.stock = totals(depot.stock.iter())
@@ -352,6 +413,7 @@ impl VoxelServer {
             (ParcelAction::SetFilter(text), Some(Screen::AddressFilter(pos))) => {
                 self.set_address_filter(pos, &text);
             }
+            (ParcelAction::ForgetTarget, Some(Screen::Depot(pos))) => self.set_target(pos, None),
             (action, screen) => {
                 log::warn!("geste de colis refusé : {action:?} (écran ouvert : {screen:?})");
             }
@@ -362,13 +424,17 @@ impl VoxelServer {
         {
             let mut streamer = self.streamer_mut();
             let block = streamer.world().block(pos);
-            if DepotKind::of(self.registry.def(block).behavior.as_deref()).is_none() {
+            let Some(kind) = DepotKind::of(self.registry.def(block).behavior.as_deref()) else {
                 return;
-            }
+            };
+            let target = (kind == DepotKind::Gauge)
+                .then(|| engine_voxel::gauge_settings(&*streamer, pos).1)
+                .flatten();
             let Some(entity) = streamer.ensure_block_entity(pos) else {
                 return;
             };
-            entity.data = clean_address(text).into_bytes();
+            let target = target.as_ref().map(|(item, count)| (item.as_str(), *count));
+            entity.data = engine_voxel::gauge_data(&clean_address(text), target);
         }
         self.observe_depot(pos);
     }
@@ -392,37 +458,7 @@ impl VoxelServer {
                 return;
             };
             let (network, address) = (depot.network().to_string(), depot.delivery.clone());
-            let available = depots
-                .network_stock(&network)
-                .iter()
-                .find(|s| s.item == item && s.damage == damage)
-                .map_or(0, |s| s.available);
-            let count = count.min(available).min(MAX_ORDERED);
-            let same = depots.orders.iter_mut().find(|o| {
-                o.network == network && o.address == address && o.item == item && o.damage == damage
-            });
-            if count == 0 {
-                Err("Plus rien de disponible dans le réseau")
-            } else if let Some(order) = same {
-                order.remaining = order.remaining.saturating_add(count).min(MAX_ORDERED);
-                depots.touch();
-                Ok(count)
-            } else if depots.orders.len() >= MAX_ORDERS {
-                Err("Trop de commandes en cours")
-            } else {
-                depots.next_order = depots.next_order.wrapping_add(1);
-                let id = depots.next_order;
-                depots.orders.push(Order {
-                    id,
-                    network,
-                    address,
-                    item,
-                    damage,
-                    remaining: count,
-                });
-                depots.touch();
-                Ok(count)
-            }
+            depots.order(network, address, item, damage, count)
         };
         match done {
             Ok(count) => self.toast(&format!("Commande passée : {count} × {name}")),

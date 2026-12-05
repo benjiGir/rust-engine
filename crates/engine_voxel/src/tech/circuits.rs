@@ -19,6 +19,8 @@
 //! Un bloc qui change d'apparence (levier baissé, lampe allumée) est un autre bloc, comme la
 //! lampe : changer de bloc efface son état actif, donc [`restyle`] le recopie.
 
+pub mod radio;
+
 use std::rc::Rc;
 
 use glam::{IVec3, Vec3};

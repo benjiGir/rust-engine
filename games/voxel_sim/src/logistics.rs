@@ -16,6 +16,7 @@
 pub mod mail;
 pub mod packing;
 pub mod play;
+pub mod restock;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -23,7 +24,9 @@ use std::sync::{LazyLock, Mutex};
 
 use anyhow::{Context as _, Result};
 use engine_ecs::World;
-use engine_voxel::{ItemStack, MAILBOX, ORDER_DESK, PACKER, PARCEL_SLOTS, STOCKKEEPER, UNPACKER};
+use engine_voxel::{
+    ItemStack, MAILBOX, ORDER_DESK, PACKER, PARCEL_SLOTS, RESTOCK_GAUGE, STOCKKEEPER, UNPACKER,
+};
 use glam::{IVec3, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -115,6 +118,7 @@ pub enum DepotKind {
     Stockkeeper,
     Desk,
     Mailbox,
+    Gauge,
 }
 
 impl DepotKind {
@@ -125,6 +129,7 @@ impl DepotKind {
             STOCKKEEPER => Some(Self::Stockkeeper),
             ORDER_DESK => Some(Self::Desk),
             MAILBOX => Some(Self::Mailbox),
+            RESTOCK_GAUGE => Some(Self::Gauge),
             _ => None,
         }
     }
@@ -183,6 +188,8 @@ pub struct Depots {
     pub next_order: u32,
     /// Emballeuses : ce qu'elles contenaient et depuis combien de secondes rien n'y change.
     pub waiting: BTreeMap<[i32; 3], (Vec<Option<ItemStack>>, f32)>,
+    /// Jauges : ce qu'elles ont commandé et attendent encore (non sauvegardé).
+    pub promised: BTreeMap<[i32; 3], restock::Promise>,
     dirty: bool,
 }
 

@@ -1,15 +1,21 @@
-//! Niveaux de charge et de fluide tirés des blocs répliqués.
+//! Niveaux de charge, de fluide et de stock tirés des blocs répliqués.
 
 use std::collections::HashMap;
+use std::f32::consts::PI;
 
 use engine_render::CubeInstance;
-use engine_voxel::{ACCUMULATOR, BlockRegistry, CHUNK_SIZE, Chunk, SIPHON, World};
-use glam::{IVec3, Vec3};
+use engine_voxel::{
+    ACCUMULATOR, BlockRegistry, CHUNK_SIZE, Chunk, ChunkStreamer, RESTOCK_GAUGE, SIPHON, World,
+    gauge_settings,
+};
+use glam::{IVec3, Quat, Vec3};
 
 #[derive(Clone, Copy)]
 enum Gauge {
     Charge,
     SightGlass,
+    Restock,
+    LyingTank,
 }
 
 #[derive(Default)]
@@ -29,6 +35,12 @@ impl Gauges {
                 let gauge = match def.behavior.as_deref() {
                     Some(ACCUMULATOR) => Gauge::Charge,
                     Some(SIPHON) if def.key == "savoir:siphon" => Gauge::SightGlass,
+                    Some(RESTOCK_GAUGE) if is_model(&def.key, "mecanique:restock_gauge") => {
+                        Gauge::Restock
+                    }
+                    Some("core:tank") if is_model(&def.key, "mecanique:lying_tank") => {
+                        Gauge::LyingTank
+                    }
                     _ => return None,
                 };
                 Some((origin + IVec3::new(x as i32, y as i32, z as i32), gauge))
@@ -46,21 +58,31 @@ impl Gauges {
     }
 }
 
+fn is_model(key: &str, model: &str) -> bool {
+    key.split('[').next() == Some(model)
+}
+
+fn front(world: &World, cell: IVec3) -> IVec3 {
+    let turns = world.registry().def(world.block(cell)).facing_turns();
+    [IVec3::NEG_Z, IVec3::X, IVec3::Z, IVec3::NEG_X][usize::from(turns % 4)]
+}
+
 // Repères UV de la fenêtre au centre des quatre faces du carter (2..14/16).
 const SIGHT_OFFSET: f32 = 6.0 / 16.0;
 const SIGHT_BOTTOM: f32 = 5.13 / 16.0;
-const SIGHT_HEIGHT: f32 = 4.93 / 16.0;
-const SIGHT_WIDTH: f32 = 3.70 / 16.0;
+const SIPHON_WINDOW: [f32; 2] = [3.70 / 16.0, 4.93 / 16.0];
+const TANK_WINDOW: [f32; 2] = [3.88 / 16.0, 4.50 / 16.0];
 
 fn liquid(
     out: &mut Vec<CubeInstance>,
     foot: Vec3,
     normal: Vec3,
+    [width, height]: [f32; 2],
     ratio: f32,
     color: Vec3,
     time: f32,
 ) {
-    let height = ratio * SIGHT_HEIGHT;
+    let height = ratio * height;
     if height < 0.001 {
         return;
     }
@@ -69,7 +91,7 @@ fn liquid(
     out.push(
         CubeInstance::new(
             foot + Vec3::Y * (height / 2.0),
-            extent(height, SIGHT_WIDTH),
+            extent(height, width),
             color * 0.60,
         )
         .with_light(0.7, 0.36),
@@ -78,7 +100,7 @@ fn liquid(
     out.push(
         CubeInstance::new(
             foot + normal * 0.003 + Vec3::Y * (height - lip / 2.0),
-            extent(lip, SIGHT_WIDTH),
+            extent(lip, width),
             color.lerp(Vec3::ONE, 0.26),
         )
         .with_light(0.8, 0.64),
@@ -98,6 +120,52 @@ fn liquid(
     }
 }
 
+fn restock_ratio(view: &ChunkStreamer, cell: IVec3) -> Option<f32> {
+    let (item, target) = gauge_settings(view, cell)
+        .1
+        .filter(|(_, count)| *count != 0)?;
+    let inventory = view
+        .block_entity(cell - IVec3::Y)?
+        .caps
+        .as_ref()?
+        .inventory
+        .as_ref()?;
+    let held = inventory
+        .slots
+        .iter()
+        .flatten()
+        .filter(|stack| stack.item == item && stack.damage == 0)
+        .map(|stack| stack.count)
+        .fold(0, u32::saturating_add);
+    Some((held as f32 / target as f32).min(1.0))
+}
+
+fn needle(out: &mut Vec<CubeInstance>, centre: Vec3, normal: Vec3, ratio: f32, light: [f32; 2]) {
+    let right = Vec3::Y.cross(normal);
+    let (s, c) = (PI * (1.0 - ratio)).sin_cos();
+    let arm = right * c + Vec3::Y * s;
+    out.push(
+        CubeInstance::new(
+            centre + arm * 0.073,
+            Vec3::new(0.026, 0.017, 0.174),
+            Vec3::new(0.46, 0.058, 0.025),
+        )
+        .with_cylinder()
+        .with_orientation(Quat::from_rotation_arc(Vec3::Z, arm))
+        .with_light(light[0], light[1]),
+    );
+    out.push(
+        CubeInstance::new(
+            centre + normal * 0.008,
+            Vec3::new(0.043, 0.043, 0.014),
+            Vec3::new(0.37, 0.31, 0.24),
+        )
+        .with_cylinder()
+        .with_orientation(Quat::from_rotation_arc(Vec3::Z, normal))
+        .with_light(light[0], light[1]),
+    );
+}
+
 impl crate::VoxelGame {
     pub(crate) fn draw_workshop_gauges(&self, out: &mut Vec<CubeInstance>) {
         const RANGE: f32 = 34.0;
@@ -110,6 +178,26 @@ impl crate::VoxelGame {
                 if centre.distance_squared(eye) > RANGE * RANGE {
                     continue;
                 }
+                if matches!(gauge, Gauge::Restock) {
+                    let face = front(world, cell);
+                    let normal = face.as_vec3();
+                    let offset = 2.0 / 16.0 + 0.009;
+                    if (eye - centre).dot(normal) > offset
+                        && !world.is_solid(cell + face)
+                        && let Some(ratio) = restock_ratio(view.replica(), cell)
+                    {
+                        let pivot = cell.as_vec3() + Vec3::new(0.5, (16.0 - 6.58) / 16.0, 0.5);
+                        let (sky, block) = world.light(cell + face);
+                        needle(
+                            out,
+                            pivot + normal * offset,
+                            normal,
+                            ratio,
+                            [f32::from(sky) / 15.0, f32::from(block) / 15.0],
+                        );
+                    }
+                    continue;
+                }
                 let Some(caps) = view
                     .replica()
                     .block_entity(cell)
@@ -117,7 +205,7 @@ impl crate::VoxelGame {
                 else {
                     continue;
                 };
-                if matches!(gauge, Gauge::SightGlass) {
+                if matches!(gauge, Gauge::SightGlass | Gauge::LyingTank) {
                     let Some(tank) = caps
                         .tanks
                         .first()
@@ -139,8 +227,19 @@ impl crate::VoxelGame {
                         continue;
                     };
                     let ratio = (tank.amount as f32 / tank.capacity as f32).clamp(0.0, 1.0);
-                    let base = cell.as_vec3() + Vec3::new(0.5, SIGHT_BOTTOM, 0.5);
-                    for face in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
+                    let facing = front(world, cell);
+                    let (faces, bottom, window): (&[IVec3], _, _) =
+                        if matches!(gauge, Gauge::LyingTank) {
+                            (&[facing, -facing], 5.34 / 16.0, TANK_WINDOW)
+                        } else {
+                            (
+                                &[IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z],
+                                SIGHT_BOTTOM,
+                                SIPHON_WINDOW,
+                            )
+                        };
+                    let base = cell.as_vec3() + Vec3::new(0.5, bottom, 0.5);
+                    for &face in faces {
                         let normal = face.as_vec3();
                         if (eye - base).dot(normal) > SIGHT_OFFSET && !world.is_solid(cell + face) {
                             let foot = base + normal * (SIGHT_OFFSET + 0.003);
@@ -148,6 +247,7 @@ impl crate::VoxelGame {
                                 out,
                                 foot,
                                 normal,
+                                window,
                                 ratio,
                                 Vec3::new(r, g, b),
                                 self.client.renderer.time,

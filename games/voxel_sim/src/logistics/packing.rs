@@ -44,7 +44,11 @@ impl VoxelServer {
         };
         let key = pos.to_array();
         match seen {
-            Some((kind, label)) => {
+            Some((kind, mut label)) => {
+                // L'état d'une jauge porte aussi l'objet surveillé : le réseau est devant.
+                if kind == DepotKind::Gauge {
+                    label = label.split('\u{1f}').next().unwrap_or_default().to_string();
+                }
                 let known = depots.list.get(&key);
                 if known.is_some_and(|d| d.kind == kind && d.label == label) {
                     return;
@@ -62,6 +66,7 @@ impl VoxelServer {
             None => {
                 if depots.list.remove(&key).is_some() {
                     depots.waiting.remove(&key);
+                    depots.promised.remove(&key);
                     depots.touch();
                 }
             }
@@ -102,6 +107,7 @@ impl VoxelServer {
                     self.pack(pos, EVERY as f32 / 60.0);
                     self.exchange_mail(pos);
                 }
+                Some(DepotKind::Gauge) => self.restock(pos, EVERY as f32 / 60.0),
                 _ => {}
             }
         }

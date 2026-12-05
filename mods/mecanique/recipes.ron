@@ -103,5 +103,13 @@
         (ingredients: ["core:leather", "copper_plate", "core:stick"], result: ("template", 1)),
         (ingredients: ["shaft", "#planks", "core:leather"], result: ("clutch", 1)),
         (ingredients: ["shaft", "gear", "gear"], result: ("reverser", 1)),
+        (ingredients: ["clutch", "iron_plate"], result: ("brake", 1)),
+        (ingredients: ["shaft", "core:iron_ingot"], result: ("shear_pin", 2)),
+        (ingredients: ["shaft", "gear", "core:iron_ingot", "core:iron_ingot"], result: ("spring", 1)),
+        (ingredients: ["copper_plate", "tinplate", "core:button"], result: ("radio_transmitter", 1)),
+        (ingredients: ["copper_plate", "tinplate", "core:lamp"], result: ("radio_receiver", 1)),
+        (ingredients: ["tinplate", "copper_plate", "core:glass"], result: ("restock_gauge", 1)),
+        (ingredients: ["core:tank", "iron_plate"], result: ("lying_tank", 1)),
+        (ingredients: ["core:chest", "tinplate"], result: ("lying_chest", 1)),
     ],
 )

@@ -131,6 +131,10 @@ pub struct BlockDef {
     pub heat: u8,
     /// Le réglage d'un foyer (`burner:`, voir `tech/processor/burner.rs`).
     pub burner: Option<Arc<crate::tech::processor::burner::BurnerDef>>,
+    /// Le bloc qu'il devient sous tension, et sans courant (`powered:`, `unpowered:`, lus par
+    /// les comportements `core:switched`, `core:spring` et `core:receiver`).
+    pub powered: Option<String>,
+    pub unpowered: Option<String>,
     /// Le réglage d'une chaudière à piston (`boiler:`, voir `tech/processor/boiler.rs`).
     pub boiler: Option<Arc<crate::tech::processor::boiler::BoilerDef>>,
     /// Le rôle dans les structures entraînées (`motion:`, voir `motion/drive.rs`).
@@ -726,6 +730,10 @@ struct BlockFileEntry {
     #[serde(default)]
     burner: Option<crate::tech::processor::burner::BurnerDef>,
     #[serde(default)]
+    powered: Option<String>,
+    #[serde(default)]
+    unpowered: Option<String>,
+    #[serde(default)]
     boiler: Option<crate::tech::processor::boiler::BoilerDef>,
     #[serde(default)]
     flight: Option<crate::motion::air::FlightPart>,
@@ -836,6 +844,8 @@ impl BlockRegistry {
             head: None,
             heat: 0,
             burner: None,
+            powered: None,
+            unpowered: None,
             boiler: None,
             flight: None,
             motion: None,
@@ -1388,7 +1398,12 @@ impl BlockRegistry {
                 connections,
                 states: entry.states.clone(),
                 conduit: entry.conduit,
-                kinetic: entry.kinetic.map(Arc::new),
+                kinetic: entry.kinetic.map(|mut k| {
+                    k.fuse = k.fuse.map(|b| qualify(&b, namespace));
+                    Arc::new(k)
+                }),
+                powered: entry.powered.map(|b| qualify(&b, namespace)),
+                unpowered: entry.unpowered.map(|b| qualify(&b, namespace)),
                 processor: processor.clone(),
                 head,
                 heat: entry.heat,

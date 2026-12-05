@@ -33,6 +33,10 @@ pub const UNPACKER: &str = "core:unpacker";
 pub const STOCKKEEPER: &str = "core:stockkeeper";
 pub const ORDER_DESK: &str = "core:order_desk";
 pub const MAILBOX: &str = "core:mailbox";
+/// La **jauge de réapprovisionnement** : posée sur un coffre, elle commande ce qui y manque.
+pub const RESTOCK_GAUGE: &str = "core:restock_gauge";
+/// Ce qui sépare, dans l'état d'une jauge, son réseau de l'objet qu'elle surveille.
+const GAUGE_BREAK: char = '\u{1f}';
 
 /// Les cases d'entrée d'une emballeuse (ce que contient au plus un colis).
 pub const PARCEL_SLOTS: usize = 9;
@@ -118,6 +122,30 @@ pub fn block_label(grid: &(impl BlockAccess + ?Sized), pos: glam::IVec3) -> Stri
         .unwrap_or_default()
 }
 
+/// Ce que dit l'état d'une jauge : son réseau, et l'objet à garder avec sa quantité.
+pub fn gauge_settings(
+    grid: &(impl BlockAccess + ?Sized),
+    pos: glam::IVec3,
+) -> (String, Option<(String, u32)>) {
+    let text = block_label(grid, pos);
+    let mut parts = text.split(GAUGE_BREAK);
+    let network = parts.next().unwrap_or_default().to_string();
+    let target = parts
+        .next()
+        .zip(parts.next().and_then(|n| n.parse().ok()))
+        .map(|(item, count): (&str, u32)| (item.to_string(), count));
+    (network, target)
+}
+
+/// L'état d'une jauge (voir [`gauge_settings`]).
+pub fn gauge_data(network: &str, target: Option<(&str, u32)>) -> Vec<u8> {
+    match target {
+        Some((item, count)) => format!("{network}{GAUGE_BREAK}{item}{GAUGE_BREAK}{count}"),
+        None => network.to_string(),
+    }
+    .into_bytes()
+}
+
 /// Ce que les tubes et les trémies voient de ces blocs.
 pub(crate) fn ports(behavior: Option<&str>) -> Option<InventoryPorts> {
     match behavior {
@@ -131,7 +159,7 @@ pub(crate) fn ports(behavior: Option<&str>) -> Option<InventoryPorts> {
             outputs: (1..UNPACKER_SLOTS).collect(),
             ..InventoryPorts::default()
         }),
-        Some(STOCKKEEPER | ORDER_DESK) => Some(InventoryPorts::default()),
+        Some(STOCKKEEPER | ORDER_DESK | RESTOCK_GAUGE) => Some(InventoryPorts::default()),
         Some(MAILBOX) => Some(InventoryPorts {
             inputs: (0..PARCEL_SLOTS).collect(),
             outputs: MAILBOX_RECEIVED.collect(),

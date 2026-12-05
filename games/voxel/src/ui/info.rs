@@ -248,7 +248,7 @@ pub fn rotation(speed: f32, state: KineticState) -> Vec<(String, Color32)> {
             (capitalized(state.status.name()), skin::RED),
             (load(), skin::RED),
         ],
-        KineticStatus::Conflict | KineticStatus::Overspeed => {
+        KineticStatus::Conflict | KineticStatus::Overspeed | KineticStatus::Braked => {
             vec![(capitalized(state.status.name()), skin::RED)]
         }
     }

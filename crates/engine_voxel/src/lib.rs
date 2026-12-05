@@ -170,6 +170,7 @@ pub use tech::capabilities::{
     Capabilities, EnergyStorage, Face, FluidTank, Inventory, Io, ItemStack, Kinetic, MAX_STACK,
     Sides,
 };
+pub use tech::circuits::radio::{RECEIVER, TRANSMITTER, channel_of};
 pub use tech::circuits::{FACINGS, PUSH_LIMIT, facing_of, placement_state};
 pub use tech::containers::{
     BREW_INPUT, BREW_OUTPUT, BREW_REAGENT, CHEST_SLOTS, Chest, FURNACE_FUEL, FURNACE_INPUT,
@@ -184,6 +185,7 @@ pub use tech::crafting::{
 pub use tech::explosives::{FUSE_TICKS, KEG_KEY, TRIGGER_CHEST_KEY};
 pub use tech::funnel::{CHUTE, FUNNEL, MoverDef, TUNNEL, mover_filter, set_mover_filter};
 pub use tech::kinetics::band_shape::spin_variants;
+pub use tech::kinetics::comfort::{SPRING, spring_charge};
 pub use tech::kinetics::def::{KineticDef, Link as KineticLink, Spin, SpinBox, Stroke};
 pub use tech::kinetics::shape::{SpinShape, SpinVertex, Spinner, spin_shape, tooth_offset};
 pub use tech::kinetics::stroke::{direction as stroke_direction, posed_boxes as stroke_boxes};
@@ -198,8 +200,9 @@ pub use tech::networks::{
 };
 pub use tech::parcels::{
     ADDRESS_MAX, AddressOf, MAILBOX, MAILBOX_RECEIVED, ORDER_DESK, PACKER, PACKER_OUTPUT,
-    PACKER_SLOTS, PARCEL_SLOTS, STOCKKEEPER, UNPACKER, UNPACKER_SLOTS, address_matches,
-    block_label, clean_address, filter_passes, mailbox_has_mail,
+    PACKER_SLOTS, PARCEL_SLOTS, RESTOCK_GAUGE, STOCKKEEPER, UNPACKER, UNPACKER_SLOTS,
+    address_matches, block_label, clean_address, filter_passes, gauge_data, gauge_settings,
+    mailbox_has_mail,
 };
 pub use tech::power::{
     ACCUMULATOR, DYNAMO, INSULATOR, ITEM_WEAR_MASK, MAX_WIRES, set_wire_ends, wire_cost, wire_ends,

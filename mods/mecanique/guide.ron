@@ -374,5 +374,37 @@
                 ),
             ],
         ),
+        (
+            id: "mecanique:comfort",
+            title: "Pièces de confort",
+            icon: "brake",
+            pages: [
+                (
+                    title: "Frein et goupille",
+                    text: "Le frein laisse passer la rotation ; sous tension, il serre et arrête tout le réseau, moteurs compris. La goupille de rupture est un arbre qui casse après une seconde de surcharge : la branche se détache et le reste repart. Cassez-la pour reprendre un arbre et posez-en une neuve.",
+                    items: ["brake", "shear_pin"],
+                ),
+                (
+                    title: "Ressort moteur",
+                    text: "Sans courant, le ressort se remonte tant que son arbre tourne, et pèse un peu sur le réseau. Sous tension, il se détend et entraîne ses arbres à 32 tr/min, une minute au plus s'il était remonté à fond. Clic droit : sa charge. Cassé, il la perd.",
+                    items: ["spring"],
+                ),
+                (
+                    title: "Radio",
+                    text: "L'émetteur envoie le courant qu'il reçoit ; chaque récepteur du même canal l'émet à son tour. Clic droit sur l'un ou l'autre : canal suivant, seize en tout. Les deux doivent se trouver dans des zones chargées.",
+                    items: ["radio_transmitter", "radio_receiver"],
+                ),
+                (
+                    title: "Jauge de réapprovisionnement",
+                    text: "Posez-la sur un coffre. Clic droit avec une pile en main : cet objet, dans cette quantité, devient le seuil. Dans son écran, donnez le réseau de stockage et l'adresse de livraison : quand le coffre passe sous le seuil, elle commande ce qui manque, comme au guichet. Un colis attendu depuis deux minutes sans arriver est recommandé.",
+                    items: ["restock_gauge", "order_desk", "core:chest"],
+                ),
+                (
+                    title: "Couchés",
+                    text: "Le réservoir couché et le coffre couché gardent autant que les autres, dans une forme basse et large qui se loge sous un plafond ou le long d'une voiture. Le coffre couché ne se jumelle pas.",
+                    items: ["lying_tank", "lying_chest"],
+                ),
+            ],
+        ),
     ],
 )

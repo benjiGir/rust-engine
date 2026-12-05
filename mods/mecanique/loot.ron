@@ -16,4 +16,8 @@
     "programmer_backward": [(item: "programmer", count: (1, 1))],
     // La corde de la poulie ne se ramasse pas.
     "rope": [],
+    "brake_on": [(item: "brake", count: (1, 1))],
+    "shear_pin_broken": [(item: "shaft", count: (1, 1))],
+    "spring_release": [(item: "spring", count: (1, 1))],
+    "radio_receiver_on": [(item: "radio_receiver", count: (1, 1))],
 }

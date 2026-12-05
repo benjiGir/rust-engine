@@ -12,6 +12,7 @@
 //! choisie (voir [`regulate`]). Un chariot de portique charge sa poutre (voir `riders`).
 
 pub mod band_shape;
+pub mod comfort;
 pub mod def;
 mod regulate;
 mod riders;
@@ -38,6 +39,9 @@ use riders::{Riders, Role};
 pub const MAX_SPEED: f32 = 192.0;
 /// Au plus ce nombre de pièces dans un réseau (une sécurité).
 const MAX_NETWORK: usize = 100_000;
+/// Les ticks de surcharge d'affilée avant qu'une goupille saute : un réseau dont les sources
+/// arrivent un peu après les machines n'y perd rien.
+const FUSE_TICKS: u8 = 20;
 /// Deux rapports plus proches que cela sont le même.
 const EPSILON: f32 = 1e-4;
 
@@ -54,6 +58,8 @@ pub enum KineticStatus {
     Overspeed,
     /// Les machines demandent plus que les sources ne fournissent.
     Overload,
+    /// Un frein serré le retient.
+    Braked,
 }
 
 impl KineticStatus {
@@ -64,6 +70,7 @@ impl KineticStatus {
             Self::Conflict => "bloqué : mouvements contraires",
             Self::Overspeed => "bloqué : trop rapide",
             Self::Overload => "bloqué : surcharge",
+            Self::Braked => "freiné",
         }
     }
 }
@@ -90,6 +97,8 @@ struct Part {
     impact: f32,
     /// Un régulateur d'allure : la vitesse qu'il impose tant qu'on ne l'a pas réglée.
     regulator: Option<f32>,
+    brake: bool,
+    fuse: bool,
 }
 
 /// Un régulateur d'allure vu du réseau de son entrée.
@@ -127,6 +136,11 @@ pub struct KineticNetwork {
     /// Le graphe lui-même est impossible (une boucle à deux vitesses).
     incoherent: bool,
     max_ratio: f32,
+    /// Un frein serré en fait partie.
+    braked: bool,
+    /// Ses goupilles de rupture, et les ticks de surcharge d'affilée.
+    fuses: Vec<IVec3>,
+    strain: u8,
     pub state: KineticState,
 }
 
@@ -141,6 +155,8 @@ pub struct Kinetics {
     endpoints: HashSet<GridPos>,
     riders: Riders,
     next_id: u32,
+    /// Les goupilles qui viennent de céder (voir [`Kinetics::take_tripped`]).
+    tripped: Vec<GridPos>,
 }
 
 impl Kinetics {
@@ -173,6 +189,8 @@ impl Kinetics {
                     capacity: def.capacity,
                     impact: def.impact,
                     regulator: def.regulator.map(|r| r.speed),
+                    brake: def.brake,
+                    fuse: def.fuse.is_some(),
                 }),
                 None => (kind == Some(NetworkKind::Kinetic)).then_some(Part {
                     ports: Ports::ALL_SIDES,
@@ -181,6 +199,8 @@ impl Kinetics {
                     capacity: 0.0,
                     impact: 0.0,
                     regulator: None,
+                    brake: false,
+                    fuse: false,
                 }),
             };
             let i = id.0 as usize;
@@ -500,6 +520,19 @@ impl Kinetics {
                 .insert(GridPos::new(seed.grid, pos), (id, i as u32));
         }
         let max_ratio = members.iter().fold(0.0f32, |m, p| m.max(p.1.abs()));
+        let (braked, fuses) = {
+            let grid = cell.borrow();
+            let part = |pos: &IVec3| self.part(grid.block(*pos));
+            let braked = members
+                .iter()
+                .any(|(p, _)| part(p).is_some_and(|p| p.brake));
+            let fuses = members
+                .iter()
+                .map(|m| m.0)
+                .filter(|p| part(p).is_some_and(|p| p.fuse))
+                .collect();
+            (braked, fuses)
+        };
         self.networks.insert(
             id,
             KineticNetwork {
@@ -511,6 +544,9 @@ impl Kinetics {
                 carriages,
                 incoherent,
                 max_ratio,
+                braked,
+                fuses,
+                strain: 0,
                 state: KineticState::default(),
             },
         );
@@ -630,7 +666,23 @@ impl Kinetics {
                 }
             }
         }
+        // Un réseau qui reste en surcharge fait sauter une goupille, une seule à la fois.
+        for net in self.networks.values_mut() {
+            if net.state.status != KineticStatus::Overload || net.fuses.is_empty() {
+                net.strain = 0;
+                continue;
+            }
+            net.strain = net.strain.saturating_add(1);
+            if net.strain == FUSE_TICKS {
+                self.tripped.push(GridPos::new(net.grid, net.fuses[0]));
+            }
+        }
         changed
+    }
+
+    /// Les goupilles qui viennent de céder : leur bloc est à remplacer.
+    pub fn take_tripped(&mut self) -> Vec<GridPos> {
+        std::mem::take(&mut self.tripped)
     }
 }
 
@@ -717,6 +769,8 @@ impl Survey {
             KineticStatus::Idle
         } else if net.incoherent || (self.forward && self.backward) {
             KineticStatus::Conflict
+        } else if net.braked {
+            KineticStatus::Braked
         } else if self.drive.abs() * net.max_ratio > MAX_SPEED + EPSILON {
             KineticStatus::Overspeed
         } else if demand > self.supply + EPSILON {
@@ -743,6 +797,8 @@ impl Survey {
         let demand = self.demand(feed.nominal) + load;
         let status = if net.incoherent || self.forward || self.backward {
             KineticStatus::Conflict
+        } else if net.braked {
+            KineticStatus::Braked
         } else if feed.nominal.abs() * net.max_ratio > MAX_SPEED + EPSILON {
             KineticStatus::Overspeed
         } else if input == 0.0 || feed.nominal == 0.0 {

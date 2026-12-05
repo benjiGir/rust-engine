@@ -658,6 +658,25 @@ ne le touchent pas. Le fluide payé s'accumule sur la machine : un prix peut dé
 réservoir, et rien n'est perdu quand il manque. Les deux machines à cases ne prennent qu'un
 exemplaire à la fois ; l'enchanteur laisse passer les piles de plus d'un objet.
 
+## Les pièces de confort : `brake:`, `fuse:`, `powered:`
+
+- `kinetic: (…, brake: true)` : tout réseau qui contient ce bloc est arrêté (« freiné »).
+- `kinetic: (…, fuse: "ma_goupille_rompue")` : après 20 ticks de surcharge, le bloc devient celui
+  nommé (mêmes états). Une seule goupille saute à la fois par réseau.
+- `powered: "autre"` / `unpowered: "autre"` : avec `behavior: "core:switched"`, le bloc devient
+  `powered` quand il reçoit du courant et `unpowered` quand il n'en reçoit plus. La variante prend
+  la rotation de sa propre fiche. Le frein de Mécanique n'est que cela, plus `brake: true`.
+- `behavior: "core:spring"` : un ressort moteur, en deux fiches. Celle sans courant a un `impact`
+  et se remonte ; celle sous courant (`powered:`) a une `capacity` et se détend à 32 tr/min, pour
+  une minute au plus.
+- `behavior: "core:transmitter"` et `"core:receiver"` : la radio, seize canaux, clic droit pour
+  changer. Le récepteur peut avoir une variante allumée (`powered:`, `unpowered:`). Les deux
+  blocs doivent être dans des chunks chargés.
+- `behavior: "core:restock_gauge"` : posée sur un coffre, elle commande au réseau de stockage ce
+  qui manque sous le seuil. La quantité en route n'est pas sauvegardée.
+- Un réservoir ou un coffre d'une autre forme se déclare avec `behavior: "core:tank"` ou
+  `"core:chest"` ; sans l'état `ChestPart`, le coffre ne se jumelle pas.
+
 ## La cuisine : `stove:`, `blade:`, `meals.ron`
 
 - Une machine `processor: (recipes: "cook", inputs: 4, fluid_input: 4000, stove: true)` est une

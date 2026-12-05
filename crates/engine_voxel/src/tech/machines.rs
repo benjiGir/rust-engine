@@ -701,6 +701,12 @@ impl Machines {
         machines.networks = crate::tech::networks::Networks::new(registry);
         machines.kinetics = crate::tech::kinetics::Kinetics::new(registry);
         let circuits = crate::tech::circuits::natives(registry);
+        let switched: Rc<dyn BlockBehavior> = Rc::new(crate::tech::kinetics::comfort::Switched);
+        let spring: Rc<dyn BlockBehavior> = Rc::new(crate::tech::kinetics::comfort::Spring);
+        let air = Rc::new(crate::tech::circuits::radio::Air::default());
+        let transmitter: Rc<dyn BlockBehavior> =
+            Rc::new(crate::tech::circuits::radio::Transmitter(air.clone()));
+        let receiver: Rc<dyn BlockBehavior> = Rc::new(crate::tech::circuits::radio::Receiver(air));
         let conduit: Rc<dyn BlockBehavior> = Rc::new(crate::tech::networks::Conduit);
         let tech = crate::tech::natives(registry);
         let belt: Rc<dyn BlockBehavior> = Rc::new(crate::tech::belt::Belt::new(registry));
@@ -780,7 +786,8 @@ impl Machines {
                     | crate::tech::parcels::UNPACKER
                     | crate::tech::parcels::MAILBOX
                     | crate::tech::parcels::STOCKKEEPER
-                    | crate::tech::parcels::ORDER_DESK,
+                    | crate::tech::parcels::ORDER_DESK
+                    | crate::tech::parcels::RESTOCK_GAUGE,
                 ) => machines.register(id, parcels.clone()),
                 Some(crate::tech::blueprint::BUILDER) => machines.register(id, builder.clone()),
                 Some("core:crop") => machines.register_random(id, crop.clone()),
@@ -791,6 +798,18 @@ impl Machines {
                     if let Some(farmland) = &farmland {
                         machines.register_random(id, farmland.clone());
                     }
+                }
+                Some(crate::tech::kinetics::comfort::SWITCHED) => {
+                    machines.register(id, switched.clone())
+                }
+                Some(crate::tech::kinetics::comfort::SPRING) => {
+                    machines.register(id, spring.clone())
+                }
+                Some(crate::tech::circuits::radio::TRANSMITTER) => {
+                    machines.register(id, transmitter.clone())
+                }
+                Some(crate::tech::circuits::radio::RECEIVER) => {
+                    machines.register(id, receiver.clone())
                 }
                 Some("core:clock") => machines.register(id, clock.clone()),
                 Some("core:lamp") => machines.register(id, lamp.clone()),
@@ -1240,6 +1259,17 @@ impl Machines {
                 }
             }
             let turned = self.kinetics.tick(grids);
+            for at in self.kinetics.take_tripped() {
+                let mut ctx = self.context(grids, actions);
+                let block = ctx.block(at);
+                let next = ctx.registry().and_then(|r| {
+                    let broken = r.def(block).kinetic.as_ref()?.fuse.clone()?;
+                    crate::tech::kinetics::comfort::same_state(&r, block, &broken)
+                });
+                if let Some(next) = next {
+                    ctx.set_block(at, next);
+                }
+            }
             for (behavior, list) in self.group(grids, turned.into_iter()) {
                 let mut ctx = self.context(grids, actions);
                 behavior.speed_changed(&mut ctx, &list);
