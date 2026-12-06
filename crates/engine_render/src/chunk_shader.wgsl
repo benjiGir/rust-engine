@@ -29,6 +29,9 @@ struct Camera {
     mining_impact: vec4<f32>,
     // xy : le chemin parcouru par l'air, en blocs (les rafales le suivent).
     wind_flow: vec4<f32>,
+    // Le terrain lointain se retire sous les chunks détaillés : xy : la colonne (en chunks) au
+    // centre du monde détaillé, z : le rayon au carré (0 : aucun découpage).
+    far_cutout: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -104,6 +107,8 @@ struct VertexOut {
     @location(7) tex_normal: vec3<f32>,
     @location(8) water_depth: f32,
     @location(9) @interpolate(flat) side_tint: u32,
+    // 1 pour un maillage de terrain lointain (positions à l'échelle).
+    @location(10) @interpolate(flat) is_far: u32,
 };
 
 // Fait tourner un vecteur autour de l'axe vertical (même convention que `rotate_y` côté jeu).
@@ -224,6 +229,7 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
     out.texture = vertex.texture & TEXTURE_MASK;
     out.flags = vertex.texture & ~TEXTURE_MASK;
     out.side_tint = vertex.position.w;
+    out.is_far = select(0u, 1u, vertex.uv_base.w > 1.0);
     return out;
 }
 
@@ -682,6 +688,15 @@ fn mining_fissure(local: vec3<f32>, progress: f32, footprint: f32) -> vec2<f32> 
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
+    // Le terrain lointain ne se dessine pas là où les chunks détaillés le font : une colonne de
+    // chunks (32 blocs) dans le rayon détaillé est écartée, sans quoi les deux surfaces se
+    // superposent autour de la limite.
+    if in.is_far != 0u && camera.far_cutout.z > 0.0 {
+        let column = floor(in.world_position.xz / 32.0) - camera.far_cutout.xy;
+        if dot(column, column) <= camera.far_cutout.z {
+            discard;
+        }
+    }
     let time = camera.sun_color.w;
     let is_lava = (in.flags & FLAG_LAVA) == FLAG_LAVA;
     let is_water = (in.flags & FLAG_LAVA) == FLAG_WATER;

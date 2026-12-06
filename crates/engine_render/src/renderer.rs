@@ -407,6 +407,9 @@ struct CameraUniform {
     mining_impact: [f32; 4],
     /// Le chemin parcouru par l'air (xy), en blocs.
     wind_flow: [f32; 4],
+    /// Colonne centrale (xy, en chunks) et rayon au carré (z) du monde détaillé, où le terrain
+    /// lointain n'est pas dessiné (0 : aucun découpage).
+    far_cutout: [f32; 4],
 }
 
 pub struct Renderer {
@@ -469,6 +472,9 @@ pub struct Renderer {
     pub underwater: f32,
     /// Centre monde et rayon des ondes de surface proches.
     pub water_rings: [[f32; 4]; 8],
+    /// Le monde détaillé : colonne centrale (xy, en chunks) et rayon au carré (z). Le terrain
+    /// lointain est écarté dans ce disque ; `z = 0` le dessine partout.
+    pub far_cutout: [f32; 4],
     /// L'altitude de la surface au-dessus de la caméra, quand elle est sous l'eau.
     pub water_surface: f32,
     /// Position du bloc (xyz) et angle d'ouverture (w) des couvercles animés.
@@ -779,6 +785,7 @@ impl Renderer {
             fog: None,
             underwater: 0.0,
             water_rings: [[0.; 4]; 8],
+            far_cutout: [0.0; 4],
             water_surface: 0.0,
             chest_lids: [[0.0; 4]; 4],
             sun: Sun::default(),
@@ -1372,6 +1379,7 @@ impl Renderer {
             wind_flow: self.wind.travel.extend(0.0).extend(0.0).to_array(),
             mining_block,
             mining_impact,
+            far_cutout: self.far_cutout,
         };
         let frustum = Frustum::from_view_proj(view_proj);
         if let Some(timer) = &mut self.gpu_timer {

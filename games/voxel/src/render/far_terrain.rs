@@ -22,6 +22,8 @@ pub struct FarTerrain {
     streamer: FarStreamer,
     meshes: HashMap<FarTile, MeshId>,
     threads: usize,
+    /// Le rayon des chunks détaillés : le terrain lointain est écarté en dessous.
+    near_radius: i32,
 }
 
 impl FarTerrain {
@@ -45,6 +47,7 @@ impl FarTerrain {
             streamer,
             meshes: HashMap::new(),
             threads,
+            near_radius,
         }
     }
 
@@ -132,5 +135,10 @@ impl VoxelGame {
         far.streamer
             .set_allowance(far_allowance(backlog, far.threads));
         far.streamer.refresh(eye);
+        // Le terrain lointain se retire sous les chunks détaillés : même centre (la colonne de
+        // l'œil) et même rayon que le chargement (voir `ChunkStreamer::wants_light`).
+        let centre = engine_voxel::World::chunk_containing(eye);
+        let radius = far.near_radius as f32;
+        self.client.renderer.far_cutout = [centre.x as f32, centre.z as f32, radius * radius, 0.0];
     }
 }
