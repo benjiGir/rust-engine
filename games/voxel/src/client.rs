@@ -51,6 +51,8 @@ pub(crate) struct ClientSide {
     pub(crate) renderer: Renderer,
     pub(crate) camera: Camera,
     pub(crate) mouse_captured: bool,
+    /// Une interface a rendu la souris : on la reprend dès qu'elle se ferme, sans clic.
+    pub(crate) recapture: bool,
     /// Le bras à la première personne.
     pub(crate) hand: hand::Hand,
     /// Ce que le jeu demande à l'application (nouveau monde, menu, quitter).

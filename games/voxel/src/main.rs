@@ -356,6 +356,7 @@ impl VoxelGame {
                 renderer,
                 camera,
                 mouse_captured: false,
+                recapture: false,
                 hand,
                 request: None,
                 waiting_key: None,
@@ -507,6 +508,7 @@ impl VoxelGame {
         if *event == WindowEvent::Focused(false) && self.mode == Mode::Playing && !automatic {
             self.mode = Mode::Paused(crate::ui::menus::PausePage::Main);
             self.client.mouse_captured = false;
+            self.client.recapture = true;
             ctx.set_cursor_captured(false);
         }
         self.client.ui.on_window_event(&ctx.window, event)
@@ -551,6 +553,7 @@ impl VoxelGame {
             // Un menu est ouvert : la souris est libre.
             if self.client.mouse_captured {
                 self.client.mouse_captured = false;
+                self.client.recapture = true;
                 ctx.set_cursor_captured(false);
             }
             self.stop_mining();
@@ -588,10 +591,21 @@ impl VoxelGame {
             }
             self.client.ui.screen = ui::Screen::Inventory;
         }
+        // Un menu, un écran ou la console qui rendait la souris vient de se fermer : on la reprend
+        // tout de suite, sans clic de plus (le clic qui a fermé le menu ne casse rien).
+        let recaptured = self.client.recapture
+            && interactive
+            && !self.client.ui.inventory_open
+            && !self.client.mouse_captured
+            && ctx.focused();
+        if recaptured {
+            self.client.mouse_captured = true;
+            self.client.recapture = false;
+        }
         let click_used = if self.client.ui.inventory_open || !interactive {
             true
         } else {
-            self.handle_mouse_capture(ctx)
+            self.handle_mouse_capture(ctx) || recaptured
         };
         if self.client.mouse_captured {
             self.look(ctx.input.mouse_delta());
@@ -641,7 +655,16 @@ impl VoxelGame {
         // Un écran vient de s'ouvrir (établi, four, coffre) : on libère la souris.
         if self.client.ui.inventory_open && self.client.mouse_captured {
             self.client.mouse_captured = false;
-            ctx.set_cursor_captured(false);
+            self.client.recapture = true;
+        }
+        // Un seul endroit applique l'état voulu à la fenêtre (macOS `Locked`, Windows `Confined`,
+        // voir le moteur) : tous les chemins qui ouvrent ou ferment une interface passent par là.
+        if self.client.ui.inventory_open || !interactive {
+            self.client.recapture |= self.client.mouse_captured || ctx.cursor_captured();
+            self.client.mouse_captured = false;
+        }
+        if ctx.cursor_captured() != self.client.mouse_captured {
+            ctx.set_cursor_captured(self.client.mouse_captured);
         }
         if self.client.demo.is_some() {
             self.run_demo(dt);

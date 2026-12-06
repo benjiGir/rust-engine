@@ -70,6 +70,11 @@ impl Context {
         self.apply_cursor();
     }
 
+    /// La capture est-elle demandée (même si elle attend le focus pour s'appliquer) ?
+    pub fn cursor_captured(&self) -> bool {
+        self.cursor_wanted
+    }
+
     /// La fenêtre a-t-elle le focus ?
     pub fn focused(&self) -> bool {
         self.focused
