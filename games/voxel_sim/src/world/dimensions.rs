@@ -315,7 +315,7 @@ mod tests {
     }
 
     #[test]
-    fn new_worlds_are_v3_old_ones_stay_v1_and_the_saved_reference_is_kept() {
+    fn new_worlds_are_v5_old_ones_stay_v1_and_the_saved_reference_is_kept() {
         let blocks = registry();
         // Monde neuf : la version des nouveaux mondes et la configuration d'aujourd'hui.
         let new_version = GenerationVersion::FOR_NEW_WORLDS;
@@ -325,7 +325,7 @@ mod tests {
             GenerationVersion::FOR_NEW_WORLDS.number()
         );
         assert_eq!(new.generation.dimensions.len(), 1);
-        assert_eq!(new_version, GenerationVersion::V3);
+        assert_eq!(new_version, GenerationVersion::V5);
         // Un monde d'avant le champ : génération historique (v1), configuration d'aujourd'hui.
         let old = meta(OVERWORLD, false);
         let (dims, _) = open_versioned(&blocks, &[], None, Some(&old), None, new_version).unwrap();

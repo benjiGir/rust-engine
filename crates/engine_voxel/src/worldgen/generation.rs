@@ -63,11 +63,11 @@ pub enum GenerationVersion {
     V3,
     /// La génération v4 (`docs/plan-biomes.md`) : le même moteur de densité que la v3, mais un climat
     /// par latitude (froid au nord, chaud au sud), des biomes plus grands et de nouveaux paysages.
-    /// Celle des nouveaux mondes ; les mondes v3 gardent leurs fichiers de données d'origine.
+    /// Les mondes v4 gardent leurs fichiers de données d'origine ; les mondes v3 aussi.
     V4,
-    /// La génération v5 (`docs/plan-biomes-3.md`), **en construction** : le climat de la v4, mais des
-    /// familles de biomes dont la variante est tirée par grandes régions. Elle ne se choisit qu'avec
-    /// [`GenerationVersion::ENV_OVERRIDE`] tant que ses lots changent le terrain d'un lot à l'autre.
+    /// La génération v5 (`docs/plan-biomes-3.md`), le climat de la v4, mais des familles de biomes dont
+    /// la variante est tirée par grandes régions. Celle des nouveaux mondes ; ses lots peuvent encore
+    /// changer le terrain d'un lot à l'autre, ce qui n'est pas grave pour un monde que l'on vient de créer.
     V5,
 }
 
@@ -75,10 +75,10 @@ impl GenerationVersion {
     /// Ce que sélectionne un monde sans métadonnée de génération.
     pub const LEGACY: Self = Self::V1;
     /// Ce que choisit la création d'un nouveau monde.
-    pub const FOR_NEW_WORLDS: Self = Self::V4;
+    pub const FOR_NEW_WORLDS: Self = Self::V5;
     /// La variable d'environnement qui choisit la version d'un monde **créé** : `VOXEL_GENERATION=1`
-    /// (ou `v1`) pour un monde historique, `3` (ou `v3`), `4` (ou `v4`, la valeur par défaut), `5` (ou
-    /// `v5`, en construction). Elle n'est lue qu'à la création d'un monde ; un monde existant garde la
+    /// (ou `v1`) pour un monde historique, `3` (ou `v3`), `4` (ou `v4`), `5` (ou
+    /// `v5`, la valeur par défaut). Elle n'est lue qu'à la création d'un monde ; un monde existant garde la
     /// version de son `world.ron`.
     pub const ENV_OVERRIDE: &'static str = "VOXEL_GENERATION";
 
@@ -141,7 +141,7 @@ impl std::fmt::Display for GenerationVersion {
             Self::V1 => f.write_str("v1 (historique)"),
             Self::V3 => f.write_str("v3 (densité 3D)"),
             Self::V4 => f.write_str("v4 (densité 3D, climat par latitude)"),
-            Self::V5 => f.write_str("v5 (familles de biomes, en construction)"),
+            Self::V5 => f.write_str("v5 (familles de biomes)"),
         }
     }
 }
@@ -386,8 +386,8 @@ mod tests {
     }
 
     #[test]
-    fn new_worlds_are_v4_unless_an_older_world_is_requested() {
-        assert_eq!(GenerationVersion::FOR_NEW_WORLDS, GenerationVersion::V4);
+    fn new_worlds_are_v5_unless_an_older_world_is_requested() {
+        assert_eq!(GenerationVersion::FOR_NEW_WORLDS, GenerationVersion::V5);
         assert_eq!(GenerationVersion::V4.number(), 4);
         assert_eq!(
             GenerationVersion::from_number(4).unwrap(),
@@ -395,8 +395,14 @@ mod tests {
         );
         assert_eq!(
             GenerationVersion::for_new_world_with(None),
-            GenerationVersion::V4
+            GenerationVersion::V5
         );
+        for v4 in ["4", "v4", " V4 "] {
+            assert_eq!(
+                GenerationVersion::for_new_world_with(Some(v4)),
+                GenerationVersion::V4
+            );
+        }
         for v3 in ["3", "v3", " V3 "] {
             assert_eq!(
                 GenerationVersion::for_new_world_with(Some(v3)),
@@ -409,7 +415,7 @@ mod tests {
                 GenerationVersion::V1
             );
         }
-        // La v5, en construction : seulement sur demande.
+        // La v5 se demande aussi explicitement.
         for v5 in ["5", "v5", " V5 "] {
             assert_eq!(
                 GenerationVersion::for_new_world_with(Some(v5)),
@@ -421,10 +427,10 @@ mod tests {
             GenerationVersion::V5
         );
         // La v2 retirée, une valeur inconnue : la version par défaut.
-        for v4 in ["4", "v4", "2", "v2", "", "n'importe quoi"] {
+        for unknown in ["2", "v2", "", "n'importe quoi"] {
             assert_eq!(
-                GenerationVersion::for_new_world_with(Some(v4)),
-                GenerationVersion::V4
+                GenerationVersion::for_new_world_with(Some(unknown)),
+                GenerationVersion::FOR_NEW_WORLDS
             );
         }
     }
