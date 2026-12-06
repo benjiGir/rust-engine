@@ -882,7 +882,7 @@ fn couple_all(
 }
 
 /// Les passagers suivent leur wagon (le joueur : la caméra suit le joueur).
-fn carry_riders(world: &mut World) {
+pub(super) fn carry_riders(world: &mut World) {
     let mut riders: Vec<(Entity, Entity)> = Vec::new();
     world
         .query::<(&Riding,)>()

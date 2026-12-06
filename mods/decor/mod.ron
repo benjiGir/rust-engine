@@ -1,0 +1,8 @@
+(
+    id: "decor",
+    name: "Décor d'atelier",
+    version: "0.1.0",
+    authors: ["benji"],
+    description: "Passerelles, garde-corps, lampes grillagées, tôles, conteneurs, quais de gare et sièges.",
+    dependencies: [(id: "core", version: "^0.1"), (id: "mecanique", version: "^0.3")],
+)

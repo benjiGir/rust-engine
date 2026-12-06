@@ -219,7 +219,7 @@ Autres pages : [Ore Excavation](https://www.curseforge.com/minecraft/mc-mods/cre
 [Deep Seas](https://github.com/MaxCreateMC/Create-Deep-Seas),
 [Sound of Steam](https://www.curseforge.com/minecraft/mc-mods/create-sound-of-steam).
 
-## 9. Ce qui est fait (rangs 1 à 7)
+## 9. Ce qui est fait (rangs 1 à 8)
 
 - **Gisements** (Mécanique) : `veins.ron`, derrick, trépan, sonde, commande `/veins`, quêtes.
 - **Courant** (nouveau mod `courant`) : génératrice, isolateurs et fils tendus, accumulateurs en
@@ -307,3 +307,25 @@ tant qu'on a du brut.
 Les quatre machines, l'asphalte et les deux objets ont des textures propres aux packs 32, 64
 et 128. Le chevalet entraîne le balancier, la tige et la bielle. Les hublots de la colonne
 indiquent les niveaux de naphte, gazole et mazout, et celui de la cuve indique sa réserve de mazout.
+
+### Rang 8 : décor d'atelier (nouveau mod `decor`)
+
+Passerelle (caillebotis qu'on traverse du regard et de la lumière), garde-corps droit et d'angle,
+lampe grillagée (lumière 15), trois tôles (ondulée, rivetée, larmée), trois conteneurs (rouge,
+bleu, vert ; une fleur les repeint), quai et bord de quai (bande jaune), banc, chaise et siège
+voyageur. Tout est en données (boîtes, textures, recettes, guide, quêtes) sauf les sièges.
+
+Moteur : le comportement `core:seat` (`vehicles/seats.rs`). Un clic droit assoit le joueur, Maj le
+relève ; une place prise est refusée ; casser le siège relève l'occupant. Le passager est porté
+comme dans un wagonnet : une ancre invisible posée sur le siège sert d'hôte au composant `Riding`.
+Voir « Le décor d'atelier » dans modding.md.
+
+Limites : l'ancre n'est ni sauvegardée ni envoyée aux autres fenêtres (le passager assis est vu
+debout, à la hauteur de l'assise) ; le siège ne suit pas un wagon ou une structure mobile ; pas
+de pose assise ni d'orientation du regard (à habiller côté rendu) ; le garde-corps ne se raccorde
+pas tout seul (deux pièces, droite et angle) ; le phare qui éclaire en roulant reste à compter à
+part (lumière mobile, L).
+
+Les éléments ont une finition propre à chaque pack. Le caillebotis est formé de barres
+ajourées, la lampe a une cage et un diffuseur, les conteneurs ont des portes orientables
+avec tringles, et la bande d'avertissement suit le bord du quai à la pose.

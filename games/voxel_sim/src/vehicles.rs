@@ -7,5 +7,6 @@ pub mod carts;
 pub mod flight;
 pub mod links;
 pub mod moorings;
+pub mod seats;
 pub mod ships;
 pub mod trains;

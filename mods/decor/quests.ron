@@ -1,0 +1,47 @@
+(
+    chapters: [(
+        id: "decor:workshop",
+        group: "core:mods",
+        title: "Décor d'atelier",
+        icon: "catwalk",
+        quests: [
+            (
+                id: "decor:workshop/catwalk",
+                title: "La passerelle",
+                subtitle: "Marcher au-dessus des machines",
+                text: "Des plaques de fer en caillebotis, avec un garde-corps le long du bord : de quoi surveiller l'atelier d'en haut.",
+                x: 0.0, y: 0.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/plate"],
+                tasks: [Item(item: "catwalk", count: 8), Item(item: "railing", count: 4)],
+                rewards: [Xp(20)],
+            ),
+            (
+                id: "decor:workshop/lamp",
+                title: "Une lampe dans sa cage",
+                text: "Du verre entouré de fer : l'atelier n'est plus un coupe-gorge.",
+                x: 3.0, y: 0.0,
+                after: ["decor:workshop/catwalk"],
+                tasks: [Item(item: "caged_lamp", count: 2)],
+                rewards: [Xp(20)],
+            ),
+            (
+                id: "decor:workshop/sit",
+                title: "Prendre place",
+                text: "Un banc, une chaise ou un siège voyageur : utilisez-le pour vous asseoir, Maj pour vous relever.",
+                x: 3.0, y: 2.5,
+                after: ["decor:workshop/catwalk"],
+                tasks: [Item(item: "bench"), Item(item: "passenger_seat")],
+                rewards: [Xp(20)],
+            ),
+            (
+                id: "decor:workshop/platform",
+                title: "Un quai de gare",
+                text: "Du béton, une bande jaune et des conteneurs en bout de voie : la gare ressemble enfin à quelque chose.",
+                x: 6.0, y: 0.0, shape: Diamond,
+                after: ["decor:workshop/lamp"],
+                tasks: [Item(item: "platform_edge", count: 8), Item(item: "container_red", count: 2)],
+                rewards: [Xp(30)],
+            ),
+        ],
+    )],
+)

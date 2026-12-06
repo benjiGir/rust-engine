@@ -557,6 +557,27 @@ est dessous et que son réservoir a de l'eau, qu'elle boit :
 - Un octet 1 dans ses données (`set_data`) inverse son sens.
 - Avec `fuel:` (voir « Les hydrocarbures »), c'est un moteur à carburant : sans foyer ni eau.
 
+## Le décor d'atelier : `core:seat`
+
+Le mod `decor` est presque entièrement en données : des blocs en boîtes (passerelle, garde-corps,
+lampe, tôles, conteneurs, quai) sans comportement. Seuls les sièges en ont un :
+
+```ron
+(
+    id: "decor:bench", name: "Banc", texture: "bench",
+    boxes: [(from: (0, 7, 3), to: (16, 9, 13)), /* pieds... */],
+    behavior: "core:seat",
+    states: [Facing4],
+)
+```
+
+Un clic droit sur un bloc `core:seat` assoit le joueur au centre du bloc, les pieds à `0,5` du
+bas : une assise à demi-hauteur (boîtes de 7 à 9 seizièmes) est donc la bonne. Maj le relève, au-dessus
+du siège. Un siège porte un passager à la fois, et le casser relève l'occupant. Le passager est
+porté comme dans un wagonnet : une entité invisible posée sur le siège (`SeatAnchor`) sert d'hôte
+au composant `Riding`. Elle n'est ni sauvegardée ni envoyée aux fenêtres ; elle est refaite à la
+prochaine place prise.
+
 ## Les hydrocarbures : `output_tanks`, `fuel:`
 
 Le mod `hydrocarbures` (nappes de pétrole, chevalet de pompage, colonne de distillation, moteur à

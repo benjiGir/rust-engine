@@ -356,6 +356,7 @@ impl VoxelServer {
                 crate::vehicles::trains::autopilot::update,
             )
             .add(Stage::FixedUpdate, "wagons", carts::update)
+            .add(Stage::FixedUpdate, "sièges", crate::vehicles::seats::update)
             .add(Stage::FixedUpdate, "wagons porteurs", carrier::update)
             .add(Stage::FixedUpdate, "créatures : animation", mobs::animate)
             .add(

@@ -1696,6 +1696,39 @@ mod tests {
     }
 
     #[test]
+    fn the_station_platform_keeps_the_warning_strip_on_the_selected_front() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let registry =
+            Arc::new(BlockRegistry::load(&root.join("assets"), Some(&root.join("mods"))).unwrap());
+        let mut world = World::with_registry(registry.clone());
+        let platform = registry.id("decor:platform_edge").unwrap();
+        let position = IVec3::new(4, 3, 5);
+        let front = registry.def(platform).face_texture(2, false);
+        let top = registry.def(platform).face_textures[0];
+
+        for (turn, front_normal) in [Vec3::NEG_Z, Vec3::X, Vec3::Z, Vec3::NEG_X]
+            .into_iter()
+            .enumerate()
+        {
+            world.set_block(position, registry.variant(platform, &[turn as u8]));
+            let mesh = mesh_binary(&world, IVec3::ZERO);
+            assert!(mesh.vertices.iter().any(|v| {
+                v.normal() == Vec3::Y
+                    && v.texture & TEXTURE_MASK == top
+                    && v.texture & FLAG_MODEL_UV != 0
+                    && (v.texture >> FLAG_TURN_SHIFT) & 3 == turn as u32
+            }));
+            let facade: Vec<_> = mesh
+                .vertices
+                .iter()
+                .filter(|v| v.texture & TEXTURE_MASK == front)
+                .collect();
+            assert_eq!(facade.len(), 4);
+            assert!(facade.iter().all(|v| v.normal() == front_normal));
+        }
+    }
+
+    #[test]
     fn furnace_fire_follows_the_front_of_a_burning_furnace_after_reload() {
         let mut world = World::new();
         let registry = world.registry().clone();

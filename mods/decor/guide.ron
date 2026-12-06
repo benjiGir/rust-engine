@@ -1,0 +1,31 @@
+(
+    chapters: [
+        (
+            id: "decor:workshop",
+            title: "Le décor d'atelier",
+            icon: "catwalk",
+            pages: [
+                (
+                    title: "Passerelles et garde-corps",
+                    text: "La passerelle est un caillebotis : on marche dessus, on voit et la lumière passe au travers. Le garde-corps se pose le long d'un bord, du côté tourné vers vous ; la pièce d'angle en protège deux à la fois.",
+                    items: ["catwalk", "railing", "railing_corner"],
+                ),
+                (
+                    title: "Tôles et lampes",
+                    text: "La tôle ondulée, la tôle rivetée et la tôle larmée habillent parois et sols d'atelier. La lampe grillagée éclaire à pleine puissance et se pose au plafond comme sur un établi.",
+                    items: ["sheet_corrugated", "sheet_riveted", "sheet_checker", "caged_lamp"],
+                ),
+                (
+                    title: "Conteneurs et quais",
+                    text: "Les conteneurs s'empilent en rouge, bleu ou vert ; un bleuet ou du feuillage les repeint, un coquelicot les ramène au rouge. Le bord de quai a sa bande jaune du côté de l'avant, tourné vers la voie.",
+                    items: ["container_red", "container_blue", "container_green", "platform", "platform_edge"],
+                ),
+                (
+                    title: "S'asseoir",
+                    text: "Utilisez un banc, une chaise ou un siège voyageur pour vous asseoir ; Maj vous relève. Une place prise est refusée aux autres, et casser le siège relève son occupant.",
+                    items: ["bench", "chair", "passenger_seat"],
+                ),
+            ],
+        ),
+    ],
+)

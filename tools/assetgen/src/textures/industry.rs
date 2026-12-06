@@ -7,12 +7,39 @@ use super::{Image, SIZE};
 
 mod comfort;
 mod cuisine;
+mod decor;
 mod lore;
 mod oil;
 mod packs;
 
 /// (mod, nom), les faces des blocs.
-const BLOCKS: [(&str, &str); 74] = [
+const BLOCKS: [(&str, &str); 100] = [
+    ("decor", "catwalk"),
+    ("decor", "catwalk_edge"),
+    ("decor", "railing"),
+    ("decor", "railing_cap"),
+    ("decor", "caged_lamp"),
+    ("decor", "caged_lamp_cap"),
+    ("decor", "sheet_corrugated"),
+    ("decor", "sheet_riveted"),
+    ("decor", "sheet_checker"),
+    ("decor", "container_red"),
+    ("decor", "container_red_doors"),
+    ("decor", "container_blue"),
+    ("decor", "container_blue_doors"),
+    ("decor", "container_green"),
+    ("decor", "container_green_doors"),
+    ("decor", "container_top"),
+    ("decor", "platform_top"),
+    ("decor", "platform_edge_top"),
+    ("decor", "platform_edge_front"),
+    ("decor", "platform_side"),
+    ("decor", "bench"),
+    ("decor", "bench_top"),
+    ("decor", "chair"),
+    ("decor", "chair_top"),
+    ("decor", "passenger_seat"),
+    ("decor", "passenger_seat_top"),
     ("hydrocarbures", "pumpjack"),
     ("hydrocarbures", "pumpjack_top"),
     ("hydrocarbures", "distiller"),
@@ -403,6 +430,8 @@ pub(crate) fn draw(name: &str, side: usize, is_item: bool) -> Option<Vec<[u8; 4]
     let canvas = if let Some(c) = cuisine::draw(name, side, is_item) {
         Some(c)
     } else if let Some(c) = (!is_item).then(|| comfort::draw(name, side)).flatten() {
+        Some(c)
+    } else if let Some(c) = (!is_item).then(|| decor::draw(name, side)).flatten() {
         Some(c)
     } else if let Some(c) = oil::draw(name, side, is_item) {
         Some(c)

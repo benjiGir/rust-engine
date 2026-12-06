@@ -1,0 +1,24 @@
+(
+    shaped: [
+        (pattern: ["p p", "ppp"], key: {"p": "mecanique:iron_plate"}, result: ("catwalk", 4)),
+        (pattern: ["p p", "ppp", "p p"], key: {"p": "mecanique:iron_plate"}, result: ("railing", 4)),
+        (pattern: ["pp", "p "], key: {"p": "mecanique:iron_plate"}, result: ("railing_corner", 2)),
+        (pattern: ["ppp", "pgp", "ppp"], key: {"p": "mecanique:iron_plate", "g": "core:glass"}, result: ("caged_lamp", 2)),
+        (pattern: ["p p", "p p", "p p"], key: {"p": "mecanique:iron_plate"}, result: ("sheet_corrugated", 3)),
+        (pattern: ["pp", "pp"], key: {"p": "mecanique:iron_plate"}, result: ("sheet_riveted", 2)),
+        (pattern: ["ppp", "p p"], key: {"p": "mecanique:iron_plate"}, result: ("sheet_checker", 3)),
+        (pattern: ["pcp", "c c", "pcp"], key: {"p": "mecanique:iron_plate", "c": "mecanique:tinplate"}, result: ("container_red", 1)),
+        (pattern: ["ss", "ss"], key: {"s": "core:stone"}, result: ("platform", 2)),
+        (pattern: ["bbb", "p p"], key: {"b": "core:stone", "p": "mecanique:iron_plate"}, result: ("platform_edge", 2)),
+        (pattern: ["bbb", "s s"], key: {"b": "core:oak_planks", "s": "core:stick"}, result: ("bench", 2)),
+        (pattern: ["b ", "bb", "ss"], key: {"b": "core:oak_planks", "s": "core:stick"}, result: ("chair", 2)),
+        (pattern: ["lb ", "bbb", "s s"], key: {"l": "core:leather", "b": "core:oak_planks", "s": "core:stick"}, result: ("passenger_seat", 1)),
+    ],
+    // Un conteneur change de peinture avec une fleur : coquelicot, bleuet ou feuillage.
+    shapeless: [
+        (ingredients: ["container_red", "core:cornflower"], result: ("container_blue", 1)),
+        (ingredients: ["container_red", "core:oak_leaves"], result: ("container_green", 1)),
+        (ingredients: ["container_blue", "core:poppy"], result: ("container_red", 1)),
+        (ingredients: ["container_green", "core:poppy"], result: ("container_red", 1)),
+    ],
+)
