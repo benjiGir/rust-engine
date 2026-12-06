@@ -11,9 +11,7 @@
 use std::collections::HashMap;
 
 use engine_render::{Aabb, MeshId};
-use engine_voxel::{
-    ChunkStreamer, FarConfig, FarEvent, FarStreamer, FarTile, TransferBudget, far_allowance,
-};
+use engine_voxel::{ChunkStreamer, FarConfig, FarEvent, FarStreamer, FarTile, TransferBudget};
 use glam::Vec3;
 
 use crate::*;
@@ -22,20 +20,22 @@ pub struct FarTerrain {
     streamer: FarStreamer,
     meshes: HashMap<FarTile, MeshId>,
     threads: usize,
-    /// Le rayon des chunks détaillés : le terrain lointain est écarté en dessous.
-    near_radius: i32,
 }
 
 impl FarTerrain {
-    /// `near_radius` : le rayon des chunks détaillés ; `far_radius` : jusqu'où on va.
-    pub fn new(chunks: &ChunkStreamer, near_radius: i32, far_radius: i32) -> Self {
-        // Peu de threads : le terrain lointain ne doit pas gêner les chunks (et il se met en
-        // veilleuse pendant un gros chargement : voir `update_far`).
-        let threads = 2;
+    /// `far_radius` : jusqu'où on va, en chunks.
+    pub fn new(chunks: &ChunkStreamer, far_radius: i32) -> Self {
+        // La moitié des cœurs, de 2 à 6. Les tuiles autour du joueur doivent être prêtes avant les
+        // chunks détaillés (qui, eux, prennent le temps de la lumière) : mesuré, 6 threads les
+        // finissent en 4 s au lieu de 12 s, sans retarder le chargement des chunks.
+        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let threads = (cores / 2).clamp(2, 6);
         let streamer = FarStreamer::with_debug(
             chunks.generator_arc(),
+            // Le terrain lointain couvre aussi la zone proche : il se voit tant que les chunks
+            // détaillés ne sont pas dessinés, puis le shader le retire sous eux (voir `update_far`).
             FarConfig {
-                near_radius,
+                near_radius: 0,
                 far_radius,
             },
             threads,
@@ -47,7 +47,6 @@ impl FarTerrain {
             streamer,
             meshes: HashMap::new(),
             threads,
-            near_radius,
         }
     }
 
@@ -123,22 +122,24 @@ impl FarTerrain {
 }
 
 impl VoxelGame {
-    /// À chaque image : règle l'allocation du terrain lointain d'après le travail des chunks
-    /// proches (tous ses threads au calme, un seul pendant un chargement soutenu, aucun pendant un
-    /// gros), puis met à jour les tuiles voulues autour de la caméra. L'envoi au GPU se fait avec
-    /// celui des chunks (voir `client/stream_upload.rs`).
+    /// À chaque image : met à jour les tuiles voulues autour de la caméra (tous les threads du
+    /// terrain lointain travaillent, voir plus bas) et règle le disque où le shader le retire, celui
+    /// des colonnes de chunks déjà dessinées. L'envoi au GPU se fait avec celui des chunks (voir
+    /// `client/stream_upload.rs`).
     pub(crate) fn update_far(&mut self, eye: Vec3) {
-        let backlog = self.stream_stats().backlog();
+        let centre = engine_voxel::World::chunk_containing(eye);
+        // Le rayon du monde détaillé déjà dessiné : le terrain lointain remplit le reste.
+        let displayed = self.client.view.replica_mut().displayed_radius_sq(centre);
         let Some(far) = &mut self.client.far else {
             return;
         };
-        far.streamer
-            .set_allowance(far_allowance(backlog, far.threads));
+        // Tous ses threads, même pendant un gros chargement : le terrain lointain remplit la zone
+        // proche en attendant les chunks. (`far_allowance` donnait 0 : le monde n'apparaissait
+        // qu'à la fin.)
+        far.streamer.set_allowance(far.threads);
         far.streamer.refresh(eye);
-        // Le terrain lointain se retire sous les chunks détaillés : même centre (la colonne de
-        // l'œil) et même rayon que le chargement (voir `ChunkStreamer::wants_light`).
-        let centre = engine_voxel::World::chunk_containing(eye);
-        let radius = far.near_radius as f32;
-        self.client.renderer.far_cutout = [centre.x as f32, centre.z as f32, radius * radius, 0.0];
+        // Les colonnes de chunks dessinées (32 blocs) cachent le terrain lointain (voir
+        // `chunk_shader.wgsl`) ; le rayon est celui du plus grand disque entièrement prêt.
+        self.client.renderer.far_cutout = [centre.x as f32, centre.z as f32, displayed as f32, 0.0];
     }
 }

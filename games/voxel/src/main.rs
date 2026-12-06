@@ -295,12 +295,9 @@ impl VoxelGame {
             end: view_distance * 0.95,
         });
         let far = (far_chunks > 0).then(|| {
-            let far = crate::render::far_terrain::FarTerrain::new(
-                &server.world.borrow(),
-                near_radius,
-                far_chunks,
-            );
-            log::info!("terrain lointain : de {near_radius} à {far_chunks} chunks");
+            let far =
+                crate::render::far_terrain::FarTerrain::new(&server.world.borrow(), far_chunks);
+            log::info!("terrain lointain : jusqu'à {far_chunks} chunks (détaillé : {near_radius})");
             far
         });
         let mut view = crate::client::world::ClientWorld::new(&server.world.borrow());
@@ -1288,6 +1285,16 @@ impl VoxelGame {
                 log::info!("délais des chunks : {pipeline}");
             }
             self.log_transfers();
+            if let Some(far) = &self.client.far {
+                let stats = far.stats();
+                log::info!(
+                    "lointain : {} tuiles dessinées, {} en construction, {} lots en attente | monde détaillé affiché : rayon {:.1} chunks",
+                    far.mesh_count(),
+                    stats.pending,
+                    stats.waiting_batches,
+                    self.client.renderer.far_cutout[2].sqrt(),
+                );
+            }
             let fluids = self.server.fluid_report;
             log::info!(
                 "fluides : {} cellules calculées, {} actives, {} modifiées, {:.2} ms",

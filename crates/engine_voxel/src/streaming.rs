@@ -88,6 +88,7 @@ use crate::streaming::transfer::TransferBudget;
 use crate::world::World;
 use crate::worldgen::generator::TerrainGenerator;
 
+mod displayed;
 mod replica;
 mod views;
 use replica::Role;
@@ -352,6 +353,8 @@ pub struct ChunkStreamer {
     /// Réplique : les positions des blocs modifiés reçues, dont les chunks se remaillent dans
     /// l'image.
     pending_edits: Vec<IVec3>,
+    /// Les colonnes dont tous les chunks sont dessinés (voir `displayed.rs`).
+    displayed: HashSet<IVec2>,
 }
 
 impl ChunkStreamer {
@@ -430,6 +433,7 @@ impl ChunkStreamer {
             role,
             changes: HashMap::default(),
             pending_edits: Vec::new(),
+            displayed: HashSet::default(),
         }
     }
 

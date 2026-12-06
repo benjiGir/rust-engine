@@ -806,3 +806,18 @@ fn a_chunk_edited_while_meshing_is_remeshed_once_more_not_once_per_edit() {
         "le chunk modifié a été remaillé"
     );
 }
+
+#[test]
+fn the_displayed_radius_grows_with_the_meshes_and_reaches_the_view_radius() {
+    let mut s = streamer();
+    let player = Vec3::new(4.0, 40.0, 4.0);
+    let centre = World::chunk_containing(player);
+    // Rien n'est chargé : aucune colonne n'est dessinée, pas même celle du joueur.
+    assert_eq!(s.displayed_radius_sq(centre), 0);
+    pump(&mut s, player);
+    // Tout est maillé et envoyé : le disque de vue est entièrement affiché.
+    assert_eq!(s.displayed_radius_sq(centre), RADIUS * RADIUS);
+    // Un chunk remaillé ne fait pas clignoter le terrain lointain : la colonne reste prête.
+    s.waiting.insert(centre, ChunkMesh::default());
+    assert_eq!(s.displayed_radius_sq(centre), RADIUS * RADIUS);
+}
