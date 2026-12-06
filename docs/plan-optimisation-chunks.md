@@ -185,3 +185,42 @@ O5 (lumière), O6 (budget d'envoi, cœurs rapides) et O7 (mémoire normale) ne s
 
 Un test existant échoue déjà sans mes changements : `voxel_sim`
 `new_worlds_are_v3_old_ones_stay_v1_and_the_saved_reference_is_kept`.
+
+### Suite du 6 décembre : lumière, budget d'envoi, mémoire
+
+**O5, lumière : le diagnostic de départ était faux.** Le calcul de lumière d'une colonne coûte
+environ 1,5 ms : c'est négligeable. Les 0,6 à 0,8 s mesurées pour l'étape « lumière » étaient de
+l'attente (les 8 colonnes voisines doivent être générées d'abord). Un profil du chargement
+(`sample`, rayon 16) montre où va vraiment le temps de calcul :
+
+| Poste | Part des échantillons |
+| --- | --- |
+| Bruit et graphe de densité du terrain (Perlin, `density_graph`) | environ 50 % |
+| Hachage SipHash dans `tree_support` (soutien des feuilles) | environ 25 % |
+| Lumière, maillage, reste | le reste |
+
+Fait : `tree_support` passe à FxHash (`3bb08f2e`). Génération du rayon 16 sur un thread : de 14,8 s à
+8,8 s ; sur 10 threads : de 2,4 s à 1,5 s. Sorties identiques (tests de génération). En jeu, à
+120 images par seconde, le rayon 16 est chargé en environ 5 s.
+
+Essayé et abandonné : regrouper les chunks d'une même colonne dans une seule tâche (pour éviter que
+les threads s'attendent sur le même calcul de colonne). Aucun gain mesurable.
+
+Reste possible : le bruit du terrain (50 %). Évaluer le graphe de densité sur une grille grossière et
+interpoler, comme Minecraft. Gros chantier, qui change le terrain : à ne faire qu'avec ton accord.
+
+**O6, budget d'envoi : rien à changer.** Pendant un chargement, le jeu envoie environ 1,1 Mio par
+image pour un budget de 3 Mio, rien n'attend (« en attente : 0 »). Le budget ne limite pas.
+
+**O7, mémoire normale : mesures, pas de correctif.** Mémoire vivante (un monde, Earth128, rayon 16),
+environ 2,5 Go au total :
+
+| Poste | Taille | Piste |
+| --- | --- | --- |
+| Mémoire graphique (arène de géométrie surtout) | environ 1,0 Go | peu réductible sans simplifier les maillages |
+| Lumière des chunks (5 300 tableaux de 32 Kio, comptés 48 Kio par `malloc`) | 262 Mo | compresser (ex. palette) : changement du maillage, délicat |
+| Blocs des chunks (palette) | 155 Mo | déjà compacté |
+| Textures du pack 128 × 128 | environ +430 Mo vs classique | textures compressées (BC7/ASTC), dépendance d'encodage à ajouter |
+
+Hors fuite, 2,5 Go est la valeur normale. Aucune de ces pistes n'est un petit correctif ; je
+propose d'y revenir seulement si 2,5 Go te gêne.
