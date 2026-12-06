@@ -147,8 +147,12 @@ impl Default for StreamingConfig {
             view_radius: 16,
             unload_margin: 2,
             worker_threads,
-            // Deux tâches par thread : aucun cœur n'attend pendant qu'on en relance.
-            max_jobs_in_flight: worker_threads * 2,
+            // Huit tâches par thread. La file n'est remplie qu'une fois par image : avec deux
+            // tâches par thread, les cœurs finissaient leur travail bien avant l'image suivante et
+            // attendaient (4 cœurs occupés sur 12 au chargement). Mesuré en jeu, rayon 16 : 20 à
+            // 25 % de chargement en moins. Une tâche lointaine mise en file retarde un chunk
+            // proche de 100 ms au plus (le maillage d'un bloc cassé ne passe pas par là).
+            max_jobs_in_flight: worker_threads * 8,
             mesher: Mesher::Binary,
             leaf_culling: true,
             spinning_pieces: false,

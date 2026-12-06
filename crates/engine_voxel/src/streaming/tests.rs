@@ -594,6 +594,8 @@ fn streamer_with(column_order: bool, view_bias: f32) -> ChunkStreamer {
         unload_margin: 1,
         column_order,
         view_bias,
+        // Peu de tâches à la fois : la file de chargement reste visible pour en lire l'ordre.
+        max_jobs_in_flight: 8,
         ..StreamingConfig::default()
     };
     ChunkStreamer::new(TerrainGenerator::new(7), config)
