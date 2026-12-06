@@ -14,7 +14,8 @@
 //! toujours sortir identique. C'est pourquoi on ne dépend jamais de l'ordre d'itération d'un
 //! `HashMap` (il change d'une exécution à l'autre) : les choix se font par clé triable.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use std::collections::VecDeque;
 
 use glam::IVec3;
 
@@ -38,8 +39,8 @@ const DIRECTIONS: [IVec3; 6] = [
 /// à au plus [`MAX_LEAF_STEPS`] pas d'une bûche. Les blocs `undecaying` (lianes, rameaux de saule,
 /// feuilles de bambou) portent `Part::Leaves` mais ne se décomposent pas, on les ignore.
 pub fn support_leaves(parts: &mut Vec<(IVec3, BlockId, Part)>, undecaying: &[BlockId]) {
-    let mut logs: HashSet<IVec3> = HashSet::new();
-    let mut leaves: HashMap<IVec3, BlockId> = HashMap::new();
+    let mut logs: HashSet<IVec3> = HashSet::default();
+    let mut leaves: HashMap<IVec3, BlockId> = HashMap::default();
     let mut log_block = None;
     for &(pos, block, part) in parts.iter() {
         match part {
@@ -114,7 +115,7 @@ pub fn support_leaves(parts: &mut Vec<(IVec3, BlockId, Part)>, undecaying: &[Blo
 /// Pour chaque feuille atteignable, le nombre de pas (à travers des feuilles) jusqu'à une bûche.
 /// Un parcours en largeur qui part de toutes les bûches à la fois.
 fn leaf_distances(logs: &HashSet<IVec3>, leaves: &HashMap<IVec3, BlockId>) -> HashMap<IVec3, i32> {
-    let mut distance: HashMap<IVec3, i32> = HashMap::new();
+    let mut distance: HashMap<IVec3, i32> = HashMap::default();
     let mut queue: VecDeque<IVec3> = VecDeque::new();
     // Les feuilles collées à du bois sont à 1 pas.
     for &log in logs {
@@ -142,9 +143,9 @@ fn leaf_distances(logs: &HashSet<IVec3>, leaves: &HashMap<IVec3, BlockId>) -> Ha
 /// Le plus court chemin de `from` à une case voisine d'une bûche, à travers n'importe quelle case
 /// (feuille ou air) de la boîte `low..=high` qui n'est pas déjà une bûche.
 fn path_to_log(from: IVec3, logs: &HashSet<IVec3>, low: IVec3, high: IVec3) -> Option<Vec<IVec3>> {
-    let mut parent: HashMap<IVec3, IVec3> = HashMap::new();
+    let mut parent: HashMap<IVec3, IVec3> = HashMap::default();
     let mut queue = VecDeque::from([from]);
-    let mut seen = HashSet::from([from]);
+    let mut seen = HashSet::from_iter([from]);
     while let Some(pos) = queue.pop_front() {
         if DIRECTIONS.iter().any(|&d| logs.contains(&(pos + d))) {
             let mut path = vec![pos];
