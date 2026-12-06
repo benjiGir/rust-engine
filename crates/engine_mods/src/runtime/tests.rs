@@ -1126,3 +1126,16 @@ fn a_script_breaks_blocks_and_handles_items_on_the_ground() {
         .collect();
     assert_eq!(taken, [(1, 5), (2, 2), (2, 3)]);
 }
+
+/// Fermer un monde libère ses scripts, donc le monde qu'ils tiennent (pas de cycle de `Rc`).
+#[test]
+fn dropping_the_runtime_releases_the_world() {
+    let streamer = loaded_streamer();
+    let runtime = calling_pair(&streamer);
+    assert!(
+        Rc::strong_count(&streamer) > 1,
+        "les scripts tiennent le monde"
+    );
+    drop(runtime);
+    assert_eq!(Rc::strong_count(&streamer), 1, "le monde doit être libéré");
+}

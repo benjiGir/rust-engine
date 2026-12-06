@@ -806,6 +806,18 @@ pub struct ModRuntime {
     peers: Peers,
 }
 
+/// Casse le cycle de références à la fermeture d'un monde.
+///
+/// `peers` contient chaque script, et chaque script garde un `Rc` vers ce même `peers` (pour
+/// s'appeler entre mods). Deux `Rc` qui se tiennent l'un l'autre ne tombent jamais à zéro :
+/// sans ce `Drop`, les scripts survivaient au monde, avec le `ChunkStreamer` qu'ils tiennent
+/// (environ 500 Mo perdus à chaque retour au menu).
+impl Drop for ModRuntime {
+    fn drop(&mut self) {
+        self.peers.borrow_mut().clear();
+    }
+}
+
 impl ModRuntime {
     pub fn add(&mut self, script: ScriptMod) -> Rc<RefCell<ScriptMod>> {
         let id = script.id().to_string();
