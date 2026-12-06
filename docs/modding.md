@@ -306,7 +306,8 @@ Une machine qui transforme des objets en consommant de la rotation n'a besoin d'
 |---|---|
 | `recipes` | le type de recette (`machine_recipes.ron`) : `press` devient `mon_mod:press` |
 | `inputs`, `outputs` | le nombre de cases (1 par défaut, 9 au plus) : les entrées d'abord, puis les sorties |
-| `fluid_input`, `fluid_output` | la contenance (mB) du réservoir d'entrée et de celui de sortie (aucun par défaut) |
+| `fluid_input`, `fluid_output` | la contenance (mB) du réservoir d'entrée et de chacun de ceux de sortie (aucun par défaut) |
+| `output_tanks` | le nombre de réservoirs de sortie (1 par défaut) : une recette qui donne plusieurs fluides range chacun dans le sien |
 | `speed` | la vitesse (tr/min) à laquelle un tick de jeu avance la recette d'un tick (16 par défaut) |
 | `on_carrier` | posée sur une courroie ou un établi de pose, la machine travaille leur pile (faux par défaut) |
 | `grid` | un assembleur en grille, qui fait les recettes d'artisanat (faux par défaut, voir plus bas) |
@@ -453,7 +454,7 @@ produits au hasard :
 
 | Champ | Rôle |
 |---|---|
-| `fluid_inputs`, `fluid_outputs` | `(fluide, mB)`, au plus un de chaque |
+| `fluid_inputs`, `fluid_outputs` | `(fluide, mB)` ; au plus un fluide en entrée, plusieurs en sortie si la machine a assez de `output_tanks` (le premier réservoir qui contient déjà ce fluide, sinon un vide) |
 | `heat` | la chaleur demandée (0 par défaut) |
 | `extras` | `(objet, nombre, chance)` : chance de 0 à 1 ; il faut la place même quand rien ne sort |
 | `vein` | la veine qu'il faut sous la machine (voir « Les gisements ») |
@@ -554,6 +555,27 @@ est dessous et que son réservoir a de l'eau, qu'elle boit :
 - Son réservoir de 4 seaux ne se remplit que par ses voisins (conduits de fluide, pompes).
 - Un foyer posé dessous ne s'allume que si elle a de l'eau.
 - Un octet 1 dans ses données (`set_data`) inverse son sens.
+- Avec `fuel:` (voir « Les hydrocarbures »), c'est un moteur à carburant : sans foyer ni eau.
+
+## Les hydrocarbures : `output_tanks`, `fuel:`
+
+Le mod `hydrocarbures` (nappes de pétrole, chevalet de pompage, colonne de distillation, moteur à
+carburant, cuve à bitume, asphalte) n'a aucun script ; deux ajouts du jeu le permettent :
+
+- **Plusieurs fluides en sortie** : `processor: (recipes: "distill", fluid_input: 16000,
+  fluid_output: 8000, output_tanks: 3)` donne trois réservoirs de sortie de 8 seaux ; une recette
+  `fluid_outputs: [("a", 250), ("b", 450), ("c", 300)]` en range un dans chacun. Il faut que chacun
+  trouve le sien (un réservoir qui contient déjà ce fluide, sinon un vide) avec la place, sinon la
+  machine attend. Les tuyaux vident chaque réservoir de sortie.
+- **`boiler: (speed: 48.0, drink: 8, fuel: [("hydrocarbures:diesel", 100), ...])`** : un moteur à
+  carburant. Sans foyer, il boit le fluide de son réservoir (16 seaux) et tourne tant qu'il en
+  reste. `drink` : les millibuckets bus toutes les demi-secondes à rendement 100 ; un fluide à 150
+  en boit un tiers de moins. Un fluide qui n'est pas dans la liste (de l'eau amenée par erreur) est
+  rejeté. `water` reste admis pour `drink`.
+
+Le chevalet est une machine à données sur une veine (`vein: "oil"`, voir « Les gisements ») qui
+consomme un joint de pompe par lot. Les fluides ne sont pas des blocs du monde : seuls les tuyaux et
+les réservoirs les portent. Le carburant n'alimente pas encore les locomotives.
 
 ## La soufflerie : `core:blower`
 

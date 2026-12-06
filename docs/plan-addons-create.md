@@ -219,7 +219,7 @@ Autres pages : [Ore Excavation](https://www.curseforge.com/minecraft/mc-mods/cre
 [Deep Seas](https://github.com/MaxCreateMC/Create-Deep-Seas),
 [Sound of Steam](https://www.curseforge.com/minecraft/mc-mods/create-sound-of-steam).
 
-## 9. Ce qui est fait (rangs 1 à 6)
+## 9. Ce qui est fait (rangs 1 à 7)
 
 - **Gisements** (Mécanique) : `veins.ron`, derrick, trépan, sonde, commande `/veins`, quêtes.
 - **Courant** (nouveau mod `courant`) : génératrice, isolateurs et fils tendus, accumulateurs en
@@ -285,3 +285,25 @@ et le récepteur actif se distinguent au premier regard. Le ressort est hélico�
 rotation de l'arbre ainsi que la charge. L'aiguille de la jauge indique le stock du coffre sous
 le bloc par rapport au seuil. Le hublot du réservoir affiche son niveau et le couvercle du coffre
 s'ouvre quand son inventaire est consulté.
+
+### Rang 7 : hydrocarbures (nouveau mod `hydrocarbures`)
+
+Nappe de pétrole (veine `oil`), chevalet de pompage (un joint de pompe par lot de 4 seaux), colonne
+de distillation sur un foyer (un seau de brut donne 250 mB de naphte, 450 de gazole, 300 de
+mazout), moteur à carburant (capacité 192 à 48 tr/min, plus que la machine à piston), cuve à bitume
+et asphalte, avec guide et quêtes. Voir « Les hydrocarbures » dans modding.md.
+
+Moteur : plusieurs fluides en sortie d'une machine à données (`output_tanks`), et `fuel:` pour le
+moteur à carburant (extension de `core:boiler`).
+
+Écarts avec la proposition : la colonne est un seul bloc haut, pas une machine en plusieurs
+blocs ; le brut vient du chevalet seul (le derrick de Mécanique ne le pompe pas).
+
+Limites : le carburant n'alimente ni les trains ni les vaisseaux ; l'asphalte n'a pas d'effet
+sur la vitesse des véhicules ; les fluides ne se répandent pas dans le monde. Équilibre : la
+roue à aubes, le moulin et la vapeur restent sans pétrole, mais le moteur à carburant les dépasse
+tant qu'on a du brut.
+
+Les quatre machines, l'asphalte et les deux objets ont des textures propres aux packs 32, 64
+et 128. Le chevalet entraîne le balancier, la tige et la bielle. Les hublots de la colonne
+indiquent les niveaux de naphte, gazole et mazout, et celui de la cuve indique sa réserve de mazout.

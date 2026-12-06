@@ -1,0 +1,21 @@
+// Les machines du pétrole : `time` en secondes à 16 tr/min.
+(
+    machines: {
+        // Le chevalet de pompage, posé au sol sur une nappe : un joint par lot, sans épuiser la nappe.
+        "pump": [
+            (inputs: [("hydrocarbures:seal", 1)], fluid_outputs: [("hydrocarbures:crude_oil", 4000)], time: 24.0, vein: "oil"),
+        ],
+        // La colonne, sur un foyer allumé : un lot de brut donne trois fluides, chacun dans son réservoir.
+        "distill": [
+            (
+                fluid_inputs: [("hydrocarbures:crude_oil", 1000)],
+                fluid_outputs: [("hydrocarbures:naphtha", 250), ("hydrocarbures:diesel", 450), ("hydrocarbures:heavy_oil", 300)],
+                heat: 1, time: 8.0,
+            ),
+        ],
+        // La cuve à bitume : le mazout épaissit en blocs.
+        "tar": [
+            (fluid_inputs: [("hydrocarbures:heavy_oil", 1000)], outputs: [("hydrocarbures:bitumen", 4)], time: 6.0),
+        ],
+    },
+)

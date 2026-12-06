@@ -1,0 +1,12 @@
+(
+    shaped: [
+        (pattern: ["lpl"], key: {"l": "core:leather", "p": "mecanique:iron_plate"}, result: ("seal", 2)),
+        (pattern: ["pgp", " s ", "ppp"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear", "s": "mecanique:shaft"}, result: ("pumpjack", 1)),
+        (pattern: ["tpt", "tgt", "tpt"], key: {"t": "mecanique:tinplate", "p": "mecanique:iron_plate", "g": "core:glass"}, result: ("distiller", 1)),
+        (pattern: ["pgp", "tct", "ppp"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear", "t": "mecanique:tinplate", "c": "mecanique:copper_plate"}, result: ("fuel_engine", 1)),
+        (pattern: ["pgp", "p p", "ppp"], key: {"p": "mecanique:iron_plate", "g": "mecanique:gear"}, result: ("tar_vat", 1)),
+    ],
+    shapeless: [
+        (ingredients: ["bitumen", "core:cobblestone"], result: ("asphalt", 2)),
+    ],
+)

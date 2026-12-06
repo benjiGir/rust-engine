@@ -1,0 +1,98 @@
+// Les blocs du pétrole. Les comportements viennent du jeu : `core:processor` (chevalet, colonne,
+// cuve) et `core:boiler` avec `fuel:` (le moteur). Voir « Les hydrocarbures » dans docs/modding.md.
+[
+    // Le chevalet de pompage : posé au sol sur une nappe, entraîné par le côté, il pompe du brut
+    // dans un joint à la fois. Un tuyau vide son réservoir.
+    (
+        id: "hydrocarbures:pumpjack", name: "Chevalet de pompage", color: (0.0389, 0.0730, 0.1033), textures: (top: "pumpjack_top", side: "pumpjack", bottom: "pumpjack_top"),
+        boxes: [
+            (from: (0, 0, 1), to: (16, 2, 15)),
+            (from: (4.4, 2, 5), to: (10, 4, 11)),
+            (from: (6.65, 4, 6.4), to: (8.85, 11, 9.6)),
+            (from: (5.9, 10.8, 5.7), to: (9.6, 12.25, 10.3)),
+            (from: (1.25, 2, 6.65), to: (3.7, 4, 9.35)),
+            (from: (0, 6, 6), to: (2, 10, 10)),
+            (from: (13, 6, 6), to: (16, 10, 10)),
+            // Balancier, tête de cheval, contrepoids, tige de pompe et bielle.
+            (from: (2.1, 11.7, 6.9), to: (14, 13.35, 9.1)),
+            (from: (0.95, 10.8, 6.2), to: (3.5, 14.4, 9.8)),
+            (from: (12.45, 9.4, 6.15), to: (14.2, 12.5, 9.85)),
+            (from: (2.05, 3.9, 7.62), to: (2.65, 11.75, 8.38)),
+            (from: (12.7, 7.85, 7.55), to: (13.35, 11.9, 8.45)),
+        ],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 8.0, spin: [(face: NegX, boxes: [5], hide: [7, 8, 9, 10, 11]), (face: PosX, boxes: [6])]),
+        processor: (recipes: "pump", fluid_output: 16000),
+        hardness: 2.5, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La colonne de distillation : le brut entre, trois fluides sortent. Un foyer allumé dessous.
+    (
+        id: "hydrocarbures:distiller", name: "Colonne de distillation", color: (0.0452, 0.0761, 0.1000), textures: (top: "distiller_top", side: "distiller", bottom: "distiller_top", front: "distiller_front", back: "distiller_front"),
+        boxes: [
+            (from: (1, 0, 1), to: (15, 2.50, 15)),
+            (from: (4, 2.5, 3), to: (12, 14.4, 13)),
+            (from: (3, 4.55, 2.6), to: (13, 5.3, 13.4)),
+            (from: (3, 8.65, 2.6), to: (13, 9.45, 13.4)),
+            (from: (3, 12.75, 2.6), to: (13, 13.55, 13.4)),
+            (from: (0, 6, 6), to: (3, 10, 10)),
+            (from: (13, 6, 6), to: (16, 10, 10)),
+            (from: (3.65, 13.55, 3.65), to: (12.35, 14.5, 12.35)),
+            (from: (5.75, 14.5, 5.75), to: (10.25, 16, 10.25)),
+            (from: (3, 6.9, 6.6), to: (4, 9.1, 9.4)),
+            (from: (12, 6.9, 6.6), to: (13, 9.1, 9.4)),
+        ],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 6.0, spin: [(face: NegX, boxes: [5]), (face: PosX, boxes: [6])]),
+        processor: (recipes: "distill", fluid_input: 16000, fluid_output: 8000, output_tanks: 3),
+        hardness: 3.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // La cuve à bitume : le mazout y épaissit.
+    (
+        id: "hydrocarbures:tar_vat", name: "Cuve à bitume", color: (0.0510, 0.0766, 0.0979), textures: (top: "tar_vat_top", side: "tar_vat", bottom: "tar_vat_top", front: "tar_vat_front", back: "tar_vat_front"),
+        boxes: [
+            (from: (2.25, 0, 3), to: (13.75, 2, 13)),
+            (from: (2, 2, 2.5), to: (14, 11.4, 13.5)),
+            (from: (1.5, 10.75, 2), to: (14.5, 12, 14)),
+            (from: (0, 5, 6), to: (2, 9, 10)),
+            (from: (14, 5, 6), to: (16, 9, 10)),
+            (from: (4, 12, 4), to: (12, 13.4, 12)),
+            (from: (7.1, 13.4, 5.85), to: (8.9, 14.1, 9.8)),
+        ],
+        behavior: "core:processor",
+        kinetic: (links: [ShaftOn([PosX, NegX])], impact: 4.0, spin: [(face: NegX, boxes: [3]), (face: PosX, boxes: [4])]),
+        processor: (recipes: "tar", fluid_input: 8000),
+        hardness: 2.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // Le moteur à carburant : un tuyau emplit son réservoir, son arbre la traverse. Il brûle
+    // naphte, gazole ou mazout (pas de foyer, pas d'eau) et donne plus de rotation que la
+    // machine à piston.
+    (
+        id: "hydrocarbures:fuel_engine", name: "Moteur à carburant", color: (0.0341, 0.0614, 0.0847), textures: (top: "fuel_engine_top", side: "fuel_engine", bottom: "fuel_engine_top"),
+        boxes: [
+            (from: (6, 0, 6), to: (10, 16, 10)),
+            (from: (1, 3, 3), to: (15, 10.5, 13)),
+            (from: (1.6, 10.5, 4), to: (5.8, 13.9, 12)),
+            (from: (6, 10.5, 4), to: (10.2, 13.9, 12)),
+            (from: (10.4, 10.5, 4), to: (14.5, 13.9, 12)),
+            (from: (1.4, 1.4, 2.5), to: (14.6, 3, 13.5)),
+            (from: (2.7, 5.55, 2.45), to: (13.3, 6.65, 3.0)),
+            (from: (2.7, 5.55, 13.0), to: (13.3, 6.65, 13.55)),
+            (from: (10.5, 7.15, 2.35), to: (14.2, 9.55, 3.0)),
+        ],
+        states: [Axis],
+        behavior: "core:boiler",
+        boiler: (speed: 48.0, drink: 8, fuel: [("hydrocarbures:naphtha", 150), ("hydrocarbures:diesel", 100), ("hydrocarbures:heavy_oil", 60), ("hydrocarbures:crude_oil", 40)]),
+        kinetic: (links: [ShaftEnds], capacity: 192.0, spin: [(face: PosY, boxes: [0])]),
+        hardness: 3.0, tool: Pickaxe,
+        sounds: (step: "core:step_metal", break: "core:break_metal", place: "core:place_metal"),
+    ),
+    // L'asphalte : un sol noir et lisse pour les routes.
+    (
+        id: "hydrocarbures:asphalt", name: "Asphalte", color: (0.0219, 0.0290, 0.0407), texture: "asphalt",
+        hardness: 1.5, tool: Pickaxe,
+        sounds: (step: "core:step_hard", break: "core:break_hard", place: "core:place_hard"),
+    ),
+]

@@ -1,0 +1,31 @@
+(
+    chapters: [
+        (
+            id: "hydrocarbures:oil",
+            title: "Les hydrocarbures",
+            icon: "distiller",
+            pages: [
+                (
+                    title: "Trouver du pétrole",
+                    text: "Les nappes de pétrole se lisent comme les autres gisements : la sonde de Mécanique les trouve sous vos pieds ou alentour. Le chevalet de pompage se pose au sol sur la nappe, un arbre l'entraîne par le côté, et chaque joint de pompe lui fait tirer 4 buckets de brut. La nappe ne s'épuise pas. Un tuyau vide son réservoir.",
+                    items: ["pumpjack", "seal", "mecanique:probe"],
+                ),
+                (
+                    title: "Distiller",
+                    text: "La colonne de distillation se pose sur un foyer allumé et reçoit le brut par un tuyau. Un bucket de brut donne un quart de naphte, presque la moitié de gazole et le reste en mazout lourd, chaque fluide dans son propre réservoir de sortie : raccordez un tuyau par fluide, ou videz-les l'un après l'autre.",
+                    items: ["distiller", "mecanique:hearth"],
+                ),
+                (
+                    title: "Le moteur à carburant",
+                    text: "Un tuyau emplit son réservoir de naphte, de gazole, de mazout ou de brut ; il tourne tant qu'il en reste, sans foyer ni eau, et donne bien plus de rotation que la machine à piston. Le naphte brûle le plus économiquement, le brut le plus mal. De l'eau envoyée par erreur est rejetée.",
+                    items: ["fuel_engine", "mecanique:steam_engine"],
+                ),
+                (
+                    title: "Le bitume",
+                    text: "La cuve à bitume, entraînée par un arbre, épaissit le mazout lourd : un bucket donne quatre bitumes. Mêlé à de la pierre, il fait de l'asphalte, un sol noir pour les routes.",
+                    items: ["tar_vat", "bitumen", "asphalt"],
+                ),
+            ],
+        ),
+    ],
+)

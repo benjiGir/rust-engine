@@ -653,7 +653,7 @@ fn the_steam_engine_is_a_strong_boiler_that_the_wrench_reverses() {
     let mut h = placed("mecanique:steam_engine");
     let engine = h.registry.def(h.block_id("mecanique:steam_engine"));
     let boiler = engine.boiler.as_ref().unwrap();
-    assert_eq!((boiler.speed, boiler.water), (48.0, 50));
+    assert_eq!((boiler.speed, boiler.drink), (48.0, 50));
     // 48 tr/min × 128 : l'offre du plan.
     assert_eq!(engine.kinetic.as_ref().unwrap().capacity, 128.0);
     aim_with_wrench(&mut h, Vec3::Y);

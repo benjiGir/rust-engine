@@ -72,6 +72,10 @@ pub struct ProcessorDef {
     pub fluid_input: u32,
     #[serde(default)]
     pub fluid_output: u32,
+    /// Le nombre de réservoirs de sortie, chacun de la contenance `fluid_output` : une recette
+    /// qui donne plusieurs fluides les range chacun dans le sien (1 par défaut).
+    #[serde(default = "one")]
+    pub output_tanks: usize,
     /// La vitesse (tr/min) à laquelle un tick de jeu avance la recette d'un tick.
     #[serde(default = "reference_speed")]
     pub speed: f32,
@@ -203,9 +207,15 @@ impl ProcessorDef {
 
     /// Ses réservoirs, dans l'ordre : (contenance, rôle dans les réseaux).
     fn tanks(&self) -> impl Iterator<Item = (u32, Io)> {
-        [(self.fluid_input, Io::In), (self.fluid_output, Io::Out)]
+        let outputs = if self.fluid_output > 0 {
+            self.output_tanks
+        } else {
+            0
+        };
+        (self.fluid_input > 0)
+            .then_some((self.fluid_input, Io::In))
             .into_iter()
-            .filter(|t| t.0 > 0)
+            .chain(std::iter::repeat_n((self.fluid_output, Io::Out), outputs))
     }
 
     /// Le numéro du réservoir d'entrée et de celui de sortie, s'ils existent.
@@ -213,8 +223,38 @@ impl ProcessorDef {
         (self.fluid_input > 0).then_some(0)
     }
 
-    fn output_tank(&self) -> Option<usize> {
-        (self.fluid_output > 0).then(|| usize::from(self.fluid_input > 0))
+    /// Les numéros des réservoirs de sortie.
+    fn output_tanks(&self) -> std::ops::Range<usize> {
+        let first = usize::from(self.fluid_input > 0);
+        let count = if self.fluid_output > 0 {
+            self.output_tanks
+        } else {
+            0
+        };
+        first..first + count
+    }
+
+    /// Le réservoir où va chaque fluide produit : celui qui le contient déjà, sinon un vide
+    /// pas encore pris, avec de la place pour la quantité. `None` : la recette ne tient pas.
+    fn route_outputs(&self, tanks: &[FluidTank], recipe: &MachineRecipe) -> Option<Vec<usize>> {
+        let mut taken: Vec<usize> = Vec::new();
+        for (fluid, amount) in &recipe.fluid_outputs {
+            let room = |t: &FluidTank| t.capacity.saturating_sub(t.amount) >= *amount;
+            let index = self.output_tanks().find(|&i| {
+                !taken.contains(&i)
+                    && tanks
+                        .get(i)
+                        .is_some_and(|t| t.fluid.as_deref() == Some(fluid) && room(t))
+            });
+            let index = index.or_else(|| {
+                self.output_tanks().find(|&i| {
+                    !taken.contains(&i)
+                        && tanks.get(i).is_some_and(|t| t.fluid.is_none() && room(t))
+                })
+            })?;
+            taken.push(index);
+        }
+        Some(taken)
     }
 
     /// Ce que les réseaux d'objets voient d'elle : seuls les ingrédients de ses recettes entrent
@@ -451,15 +491,7 @@ impl Processor {
 
     /// Le réservoir de sortie peut-il recevoir ce que la recette produit ?
     fn has_room(&self, tanks: &[FluidTank], recipe: &MachineRecipe) -> bool {
-        recipe.fluid_outputs.iter().all(|(fluid, amount)| {
-            self.def
-                .output_tank()
-                .and_then(|i| tanks.get(i))
-                .is_some_and(|t| {
-                    t.fluid.as_deref().is_none_or(|f| f == fluid)
-                        && t.capacity.saturating_sub(t.amount) >= *amount
-                })
-        })
+        self.def.route_outputs(tanks, recipe).is_some()
     }
 
     /// Où ranger ces produits dans les cases de sortie (`None` : ils ne tiennent pas).
@@ -545,8 +577,9 @@ impl Processor {
                 }
             }
         }
-        for (fluid, amount) in &recipe.fluid_outputs {
-            if let Some(tank) = self.def.output_tank().and_then(|i| caps.tanks.get_mut(i)) {
+        if let Some(routes) = self.def.route_outputs(&caps.tanks, recipe) {
+            for ((fluid, amount), index) in recipe.fluid_outputs.iter().zip(routes) {
+                let tank = &mut caps.tanks[index];
                 tank.fluid = Some(fluid.clone());
                 tank.amount += amount;
             }

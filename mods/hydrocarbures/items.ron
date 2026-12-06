@@ -1,0 +1,7 @@
+// Le joint de la pompe s'use à chaque lot de pétrole ; le bitume vient du mazout.
+(
+    items: [
+        (id: "hydrocarbures:seal", name: "Joint de pompe", category: Material, color: (0.0436, 0.0444, 0.0360), icon: "seal"),
+        (id: "hydrocarbures:bitumen", name: "Bitume", category: Material, color: (0.0224, 0.0312, 0.0403), icon: "bitumen"),
+    ],
+)

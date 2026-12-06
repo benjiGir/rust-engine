@@ -1,0 +1,47 @@
+(
+    chapters: [(
+        id: "hydrocarbures:oil",
+        group: "core:mods",
+        title: "Hydrocarbures",
+        icon: "distiller",
+        quests: [
+            (
+                id: "hydrocarbures:oil/pumpjack",
+                title: "Le chevalet",
+                subtitle: "Pomper sans fin",
+                text: "Un engrenage, des plaques de fer et un arbre. Posé sur une nappe que la sonde a trouvée, il tire du brut, un joint de pompe à la fois.",
+                x: 0.0, y: 0.0, shape: Hexagon, size: 2.0,
+                after: ["mecanique:rotation/derrick"],
+                tasks: [Item(item: "pumpjack"), Item(item: "seal", count: 4)],
+                rewards: [Xp(30)],
+            ),
+            (
+                id: "hydrocarbures:oil/distiller",
+                title: "La colonne",
+                text: "Du fer-blanc, des plaques de fer et du verre. Sur un foyer allumé, un bucket de brut donne naphte, gazole et mazout.",
+                x: 3.0, y: 0.0,
+                after: ["hydrocarbures:oil/pumpjack"],
+                tasks: [Item(item: "distiller"), Item(item: "mecanique:hearth")],
+                rewards: [Xp(30)],
+            ),
+            (
+                id: "hydrocarbures:oil/engine",
+                title: "Un moteur à carburant",
+                text: "Plus de rotation que la vapeur, sans eau ni foyer, pourvu qu'un tuyau lui amène du carburant.",
+                x: 6.0, y: 0.0, shape: Diamond,
+                after: ["hydrocarbures:oil/distiller"],
+                tasks: [Item(item: "fuel_engine")],
+                rewards: [Xp(40)],
+            ),
+            (
+                id: "hydrocarbures:oil/bitumen",
+                title: "Du bitume",
+                text: "La cuve épaissit le mazout lourd. Avec de la pierre, le bitume fait de l'asphalte.",
+                x: 3.0, y: 2.5,
+                after: ["hydrocarbures:oil/distiller"],
+                tasks: [Item(item: "tar_vat"), Item(item: "asphalt", count: 8)],
+                rewards: [Xp(30)],
+            ),
+        ],
+    )],
+)

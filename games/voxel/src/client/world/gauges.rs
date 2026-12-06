@@ -16,6 +16,8 @@ enum Gauge {
     SightGlass,
     Restock,
     LyingTank,
+    OilColumn,
+    OilVat,
 }
 
 #[derive(Default)]
@@ -41,6 +43,10 @@ impl Gauges {
                     Some("core:tank") if is_model(&def.key, "mecanique:lying_tank") => {
                         Gauge::LyingTank
                     }
+                    Some("core:processor") if def.key == "hydrocarbures:distiller" => {
+                        Gauge::OilColumn
+                    }
+                    Some("core:processor") if def.key == "hydrocarbures:tar_vat" => Gauge::OilVat,
                     _ => return None,
                 };
                 Some((origin + IVec3::new(x as i32, y as i32, z as i32), gauge))
@@ -166,6 +172,45 @@ fn needle(out: &mut Vec<CubeInstance>, centre: Vec3, normal: Vec3, ratio: f32, l
     );
 }
 
+// Repères du bas des fenêtres dans le modèle, de haut en bas.
+const COLUMN_OILS: [(&str, f32); 3] = [
+    ("hydrocarbures:naphtha", 11.19),
+    ("hydrocarbures:diesel", 7.09),
+    ("hydrocarbures:heavy_oil", 2.99),
+];
+const VAT_OILS: [(&str, f32); 1] = [("hydrocarbures:heavy_oil", 3.94)];
+
+fn oil_fill(
+    out: &mut Vec<CubeInstance>,
+    foot: Vec3,
+    normal: Vec3,
+    size: [f32; 2],
+    tint: Vec3,
+    light: [f32; 2],
+) {
+    let [width, height] = size;
+    if height < 0.001 {
+        return;
+    }
+    out.push(
+        CubeInstance::new(
+            foot + Vec3::Y * height * 0.5,
+            Vec3::new(width, height, 0.003),
+            tint * 0.68,
+        )
+        .with_light(light[0], light[1]),
+    );
+    let lip = height.min(0.009);
+    out.push(
+        CubeInstance::new(
+            foot + normal * 0.002 + Vec3::Y * (height - lip * 0.5),
+            Vec3::new(width, lip, 0.003),
+            tint.lerp(Vec3::new(0.81, 0.70, 0.52), 0.37),
+        )
+        .with_light(light[0], light[1]),
+    );
+}
+
 impl crate::VoxelGame {
     pub(crate) fn draw_workshop_gauges(&self, out: &mut Vec<CubeInstance>) {
         const RANGE: f32 = 34.0;
@@ -205,6 +250,51 @@ impl crate::VoxelGame {
                 else {
                     continue;
                 };
+                if matches!(gauge, Gauge::OilColumn | Gauge::OilVat) {
+                    let (tanks, markers, width, height, depth): (_, &[_], _, _, _) =
+                        if matches!(gauge, Gauge::OilColumn) {
+                            (
+                                caps.tanks.get(1..).unwrap_or_default(),
+                                &COLUMN_OILS,
+                                4.12,
+                                1.57,
+                                3.0,
+                            )
+                        } else {
+                            (caps.tanks.as_slice(), &VAT_OILS, 3.48, 5.0, 2.5)
+                        };
+                    for &(key, bottom) in markers {
+                        let tanks = tanks.iter().filter(|t| t.fluid.as_deref() == Some(key));
+                        let capacity = tanks.clone().map(|t| t.capacity).max().unwrap_or(0);
+                        let amount = tanks.map(|t| t.amount).fold(0, u32::saturating_add);
+                        if capacity == 0 || amount == 0 {
+                            continue;
+                        }
+                        let Some(fluid) = world.fluids().and_then(|fluids| fluids.get(key)) else {
+                            continue;
+                        };
+                        let (r, g, b, _) = fluid.color;
+                        let ratio = (amount as f32 / capacity as f32).min(1.0);
+                        let base = cell.as_vec3() + Vec3::new(0.5, bottom / 16.0, 0.5);
+                        let offset = (8.0 - depth) / 16.0 + 0.004;
+                        for face in [IVec3::NEG_Z, IVec3::Z] {
+                            let normal = face.as_vec3();
+                            if (eye - base).dot(normal) <= offset || world.is_solid(cell + face) {
+                                continue;
+                            }
+                            let (sky, block) = world.light(cell + face);
+                            oil_fill(
+                                out,
+                                base + normal * offset,
+                                normal,
+                                [width / 16.0, height / 16.0 * ratio],
+                                Vec3::new(r, g, b),
+                                [f32::from(sky) / 15.0, f32::from(block) / 15.0],
+                            );
+                        }
+                    }
+                    continue;
+                }
                 if matches!(gauge, Gauge::SightGlass | Gauge::LyingTank) {
                     let Some(tank) = caps
                         .tanks

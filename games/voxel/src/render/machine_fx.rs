@@ -13,6 +13,7 @@ mod comfort;
 mod dock_fx;
 mod lore_fx;
 mod mail_flag;
+mod oil_fx;
 mod workshop;
 use dock_fx::DockMotion;
 
@@ -182,6 +183,17 @@ impl MachineFx {
                 break;
             }
             let key = def.key.split('[').next().unwrap_or(&def.key);
+            if key == "hydrocarbures:pumpjack" {
+                let angle = spinning.angle_of(cell, now).unwrap_or_default();
+                oil_fx::pump(
+                    def,
+                    cell.as_vec3(),
+                    angle.rem_euclid(std::f64::consts::TAU) as f32,
+                    spinner.light.map(|l| f32::from(l) / 15.0),
+                    out,
+                );
+                continue;
+            }
             if matches!(key, "mecanique:spring" | "mecanique:spring_release") {
                 let angle = spinning.angle_of(cell, now).unwrap_or_default();
                 comfort::coil(

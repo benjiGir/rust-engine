@@ -1,0 +1,7 @@
+// Les nappes de pétrole : un chevalet de pompage posé au sol sur l'une d'elles en tire sans fin
+// (voir `machine_recipes.ron`). La sonde de Mécanique les trouve comme les autres gisements.
+(
+    veins: [
+        (id: "oil", name: "Nappe de pétrole", chance: 14),
+    ],
+)

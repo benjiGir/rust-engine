@@ -557,8 +557,8 @@ impl MachineRecipes {
                 {
                     bail!("{origin} : une recette de « {kind} » n'a pas d'entrée ou de sortie");
                 }
-                if e.fluid_inputs.len() > 1 || e.fluid_outputs.len() > 1 {
-                    bail!("{origin} : « {kind} » : au plus un fluide en entrée et un en sortie");
+                if e.fluid_inputs.len() > 1 {
+                    bail!("{origin} : « {kind} » : au plus un fluide en entrée");
                 }
                 if e.extras.iter().any(|x| !(x.2 > 0.0 && x.2 <= 1.0)) {
                     bail!("{origin} : « {kind} » : la chance d'un produit va de 0 (exclu) à 1");

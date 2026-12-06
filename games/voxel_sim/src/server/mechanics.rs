@@ -5,6 +5,7 @@ mod comfort;
 mod hand;
 mod knife;
 mod mist;
+mod oil;
 mod prospect;
 mod siphon;
 mod stove;

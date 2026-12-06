@@ -1408,7 +1408,12 @@ impl BlockRegistry {
                 head,
                 heat: entry.heat,
                 burner: burner.clone(),
-                boiler: entry.boiler.clone().map(Arc::new),
+                boiler: entry.boiler.clone().map(|mut b| {
+                    for (fluid, _) in &mut b.fuel {
+                        *fluid = qualify(fluid, namespace);
+                    }
+                    Arc::new(b)
+                }),
                 flight: entry.flight,
                 motion: entry.motion.clone().map(Arc::new),
                 blower,
