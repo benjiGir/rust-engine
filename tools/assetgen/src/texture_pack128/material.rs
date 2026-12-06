@@ -28,6 +28,7 @@ pub(super) enum Surface {
 struct Tile {
     pixels: Vec<Pixel>,
     mean: [f32; 3],
+    relief: Vec<f32>,
 }
 
 pub(super) struct Atlas {
@@ -40,14 +41,25 @@ impl Atlas {
         let tiles = std::array::from_fn(|tile| {
             let pixels = scan.tile(tile);
             let mean = mean(&pixels);
-            Tile { pixels, mean }
+            let luminance =
+                |x: usize, y: usize| luminance(pixels[x % SIDE + y % SIDE * SIDE].map(f32::from));
+            let relief = (0..SIDE * SIDE)
+                .map(|i| {
+                    let (x, y) = (i % SIDE, i / SIDE);
+                    let nearby = luminance(x + SIDE - 3, y)
+                        + luminance(x + 3, y)
+                        + luminance(x, y + SIDE - 3)
+                        + luminance(x, y + 3);
+                    (luminance(x, y) - nearby * 0.25).clamp(-24.0, 24.0) / 128.0
+                })
+                .collect();
+            Tile {
+                pixels,
+                mean,
+                relief,
+            }
         });
         Ok(Self { tiles })
-    }
-
-    fn scan(&self, surface: Surface, x: usize, y: usize) -> (Pixel, [f32; 3]) {
-        let tile = &self.tiles[surface as usize];
-        (tile.pixels[x % SIDE + y % SIDE * SIDE], tile.mean)
     }
 
     /// La couleur moyenne de chaque espèce est conservée ; le scan apporte ses détails.
@@ -59,12 +71,15 @@ impl Atlas {
         y: usize,
         amount: f32,
     ) -> Pixel {
-        let (sample, center) = self.scan(surface, x, y);
-        let variation: [f32; 3] = std::array::from_fn(|i| (sample[i] as f32 - center[i]) / 128.);
+        let tile = &self.tiles[surface as usize];
+        let index = x % SIDE + y % SIDE * SIDE;
+        let variation: [f32; 3] =
+            std::array::from_fn(|i| (f32::from(tile.pixels[index][i]) - tile.mean[i]) / 128.);
         let relief = variation[0] * 0.25 + variation[1] * 0.60 + variation[2] * 0.15;
+        let detail = tile.relief[index] * 0.32;
         let rgb = std::array::from_fn(|i| {
             let local = pixel[i] as f32;
-            local + amount * (local * relief + 30. * (variation[i] - relief))
+            local + amount * (local * (relief + detail) + 30. * (variation[i] - relief))
         });
         rgba(rgb, pixel[3])
     }
@@ -112,12 +127,25 @@ impl Scan {
 
     pub(super) fn sample(&self, index: usize, u: f32, v: f32) -> Pixel {
         let location = |cell: usize, p: f32, dimension: usize| {
-            ((cell as f32 + 0.09 + 0.82 * p) * dimension as f32 / self.grid as f32) as usize
+            ((cell as f32 + 0.09 + 0.82 * p) * dimension as f32 / self.grid as f32 - 0.5)
+                .clamp(0.0, (dimension - 1) as f32)
         };
-        let x = location(index % self.grid, u, self.width);
-        let y = location(index / self.grid, v, self.height);
-        let i = (x + y * self.width) * self.channels;
-        [self.bytes[i], self.bytes[i + 1], self.bytes[i + 2], 255]
+        let u = location(index % self.grid, u, self.width);
+        let v = location(index / self.grid, v, self.height);
+        let (x, y) = (u as usize, v as usize);
+        let at = |x: usize, y: usize, channel: usize| {
+            let i = (x.min(self.width - 1) + y.min(self.height - 1) * self.width) * self.channels;
+            f32::from(self.bytes[i + channel])
+        };
+        let mix = |a: f32, b: f32, t: f32| a + (b - a) * t;
+        rgba(
+            std::array::from_fn(|c| {
+                let top = mix(at(x, y, c), at(x + 1, y, c), u.fract());
+                let bottom = mix(at(x, y + 1, c), at(x + 1, y + 1, c), u.fract());
+                mix(top, bottom, v.fract())
+            }),
+            255,
+        )
     }
 }
 
@@ -158,6 +186,10 @@ pub(super) fn rgba(rgb: [f32; 3], alpha: u8) -> Pixel {
     [r, g, b, alpha]
 }
 
+fn luminance([r, g, b, _]: [f32; 4]) -> f32 {
+    r * 0.25 + g * 0.60 + b * 0.15
+}
+
 fn mean(pixels: &[Pixel]) -> [f32; 3] {
     let mut colors = [0.; 3];
     let mut count = 0.;
@@ -170,8 +202,12 @@ fn mean(pixels: &[Pixel]) -> [f32; 3] {
     colors.map(|channel| channel / f32::max(count, 1.))
 }
 
-/// Redessine les dégradés proches sans adoucir les marquages, la transparence ou les rivets.
+/// Reconstruit les couleurs selon leur contraste, en conservant le masque et les petits traits.
 pub(super) fn source_pixel(source: &[Pixel], native: usize, x: usize, y: usize) -> Pixel {
+    if native == SIDE {
+        let color = source[x + y * SIDE];
+        return if color[3] == 0 { [0; 4] } else { color };
+    }
     let scale = native as f32 / SIDE as f32;
     let at = |x: i32, y: i32| {
         source[x.rem_euclid(native as i32) as usize + y.rem_euclid(native as i32) as usize * native]
@@ -190,9 +226,9 @@ pub(super) fn source_pixel(source: &[Pixel], native: usize, x: usize, y: usize) 
     for (dx, ax) in [(0, 1. - a), (1, a)] {
         for (dy, by) in [(0, 1. - b), (1, b)] {
             let p = at(u.floor() as i32 + dx, v.floor() as i32 + dy);
-            let jump = (0..3).map(|c| p[c].abs_diff(nearest[c])).max().unwrap();
-            if p[3] == nearest[3] && jump <= 32 {
-                let w = ax * by;
+            if p[3] == nearest[3] {
+                let jump = (0..3).map(|c| p[c].abs_diff(nearest[c])).max().unwrap();
+                let w = ax * by / (1.0 + (f32::from(jump) / 70.0).powi(2));
                 total += w;
                 for c in 0..3 {
                     rgb[c] += p[c] as f32 * w;
@@ -208,7 +244,7 @@ pub(super) fn source_pixel(source: &[Pixel], native: usize, x: usize, y: usize) 
 fn photo(name: &str) -> Option<(Surface, f32)> {
     use Surface::*;
     Some(match name {
-        "stone" => (Stone, 0.53),
+        "stone" => (Stone, 0.73),
         "deepstone" => (Slate, 0.77),
         "cobblestone" | "mossy_cobblestone" => (Masonry, 1.10),
         "dirt" | "coarse_dirt" | "podzol_top" => (Earth, 1.20),
@@ -386,4 +422,26 @@ pub(super) fn draw(
             atlas.detail(pixel, surface, u, v, amount)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adjacent_colors_reconstruct_a_gradient_without_leaking_into_cutouts() {
+        let source: Vec<_> = (0..16 * 16)
+            .map(|i| match i % 16 {
+                0..8 => [56, 56, 56, 255],
+                8..14 => [120, 120, 120, 255],
+                _ => [240, 0, 0, 0],
+            })
+            .collect();
+        let dark_edge = source_pixel(&source, 16, 63, 64);
+        let light_edge = source_pixel(&source, 16, 64, 64);
+        assert!(56 < dark_edge[0] && light_edge[0] < 120);
+        assert!(light_edge[0] - dark_edge[0] < 30);
+        assert_eq!(source_pixel(&source, 16, 111, 64), [120, 120, 120, 255]);
+        assert_eq!(source_pixel(&source, 16, 112, 64), [0; 4]);
+    }
 }

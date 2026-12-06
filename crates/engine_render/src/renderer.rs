@@ -2184,7 +2184,8 @@ fn create_texture_bind_group(
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
     });
-    let filter = if side == 128 {
+    let realistic = side == 128;
+    let filter = if realistic {
         wgpu::FilterMode::Linear
     } else {
         wgpu::FilterMode::Nearest
@@ -2194,11 +2195,12 @@ fn create_texture_bind_group(
         // `Repeat` : la texture se répète sur les grands quads du greedy.
         address_mode_u: wgpu::AddressMode::Repeat,
         address_mode_v: wgpu::AddressMode::Repeat,
-        // Le pack réaliste filtre ses matières de près. Les packs pixel art restent nets.
-        // Les mipmaps limitent le scintillement de loin.
+        // Le filtrage anisotrope garde le détail le long des surfaces vues de biais,
+        // avec des mipmaps pour éviter le scintillement. Les autres packs gardent leurs pixels.
         mag_filter: filter,
         min_filter: filter,
         mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        anisotropy_clamp: if realistic { 8 } else { 1 },
         ..Default::default()
     });
     device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -2354,6 +2356,12 @@ mod texture_pack_tests {
     }
 
     #[test]
+    fn texture_packs_validate_the_sampler_and_mip_chain_without_a_gpu() {
+        let (device, queue) = wgpu::Device::noop(&wgpu::DeviceDescriptor::default());
+        check_texture_packs(&device, &queue);
+    }
+
+    #[test]
     #[ignore = "nécessite un adaptateur GPU pour vérifier les quatre résolutions"]
     fn gpu_texture_packs_upload_all_mips_and_can_return_to_16() {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
@@ -2363,31 +2371,15 @@ mod texture_pack_tests {
         let (device, queue) =
             pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
                 .expect("périphérique GPU");
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("texture pack test"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2Array,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
+        check_texture_packs(&device, &queue);
+    }
+
+    fn check_texture_packs(device: &wgpu::Device, queue: &wgpu::Queue) {
+        let layout = block_texture_layout(device);
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         for side in [16, 32, 64, 128, 16] {
             let layers = vec![[120, 180, 90, 255].repeat(side * side); 3];
-            let _binding = create_texture_bind_group(&device, &queue, &layout, &layers);
+            let _binding = create_texture_bind_group(device, queue, &layout, &layers);
             queue.submit([]);
         }
         device.poll(wgpu::PollType::wait_indefinitely()).unwrap();

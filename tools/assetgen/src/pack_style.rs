@@ -221,6 +221,17 @@ fn wave(cycles: f32) -> f32 {
     (std::f32::consts::TAU * cycles).sin()
 }
 
+fn smooth_grain(u: f32, v: f32, columns: usize, rows: usize) -> f32 {
+    let (u, v) = (u * columns as f32, v * rows as f32);
+    let (x, y) = (u as usize, v as usize);
+    let fade = |t: f32| t * t * (3.0 - 2.0 * t);
+    let (a, b) = (fade(u.fract()), fade(v.fract()));
+    let sample = |dx, dy| vari((x + dx) % columns, (y + dy) % rows, 0xab16);
+    let top = sample(0, 0) * (1.0 - a) + sample(1, 0) * a;
+    let bottom = sample(0, 1) * (1.0 - a) + sample(1, 1) * a;
+    top * (1.0 - b) + bottom * b
+}
+
 impl Style {
     /// La plage et la direction des motifs changent aussi à l'échelle d'un bloc.
     fn finish(self, mat: Material, x: usize, y: usize, side: usize) -> f32 {
@@ -263,19 +274,16 @@ impl Style {
                 patina + pore.signum() * pore.abs().powi(2) * 27.0
             }
             Self::Raw => {
-                let (along, across) = match mat {
-                    Wood | Leaf | Organic => (x, y / 7),
-                    Metal | Mineral | Glass => (x / 8, y),
-                    Cloth | Creature => (x / 2, y / 2),
-                    _ => (x, y),
+                let (columns, rows) = match mat {
+                    Wood => (14, 53),
+                    Metal | Mineral => (9, 64),
+                    Cloth => (43, 42),
+                    Glass | Liquid => (9, 11),
+                    _ => (26, 29),
                 };
-                let scratch = vari(along, across, 0xab16);
-                let patch = match mat {
-                    Wood | Cloth | Creature => wave(4.0 * u + 0.35 * wave(2.0 * v)),
-                    Metal | Glass | Mineral => wave(2.0 * v + 0.35 * wave(u)),
-                    _ => wave(3.0 * u + v) * wave(3.0 * v - u),
-                };
-                scratch * (7.0 + patch * 4.0) + patch * 5.0
+                let grain = smooth_grain(u, v, columns, rows);
+                let patina = smooth_grain(v, u, 5, 6);
+                grain * (8.0 + patina * 3.0) + patina * 5.0 + vari(x, y, 0x791c) * 2.0
             }
         }
     }
@@ -300,9 +308,9 @@ impl Style {
             Self::Raw => {
                 let ambient = (0.50 - light / 255.0) * 7.5;
                 match mat {
-                    Rock | Metal | Crafted | Glass => ([-7.5 + ambient, -3.0, 4.0], 0.87),
-                    Ground | Leaf => ([-2.0, 3.0, 1.0], 0.79),
-                    Wood | Organic => ([3.0, -4.0, -5.0], 0.88),
+                    Rock | Metal | Crafted | Glass => ([-5.0 + ambient, -2.0, 2.5], 0.92),
+                    Ground | Leaf => ([-2.0, 3.0, 1.0], 0.90),
+                    Wood | Organic => ([3.0, -4.0, -5.0], 0.93),
                     _ => ([0.0, 0.0, 2.0], 0.96),
                 }
             }

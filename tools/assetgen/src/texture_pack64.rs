@@ -278,18 +278,18 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
                 {
                     continue;
                 }
-                let native = if matches!(
-                    ns.as_str(),
-                    "mecanique" | "envol" | "courant" | "savoir" | "cuisine"
-                ) {
-                    let artwork = if ns == "envol" {
+                let industry = crate::textures::industry::contains(&ns, kind, &name);
+                let native = if industry
+                    || matches!(
+                        ns.as_str(),
+                        "mecanique" | "envol" | "courant" | "savoir" | "cuisine"
+                    ) {
+                    let artwork = if industry {
+                        crate::textures::industry::draw(&name, SIDE, kind == "items")
+                    } else if ns == "envol" {
                         crate::textures::flight::draw(&name, SIDE, kind == "items")
                     } else {
-                        if crate::textures::industry::contains(&ns, kind, &name) {
-                            crate::textures::industry::draw(&name, SIDE, kind == "items")
-                        } else {
-                            crate::mechanical_art::draw(&name, SIDE, kind == "items")
-                        }
+                        crate::mechanical_art::draw(&name, SIDE, kind == "items")
                     };
                     artwork.map(|pixels| {
                         pixels
