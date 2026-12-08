@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use engine_render::{CubeInstance, egui};
-use engine_voxel::{BlockRegistry, ItemId, ItemRegistry, World, rotate_y};
+use engine_voxel::{BlockRegistry, ItemId, ItemRegistry, Swell, World, rotate_y};
 use glam::{Vec2, Vec3, Vec4};
 
 use crate::VoxelGame;
@@ -34,6 +34,21 @@ pub struct DrawEnv<'a> {
     pub alpha: f32,
     /// Le temps réel depuis le lancement (la rotation des objets).
     pub time: f32,
+    /// La houle qui porte ce qui flotte.
+    pub swell: Swell,
+}
+
+/// De combien la houle soulève ce qui flotte, les pieds en `feet` : rien si l'on a pied.
+/// `reach` : à quelle hauteur au-dessus des pieds chercher la surface.
+fn afloat(env: &DrawEnv, feet: Vec3, reach: f32) -> Option<f32> {
+    let water = |p: Vec3| {
+        env.world
+            .registry()
+            .def(env.world.block(p.floor().as_ivec3()))
+            .liquid
+    };
+    (water(feet + Vec3::Y * 0.05) && water(feet - Vec3::Y * 0.4))
+        .then(|| env.swell.lift(env.world, feet + Vec3::Y * reach))
 }
 
 /// Le côté d'un objet au sol, et d'un projectile.
@@ -85,7 +100,13 @@ fn player_parts() -> &'static [MobPart] {
 pub fn draw(entities: &ClientEntities, env: &DrawEnv, out: &mut Vec<CubeInstance>) {
     let now = entities.now(env.alpha);
     for (_, view) in entities.iter() {
-        let pose = view.pose_at(now);
+        let mut pose = view.pose_at(now);
+        if matches!(
+            view.kind,
+            EntityKind::Mob { .. } | EntityKind::Player { .. }
+        ) {
+            pose.position.y += afloat(env, pose.position, 0.8).unwrap_or(0.0);
+        }
         match &view.kind {
             EntityKind::Mob { kind, .. } => {
                 let Some(def) = env.mobs.get(*kind) else {
@@ -351,7 +372,11 @@ fn draw_item(
     let (sky, block) = env
         .world
         .light((pose.position + Vec3::Y * 0.2).floor().as_ivec3());
-    let bob = (env.time * 2.5 + pose.yaw).sin() * 0.05 + 0.08;
+    // Sur l'eau, la houle le balance à la place de son petit sautillement.
+    let bob = match afloat(env, pose.position, 0.2) {
+        Some(wave) => 0.08 + wave,
+        None => (env.time * 2.5 + pose.yaw).sin() * 0.05 + 0.08,
+    };
     // Une pile de plusieurs objets : un cube un peu plus gros.
     let size = if stack.count > 1 {
         ITEM_SIZE * 1.15
@@ -505,6 +530,7 @@ pub(crate) mod support {
             world: streamer.world(),
             alpha,
             time: 1.0,
+            swell: Swell::default(),
         };
         let mut out = Vec::new();
         draw(&entities, &env, &mut out);

@@ -323,6 +323,7 @@ impl VoxelGame {
             ..Camera::default()
         };
         renderer.set_vsync(settings.vsync);
+        renderer.water_reflections = settings.water_reflections;
         if let Some(speed) = autofly {
             log::info!("vol automatique à {speed} blocs/s");
         }
@@ -739,6 +740,7 @@ impl VoxelGame {
                 world: self.client.view.world(),
                 alpha,
                 time: self.client.renderer.time,
+                swell: self.client.water_fx.swell,
             },
             &mut mob_boxes,
         );

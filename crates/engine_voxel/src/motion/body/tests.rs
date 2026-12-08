@@ -415,3 +415,49 @@ fn a_ship_without_its_terrain_waits() {
     run(&mut grids, &world, 0.0, 1.0);
     assert!(read(&grids, 1).position.y < 8.0, "il reprend sa chute");
 }
+
+#[test]
+fn the_swell_rocks_a_raft_afloat_and_leaves_a_beached_one_alone() {
+    // La hauteur la plus basse et la plus haute, et le plus fort penchant, une fois posé.
+    let rock = |water: bool| {
+        let world = arena(water);
+        let mut grids = alone(raft(if water { 6.8 } else { 1.5 }));
+        let (mut low, mut high, mut tilt) = (f32::MAX, f32::MIN, 0.0_f32);
+        for step in 0..1200 {
+            grids.set_swell(Some(crate::Swell::new(f64::from(step) / 60.0, 1.0)));
+            run(&mut grids, &world, 0.0, 1.0 / 60.0 + 1e-4);
+            if step > 600 {
+                let grid = read(&grids, 1);
+                low = low.min(grid.position.y);
+                high = high.max(grid.position.y);
+                tilt = tilt.max(grid.tilt_angle());
+            }
+        }
+        (high - low, tilt)
+    };
+    let (heave, tilt) = rock(true);
+    assert!(heave > 0.03 && heave < 0.4, "il monte et descend : {heave}");
+    assert!(tilt > 0.004 && tilt < 0.2, "il roule et tangue : {tilt}");
+    let (heave, tilt) = rock(false);
+    assert!(heave < 0.005 && tilt < 0.005, "à terre : {heave}, {tilt}");
+}
+
+#[test]
+fn flowing_water_carries_a_raft_downstream() {
+    let mut world = arena(true);
+    // La surface descend vers +x.
+    for x in -20..20 {
+        for z in -20..20 {
+            let (chunk, [cx, cy, cz]) = World::split(IVec3::new(x, 6, z));
+            let amount = (4096 - (x + 20) * 100) as u16;
+            world
+                .chunk_mut(chunk)
+                .set_fluid_amount(cx, cy, cz, Some(amount));
+        }
+    }
+    let mut grids = alone(raft(6.8));
+    run(&mut grids, &world, 0.0, 8.0);
+    let grid = read(&grids, 1);
+    assert!(grid.position.x > 0.2, "x = {}", grid.position.x);
+    assert!(grid.position.z.abs() < 0.1, "z = {}", grid.position.z);
+}

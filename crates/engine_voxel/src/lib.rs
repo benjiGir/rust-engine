@@ -64,6 +64,7 @@ pub use chisel::{ChiselGroup, ChiselGroups, ChiselMode};
 pub use chunk::{BlockEntity, CHUNK_SIZE, Chunk, DEFAULT_LIGHT, WireError};
 pub use edited_surface::{ChunkSurface, EditedSurfaces};
 pub use fluids::sim::{FULL as FLUID_FULL, FluidKind, FluidReport, FluidSim};
+pub use fluids::swell::Swell;
 pub use fluids::{FluidDef, FluidRegistry};
 pub use grid::{BlockAccess, GridId, GridPos, Grids};
 pub use items::{

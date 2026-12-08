@@ -32,7 +32,9 @@ use crate::registry::{BlockBox, BlockDef, BlockRegistry, RotationAxis, Shape, Ti
 use crate::world::World;
 
 mod binary;
+mod motion;
 mod shaped;
+mod shore;
 mod tints;
 mod vegetation;
 
@@ -311,8 +313,13 @@ impl ChunkMesh {
             }
         }
         let depths = order.map(|c| look.water_depth[c]);
-        for (((position, corner), drop), depth) in
-            positions.into_iter().zip(corners).zip(drops).zip(depths)
+        let water = look.flags & FLAG_LAVA == FLAG_WATER;
+        for ((((position, corner), drop), depth), source) in positions
+            .into_iter()
+            .zip(corners)
+            .zip(drops)
+            .zip(depths)
+            .zip(order)
         {
             // La surface d'un fluide : le coin descend selon la quantité.
             let position = position - Vec3::Y * (drop as f32 / 255.0);
@@ -329,7 +336,17 @@ impl ChunkMesh {
             );
             let vertex = self.vertices.last_mut().expect("sommet ajouté");
             vertex.light[3] = depth;
-            vertex.position[3] = look.side_tint;
+            // Pour l'eau, ce champ dit au shader si la houle soulève le sommet (bit 0), de
+            // combien il est sous le sommet d'une chute (bits 1 à 7) et d'où il part quand la
+            // quantité vient de changer (octet haut).
+            vertex.position[3] = if water {
+                vertex.normal[3] = look.shore[source] as i8;
+                u16::from(look.swell >> source & 1)
+                    | u16::from(look.descent[source]) << 1
+                    | u16::from(look.motion[source] as u8) << 8
+            } else {
+                look.side_tint
+            };
         }
         // Un quad se coupe en deux triangles par une diagonale. Si l'éclairage varie
         // d'un coin à l'autre, le choix de la diagonale se voit : on coupe selon la
@@ -427,6 +444,28 @@ struct FaceLook {
     drops: [u8; 4],
     /// Profondeur optique de l'eau, moyennée aux coins pour raccorder les cellules.
     water_depth: [u8; 4],
+    /// Un bit par coin du dessus d'une eau que la houle peut soulever. Une telle face n'est pas
+    /// fusionnée : il faut un sommet par bloc pour dessiner les vagues.
+    swell: u8,
+    /// D'où part chaque coin du haut d'une eau qui vient de changer, en 127e de bloc au-dessus
+    /// de sa hauteur actuelle (voir `mesh/motion.rs`). Une telle face n'est pas fusionnée.
+    motion: [i8; 4],
+    /// Pour l'eau, à chaque coin : la proximité d'une berge (dessus) ou du pied d'une chute
+    /// (côtés), de 0 (loin) à 127 (dessus). Voir `mesh/shore.rs`.
+    shore: [u8; 4],
+    /// De combien chaque coin du côté d'une chute est sous son sommet, en 8e de bloc.
+    descent: [u8; 4],
+}
+
+impl FaceLook {
+    /// Peut-on réunir cette face à ses voisines identiques ? Pas si l'eau y a besoin d'un
+    /// sommet par bloc : la houle, un glissement, ou une valeur qui change d'un coin à l'autre.
+    fn merges(&self) -> bool {
+        self.swell == 0
+            && self.motion == [0; 4]
+            && self.shore == [self.shore[0]; 4]
+            && self.descent == [0; 4]
+    }
 }
 
 /// Un chunk et ses 26 voisins : tout ce qu'il faut pour le mailler.
@@ -457,6 +496,7 @@ pub struct Neighbourhood {
     spinning: bool,
     rail_instruments: bool,
     animated_models: Option<Arc<std::collections::HashSet<IVec3>>>,
+    trails: Option<Box<[Option<Arc<crate::fluids::trail::FluidTrail>>; 27]>>,
     /// La plus basse couche de chunks du monde : en dessous, un chunk absent est le vide noir.
     bottom: i32,
 }
@@ -496,6 +536,7 @@ impl Neighbourhood {
             spinning: false,
             rail_instruments: false,
             animated_models: None,
+            trails: None,
             bottom: world.vertical().start,
         })
     }
@@ -552,10 +593,20 @@ impl Neighbourhood {
     /// l'air (l'air tire le bord vers le bas, comme une cascade qui déborde). Si une des
     /// quatre est recouverte de fluide, le coin est tout en haut.
     fn corner_height(&self, fluid: BlockId, y: i32, cx: i32, cz: i32) -> f32 {
+        self.corner_average(y, cx, cz, |cell| self.fluid_height(fluid, cell))
+    }
+
+    fn corner_average(
+        &self,
+        y: i32,
+        cx: i32,
+        cz: i32,
+        height: impl Fn(IVec3) -> Option<f32>,
+    ) -> f32 {
         let (mut sum, mut count) = (0.0, 0.0);
         for (dx, dz) in [(-1, -1), (0, -1), (-1, 0), (0, 0)] {
             let cell = IVec3::new(cx + dx, y, cz + dz);
-            match self.fluid_height(fluid, cell) {
+            match height(cell) {
                 Some(h) if h >= 1.0 => return 1.0,
                 Some(h) => {
                     sum += h;
@@ -574,6 +625,19 @@ impl Neighbourhood {
         } else {
             sum / count
         }
+    }
+
+    /// Le coin est-il en pleine eau calme : quatre cellules pleines autour de lui, à l'air libre ?
+    /// Une rive, une chute, un nénuphar ou une eau qui coule le retiennent, pour que la surface
+    /// ne se décolle de rien.
+    fn open_water_corner(&self, fluid: BlockId, corner: IVec3) -> bool {
+        [(-1, -1), (0, -1), (-1, 0), (0, 0)]
+            .into_iter()
+            .all(|(dx, dz)| {
+                let cell = corner + IVec3::new(dx, 0, dz);
+                self.get(cell + IVec3::Y).is_air()
+                    && self.fluid_height(fluid, cell) == Some(FLUID_SURFACE)
+            })
     }
 
     fn corner_water_depth(&self, corner: IVec3) -> f32 {
@@ -769,8 +833,10 @@ impl Neighbourhood {
         let tint = self.tint(tint_kind, p.x, p.z);
         // Un fluide : la hauteur de chaque coin du haut, moyenne des cellules qui le
         // partagent (pas de marche ni de trou entre deux cellules voisines).
+        let mut motion = [0; 4];
         let drops = if def.liquid {
-            [(-1, -1), (1, -1), (1, 1), (-1, 1)].map(|(su, sv)| {
+            std::array::from_fn(|i| {
+                let (su, sv) = [(-1, -1), (1, -1), (1, 1), (-1, 1)][i];
                 let mut vertex = if face.positive {
                     face.normal()
                 } else {
@@ -783,7 +849,9 @@ impl Neighbourhood {
                     vertex += v;
                 }
                 if vertex.y == 1 {
-                    let height = self.corner_height(block, p.y, p.x + vertex.x, p.z + vertex.z);
+                    let (cx, cz) = (p.x + vertex.x, p.z + vertex.z);
+                    motion[i] = self.corner_motion(block, p.y, cx, cz);
+                    let height = self.corner_height(block, p.y, cx, cz);
                     ((1.0 - height) * 255.0).round() as u8
                 } else {
                     0
@@ -805,8 +873,26 @@ impl Neighbourhood {
         } else {
             [255; 4]
         };
+        let swell = if flags & FLAG_LAVA == FLAG_WATER && face.axis == 1 && face.positive {
+            [IVec3::ZERO, u, u + v, v]
+                .iter()
+                .enumerate()
+                .filter(|&(_, &offset)| self.open_water_corner(block, p + offset))
+                .fold(0, |bits, (corner, _)| bits | 1 << corner)
+        } else {
+            0
+        };
+        let (shore, descent) = if flags & FLAG_LAVA == FLAG_WATER {
+            self.water_edges(block, p, face)
+        } else {
+            ([0; 4], [0; 4])
+        };
         let fire = self.furnace_fire(p, def, face);
         FaceLook {
+            swell,
+            motion,
+            shore,
+            descent,
             block,
             texture,
             side_tint,
@@ -1562,13 +1648,15 @@ fn greedy(hood: &Neighbourhood) -> ChunkMesh {
                         i += 1;
                         continue;
                     };
+                    let merges = look.merges();
                     let mut width = 1;
-                    while i + width < n && mask[i + width + j * n] == Some(look) {
+                    while merges && i + width < n && mask[i + width + j * n] == Some(look) {
                         width += 1;
                     }
                     let mut height = 1;
                     // `all` s'arrête au premier `false` : on teste la ligne suivante entière.
-                    while j + height < n
+                    while merges
+                        && j + height < n
                         && (0..width).all(|k| mask[i + k + (j + height) * n] == Some(look))
                     {
                         height += 1;
@@ -1625,6 +1713,36 @@ mod tests {
                 .iter()
                 .all(|v| v.texture & FLAG_LAVA == FLAG_WATER)
         );
+    }
+
+    #[test]
+    fn open_water_keeps_a_vertex_per_block_and_its_banks_stay_put() {
+        let mut world = World::new();
+        let water = world.registry().id("core:water").unwrap();
+        // Un bassin de 6 × 6 entouré de pierre.
+        for x in 3..11 {
+            for z in 3..11 {
+                let rim = x == 3 || x == 10 || z == 3 || z == 10;
+                world.set_block(IVec3::new(x, 4, z), if rim { stone() } else { water });
+                world.set_block(IVec3::new(x, 3, z), stone());
+            }
+        }
+        let hood = Neighbourhood::from_world(&world, IVec3::ZERO).unwrap();
+        for mesher in [Mesher::Greedy, Mesher::Binary] {
+            let mesh = mesher.mesh(&hood);
+            let surface: Vec<_> = mesh
+                .vertices
+                .iter()
+                .filter(|v| v.texture & FLAG_LAVA == FLAG_WATER && v.normal[1] > 0)
+                .collect();
+            assert_eq!(surface.len(), 36 * 4, "un quad par bloc de pleine eau");
+            for vertex in surface {
+                let at = vertex.local_position();
+                let (x, z) = (at.x, at.z);
+                let inside = (4.5..9.5).contains(&x) && (4.5..9.5).contains(&z);
+                assert_eq!(vertex.position[3] == 1, inside, "sommet ({x}, {z})");
+            }
+        }
     }
 
     #[test]

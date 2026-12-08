@@ -18,7 +18,6 @@ struct Camera {
     shadow_projection: mat4x4<f32>,
     // Poids de l’ombre, lumière lunaire, profondeur en blocs, mélange des deux angles.
     shadow_strength: vec4<f32>,
-    water_rings: array<vec4<f32>, 8>,
     cloud_weather: vec4<u32>,
     shadow_projection_next: mat4x4<f32>,
     // xy : direction du vent (unitaire, dans le plan horizontal), z : sa force (0 à 1), w :
@@ -109,6 +108,9 @@ struct VertexOut {
     @location(9) @interpolate(flat) side_tint: u32,
     // 1 pour un maillage de terrain lointain (positions à l'échelle).
     @location(10) @interpolate(flat) is_far: u32,
+    // Pour l'eau. x : la proximité d'une berge (dessus) ou du pied d'une chute (côtés), de 0 à 1.
+    // y : la hauteur sous le sommet de la chute, en blocs.
+    @location(11) water_edge: vec2<f32>,
 };
 
 // Fait tourner un vecteur autour de l'axe vertical (même convention que `rotate_y` côté jeu).
@@ -201,6 +203,30 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
         }
         world = vertex.origin.xyz + local;
     }
+    // La houle soulève l'eau libre : le maillage marque les sommets éloignés des rives et des
+    // chutes (`position.w`). Elle s'éteint au loin et à l'abri du ciel.
+    let water = (vertex.texture & FLAG_LAVA) == FLAG_WATER;
+    if water && (vertex.position.w & 1u) == 1u {
+        let reach = 1.0 - smoothstep(48.0, 96.0, distance(world.xz, camera.position_fog_start.xz));
+        let shelter = 0.3 + 0.7 * smoothstep(0.34, 0.89, vertex.light.x);
+        world.y += swell(world.xz, camera.wind_flow.z, camera.wind_flow.w).x * reach * shelter;
+    }
+    // Une eau qui vient de changer glisse de son ancienne hauteur à la nouvelle, le temps d'un
+    // pas de la simulation (`position.w`, octet haut ; `lean.x`, l'heure de l'envoi).
+    let glide = vertex.position.w >> 8u;
+    if water && glide != 0u {
+        let from_height = f32(bitcast<i32>(glide << 24u) >> 24u) / 127.0;
+        let done = clamp((camera.sun_color.w - vertex.lean.x) / 0.1, 0.0, 1.0);
+        world.y += from_height * (1.0 - done);
+    }
+    // Le côté d'une chute ondule. Le décalage ne dépend que du point : deux faces qui partagent
+    // un sommet restent jointes.
+    let drop = f32((vertex.position.w >> 1u) & 127u) / 8.0;
+    if water && drop > 0.0 && abs(vertex.normal.y) < 0.5 {
+        let wave = camera.sun_color.w * 5.5;
+        world.x += sin(world.y * 2.1 + wave + world.z * 3.1) * 0.055;
+        world.z += sin(world.y * 2.6 + wave * 0.86 + world.x * 2.7) * 0.055;
+    }
     var position = world;
     // Le vent (voir `sway.wgsl`) : une plante, un feuillage ou une algue. Un endroit coupé du
     // ciel est à l'abri.
@@ -226,9 +252,10 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
     // Interpolée entre les sommets : c'est ce qui rend la lumière « douce ».
     out.light = vertex.light.xyz;
     out.water_depth = vertex.light.w * 4.0;
+    out.water_edge = select(vec2<f32>(0.0), vec2<f32>(max(vertex.normal.w, 0.0), drop), water);
     out.texture = vertex.texture & TEXTURE_MASK;
     out.flags = vertex.texture & ~TEXTURE_MASK;
-    out.side_tint = vertex.position.w;
+    out.side_tint = select(vertex.position.w, 0u, water);
     out.is_far = select(0u, 1u, vertex.uv_base.w > 1.0);
     return out;
 }
@@ -320,25 +347,38 @@ fn caustics(p: vec2<f32>, t: f32) -> f32 {
     return pow(1.0 - abs((a + b + c) / 3.0), 6.0);
 }
 
-// Les filets d'une chute d'eau : des rubans verticaux de largeurs et de vitesses différentes,
-// dont des bandes plus claires descendent. `along` : la position en travers de la chute ;
-// `down` : la hauteur (elle diminue le long du courant). Renvoie 0 (rien) à 1 (un filet clair).
-fn fall_streaks(along: f32, down: f32, t: f32) -> f32 {
-    var total = 0.0;
-    for (var layer = 0; layer < 2; layer++) {
-        let scale = select(5.0, 11.0, layer == 1);
-        let flutter = sin(down * 1.7 + t * 2.8 + along * 2.2) * 0.21;
-        let column = (along + flutter / scale) * scale + f32(layer) * 17.0;
-        let id = floor(column);
-        let f = fract(column);
-        let h = fract(sin(id * 12.9898 + f32(layer) * 3.7) * 43758.5453);
-        // Les bords du ruban s'adoucissent : pas de colonnes nettes comme une grille.
-        let ribbon = smoothstep(0.0, 0.3, f) * (1.0 - smoothstep(0.7, 1.0, f));
-        let band = fract(down * (0.22 + 0.1 * h) + t * (1.4 + 1.6 * h) + h * 9.0);
-        let bright = smoothstep(0.0, 0.18, band) * (1.0 - smoothstep(0.3, 0.75, band));
-        total += ribbon * (0.25 + 0.75 * bright) * select(1.0, 0.6, layer == 1);
-    }
-    return clamp(total * 0.7, 0.0, 1.0);
+// La nappe d'une chute d'eau. `along` : la position en travers ; `course` : la position le long
+// du courant, qui grandit vers l'aval.
+// x : l'épaisseur de la nappe, y : les paquets d'eau blanche (0 à 1 chacun).
+fn fall_sheet(along: f32, course: f32, t: f32) -> vec2<f32> {
+    let flight = course - t * 4.2;
+    let warp = wind_noise(vec2<f32>(along, flight * 0.5), 0.5).x - 0.5;
+    let u = along + warp * 0.3;
+    let broad = wind_noise(vec2<f32>(u, flight * 0.16), 0.25).x;
+    let threads = wind_noise(vec2<f32>(u + 7.3, flight * 0.09 - t * 0.2), 0.125).x;
+    let clumps = wind_noise(vec2<f32>(u + 3.1, flight * 0.45 - t * 0.35), 0.25).x;
+    return vec2<f32>(broad * 0.55 + threads * 0.45, clumps * 0.7 + threads * 0.3);
+}
+
+// L'écume du rivage à `distance` blocs de la berge. `shallow` : la pente du fond, qui renforce
+// le ressac sur une plage.
+fn shore_foam(p: vec2<f32>, distance: f32, shallow: f32, t: f32) -> f32 {
+    // La distance connue aux coins des blocs est anguleuse : le bruit lui rend un trait vivant.
+    let wander = wind_noise(p + vec2<f32>(t * 0.11, -t * 0.08), 0.5).x - 0.5;
+    let broken = wind_noise(p - vec2<f32>(t * 0.17, t * 0.12), 0.25).x;
+    let fine = wind_noise(p + vec2<f32>(-t * 0.23, t * 0.19), 0.125).x;
+    let d = distance + wander * 0.7;
+    let lace = broken * 0.55 + fine * 0.45;
+    // Le liseré : il avance et se retire doucement.
+    let breath = 0.5 + 0.5 * sin(t * 1.6 + wander * 6.0 + (p.x + p.y) * 0.35);
+    let reach = 0.4 + 0.4 * breath;
+    let edge = (1.0 - smoothstep(reach * 0.45, reach, d)) * smoothstep(0.18, 0.46, lace);
+    // Les vaguelettes : des crêtes qui viennent du large et se brisent en arrivant.
+    let phase = fract(d * 0.85 + t * 0.55 + wander * 0.35);
+    let crest = smoothstep(0.6, 0.88, phase) * (1.0 - smoothstep(0.88, 1.0, phase));
+    let surf = crest * (1.0 - smoothstep(1.2, 2.7, d)) * smoothstep(0.3, 0.62, lace);
+    let strength = 0.85 + 0.15 * smoothstep(0.02, 0.22, shallow);
+    return clamp(max(edge, surf * 0.85) * strength, 0.0, 1.0);
 }
 
 fn cloud_hash_bits(key: u32) -> f32 {
@@ -379,7 +419,33 @@ fn reflected_sky(ray: vec3<f32>, sun: vec3<f32>) -> vec3<f32> {
     return mix(haze, color, camera.water.w);
 }
 
-fn water_surface(in: VertexOut, albedo: vec4<f32>, light: vec3<f32>, sun: vec3<f32>, visibility: f32, shore_slope: f32) -> vec4<f32> {
+// L'écume qu'une eau charrie, de 0 à 1 : des paquets emportés vers `flow`, à `speed` blocs par
+// seconde. Deux jeux décalés d'une demi-période se relaient, pour que le retour au départ de l'un
+// se cache derrière l'autre.
+fn current_foam(p: vec2<f32>, flow: vec2<f32>, speed: f32, t: f32) -> f32 {
+    var total = 0.0;
+    for (var half = 0; half < 2; half++) {
+        let phase = fract(t * 0.6 + f32(half) * 0.5);
+        let weight = 1.0 - abs(phase * 2.0 - 1.0);
+        let q = p - flow * (phase * speed / 0.6) + vec2<f32>(f32(half) * 7.3);
+        // Deux relevés à la suite dans le sens du courant : les paquets s'étirent en filets.
+        let clump = (wind_noise(q, 0.5).x + wind_noise(q + flow * 0.34, 0.5).x) * 0.5;
+        let grain = wind_noise(q * 1.1 + vec2<f32>(3.1), 0.25).x;
+        total += smoothstep(0.54, 0.70, clump * 0.62 + grain * 0.38) * weight;
+    }
+    return total;
+}
+
+// La surface de l'eau : sa couleur et son opacité, comme un voile posé sur ce qu'il y a derrière.
+// Quand `replace` vaut 1, ce qu'il y a derrière est `behind` (le fond réfracté, voir `water.wgsl`)
+// au lieu de l'image telle quelle.
+struct WaterShade {
+    color: vec4<f32>,
+    behind: vec3<f32>,
+    replace: f32,
+};
+
+fn water_surface(in: VertexOut, albedo: vec4<f32>, light: vec3<f32>, sun: vec3<f32>, visibility: f32, shore_slope: f32) -> WaterShade {
     let time = camera.sun_color.w;
     let to_eye = camera.position_fog_start.xyz - in.world_position;
     let distance = max(length(to_eye), 0.001);
@@ -392,32 +458,28 @@ fn water_surface(in: VertexOut, albedo: vec4<f32>, light: vec3<f32>, sun: vec3<f
     let calm = smoothstep(28.0, 105.0, distance);
     let sky_visible = smoothstep(0.34, 0.89, in.light.x);
     let air = water_wind(in.world_position.xz, sky_visible);
+    var wake = vec2<f32>(0.0);
+    var splashed = 0.0;
+    if top {
+        let disturbed = ripples_at(in.world_position);
+        wake = disturbed.xy;
+        splashed = disturbed.z;
+    }
     if top && calm < 1.0 {
         let fine = 1.0 - smoothstep(7.0, 33.0, distance / max(abs(view.y) * 1.6, 0.33));
         let drift = flow * smoothstep(0.012, 0.24, slope) * time * 0.48;
         let p = in.world_position.xz - drift;
-        let swell_dir = vec2<f32>(0.29, -0.19);
-        let swell = cos(dot(p, swell_dir) - time * 0.57);
         // Presque lisse par temps calme à l'abri, agitée sous les rafales.
         let chop = 0.45 + 0.85 * air.y;
         let gradient = wave_gradient(p, time, fine) * chop
             + wind_ripples(p, fine) * smoothstep(0.02, 0.9, air.y)
-            + swell_dir * (0.10 * swell);
-        var impact = vec2<f32>(0.0);
-        for (var i = 0u; i < 8u; i++) {
-            let ring = camera.water_rings[i];
-            if ring.w == 0.0 { break; }
-            let delta = in.world_position.xz - ring.xz;
-            let r = length(delta);
-            let offset = r - ring.w;
-            if abs(offset) < 0.38 && abs(in.world_position.y - ring.y) < 0.32 {
-                let envelope = exp(-45.0 * offset * offset) * (1.0 - smoothstep(0.2, 2.0, ring.w));
-                impact += delta / max(r, 0.02) * sin(offset * 20.0) * envelope * 0.20;
-            }
-        }
-        normal = normalize(normal - vec3<f32>(gradient.x + impact.x, 0.0, gradient.y + impact.y) * (1.0 - calm) * (1.0 - fall));
+            + swell(in.world_position.xz, camera.wind_flow.z, camera.wind_flow.w).yz;
+        let slope_sum = gradient + wake;
+        normal = normalize(normal - vec3<f32>(slope_sum.x, 0.0, slope_sum.y) * (1.0 - calm) * (1.0 - fall));
     }
     normal = select(-normal, normal, dot(normal, view) >= 0.0);
+    var smooth_normal = normalize(in.normal);
+    smooth_normal = select(-smooth_normal, smooth_normal, dot(smooth_normal, view) >= 0.0);
     let angle = clamp(dot(view, normal), 0.0, 1.0);
     let reflecting = 1.0 - angle;
     let edge = reflecting * reflecting;
@@ -441,11 +503,28 @@ fn water_surface(in: VertexOut, albedo: vec4<f32>, light: vec3<f32>, sun: vec3<f
     let sky = mix(inside * 0.55, environment, sky_visible);
     // Une rafale hérisse la surface : de loin, elle y dessine une plaque plus sombre qui avance.
     let ruffled = smoothstep(0.4, 1.1, air.y) * f32(top) * (1.0 - immersed);
-    let reflected = mix(sky, inside, immersed) * mix(vec3<f32>(1.0), vec3<f32>(0.70, 0.78, 0.86), ruffled);
+    var reflected = mix(sky, inside, immersed) * mix(vec3<f32>(1.0), vec3<f32>(0.70, 0.78, 0.86), ruffled);
+    // Vue du dessus, hors d'une chute : le décor derrière la surface et devant elle est connu.
+    let on_screen = water_scene.enabled > 0.5 && top && immersed < 0.01 && fall <= 0.0;
+    let pixel_uv = in.clip_position.xy / water_scene.size;
+    var below = -1.0;
+    var behind = vec3<f32>(0.0);
+    if on_screen {
+        below = depth_below(in.world_position, pixel_uv);
+        let uv = refracted_uv(in.world_position, pixel_uv, smooth_normal, normal, below);
+        behind = textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb;
+        // Les rides sont adoucies pour le reflet : il se déforme sans partir en miettes.
+        let mirrored = reflect(-view, normalize(mix(smooth_normal, normal, 0.55)));
+        let mirror = screen_reflection(in.world_position, mirrored);
+        reflected = mix(reflected, mirror.rgb, mirror.a);
+        // Un paysage reflété doit se lire : un peu plus de miroir que la physique seule.
+        fresnel += mirror.a * 0.16 * (1.0 - fresnel);
+    }
     // Sous l'eau, la surface devient un miroir au-delà de l'angle critique.
     fresnel = mix(fresnel, max(fresnel, 1.0 - smoothstep(0.62, 0.70, angle)), immersed * f32(top));
 
-    let depth = in.water_depth;
+    // La profondeur vraie quand on la connaît ; sinon celle du maillage (4 blocs au plus).
+    let depth = select(in.water_depth, min(below, 16.0), below > 0.0);
     // L'angle du rayon dans l'eau suit Snell : la traversée ne devient pas infinie au ras de l'eau.
     let path = depth * inverseSqrt(1.0 - 0.56 * (1.0 - angle * angle));
     // Le rouge est absorbé plus vite que le bleu. Les petits fonds laissent
@@ -480,27 +559,77 @@ fn water_surface(in: VertexOut, albedo: vec4<f32>, light: vec3<f32>, sun: vec3<f
 
     if fall > 0.0 {
         let across = vec2<f32>(-flow.y, flow.x);
-        let along = dot(in.world_position.xz, across);
-        let descent = select(in.world_position.y, -dot(in.world_position.xz, flow) * 1.3, top);
-        let streak = fall_streaks(along, descent, time) * (1.0 - calm);
-        let spray = mix(albedo.rgb * light, vec3<f32>(0.67, 0.83, 0.88) * light, smoothstep(0.18, 0.84, streak) * 0.82);
-        return mix(vec4<f32>(surface_color, surface_alpha), vec4<f32>(spray, 0.19 + streak * 0.46), fall);
+        // Un côté se lit en travers de sa face ; une surface raide, en travers de son courant.
+        let along = select(dot(in.world_position.xz, vec2<f32>(-in.tex_normal.z, in.tex_normal.x)),
+            dot(in.world_position.xz, across), top);
+        // L'eau accélère en tombant : sur un côté, le motif suit la durée de la chute (en racine
+        // de la hauteur), il s'étire et file de plus en plus vite vers le bas.
+        let drop = select(in.water_edge.y, 1.2, top);
+        let course = select(sqrt(in.water_edge.y + 0.35) * 3.4,
+            dot(in.world_position.xz, flow) * 2.2, top);
+        let sheet = fall_sheet(along, course, time);
+        let detail = 1.0 - calm;
+        let thick = smoothstep(0.3, 0.68, sheet.x);
+        // Lisse et claire à la lèvre, la nappe se brise et blanchit en descendant.
+        let broken = smoothstep(0.0, 3.5, drop);
+        let foot = select(in.water_edge.x, 0.0, top);
+        let white = clamp(smoothstep(0.56 - 0.16 * broken, 0.78, sheet.y) * (0.45 + 0.6 * broken)
+            + smoothstep(0.5, 0.76, sheet.x) * 0.45
+            + foot * foot * (0.35 + 1.1 * smoothstep(0.25, 0.7, sheet.y)), 0.0, 1.0) * detail;
+        let clear = mix(0.42, 0.1 + 0.55 * thick, broken * detail + 0.35 * (1.0 - broken));
+        let water = mix(albedo.rgb * light, vec3<f32>(0.55, 0.74, 0.80) * light, thick * 0.6);
+        let spray = mix(water, vec3<f32>(0.84, 0.92, 0.94) * light, white);
+        let falling = mix(vec4<f32>(surface_color, surface_alpha),
+            vec4<f32>(spray, mix(clear, 0.94, white)), fall);
+        return WaterShade(falling, behind, 0.0);
     }
     // Sous la tempête, des moutons d'écume naissent au sommet des rafales, au large.
     let storm = smoothstep(0.6, 0.95, camera.wind.z) * sky_visible;
     var crests = 0.0;
     if top && storm > 0.0 && calm < 1.0 {
         crests = whitecaps(in.world_position.xz) * smoothstep(0.35, 0.85, air.x) * storm
-            * smoothstep(0.5, 1.6, depth) * (1.0 - calm) * (1.0 - immersed);
+            * smoothstep(0.5, 1.6, in.water_depth) * (1.0 - calm) * (1.0 - immersed);
     }
-    // Le gradient de bathymétrie réserve le ressac aux rives en pente.
-    let bank = (1.0 - smoothstep(0.45, 1.35, depth)) * smoothstep(0.02, 0.22, shore_slope);
-    // Le front d'écume avance vers les profondeurs décroissantes.
-    let surge = sin(depth * 13.0 + time * 2.3 + sin(dot(in.world_position.xz, vec2<f32>(1.3, 0.8))));
-    let foam = bank * smoothstep(0.64, 0.98, surge) * 0.56 * (1.0 - immersed);
-    let white = max(foam, crests * 0.75);
-    return vec4<f32>(mix(surface_color, vec3<f32>(0.70, 0.83, 0.81) * light, white),
+    // Le rivage : une dentelle d'écume contre la berge, et des vaguelettes qui s'en approchent.
+    // Seulement sur une eau au repos : une eau qui coule a son écume de courant.
+    var foam = 0.0;
+    let still = 1.0 - smoothstep(0.004, 0.03, slope);
+    if top && in.water_edge.x > 0.0 && still > 0.0 && calm < 1.0 {
+        foam = shore_foam(in.world_position.xz, (1.0 - in.water_edge.x) * 3.0, shore_slope, time)
+            * still * (1.0 - calm) * (1.0 - immersed);
+    }
+    // Un liseré d'écume là où un bloc, une berge ou une coque perce la surface.
+    var contact = 0.0;
+    if below > 0.0 && calm < 1.0 {
+        let churn = wind_noise(in.world_position.xz * 1.7 + vec2<f32>(time * 0.35, -time * 0.22), 0.5).x;
+        let reach = 0.08 + 0.16 * churn;
+        contact = (1.0 - smoothstep(reach * 0.4, reach, below)) * (1.0 - calm) * 0.6;
+    }
+    // Les ondes les plus raides blanchissent : l'étrave d'un nageur, le cœur d'un plongeon.
+    let froth = smoothstep(0.3, 0.75, length(wake)) * 0.28 * (1.0 - immersed);
+    // Une surface en pente coule : elle charrie des filets d'écume, plus vite quand elle penche.
+    var carried = 0.0;
+    let running = smoothstep(0.04, 0.2, slope);
+    if top && running > 0.0 && calm < 1.0 {
+        let speed = 0.6 + 2.2 * smoothstep(0.02, 0.4, slope);
+        carried = current_foam(in.world_position.xz, flow, speed, time) * running
+            * (1.0 - calm) * (1.0 - immersed) * 0.68;
+    }
+    // L'écume des plongeons et du pied des chutes : une mousse trouée qui se défait.
+    var churned = 0.0;
+    if splashed > 0.0 {
+        let p = in.world_position.xz;
+        let lace = wind_noise(p + vec2<f32>(time * 0.13, time * 0.07), 0.25).x * 0.6
+            + wind_noise(p - vec2<f32>(time * 0.21, -time * 0.16), 0.125).x * 0.4;
+        // Des trous même au cœur, qui s'élargissent à mesure que l'écume vieillit.
+        let hole = lace * 1.5 - 0.12;
+        churned = smoothstep(hole, hole + 0.18, splashed) * (0.3 + 0.5 * splashed)
+            * (1.0 - immersed);
+    }
+    let white = max(max(max(max(max(foam, crests * 0.75), contact), froth), carried), churned);
+    let foamed = vec4<f32>(mix(surface_color, vec3<f32>(0.70, 0.83, 0.81) * light, white),
         mix(surface_alpha, 0.92, white));
+    return WaterShade(foamed, behind, f32(on_screen));
 }
 
 // Entrées de l'effet de terrain V1. Couleurs RGB linéaires, distances en blocs.
@@ -789,10 +918,14 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let shore_slope = length(vec2<f32>(
         dpdx(in.water_depth) / world_dx,
         dpdy(in.water_depth) / world_dy));
+    var behind = vec3<f32>(0.0);
+    var replace = 0.0;
     if is_water {
         let surface = water_surface(in, albedo, light, sun_direction, visibility, shore_slope);
-        lit = surface.rgb;
-        alpha = surface.a;
+        lit = surface.color.rgb;
+        alpha = surface.color.a;
+        behind = surface.behind;
+        replace = surface.replace;
     }
     if is_lava {
         lit = lava_surface(in, light, max(world_dx, world_dy));
@@ -849,7 +982,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         // Le brouillard du ciel n'a plus de sens sous l'eau : c'est la couleur de l'eau.
         fog *= 1.0 - underwater;
     }
-    return voxel_terrain(TerrainEffect(
+    let shaded = voxel_terrain(TerrainEffect(
         lit,
         alpha,
         in.world_position,
@@ -865,4 +998,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         camera.position_fog_start.xyz,
         in.water_depth,
     ));
+    // Le mélange que ferait le GPU, mais avec le fond réfracté.
+    if replace > 0.5 {
+        return vec4<f32>(mix(behind, shaded.rgb, shaded.a), 1.0);
+    }
+    return shaded;
 }

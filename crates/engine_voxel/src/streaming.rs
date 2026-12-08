@@ -357,6 +357,8 @@ pub struct ChunkStreamer {
     /// Réplique : les positions des blocs modifiés reçues, dont les chunks se remaillent dans
     /// l'image.
     pending_edits: Vec<IVec3>,
+    /// Réplique : les fluides qui viennent de changer, par chunk, pour que leur surface glisse.
+    trails: HashMap<IVec3, Arc<crate::fluids::trail::FluidTrail>>,
     /// Les colonnes dont tous les chunks sont dessinés (voir `displayed.rs`).
     displayed: HashSet<IVec2>,
 }
@@ -437,6 +439,7 @@ impl ChunkStreamer {
             role,
             changes: HashMap::default(),
             pending_edits: Vec::new(),
+            trails: HashMap::default(),
             displayed: HashSet::default(),
         }
     }
@@ -940,7 +943,11 @@ impl ChunkStreamer {
         }
         let (leaf_culling, spinning) = (self.config.leaf_culling, self.config.spinning_pieces);
         let mesh = Neighbourhood::from_world(&self.world, pos)
-            .map(|hood| hood.with_leaf_culling(leaf_culling).with_spinning(spinning))
+            .map(|hood| {
+                hood.with_leaf_culling(leaf_culling)
+                    .with_spinning(spinning)
+                    .with_trails(|chunk| self.trails.get(&chunk).cloned())
+            })
             .map_or_else(ChunkMesh::default, |hood| self.config.mesher.mesh(&hood));
         // `Done` : si une tâche de fond maillait l'ancienne version, son résultat
         // (qui attend `Meshing(son ticket)`) sera jeté à l'arrivée.
@@ -1684,6 +1691,7 @@ impl ChunkStreamer {
         let Some(hood) = Neighbourhood::from_world(&self.world, pos).map(|hood| {
             hood.with_leaf_culling(self.config.leaf_culling)
                 .with_spinning(self.config.spinning_pieces)
+                .with_trails(|chunk| self.trails.get(&chunk).cloned())
         }) else {
             self.slots.insert(pos, Slot::Generated(MeshState::Done));
             if let Some(timings) = &mut self.timings {

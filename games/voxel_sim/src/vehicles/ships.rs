@@ -280,6 +280,10 @@ impl crate::server::VoxelServer {
                 state.at_deck = false;
             }
         }
+        // La houle suit l'heure du serveur, que les fenêtres connaissent par `ServerMsg::Tick`.
+        let seconds = self.sends.tick as f64 * f64::from(crate::player::movement::STEP_SECONDS);
+        let swell = engine_voxel::Swell::new(seconds, self.weather.overcast);
+        self.mods.subgrids.borrow_mut().set_swell(Some(swell));
         let wind = self.weather.wind();
         let wind = glam::Vec2::from_angle(wind.direction) * (wind.strength * GALE);
         if let Some(mut control) = self.ecs.get_resource_mut::<ShipControl>() {

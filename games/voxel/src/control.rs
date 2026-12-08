@@ -48,7 +48,7 @@ pub const DEFAULT_PORT: u16 = 7878;
 const HELP: &str = "state | goto x y z | look yaw pitch | lookat x y z \
 | walk secondes [forward|back|left|right] [sprint] [jump] | jump | stop | wait secondes | lever flamme allure | stick structure valeur \
 | block x y z | break [x y z] | place [x y z bloc] | give objet [nombre] | select 1-36 \
-| inventory | mode walk|fly | time 0-1 | culling on|off | damage n [perce] | eat | hold left|right|off | hunger n | mobs | attack | swing | use | mods | swing | travel dimension | carts | cart sorte x y z | ride [numéro] | dismount | couple a b | cartstock numéro objet [nombre] | console [texte] | texts | click x y [right] | drag x y x y... [right] | clicktext texte [right] | type texte | key Nom [ctrl] [shift] [alt] | respawn | pause | resume | modoptions mod | optionsevent button|toggle|slider id [valeur] | backpack | placebag | deposit | topup | takeall | sort | quickmove 1-36 | container x y z | bag [numéro] | drops | capture on|off | xp n | summon créature [race] | screenshot fichier.png [largeur hauteur] | enchant sorte niveau [sorte niveau...] | attributes [open|close|modified on|off] | affix attribut fixe [part] | hover x y | equip n | sheet | throw | loot [rareté] [objet] | gem sorte qualité [n] | tier n | tiers | progress kills|bosses|rarity|depth n | elite [créature] | invader [créature] | elites | slay [all] | cursor n|clear | open tiers|salvage|reforge | sockets n | clearinv | pending x y z objet [rareté_min] | table x y z | shelves x y z [étagère] [n] | offers x y z | screen enchant x y z|anvil|library x y z|guide | book sorte niveau [...] | libadd x y z sorte niveau | library x y z | points n | charms | quests [chapitre] | quest done|claim|check|handin|choose|scan|reset|pin|select|ui|view|close ... | questpin id | screen quests [chapitre] | shape forme [n|all] | rebuild [all] | shaping | pieces x y z | chisel [strike [reverse]|mode nom|pick bloc|forget famille] | ghost [nom] [x y z] | ghost remove [nom] | ghost list | host [port] | players | quit";
+| inventory | mode walk|fly | time 0-1 | culling on|off | waterfx on|off | damage n [perce] | eat | hold left|right|off | hunger n | mobs | attack | swing | use | mods | swing | travel dimension | carts | cart sorte x y z | ride [numéro] | dismount | couple a b | cartstock numéro objet [nombre] | console [texte] | texts | click x y [right] | drag x y x y... [right] | clicktext texte [right] | type texte | key Nom [ctrl] [shift] [alt] | respawn | pause | resume | modoptions mod | optionsevent button|toggle|slider id [valeur] | backpack | placebag | deposit | topup | takeall | sort | quickmove 1-36 | container x y z | bag [numéro] | drops | capture on|off | xp n | summon créature [race] | screenshot fichier.png [largeur hauteur] | enchant sorte niveau [sorte niveau...] | attributes [open|close|modified on|off] | affix attribut fixe [part] | hover x y | equip n | sheet | throw | loot [rareté] [objet] | gem sorte qualité [n] | tier n | tiers | progress kills|bosses|rarity|depth n | elite [créature] | invader [créature] | elites | slay [all] | cursor n|clear | open tiers|salvage|reforge | sockets n | clearinv | pending x y z objet [rareté_min] | table x y z | shelves x y z [étagère] [n] | offers x y z | screen enchant x y z|anvil|library x y z|guide | book sorte niveau [...] | libadd x y z sorte niveau | library x y z | points n | charms | quests [chapitre] | quest done|claim|check|handin|choose|scan|reset|pin|select|ui|view|close ... | questpin id | screen quests [chapitre] | shape forme [n|all] | rebuild [all] | shaping | pieces x y z | chisel [strike [reverse]|mode nom|pick bloc|forget famille] | ghost [nom] [x y z] | ghost remove [nom] | ghost list | host [port] | players | quit";
 
 /// Une ligne reçue, et le chemin de sa réponse.
 pub struct Request {
@@ -199,6 +199,8 @@ pub enum Command {
     Weather(voxel_sim::world::weather::Sky),
     /// Le culling des grottes allumé ou non.
     Culling(bool),
+    /// Les reflets et la réfraction de l'eau, pour comparer avant et après.
+    WaterFx(bool),
     /// Un coup au joueur (armure et invulnérabilité comprises).
     /// Dégâts, et les points d'armure que ce coup contourne (perforation).
     Damage(f32, f32),
@@ -680,6 +682,14 @@ pub fn parse(line: &str) -> Result<Command> {
                 "on" => Command::Culling(true),
                 "off" => Command::Culling(false),
                 other => bail!("culling : on ou off, pas « {other} »"),
+            }
+        }
+        "waterfx" => {
+            count(&[1])?;
+            match args[0] {
+                "on" => Command::WaterFx(true),
+                "off" => Command::WaterFx(false),
+                other => bail!("waterfx : on ou off, pas « {other} »"),
             }
         }
         "screenshot" => {
@@ -1675,6 +1685,11 @@ impl VoxelGame {
             }
             Command::Culling(enabled) => {
                 self.client.culling.enabled = enabled;
+                Ok(ok())
+            }
+            Command::WaterFx(enabled) => {
+                self.settings.water_reflections = enabled;
+                self.client.renderer.water_reflections = enabled;
                 Ok(ok())
             }
             Command::Screenshot(path, width, height) => {

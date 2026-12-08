@@ -101,8 +101,8 @@ ne change jamais l'image.
 
 ```rust
 pub struct MeshVertex {
-    pub position: [u16; 4],  // (p + 8) × 1024 dans le chunk ; w : bloc animé ou masque de teinte
-    pub normal: [i8; 4],     // -127..127 ; w : vitesse de rotation
+    pub position: [u16; 4],  // (p + 8) × 1024 dans le chunk ; w : bloc animé ou masque de teinte (eau : houle, chute, glissement)
+    pub normal: [i8; 4],     // -127..127 ; w : vitesse de rotation (eau : berge, pied de chute)
     pub color: [u8; 4],      // teinte (biome) et opacité
     pub light: [u8; 4],      // ciel, blocs, occlusion ; w : axe de rotation ou profondeur d'eau
     pub texture: u32,        // couche de texture (16 bits) + drapeaux
@@ -221,7 +221,9 @@ couleur   = mix(couleur, couleur du ciel, brouillard(distance horizontale))
 - `luminosité(niveau)` : chaque niveau en moins divise par environ 1,25 (15 → 1 ; 7 → 0,17 ; 0 → 0,04).
 - Le **jour** multiplie seulement la lumière du ciel : la nuit tombe sans recalculer la moindre lumière.
 - Le **brouillard** suit la distance **horizontale** : un cylindre, comme le rayon de chargement.
-- **L'eau** : houle animée (gradients de vagues), reflet du ciel selon l'angle, transparence selon la
+- **L'eau** : réfraction du fond et reflets du paysage lus dans une copie de l'image et de la profondeur
+  prise avant le translucide (`water.rs`, `water.wgsl`), écume au contact des blocs ;
+  houle qui soulève la pleine eau, ondes et sillages (`water/ripples.rs`), surface qui glisse entre deux pas de simulation, écume portée par le courant, même houle côté processeur pour ce qui flotte (`fluids/swell.rs`), rides animées, reflet du ciel selon l'angle, transparence selon la
   profondeur, chutes d'eau à filets.
 - **Sous l'eau** : le rouge s'éteint vite, puis le vert ; au loin tout devient bleu sombre ; des caustiques
   dansent près de la surface.

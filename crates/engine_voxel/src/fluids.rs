@@ -8,6 +8,8 @@
 //!   L'écoulement (un automate cellulaire avec des ticks programmés) viendra en phase 9c.
 
 pub(crate) mod sim;
+pub(crate) mod swell;
+pub(crate) mod trail;
 
 use std::collections::HashMap;
 use std::path::Path;

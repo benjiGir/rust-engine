@@ -28,6 +28,7 @@ use rustc_hash::FxHashSet as HashSet;
 
 use super::{ChunkStreamer, LightState, MeshState, Slot, edit_geometry};
 use crate::chunk::Chunk;
+use crate::fluids::trail::FluidTrail;
 use crate::world::World;
 
 /// Ce que fait un streamer de son monde.
@@ -162,6 +163,7 @@ impl ChunkStreamer {
     pub fn apply_updates(&mut self, updates: impl IntoIterator<Item = ChunkUpdate>) {
         debug_assert!(self.role == Role::Replica, "réservé à la réplique");
         let mut gone: Vec<IVec3> = Vec::new();
+        self.trails.retain(|_, trail| trail.fresh());
         for update in updates {
             match update {
                 ChunkUpdate::Chunk { pos, chunk } => {
@@ -216,6 +218,12 @@ impl ChunkStreamer {
                 self.dark.remove(&pos);
             }
         }
+        if !fresh {
+            let old = self.world.chunk(pos);
+            if let Some(trail) = FluidTrail::between(old, &chunk) {
+                self.trails.insert(pos, Arc::new(trail));
+            }
+        }
         self.world.insert(pos, chunk);
         if !fresh {
             return false;
@@ -254,6 +262,7 @@ impl ChunkStreamer {
             self.world.remove(pos);
             self.slots.remove(&pos);
             self.dark.remove(&pos);
+            self.trails.remove(&pos);
             self.mesh_candidates.remove(&pos);
             let column = IVec2::new(pos.x, pos.z);
             if let Some(info) = self.columns.get_mut(&column) {

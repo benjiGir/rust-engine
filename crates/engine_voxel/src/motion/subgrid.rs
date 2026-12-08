@@ -584,6 +584,11 @@ impl SubGrids {
         self.grids.is_empty()
     }
 
+    /// La houle sous les vaisseaux aux prochains pas (`None` : une eau plate).
+    pub fn set_swell(&mut self, swell: Option<crate::Swell>) {
+        self.bodies.swell = swell;
+    }
+
     /// Un pas de physique : les vaisseaux tombent, flottent, volent et se heurtent ; les
     /// structures entraînées et les voitures, déjà déplacées, les poussent. `loaded` dit si un
     /// chunk du monde est chargé : un vaisseau sans terrain autour de lui attend.

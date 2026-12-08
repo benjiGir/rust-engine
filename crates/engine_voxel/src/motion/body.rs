@@ -112,6 +112,8 @@ pub(crate) struct ShipBodies {
     bodies: HashMap<GridId, Body>,
     terrain: Terrain,
     joints: Joints,
+    /// La houle des prochains pas (voir `SubGrids::set_swell`).
+    pub(crate) swell: Option<crate::fluids::swell::Swell>,
 }
 
 impl std::fmt::Debug for ShipBodies {
@@ -235,6 +237,7 @@ impl ShipBodies {
                     wheels: body.shape.wheels,
                     mass: body.shape.mass,
                     winged: body.shape.winged,
+                    swell: self.swell,
                 },
                 world,
                 attitude,

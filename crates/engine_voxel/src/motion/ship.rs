@@ -7,7 +7,9 @@
 //! Chaque force s'applique **à l'endroit de son bloc** : une structure chargée ou portée d'un
 //! seul côté penche.
 //! - **flottaison** : un bloc immergé déplace 1,6 de masse d'eau (un bloc de bois, qui pèse 1,
-//!   flotte à moitié enfoncé), au prorata de sa hauteur sous la surface ;
+//!   flotte à moitié enfoncé), au prorata de sa hauteur sous la surface, que la houle monte et
+//!   descend sous chaque bloc (voir `fluids/swell.rs`) ;
+//! - **le courant** : une eau qui coule entraîne ce qui y trempe ;
 //! - **ballons** : chacun ajoute une portance de 4 ;
 //! - **hélices** : la poussée suit la vitesse de rotation reçue par leur réseau
 //!   (`Kinetic::speed`), dans le sens où elles regardent ;
@@ -23,10 +25,12 @@
 
 use glam::{IVec3, Mat3, Quat, Vec3};
 
+use crate::fluids::swell::Swell;
 use crate::motion::air::wheel::{self, Drive, Wheel};
 use crate::motion::air::wing::{self, Surface, SurfaceKind};
 use crate::motion::air::{self, Pocket};
 use crate::motion::subgrid::SubGrid;
+use crate::physics::flow_at;
 use crate::world::World;
 
 pub const GRAVITY: f32 = 24.0;
@@ -104,6 +108,8 @@ pub(crate) struct Fittings<'a> {
     pub wheels: usize,
     pub mass: f32,
     pub winged: bool,
+    /// La houle du moment, si le monde en a une.
+    pub swell: Option<Swell>,
 }
 
 /// Le bloc est-il de l'eau ?
@@ -119,6 +125,15 @@ fn wet_fraction(world: &World, center: Vec3) -> f32 {
         .filter(|&y| is_water(world, IVec3::new(x, y, z)))
         .map(|y| (high.min(y as f32 + 1.0) - low.max(y as f32)).max(0.0))
         .sum()
+}
+
+/// Le courant au niveau d'un bloc centré en `center`, s'il trempe dans l'eau.
+fn current(world: &World, center: Vec3) -> Vec3 {
+    let low = (center - Vec3::Y * 0.45).floor().as_ivec3();
+    [center.floor().as_ivec3(), low]
+        .into_iter()
+        .find(|&cell| is_water(world, cell))
+        .map_or(Vec3::ZERO, |cell| flow_at(world, cell))
 }
 
 /// La poussée locale de l'hélice posée en `cell` (nulle si rien ne la fait tourner).
@@ -175,7 +190,10 @@ pub(crate) fn forces(
         wheels,
         mass,
         winged,
+        swell,
     } = fittings;
+    // La masse que le frottement de l'eau retient, par bloc : de quoi suivre le courant.
+    let share = mass / parts.len().max(1) as f32;
     let mut grounded = false;
     // L'axe de roulis d'un appareil à ailes.
     let mut spine: Option<Vec3> = None;
@@ -184,7 +202,9 @@ pub(crate) fn forces(
     let mut elevators: Vec<(Vec3, f32)> = Vec::new();
     for part in parts {
         let at = grid.position + attitude * (part.cell.as_vec3() + Vec3::splat(0.5) - grid.pivot);
-        let wet = wet_fraction(world, at);
+        // Sous une vague, le bloc trempe comme s'il était plus bas.
+        let wave = swell.map_or(0.0, |swell| swell.lift(world, at));
+        let wet = wet_fraction(world, at - Vec3::Y * wave);
         if wet >= 0.5 {
             out.submerged += 1;
         }
@@ -195,6 +215,9 @@ pub(crate) fn forces(
         }
         if let Some(rotor) = part.rotor {
             force += attitude * rotor_thrust(grid, part.cell, rotor) * air::air_density(at.y);
+        }
+        if wet > 0.0 {
+            force += current(world, at) * (share * WATER_DRAG * wet.min(1.0));
         }
         let arm = at - center;
         let velocity = grid.velocity + spin.cross(arm);

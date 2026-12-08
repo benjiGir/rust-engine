@@ -106,6 +106,28 @@ pub(crate) fn blockers(
     world.collision_boxes(block)
 }
 
+/// Le courant dans une cellule de liquide (blocs par seconde, horizontal), vers les cellules
+/// voisines moins remplies.
+pub(crate) fn flow_at(world: &World, here: IVec3) -> Vec3 {
+    let registry = world.registry();
+    let amount = |p: IVec3| {
+        world
+            .fluid_amount(p)
+            .map_or(crate::fluids::sim::FULL, i32::from)
+    };
+    let mut push = Vec3::ZERO;
+    for side in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
+        let other = here + side;
+        // Seul l'écart avec une autre cellule du même fluide compte : un rivage de roche
+        // ou de sable ne pousse pas.
+        if registry.def(world.block(other)).liquid && world.block(other) == world.block(here) {
+            let diff = amount(here) - amount(other);
+            push += side.as_vec3() * (diff as f32 / crate::fluids::sim::FULL as f32);
+        }
+    }
+    (push * CURRENT_PUSH).clamp_length_max(MAX_CURRENT)
+}
+
 impl PlayerBody {
     pub fn new(position: Vec3) -> Self {
         Self {
@@ -312,22 +334,7 @@ impl PlayerBody {
         else {
             return Vec3::ZERO;
         };
-        let amount = |p: IVec3| {
-            world
-                .fluid_amount(p)
-                .map_or(crate::fluids::sim::FULL, i32::from)
-        };
-        let mut push = Vec3::ZERO;
-        for side in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
-            let other = here + side;
-            // Seul l'écart avec une autre cellule du même fluide compte : un rivage de roche
-            // ou de sable ne pousse pas.
-            if registry.def(world.block(other)).liquid && world.block(other) == world.block(here) {
-                let diff = amount(here) - amount(other);
-                push += side.as_vec3() * (diff as f32 / crate::fluids::sim::FULL as f32);
-            }
-        }
-        (push * CURRENT_PUSH).clamp_length_max(MAX_CURRENT)
+        flow_at(world, here)
     }
 
     /// L'altitude de la surface du liquide dans la colonne de ce point (à quelques blocs

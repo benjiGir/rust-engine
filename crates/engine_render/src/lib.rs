@@ -9,6 +9,7 @@
 
 mod arena;
 mod camera;
+mod drops;
 mod frustum;
 mod gpu_timer;
 mod lines;
@@ -19,6 +20,7 @@ mod sky;
 mod spinners;
 mod sun_rays;
 mod sun_shadows;
+mod water;
 mod wind;
 
 pub use arena::ArenaStats;
@@ -32,6 +34,7 @@ pub use renderer::{
 pub use shader_pack::{ShaderEffects, ShaderSources};
 pub use sky::{SKY_SHADER_PATH, SKY_SHADER_SOURCE, Sky};
 pub use spinners::{SpinInstance, SpinMesh, SpinVertex};
+pub use water::ripples::Ripples;
 pub use wind::{WIND_PERIOD, Wind};
 // Le jeu construit son interface avec la même version d'egui que le renderer.
 pub use egui;

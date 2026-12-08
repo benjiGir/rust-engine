@@ -12,6 +12,7 @@ struct Camera {
 const SURFACE_LAVA_BUBBLE: u32 = 4u;
 const SURFACE_LAVA_DROP: u32 = 5u;
 const SURFACE_SOFT_PARTICLE: u32 = 6u;
+const SURFACE_WATER_DROP: u32 = 7u;
 
 @group(0) @binding(0)
 var<uniform> camera: Camera;
@@ -102,6 +103,17 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
         world = instance.center + right * (vertex.position.x - 0.5) * instance.size.x
             + up * (vertex.position.y - 0.5) * instance.size.y;
     }
+    if instance.cutout == SURFACE_WATER_DROP {
+        // Étirée dans le sens de sa course, vue en perspective : de face, elle reste ronde.
+        let toward = normalize(camera.position_fog_start.xyz - instance.center);
+        let course = instance.orientation.xyz - toward * dot(instance.orientation.xyz, toward);
+        let seen = length(course);
+        let up = select(normalize(cross(toward, vec3(1.0, 0.0, 0.0))), course / max(seen, 0.001), seen > 0.05);
+        let right = normalize(cross(up, toward));
+        let stretch = max(instance.size.x, instance.size.y * seen);
+        world = instance.center + right * (vertex.position.x - 0.5) * instance.size.x
+            + up * (vertex.position.y - 0.5) * stretch;
+    }
     out.clip_position = camera.view_proj * vec4<f32>(world, 1.0);
     out.color = instance.color;
     out.normal = rotate_quat(rotate_y(normal, instance.yaw), instance.orientation);
@@ -125,7 +137,7 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     }
     out.cutout = instance.cutout;
     out.opacity = instance.opacity;
-    if billboard {
+    if billboard || instance.cutout == SURFACE_WATER_DROP {
         out.uv = vertex.position.xy;
         out.texture = 0u;
     }
@@ -171,9 +183,20 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             lit = in.color * (0.45 + 0.55 * z) + vec3(0.18, 0.045, 0.002) * highlight;
         }
     }
+    var drop_shape = 1.0;
+    if in.cutout == SURFACE_WATER_DROP {
+        // Une larme : ronde et claire en tête, effilée vers la queue, avec un éclat.
+        let p = in.uv * 2.0 - 1.0;
+        let width = mix(0.35, 1.0, in.uv.y);
+        let reach = p.x * p.x / (width * width) + p.y * p.y;
+        drop_shape = (1.0 - smoothstep(0.25, 1.0, reach)) * mix(0.45, 1.0, in.uv.y);
+        let glint = 1.0 - smoothstep(0.0, 0.4, length(p - vec2<f32>(-0.2, 0.45)));
+        let day = brightness(in.light.x) * camera.sun.w * camera.sun_color.rgb;
+        lit = in.color * (max(day * 0.95, torch) + 0.04) + day * glint * 0.45;
+    }
     let offset = in.world_position.xz - camera.position_fog_start.xz;
     let fog = smoothstep(camera.position_fog_start.w, camera.fog_color_end.w, length(offset));
-    var opacity = texel.a * in.opacity;
+    var opacity = texel.a * in.opacity * drop_shape;
     if in.cutout == SURFACE_SOFT_PARTICLE {
         let p = in.uv * 2.0 - 1.0;
         opacity *= 1.0 - smoothstep(0.06, 1.0, dot(p, p));

@@ -24,8 +24,9 @@ use crate::lines::Lines;
 use crate::mesh::{self, ColorVertex, Vertex};
 use crate::sky::{Sky, SkyPass};
 use crate::spinners::{SpinInstance, SpinMesh, SpinPipelines, Spinners};
+use crate::water::WaterScene;
 
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 // Modes partagés avec torch_flame.wgsl, après les surfaces opaques et découpées.
 const SURFACE_TORCH_FLAME: u32 = 2;
 const SURFACE_TORCH_WOOD: u32 = 3;
@@ -68,6 +69,7 @@ pub(crate) fn terrain_with_flame(source: &str) -> String {
         include_str!("lava.wgsl"),
         include_str!("wind.wgsl"),
         include_str!("sway.wgsl"),
+        include_str!("water.wgsl"),
     ]
     .join("\n")
 }
@@ -396,7 +398,6 @@ struct CameraUniform {
     chest_lids: [[f32; 4]; 4],
     shadow_projection: [[f32; 4]; 4],
     shadow_strength: [f32; 4],
-    water_rings: [[f32; 4]; 8],
     cloud_weather: [u32; 4],
     shadow_projection_next: [[f32; 4]; 4],
     /// Direction du vent (xy, un vecteur unitaire dans le plan horizontal), sa force (z) et
@@ -432,6 +433,9 @@ pub struct Renderer {
     instance_capacity: usize,
     instance_count: u32,
     chunk_pipelines: ChunkPipelines,
+    water_scene: WaterScene,
+    /// Réfraction et reflets du paysage dans l'eau (coûte une copie de l'image).
+    pub water_reflections: bool,
     spinners: Spinners,
     sun_shadows: crate::sun_shadows::SunShadows,
     sun_rays: crate::sun_rays::SunRays,
@@ -470,8 +474,6 @@ pub struct Renderer {
     /// De 0 (la caméra est dehors) à 1 (sous la surface de l'eau) : active la brume bleue, la
     /// perte des rouges et les reflets mouvants sous l'eau.
     pub underwater: f32,
-    /// Centre monde et rayon des ondes de surface proches.
-    pub water_rings: [[f32; 4]; 8],
     /// Le monde détaillé : colonne centrale (xy, en chunks) et rayon au carré (z). Le terrain
     /// lointain est écarté dans ce disque ; `z = 0` le dessine partout.
     pub far_cutout: [f32; 4],
@@ -487,6 +489,8 @@ pub struct Renderer {
     pub time: f32,
     /// Le vent du moment (voir [`Wind`]).
     pub wind: Wind,
+    /// La houle : son heure (secondes) et sa force, de 0 à 1.
+    pub swell: [f32; 2],
     translucent_cubes: wgpu::RenderPipeline,
     opaque_instances: u32,
     opaque_primitives: [u32; 3],
@@ -565,6 +569,8 @@ impl Renderer {
         // sRGB, elles seraient encodées une seconde fois (couleurs délavées). On autorise
         // donc une seconde vue, sans conversion sRGB, de la même image.
         config.view_formats = vec![config.format.remove_srgb_suffix()];
+        // L'eau recopie l'image en cours (voir `water.rs`).
+        config.usage |= caps.usages & wgpu::TextureUsages::COPY_SRC;
         surface.configure(&device, &config);
         let format = config.format;
         let depth_view = create_depth_view(&device, &config);
@@ -641,11 +647,13 @@ impl Renderer {
 
         let sun_shadows = crate::sun_shadows::SunShadows::new(&device);
         let sun_rays = crate::sun_rays::SunRays::new(&device, &sun_shadows.layout, format);
+        let water_scene = WaterScene::new(&device, format);
         let chunk_pipelines = create_chunk_pipelines(
             &device,
             &camera_layout,
             &texture_layout,
             &sun_shadows.layout,
+            &water_scene.layout,
             format,
             CHUNK_SHADER_SOURCE,
         );
@@ -762,6 +770,8 @@ impl Renderer {
             spinners: Spinners::default(),
             sun_shadows,
             sun_rays,
+            water_scene,
+            water_reflections: true,
             lighting: Default::default(),
             format,
             camera_layout,
@@ -784,7 +794,6 @@ impl Renderer {
             gpu_timer,
             fog: None,
             underwater: 0.0,
-            water_rings: [[0.; 4]; 8],
             far_cutout: [0.0; 4],
             water_surface: 0.0,
             chest_lids: [[0.0; 4]; 4],
@@ -793,6 +802,7 @@ impl Renderer {
             sky_pass,
             time: 0.0,
             wind: Wind::default(),
+            swell: [0.0, 0.25],
             translucent_cubes,
             opaque_instances: 0,
             opaque_primitives: [0; 3],
@@ -847,6 +857,7 @@ impl Renderer {
             &self.camera_layout,
             &self.texture_layout,
             &self.sun_shadows.layout,
+            &self.water_scene.layout,
             self.format,
             source,
         );
@@ -866,6 +877,7 @@ impl Renderer {
             &self.camera_layout,
             &self.texture_layout,
             &self.sun_shadows.layout,
+            &self.water_scene.layout,
             self.format,
             &sources.terrain,
         );
@@ -888,6 +900,11 @@ impl Renderer {
 
     pub fn aspect(&self) -> f32 {
         self.config.width as f32 / self.config.height as f32
+    }
+
+    /// Les ondes à dessiner sur l'eau (voir [`Ripples`](crate::Ripples)).
+    pub fn set_ripples(&mut self, ripples: &crate::Ripples) {
+        self.water_scene.set_ripples(&self.queue, ripples);
     }
 
     /// À appeler quand la fenêtre change de taille.
@@ -1051,7 +1068,8 @@ impl Renderer {
             [
                 origin.extend(0.0).to_array(),
                 uv_base.extend(scale).to_array(),
-                [0.0; 4],
+                // Pas de penché : l'axe garde l'heure de l'envoi, pour l'eau qui glisse.
+                [self.time, 0.0, 0.0, 0.0],
             ],
         );
         if self.uploads.should_flush() {
@@ -1360,7 +1378,6 @@ impl Renderer {
             chest_lids: self.chest_lids,
             shadow_projection: projections[0].to_cols_array_2d(),
             shadow_projection_next: projections[1].to_cols_array_2d(),
-            water_rings: self.water_rings,
             cloud_weather: self.sky.map_or([0; 4], |sky| {
                 [sky.seed, sky.drift[0].to_bits(), sky.drift[1].to_bits(), 0]
             }),
@@ -1376,7 +1393,12 @@ impl Renderer {
                 self.wind.strength.clamp(0.0, 1.0),
                 self.wind.clock,
             ],
-            wind_flow: self.wind.travel.extend(0.0).extend(0.0).to_array(),
+            wind_flow: [
+                self.wind.travel.x,
+                self.wind.travel.y,
+                self.swell[0],
+                self.swell[1],
+            ],
             mining_block,
             mining_impact,
             far_cutout: self.far_cutout,
@@ -1477,6 +1499,20 @@ impl Renderer {
             self.sky_pass
                 .encode_clouds(&self.device, &mut encoder, size, begin_timing());
         }
+        // L'eau lit une copie du décor (voir `water.rs`).
+        let copy_scene = self.water_reflections
+            && self.underwater < 0.01
+            && view
+                .texture()
+                .usage()
+                .contains(wgpu::TextureUsages::COPY_SRC);
+        self.water_scene.prepare(
+            &self.device,
+            &self.queue,
+            copy_scene,
+            size,
+            [camera.near, camera.far],
+        );
         let rays_timing = rays.and_then(|_| {
             let timing = scene_timing.as_mut()?;
             Some(wgpu::RenderPassTimestampWrites {
@@ -1506,12 +1542,18 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: scene_timing.filter(|timing| {
-                    timing.beginning_of_pass_write_index.is_some()
-                        || timing.end_of_pass_write_index.is_some()
+                timestamp_writes: scene_timing.clone().and_then(|mut timing| {
+                    // Coupée en deux, la scène ne finit qu'à la fin de la seconde passe.
+                    if copy_scene {
+                        timing.end_of_pass_write_index = None;
+                    }
+                    (timing.beginning_of_pass_write_index.is_some()
+                        || timing.end_of_pass_write_index.is_some())
+                    .then_some(timing)
                 }),
                 ..Default::default()
             });
+            pass.set_bind_group(3, self.water_scene.binding(), &[]);
             // La caméra est partagée par les deux pipelines (même bind group).
             pass.set_bind_group(0, &self.camera_bind_group, &[]);
 
@@ -1600,6 +1642,16 @@ impl Renderer {
                 .collect();
             // `total_cmp` : une comparaison complète des flottants (gère NaN), à l'envers.
             translucent.sort_by(|a, b| b.0.total_cmp(&a.0));
+            if copy_scene {
+                drop(pass);
+                self.water_scene
+                    .copy(&mut encoder, view.texture(), depth_view.texture());
+                pass = crate::water::resume_scene(&mut encoder, view, depth_view, scene_timing);
+                pass.set_bind_group(0, &self.camera_bind_group, &[]);
+                pass.set_bind_group(1, &self.texture_bind_group, &[]);
+                pass.set_bind_group(3, self.water_scene.binding(), &[]);
+                chunks = ChunkDraws::new(&self.arena, &self.origins);
+            }
             pass.set_pipeline(&self.chunk_pipelines.translucent);
             pass.set_bind_group(2, self.sun_shadows.binding(), &[]);
             // Le tri du plus loin au plus proche est conservé : on ne regroupe que les
@@ -1916,7 +1968,9 @@ fn create_depth_texture_view(device: &wgpu::Device, width: u32, height: u32) -> 
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: DEPTH_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
     texture.create_view(&wgpu::TextureViewDescriptor::default())
@@ -2046,6 +2100,7 @@ fn create_chunk_pipelines(
     camera_layout: &wgpu::BindGroupLayout,
     texture_layout: &wgpu::BindGroupLayout,
     shadow_layout: &wgpu::BindGroupLayout,
+    water_layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
     source: &str,
 ) -> ChunkPipelines {
@@ -2077,6 +2132,7 @@ fn create_chunk_pipelines(
         Some(camera_layout),
         Some(texture_layout),
         Some(shadow_layout),
+        Some(water_layout),
     ];
     let opaque = create_pipeline(device, &groups, format, &shader, &layouts, "chunks", false);
     // Même shader, mais avec mélange alpha et sans écriture de profondeur.
@@ -2408,6 +2464,7 @@ mod shadow_pipeline_tests {
             &camera,
             &textures,
             &shadow.layout,
+            &crate::water::WaterScene::new(&device, wgpu::TextureFormat::Rgba8UnormSrgb).layout,
             wgpu::TextureFormat::Rgba8UnormSrgb,
             CHUNK_SHADER_SOURCE,
         );

@@ -186,6 +186,8 @@ pub struct Settings {
     pub volume_effects: f32,
     pub vsync: bool,
     pub show_arm: bool,
+    /// Réfraction et reflets du paysage dans l'eau.
+    pub water_reflections: bool,
     pub ui_scale: f32,
     pub target_info: bool,
     /// Voir le contenu d'un coffre en le regardant (dans la fiche de visée).
@@ -216,6 +218,7 @@ impl Default for Settings {
             volume_effects: 0.8,
             vsync: true,
             show_arm: true,
+            water_reflections: true,
             ui_scale: 1.0,
             target_info: true,
             chest_preview: true,

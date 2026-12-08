@@ -441,6 +441,10 @@ fn cube_look(s: &Scratch, hood: &Neighbourhood, p: IVec3, face: Face, block: Blo
         side_tint,
         drops: [0; 4],
         water_depth: [0; 4],
+        swell: 0,
+        motion: [0; 4],
+        shore: [0; 4],
+        descent: [0; 4],
         flags: fire
             | if tint_kind == Tint::Grass {
                 FLAG_GROUND
@@ -472,12 +476,16 @@ fn merge(
                 i += 1;
                 continue;
             };
+            // Certaines faces d'eau gardent un quad par bloc (voir `FaceLook::merges`).
+            let merges = look.merges();
             let mut width = 1;
-            while i + width < N && mask[i + width + j * N] == Some(look) {
+            while merges && i + width < N && mask[i + width + j * N] == Some(look) {
                 width += 1;
             }
             let mut height = 1;
-            while j + height < N && (0..width).all(|k| mask[i + k + (j + height) * N] == Some(look))
+            while merges
+                && j + height < N
+                && (0..width).all(|k| mask[i + k + (j + height) * N] == Some(look))
             {
                 height += 1;
             }
