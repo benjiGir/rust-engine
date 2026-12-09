@@ -153,7 +153,14 @@ pub struct FluidSim {
     /// autres (de l'eau versée par le joueur) n'en ont pas : leur volume est fini, il se
     /// conserve et s'étale jusqu'à l'équilibre.
     reach: HashMap<IVec3, u8>,
+    /// Les cellules de lave qui viennent de figer au contact de l'eau, pour que le jeu y fasse
+    /// monter de la vapeur (voir [`FluidSim::take_quenched`]).
+    quenched: Vec<IVec3>,
 }
+
+/// Au plus tant de contacts gardés entre deux relevés : un grand lac qui fige d'un coup ne
+/// remplit pas la mémoire.
+const MAX_QUENCHED: usize = 256;
 
 /// La quantité qui devrait se trouver dans la cellule du **bas** quand deux cellules
 /// superposées se partagent `total` : tout, si ça tient dans un bloc ; sinon un bloc, plus
@@ -201,7 +208,13 @@ impl FluidSim {
             queued: HashSet::new(),
             step: 0,
             reach: HashMap::new(),
+            quenched: Vec::new(),
         }
+    }
+
+    /// Les cellules qui ont figé depuis le dernier appel.
+    pub fn take_quenched(&mut self) -> Vec<IVec3> {
+        std::mem::take(&mut self.quenched)
     }
 
     pub fn kinds(&self) -> &[FluidKind] {
@@ -366,6 +379,9 @@ impl FluidSim {
                 };
                 if s.set_fluid(pos, block, None) {
                     self.wake(pos);
+                    if self.quenched.len() < MAX_QUENCHED {
+                        self.quenched.push(pos);
+                    }
                 }
             }
         }

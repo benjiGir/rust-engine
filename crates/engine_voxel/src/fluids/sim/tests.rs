@@ -348,6 +348,8 @@ fn lava_meeting_water_turns_to_rock() {
         sim.step(&mut s, Duration::from_secs(1));
     }
     assert_eq!(s.world().block(origin + IVec3::X), rock);
+    assert_eq!(sim.take_quenched(), vec![origin + IVec3::X]);
+    assert!(sim.take_quenched().is_empty());
 }
 
 /// Le seau : il prend la quantité d'une cellule et la reverse ailleurs, sans perte.

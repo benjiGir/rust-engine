@@ -393,6 +393,15 @@ pub enum ClientMsg {
 /// Les messages de chunks portent un `Arc<Chunk>` : en mémoire il passe sans copie, et la réplique
 /// du client tient les mêmes blocs que le serveur. Sur le réseau, il passe par `Chunk::to_wire`
 /// (voir `net/wire.rs`).
+/// Ce que la lave vient de faire à quelque chose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Contact {
+    /// Une lave qui fige dans l'eau : un jet de vapeur, une roche encore chaude.
+    Quenched,
+    /// Un objet tombé dans la lave : il flambe en fumée.
+    Burnt,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ServerMsg {
     /// Un mouvement refusé (ou un déplacement imposé) : le client place le joueur ici. `carried` :
@@ -414,6 +423,8 @@ pub enum ServerMsg {
     /// Une gerbe de lave : le départ, la vitesse et la taille de chaque paquet (le client refait
     /// le même vol, voir `engine_voxel::Blob`).
     Spatter(Vec<(Vec3, Vec3, f32)>),
+    /// Des contacts de la lave : où monte de la vapeur ou de la fumée (voir `world/spatter.rs`).
+    Contacts(Vec<(Vec3, Contact)>),
     /// La structure qui porte le joueur a tourné : sa caméra tourne avec (radians).
     Turn(f32),
     /// Un chunk hors de portée : le client l'oublie.

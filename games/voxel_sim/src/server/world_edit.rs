@@ -29,6 +29,7 @@ impl crate::server::VoxelServer {
         self.fluid_steps = 0;
         let report = self.fluids.step(&mut self.world.borrow_mut(), FLUID_BUDGET);
         self.fluid_report = report;
+        self.tend_contacts();
     }
 
     /// Les feux d'un pas : ils consument, se propagent autour des joueurs et s'éteignent sous la

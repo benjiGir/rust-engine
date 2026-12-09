@@ -9,8 +9,17 @@ use crate::renderer::CubeInstance;
 pub(crate) const SURFACE_WATER_DROP: u32 = 7;
 /// Une éclaboussure de lave à plat sur un bloc.
 pub(crate) const SURFACE_LAVA_STAIN: u32 = 8;
+/// Une roche fraîchement figée, encore fendue de rouge.
+pub(crate) const SURFACE_HOT_ROCK: u32 = 10;
 
 impl CubeInstance {
+    /// Une roche qui vient de figer : un cube un peu plus grand que le bloc, dont seules les
+    /// fentes brillent. `opacity` dit à quel point elle est encore chaude.
+    pub fn with_hot_rock(mut self) -> Self {
+        self.cutout = SURFACE_HOT_ROCK;
+        self
+    }
+
     /// Une tache de lave : une boîte très plate, auto-éclairée, au contour déchiqueté.
     pub fn with_lava_stain(mut self) -> Self {
         self.cutout = SURFACE_LAVA_STAIN;

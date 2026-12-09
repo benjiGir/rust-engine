@@ -1,4 +1,5 @@
 //! Bulles et projections décoratives de lave, bornées et locales à la fenêtre.
+mod ambient;
 mod falls;
 mod spatter;
 
@@ -39,6 +40,7 @@ pub struct LavaFx {
     drops: Vec<Drop>,
     falls: falls::Falls,
     spatter: spatter::Spatter,
+    ambient: ambient::Ambient,
     pending: f32,
     column: usize,
     rng: u32,
@@ -143,6 +145,7 @@ impl LavaFx {
         }
         self.lavafalls(world, camera, dt);
         self.spatter_step(world, camera, dt);
+        self.ambient_step(world, camera, dt);
         let mut bursts = Vec::new();
         self.bubbles.retain_mut(|b| {
             if !exposed(world, b.cell) || b.center.distance_squared(camera) > 28. * 28. {
@@ -201,6 +204,7 @@ impl LavaFx {
     pub fn instances(&self, camera: Vec3, out: &mut Vec<CubeInstance>) {
         self.falls.instances(camera, out);
         self.spatter.instances(camera, out);
+        self.ambient_instances(camera, out);
         for b in &self.bubbles {
             if b.center.distance_squared(camera) < 0.35 {
                 continue;
@@ -278,7 +282,11 @@ mod tests {
         let mut instances = Vec::new();
         fx.instances(camera, &mut instances);
         assert!(!instances.is_empty());
-        assert!(instances.iter().all(|p| p.cutout == 4 || p.cutout == 5));
+        assert!(
+            instances
+                .iter()
+                .all(|p| p.cutout == 4 || p.cutout == 5 || p.cutout == 6)
+        );
         for x in -3..=3 {
             for z in -3..=3 {
                 world.set_block(IVec3::new(x, 1, z), BlockId::AIR);

@@ -112,12 +112,22 @@ Ce qui était prévu :
 
 ![Un lac qui crache des paquets de lave](images/lave-l4.png)
 
-### L5 : ambiance et contacts
+### L5 : ambiance et contacts (fait le 9/12, sauf l'air qui tremble)
 
-- Braises qui montent, fumée au-dessus des feux et des grandes surfaces.
-- Air qui tremble au-dessus de la lave (déformation de l'image, désactivable).
-- Au contact de l'eau : jet de vapeur, et la roche fraîche reste rouge quelques secondes.
-- Les objets tombés dans la lave brûlent.
+- Fumée au-dessus des feux (le client les cherche autour de la caméra, quelques milliers de cases
+  par image), braises qui montent, fumée rare et braises au-dessus des grands lacs
+  (`render/lava_fx/ambient.rs`).
+- Lave qui fige dans l'eau : `FluidSim::take_quenched` liste les cases figées, le serveur les
+  annonce (`ServerMsg::Contacts`, `world/spatter.rs`), le client fait un jet de vapeur et laisse la
+  roche rougeoyer 9 s (`SURFACE_HOT_ROCK`, fentes rouges dans le shader).
+- Un objet tombé dans la lave brûle : le serveur le retire et l'annonce, le client fait fumée et
+  braises. Un paquet de lave qui meurt dans l'eau fait aussi une bouffée de vapeur.
+- **Non fait : l'air qui tremble.** Une nappe qui relit la copie du décor de l'eau a été essayée
+  (groupe 3 sur les pipelines de cubes) ; la copie lue y restait uniformément grise sans que j'en
+  trouve la cause, tout a été retiré. À reprendre avec un débogueur GPU.
+- Coût : non mesuré à part (fumée et braises sont des particules, au plus quelques centaines).
+
+![Feux, fumée et lave qui fige](images/lave-l5.png)
 
 Les sons ne sont pas dans ce plan : le chantier des sons est en cours à part.
 

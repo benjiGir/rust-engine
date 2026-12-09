@@ -107,8 +107,12 @@ impl LavaFx {
                         false
                     }
                     BlobFlight::Gone => {
-                        if lava_at(world, blob.position.floor().as_ivec3()).is_some() {
+                        let cell = blob.position.floor().as_ivec3();
+                        if lava_at(world, cell).is_some() {
                             self.splash(blob.position + Vec3::Y * 0.1, blob.radius);
+                        } else if world.registry().def(world.block(cell)).liquid {
+                            // Tombé dans l'eau : un jet de vapeur.
+                            self.steam(blob.position, 3);
                         }
                         false
                     }

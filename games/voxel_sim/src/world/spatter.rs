@@ -4,7 +4,9 @@
 use engine_voxel::SpatterEvent;
 use glam::Vec3;
 
-use crate::net::protocol::ServerMsg;
+use crate::components::Transform;
+use crate::net::protocol::{Contact, ServerMsg};
+use crate::player::drops::DroppedItem;
 use crate::player::survival::DamageCause;
 use crate::server::VoxelServer;
 
@@ -62,6 +64,54 @@ impl VoxelServer {
                 .collect();
             for id in watchers {
                 self.replies.push((id, ServerMsg::Spatter(thrown.clone())));
+            }
+        }
+    }
+
+    /// Ce que la lave fait à ce qu'elle touche : l'eau qui la fige, les objets qui tombent dedans.
+    /// Les contacts sont annoncés aux joueurs assez proches pour les voir.
+    pub fn tend_contacts(&mut self) {
+        let mut contacts: Vec<(Vec3, Contact)> = self
+            .fluids
+            .take_quenched()
+            .into_iter()
+            .map(|cell| (cell.as_vec3() + Vec3::splat(0.5), Contact::Quenched))
+            .collect();
+        let mut burnt = Vec::new();
+        {
+            let streamer = self.world.borrow();
+            let world = streamer.world();
+            self.ecs
+                .query::<(&Transform, &DroppedItem)>()
+                .for_each(|entity, (transform, _)| {
+                    let def = world
+                        .registry()
+                        .def(world.block(transform.position.floor().as_ivec3()));
+                    if def.liquid && def.fluid.as_deref() == Some("core:lava") {
+                        burnt.push((entity, transform.position));
+                    }
+                });
+        }
+        for (entity, at) in burnt {
+            self.ecs.despawn(entity);
+            contacts.push((at, Contact::Burnt));
+        }
+        if contacts.is_empty() {
+            return;
+        }
+        let watchers: Vec<_> = self
+            .players
+            .iter()
+            .map(|p| (p.id, crate::player::eye(&self.ecs, p.entity, 1.0)))
+            .collect();
+        for (id, eye) in watchers {
+            let near: Vec<_> = contacts
+                .iter()
+                .copied()
+                .filter(|(at, _)| at.distance(eye) < SEEN)
+                .collect();
+            if !near.is_empty() {
+                self.replies.push((id, ServerMsg::Contacts(near)));
             }
         }
     }

@@ -645,9 +645,9 @@ impl Renderer {
             true,
         );
 
+        let water_scene = WaterScene::new(&device, format);
         let sun_shadows = crate::sun_shadows::SunShadows::new(&device);
         let sun_rays = crate::sun_rays::SunRays::new(&device, &sun_shadows.layout, format);
-        let water_scene = WaterScene::new(&device, format);
         let chunk_pipelines = create_chunk_pipelines(
             &device,
             &camera_layout,

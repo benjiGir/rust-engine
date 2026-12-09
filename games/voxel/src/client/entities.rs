@@ -363,6 +363,7 @@ impl ClientEntities {
             | ServerMsg::Sky(_)
             | ServerMsg::Turn(_)
             | ServerMsg::Spatter(_)
+            | ServerMsg::Contacts(_)
             | ServerMsg::Kinetics(_)
             | ServerMsg::QuestBook(_)
             | ServerMsg::Unload(_)

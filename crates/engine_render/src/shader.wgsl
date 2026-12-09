@@ -14,6 +14,7 @@ const SURFACE_LAVA_DROP: u32 = 5u;
 const SURFACE_SOFT_PARTICLE: u32 = 6u;
 const SURFACE_WATER_DROP: u32 = 7u;
 const SURFACE_LAVA_STAIN: u32 = 8u;
+const SURFACE_HOT_ROCK: u32 = 10u;
 
 @group(0) @binding(0)
 var<uniform> camera: Camera;
@@ -161,6 +162,15 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // Les faces du bas un peu plus sombres : les boîtes ont du relief même dans l'ombre.
     let shade = 0.8 + 0.2 * max(in.normal.y, 0.0);
     var lit = in.color * texel.rgb * (max(sky, torch) + 0.03) * shade;
+    var crack = 1.0;
+    if in.cutout == SURFACE_HOT_ROCK {
+        // Des fentes qui rougeoient dans la roche : le reste de la nappe est transparent.
+        let q = in.world_position;
+        let n = fire_noise(q.xz * 3.1 + q.y * vec2<f32>(1.7, 2.3))
+            + 0.5 * fire_noise(q.zx * 7.3 - q.y * 3.1);
+        crack = 1.0 - smoothstep(0.0, 0.2, abs(n / 1.5 - 0.5));
+        lit = in.color * (0.5 + 1.5 * crack);
+    }
     if in.cutout == SURFACE_TORCH_FLAME {
         let flame = torch_flame(in.uv, camera.sun_color.w, 0.0);
         if flame.a < 0.5 { discard; }
@@ -210,7 +220,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     }
     let offset = in.world_position.xz - camera.position_fog_start.xz;
     let fog = smoothstep(camera.position_fog_start.w, camera.fog_color_end.w, length(offset));
-    var opacity = texel.a * in.opacity * drop_shape;
+    var opacity = texel.a * in.opacity * drop_shape * crack;
     if in.cutout == SURFACE_SOFT_PARTICLE {
         let p = in.uv * 2.0 - 1.0;
         opacity *= 1.0 - smoothstep(0.06, 1.0, dot(p, p));
