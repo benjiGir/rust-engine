@@ -690,5 +690,902 @@
     "license": "CC0-1.0",
     "original": "Audio/doorClose_2.ogg",
     "conversion_filter": "Extrait 0 à 460 ms, PCM 16 bits à 44100 Hz (ffmpeg)"
+  },
+  {
+    "file": "recorded/grass.wav",
+    "sha256": "0a377fb1fc938c6b55020cabc883d0bb895a1af86e2e52f07867021a1bf5c8c9",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/steps-in-the-grass-slow-s1253.html",
+    "license": "CC0-1.0",
+    "original": "1253.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/1253.wav",
+    "title": "Steps in the Grass, Slow",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 98122,
+        "frame_count": 9703,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 220720,
+        "frame_count": 9702,
+        "output_frame": 9703
+      },
+      {
+        "start_frame": 515308,
+        "frame_count": 9702,
+        "output_frame": 19405
+      },
+      {
+        "start_frame": 861935,
+        "frame_count": 9701,
+        "output_frame": 29107
+      }
+    ]
+  },
+  {
+    "file": "recorded/earth.wav",
+    "sha256": "d8ec01f32f7d30e6b8e7e9c3443335546c833c320f083d57b762c39c091060e3",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/dig-with-a-shovel-s1305.html",
+    "license": "CC0-1.0",
+    "original": "1305.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/1305.wav",
+    "title": "Dig With a Shovel",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 59094,
+        "frame_count": 9261,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 151792,
+        "frame_count": 15876,
+        "output_frame": 9261
+      },
+      {
+        "start_frame": 719712,
+        "frame_count": 9261,
+        "output_frame": 25137
+      },
+      {
+        "start_frame": 1265670,
+        "frame_count": 9261,
+        "output_frame": 34398
+      },
+      {
+        "start_frame": 1984941,
+        "frame_count": 9261,
+        "output_frame": 43659
+      },
+      {
+        "start_frame": 2168485,
+        "frame_count": 15876,
+        "output_frame": 52920
+      },
+      {
+        "start_frame": 2392954,
+        "frame_count": 15876,
+        "output_frame": 68796
+      },
+      {
+        "start_frame": 3024907,
+        "frame_count": 15876,
+        "output_frame": 84672
+      }
+    ]
+  },
+  {
+    "file": "recorded/gravel.wav",
+    "sha256": "2c0f2ff83e9aa267a3c35c81cd6f9f11ce82ae1c71fad512326345972c2ac059",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/footsteps-on-gravels-2-s1117.html",
+    "license": "CC0-1.0",
+    "original": "1117.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/1117.wav",
+    "title": "Footsteps on gravels #2",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 338600,
+        "frame_count": 9702,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 1164593,
+        "frame_count": 9702,
+        "output_frame": 9702
+      },
+      {
+        "start_frame": 1460945,
+        "frame_count": 9702,
+        "output_frame": 19404
+      },
+      {
+        "start_frame": 2027189,
+        "frame_count": 9702,
+        "output_frame": 29106
+      }
+    ]
+  },
+  {
+    "file": "recorded/stone.wav",
+    "sha256": "f4844b40fa05c285ba4773d8648b9d74342d7886d18c1d7c3aaf27fe65f23e5e",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/fall-of-stone-s1022.html",
+    "license": "CC0-1.0",
+    "original": "1022.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/1022.wav",
+    "title": "Fall of Stone",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 74088,
+        "frame_count": 16317,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 136004,
+        "frame_count": 9261,
+        "output_frame": 16317
+      },
+      {
+        "start_frame": 204800,
+        "frame_count": 9261,
+        "output_frame": 25578
+      },
+      {
+        "start_frame": 366206,
+        "frame_count": 9261,
+        "output_frame": 34839
+      },
+      {
+        "start_frame": 444704,
+        "frame_count": 9261,
+        "output_frame": 44100
+      },
+      {
+        "start_frame": 514206,
+        "frame_count": 16317,
+        "output_frame": 53361
+      },
+      {
+        "start_frame": 728532,
+        "frame_count": 16317,
+        "output_frame": 69678
+      },
+      {
+        "start_frame": 1229949,
+        "frame_count": 16317,
+        "output_frame": 85995
+      }
+    ]
+  },
+  {
+    "file": "recorded/parquet.wav",
+    "sha256": "6845e2e0f522d1832e1c645f489aad59cd7a6d901b15e79698501cceca2b660a",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/footsteps-shoe-on-parquet-s0376.html",
+    "license": "CC0-1.0",
+    "original": "0376.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/0376.wav",
+    "title": "Footsteps, Shoe on Parquet",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 144428,
+        "frame_count": 9260,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 216310,
+        "frame_count": 9262,
+        "output_frame": 9260
+      },
+      {
+        "start_frame": 365368,
+        "frame_count": 9262,
+        "output_frame": 18522
+      },
+      {
+        "start_frame": 440779,
+        "frame_count": 9261,
+        "output_frame": 27784
+      }
+    ]
+  },
+  {
+    "file": "recorded/wood_snap.wav",
+    "sha256": "3df69a5f4ce9c9f4723da95c8dbb5ec7052c2360b4e68ee22f2b41dffadfade1",
+    "author": "ZoshP",
+    "page": "https://freesound.org/people/ZoshP/sounds/552006/",
+    "license": "CC0-1.0",
+    "original": "552006_11786132-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/552/552006_11786132-hq.mp3",
+    "title": "Twig being snapped (multiple takes)",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 19536,
+        "frame_count": 14994,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 133755,
+        "frame_count": 14994,
+        "output_frame": 14994
+      },
+      {
+        "start_frame": 212694,
+        "frame_count": 14994,
+        "output_frame": 29988
+      },
+      {
+        "start_frame": 572109,
+        "frame_count": 14994,
+        "output_frame": 44982
+      }
+    ]
+  },
+  {
+    "file": "recorded/sand.wav",
+    "sha256": "31514ceb7ec5b255bdde5e8591c6d3d599bf3be1539a0845685dfa969608b795",
+    "author": "felix.blume",
+    "page": "https://freesound.org/people/felix.blume/sounds/705743/",
+    "license": "CC0-1.0",
+    "original": "705743_1661766-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/705/705743_1661766-hq.mp3",
+    "title": "Footsteps wearing sneakers and jeans walking on dry sand in the desert",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 186455,
+        "frame_count": 8379,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 224998,
+        "frame_count": 11025,
+        "output_frame": 8379
+      },
+      {
+        "start_frame": 384640,
+        "frame_count": 11025,
+        "output_frame": 19404
+      },
+      {
+        "start_frame": 422390,
+        "frame_count": 8379,
+        "output_frame": 30429
+      },
+      {
+        "start_frame": 503710,
+        "frame_count": 11025,
+        "output_frame": 38808
+      },
+      {
+        "start_frame": 545914,
+        "frame_count": 16317,
+        "output_frame": 49833
+      },
+      {
+        "start_frame": 633629,
+        "frame_count": 8379,
+        "output_frame": 66150
+      },
+      {
+        "start_frame": 670276,
+        "frame_count": 16317,
+        "output_frame": 74529
+      },
+      {
+        "start_frame": 717022,
+        "frame_count": 16317,
+        "output_frame": 90846
+      },
+      {
+        "start_frame": 811528,
+        "frame_count": 11025,
+        "output_frame": 107163
+      },
+      {
+        "start_frame": 843589,
+        "frame_count": 16317,
+        "output_frame": 118188
+      },
+      {
+        "start_frame": 978932,
+        "frame_count": 8379,
+        "output_frame": 134505
+      }
+    ]
+  },
+  {
+    "file": "recorded/snow.wav",
+    "sha256": "dc38a44656ba08aa0b797a5a953119a593b780b9c8e9a986d338bd4b2d9729da",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/pas-dans-la-neige-3-s3363.html",
+    "license": "CC0-1.0",
+    "original": "3363.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/3363.wav",
+    "title": "Steps in the snow #3",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 138959,
+        "frame_count": 11466,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 170976,
+        "frame_count": 7938,
+        "output_frame": 11466
+      },
+      {
+        "start_frame": 254457,
+        "frame_count": 16317,
+        "output_frame": 19404
+      },
+      {
+        "start_frame": 298601,
+        "frame_count": 11466,
+        "output_frame": 35721
+      },
+      {
+        "start_frame": 465740,
+        "frame_count": 11466,
+        "output_frame": 47187
+      },
+      {
+        "start_frame": 501417,
+        "frame_count": 16317,
+        "output_frame": 58653
+      },
+      {
+        "start_frame": 545826,
+        "frame_count": 7938,
+        "output_frame": 74970
+      },
+      {
+        "start_frame": 625647,
+        "frame_count": 7938,
+        "output_frame": 82908
+      },
+      {
+        "start_frame": 668115,
+        "frame_count": 16317,
+        "output_frame": 90846
+      },
+      {
+        "start_frame": 784142,
+        "frame_count": 11466,
+        "output_frame": 107163
+      },
+      {
+        "start_frame": 882750,
+        "frame_count": 7938,
+        "output_frame": 118629
+      },
+      {
+        "start_frame": 906255,
+        "frame_count": 16317,
+        "output_frame": 126567
+      }
+    ]
+  },
+  {
+    "file": "recorded/metal.wav",
+    "sha256": "693352a9dff5d0675719289a44398ffa45d26ffde17aa36ecb841d9d5291d15c",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/trade-grid-closed-s0601.html",
+    "license": "CC0-1.0",
+    "original": "0601.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/0601.wav",
+    "title": "Trade grid: Closed",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 747936,
+        "frame_count": 37485,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/glass.wav",
+    "sha256": "af8a05ae4699a1747772982eec45dd19845fbda96170050e70903f43828c576a",
+    "author": "mgamabile",
+    "page": "https://freesound.org/people/mgamabile/sounds/440773/",
+    "license": "CC0-1.0",
+    "original": "440773_4236239-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/440/440773_4236239-hq.mp3",
+    "title": "smashing glass.wav",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 18566,
+        "frame_count": 20727,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/glass_b.wav",
+    "sha256": "567532b60093dfcc9e7d7b9c66c871afa81241f95739f2ed2bf91912d39cb634",
+    "author": "Sanderboah",
+    "page": "https://freesound.org/people/Sanderboah/sounds/735633/",
+    "license": "CC0-1.0",
+    "original": "735633_13017680-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/735/735633_13017680-hq.mp3",
+    "title": "Glass bottle shatter 1",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 0,
+        "frame_count": 18522,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/glass_c.wav",
+    "sha256": "8130a8737764eeb87963a2749a0f6c0ee28028078a3fb6ff918ad6e372cb36bc",
+    "author": "Sanderboah",
+    "page": "https://freesound.org/people/Sanderboah/sounds/735642/",
+    "license": "CC0-1.0",
+    "original": "735642_13017680-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/735/735642_13017680-hq.mp3",
+    "title": "Glass bottle shatter 10",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 0,
+        "frame_count": 20286,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/cow.wav",
+    "sha256": "98f8c7e5b15a65e26d4deff9359b9ba1744042aa3838e7a5d6dbc045e0baa235",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/cow-moos-s0546.html",
+    "license": "CC0-1.0",
+    "original": "0546.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/0546.wav",
+    "title": "Cow Moos #1",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 51597,
+        "frame_count": 61299,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 176400,
+        "frame_count": 67473,
+        "output_frame": 61299
+      },
+      {
+        "start_frame": 291942,
+        "frame_count": 66591,
+        "output_frame": 128772
+      },
+      {
+        "start_frame": 450702,
+        "frame_count": 65709,
+        "output_frame": 195363
+      }
+    ]
+  },
+  {
+    "file": "recorded/cow_b.wav",
+    "sha256": "66aea4defdd0808f6b75ec18b8c5336c65f1294c8e888e8091e305cb6ddbf607",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/cow-moos-4-s2384.html",
+    "license": "CC0-1.0",
+    "original": "2384.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/2384.wav",
+    "title": "Cow moos #4",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 53802,
+        "frame_count": 25578,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/sheep.wav",
+    "sha256": "c13b385189935983d7055459da0e97ba1e279275c145a145de2cefa82231f91a",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/sheep-1-s2343.html",
+    "license": "CC0-1.0",
+    "original": "2343.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/2343.wav",
+    "title": "Sheep #1",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 0,
+        "frame_count": 36603,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/sheep_b.wav",
+    "sha256": "5627ce3ca791751e4fc9ab062b8747a74f831d0c9a9d088c0108d2924627caf6",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/sheep-2-s2344.html",
+    "license": "CC0-1.0",
+    "original": "2344.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/2344.wav",
+    "title": "Sheep #2",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 0,
+        "frame_count": 37485,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/sheep_c.wav",
+    "sha256": "45d0048deb520eec071b7be37210d1f1c4d607a4c3bbec4d24a869ca1a7aaac8",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/sheep-3-s2345.html",
+    "license": "CC0-1.0",
+    "original": "2345.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/2345.wav",
+    "title": "Sheep #3",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 0,
+        "frame_count": 37485,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/pig.wav",
+    "sha256": "71f7ecfccd51bcc331604405aed93c76fc31ed27d4140556f0b45411df6781f4",
+    "author": "wwstudioswastaken",
+    "page": "https://freesound.org/people/wwstudioswastaken/sounds/620078/",
+    "license": "CC0-1.0",
+    "original": "620078_13582756-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/620/620078_13582756-hq.mp3",
+    "title": "Pig_Breath_And_Grunt_03.flac",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 3969,
+        "frame_count": 25137,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 53361,
+        "frame_count": 16758,
+        "output_frame": 25137
+      }
+    ]
+  },
+  {
+    "file": "recorded/pig_b.wav",
+    "sha256": "c41bfd9bd6e4db1c52d496e059156ce77086172850a575a7e934b84851edfeb8",
+    "author": "killerpig",
+    "page": "https://freesound.org/people/killerpig/sounds/130783/",
+    "license": "CC0-1.0",
+    "original": "130783_2374650-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/130/130783_2374650-hq.mp3",
+    "title": "pig.wav",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 134064,
+        "frame_count": 29547,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 452025,
+        "frame_count": 27342,
+        "output_frame": 29547
+      },
+      {
+        "start_frame": 610344,
+        "frame_count": 21609,
+        "output_frame": 56889
+      },
+      {
+        "start_frame": 668997,
+        "frame_count": 53361,
+        "output_frame": 78498
+      }
+    ]
+  },
+  {
+    "file": "recorded/hen.wav",
+    "sha256": "1304672c7980577a6e510e76d6398c875e41c78a0da34bdc77e197e613ccf449",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/hens-lays-s0978.html",
+    "license": "CC0-1.0",
+    "original": "0978.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/0978.wav",
+    "title": "Hens Lays",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 98784,
+        "frame_count": 21609,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 276948,
+        "frame_count": 23373,
+        "output_frame": 21609
+      },
+      {
+        "start_frame": 441000,
+        "frame_count": 21609,
+        "output_frame": 44982
+      }
+    ]
+  },
+  {
+    "file": "recorded/hen_b.wav",
+    "sha256": "227700de440c1f8e81621f473f6c2ed499b0ede19956219e7f4b8b9ba526459c",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/hens-worried-s1039.html",
+    "license": "CC0-1.0",
+    "original": "1039.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/1039.wav",
+    "title": "Hens worried",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 191835,
+        "frame_count": 21609,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 340452,
+        "frame_count": 20727,
+        "output_frame": 21609
+      },
+      {
+        "start_frame": 930510,
+        "frame_count": 54684,
+        "output_frame": 42336
+      }
+    ]
+  },
+  {
+    "file": "recorded/horse.wav",
+    "sha256": "64adf5c97cde2d18d3c108d020f9b4144a29bba3a3090d1cb2cb4af48b11be2a",
+    "author": "Joseph Sardin",
+    "page": "https://bigsoundbank.com/horse-neighbors-s0511.html",
+    "license": "CC0-1.0",
+    "original": "0511.wav",
+    "download": "https://bigsoundbank.com/UPLOAD/bwf-en/0511.wav",
+    "title": "Horse Neighbors",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 14553,
+        "frame_count": 88641,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 222264,
+        "frame_count": 64386,
+        "output_frame": 88641
+      },
+      {
+        "start_frame": 374409,
+        "frame_count": 63504,
+        "output_frame": 153027
+      }
+    ]
+  },
+  {
+    "file": "recorded/alpaca.wav",
+    "sha256": "769367518859da575f3819b95600e7e7d7315cc13b60edf3a73fe539303ef6f7",
+    "author": "mayanespirit",
+    "page": "https://freesound.org/people/mayanespirit/sounds/201983/",
+    "license": "CC0-1.0",
+    "original": "201983_2568677-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/201/201983_2568677-hq.mp3",
+    "title": "Alpacca makes a noise whilst scratching his throat.wav",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 251811,
+        "frame_count": 39249,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 354564,
+        "frame_count": 36603,
+        "output_frame": 39249
+      },
+      {
+        "start_frame": 508032,
+        "frame_count": 29988,
+        "output_frame": 75852
+      },
+      {
+        "start_frame": 571536,
+        "frame_count": 26901,
+        "output_frame": 105840
+      },
+      {
+        "start_frame": 603288,
+        "frame_count": 28224,
+        "output_frame": 132741
+      },
+      {
+        "start_frame": 921690,
+        "frame_count": 52038,
+        "output_frame": 160965
+      }
+    ]
+  },
+  {
+    "file": "recorded/person.wav",
+    "sha256": "dd7f0812aa8cbcae015fc6f58e3505c0e3682cb9bc1abbb93117052990aba20f",
+    "author": "daalvinz",
+    "page": "https://freesound.org/people/daalvinz/sounds/394231/",
+    "license": "CC0-1.0",
+    "original": "394231_1847127-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/394/394231_1847127-hq.mp3",
+    "title": "Hmm reflexion male voice thinking",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 19845,
+        "frame_count": 21609,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/person_b.wav",
+    "sha256": "94f7fda71689da76658e769b28d9b6e49720cc100096cf6dc0ccdf702f7c4935",
+    "author": "esperar",
+    "page": "https://freesound.org/people/esperar/sounds/170779/",
+    "license": "CC0-1.0",
+    "original": "170779_377731-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/170/170779_377731-hq.mp3",
+    "title": "OneHmm-question.wav",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 3969,
+        "frame_count": 28224,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/person_c.wav",
+    "sha256": "34989edbbbe48a9b5fd40f95d58799691ff229854ff9e5c82b6630b4a0ea75f3",
+    "author": "DAN2008",
+    "page": "https://freesound.org/people/DAN2008/sounds/165011/",
+    "license": "CC0-1.0",
+    "original": "165011_2992529-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/165/165011_2992529-hq.mp3",
+    "title": "hmmmm",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 15435,
+        "frame_count": 33075,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/person_hurt.wav",
+    "sha256": "eb8d854ef56d2a142d4d0e3f48e30daf555515bd0c43b65b251010c4487591df",
+    "author": "egomassive",
+    "page": "https://freesound.org/people/egomassive/sounds/536751/",
+    "license": "CC0-1.0",
+    "original": "536751_1415754-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/536/536751_1415754-hq.mp3",
+    "title": "GruntM.ogg",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 2646,
+        "frame_count": 46746,
+        "output_frame": 0
+      }
+    ]
+  },
+  {
+    "file": "recorded/breath.wav",
+    "sha256": "032f65db694fc7d16cfe74bc18138ac40bbb4d242e72e2ba6b53c8fb594b59a8",
+    "author": "AppleCorey",
+    "page": "https://freesound.org/people/AppleCorey/sounds/689240/",
+    "license": "CC0-1.0",
+    "original": "689240_3727883-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/689/689240_3727883-hq.mp3",
+    "title": "Loud breathing and snorting monster",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 110691,
+        "frame_count": 37485,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 153027,
+        "frame_count": 37044,
+        "output_frame": 37485
+      },
+      {
+        "start_frame": 194922,
+        "frame_count": 36162,
+        "output_frame": 74529
+      },
+      {
+        "start_frame": 240786,
+        "frame_count": 27783,
+        "output_frame": 110691
+      },
+      {
+        "start_frame": 309141,
+        "frame_count": 21609,
+        "output_frame": 138474
+      },
+      {
+        "start_frame": 372204,
+        "frame_count": 31752,
+        "output_frame": 160083
+      },
+      {
+        "start_frame": 423360,
+        "frame_count": 23373,
+        "output_frame": 191835
+      },
+      {
+        "start_frame": 466137,
+        "frame_count": 31752,
+        "output_frame": 215208
+      },
+      {
+        "start_frame": 515088,
+        "frame_count": 87318,
+        "output_frame": 246960
+      }
+    ]
+  },
+  {
+    "file": "recorded/spit.wav",
+    "sha256": "8b410382e8a2c75900d99df8861a359214e22f9b0286e3a9d494e1cc9180dda6",
+    "author": "MrGungus",
+    "page": "https://freesound.org/people/MrGungus/sounds/840618/",
+    "license": "CC0-1.0",
+    "original": "840618_15468302-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/840/840618_15468302-hq.mp3",
+    "title": "bloody_jab_squelch",
+    "conversion": "PCM 16 bits, mono, 44100 Hz; extraits concaténés; positions en trames du PCM décodé à 44100 Hz",
+    "excerpts": [
+      {
+        "start_frame": 0,
+        "frame_count": 42336,
+        "output_frame": 0
+      },
+      {
+        "start_frame": 55566,
+        "frame_count": 15876,
+        "output_frame": 42336
+      }
+    ]
   }
 ]

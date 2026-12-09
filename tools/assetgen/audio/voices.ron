@@ -1,0 +1,112 @@
+// Les voix des créatures, synthétisées par `src/sounds/voices.rs`.
+// pitch : hauteur (Hz) au début, au milieu, à la fin ; mouth : résonances (Hz au début, à la fin,
+// largeur, force) ; vibrato et flutter : (battements par seconde, profondeur).
+// Après un changement : `cargo run -p assetgen -- --sounds-only`.
+[
+    (name: "cow_idle", takes: 3, syllables: [
+            (at: 0.0, length: 1.35, pitch: (88.0, 118.0, 82.0), mouth: [(260.0, 420.0, 90.0, 1.0), (620.0, 950.0, 130.0, 0.7), (2300.0, 2400.0, 300.0, 0.12)], vibrato: (5.0, 0.012), rough: 0.12, breath: 0.05, attack: 0.18, release: 0.4),
+    ]),
+    (name: "cow_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.5, pitch: (150.0, 185.0, 110.0), mouth: [(260.0, 420.0, 90.0, 1.0), (620.0, 950.0, 130.0, 0.7), (2300.0, 2400.0, 300.0, 0.12)], rough: 0.35, breath: 0.12, attack: 0.02, release: 0.18),
+    ]),
+    (name: "cow_death", takes: 1, syllables: [
+            (at: 0.0, length: 1.6, pitch: (135.0, 110.0, 55.0), mouth: [(260.0, 420.0, 90.0, 1.0), (620.0, 950.0, 130.0, 0.7), (2300.0, 2400.0, 300.0, 0.12)], vibrato: (6.0, 0.03), rough: 0.3, breath: 0.12, attack: 0.05, release: 0.9),
+    ]),
+    (name: "sheep_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.75, pitch: (245.0, 270.0, 225.0), mouth: [(620.0, 720.0, 130.0, 1.0), (1750.0, 1650.0, 200.0, 0.65), (2700.0, 2700.0, 300.0, 0.25)], vibrato: (9.0, 0.045), flutter: (9.0, 0.6), rough: 0.1, breath: 0.08, attack: 0.05, release: 0.16),
+    ]),
+    (name: "sheep_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.4, pitch: (330.0, 350.0, 280.0), mouth: [(620.0, 720.0, 130.0, 1.0), (1750.0, 1650.0, 200.0, 0.65), (2700.0, 2700.0, 300.0, 0.25)], vibrato: (13.0, 0.07), flutter: (13.0, 0.5), rough: 0.2, breath: 0.1, attack: 0.02, release: 0.1),
+    ]),
+    (name: "sheep_death", takes: 1, syllables: [
+            (at: 0.0, length: 1.0, pitch: (300.0, 260.0, 150.0), mouth: [(620.0, 720.0, 130.0, 1.0), (1750.0, 1650.0, 200.0, 0.65), (2700.0, 2700.0, 300.0, 0.25)], vibrato: (8.0, 0.08), flutter: (8.0, 0.65), rough: 0.25, breath: 0.15, release: 0.55),
+    ]),
+    (name: "pig_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.16, pitch: (105.0, 131.25, 84.0), mouth: [(420.0, 360.0, 150.0, 1.0), (1000.0, 900.0, 220.0, 0.7), (2400.0, 2200.0, 400.0, 0.18)], flutter: (38.0, 0.55), rough: 0.65, breath: 0.22, level: 1.0, attack: 0.015, release: 0.05),
+            (at: 0.22, length: 0.2, pitch: (125.0, 156.25, 100.0), mouth: [(420.0, 360.0, 150.0, 1.0), (1000.0, 900.0, 220.0, 0.7), (2400.0, 2200.0, 400.0, 0.18)], flutter: (38.0, 0.55), rough: 0.65, breath: 0.22, level: 0.85, attack: 0.015, release: 0.05),
+    ]),
+    (name: "pig_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.42, pitch: (420.0, 640.0, 380.0), mouth: [(900.0, 1100.0, 260.0, 1.0), (2100.0, 2400.0, 300.0, 0.8), (3200.0, 3000.0, 500.0, 0.3)], rough: 0.4, breath: 0.15, attack: 0.01, release: 0.1),
+    ]),
+    (name: "pig_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.55, pitch: (520.0, 430.0, 200.0), mouth: [(800.0, 500.0, 250.0, 1.0), (1900.0, 1200.0, 300.0, 0.6)], rough: 0.5, breath: 0.2, release: 0.3),
+            (at: 0.6, length: 0.22, pitch: (80.0, 100.0, 64.0), mouth: [(420.0, 360.0, 150.0, 1.0), (1000.0, 900.0, 220.0, 0.7), (2400.0, 2200.0, 400.0, 0.18)], flutter: (38.0, 0.55), rough: 0.65, breath: 0.22, level: 0.6, attack: 0.015, release: 0.05),
+    ]),
+    (name: "chicken_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.07, pitch: (420.0, 520.0, 330.0), mouth: [(850.0, 1000.0, 200.0, 1.0), (1900.0, 2100.0, 300.0, 0.7), (3300.0, 3300.0, 500.0, 0.25)], rough: 0.2, breath: 0.12, level: 0.7, attack: 0.006, release: 0.025),
+            (at: 0.16, length: 0.07, pitch: (430.0, 530.0, 340.0), mouth: [(850.0, 1000.0, 200.0, 1.0), (1900.0, 2100.0, 300.0, 0.7), (3300.0, 3300.0, 500.0, 0.25)], rough: 0.2, breath: 0.12, level: 0.75, attack: 0.006, release: 0.025),
+            (at: 0.34, length: 0.2, pitch: (480.0, 780.0, 520.0), mouth: [(850.0, 1000.0, 200.0, 1.0), (1900.0, 2100.0, 300.0, 0.7), (3300.0, 3300.0, 500.0, 0.25)], rough: 0.2, breath: 0.12, level: 1.0, attack: 0.006, release: 0.025),
+    ]),
+    (name: "chicken_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.2, pitch: (700.0, 1100.0, 600.0), mouth: [(850.0, 1000.0, 200.0, 1.0), (1900.0, 2100.0, 300.0, 0.7), (3300.0, 3300.0, 500.0, 0.25)], rough: 0.2, breath: 0.12, level: 1.0, attack: 0.006, release: 0.025),
+    ]),
+    (name: "chicken_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.14, pitch: (800.0, 950.0, 600.0), mouth: [(850.0, 1000.0, 200.0, 1.0), (1900.0, 2100.0, 300.0, 0.7), (3300.0, 3300.0, 500.0, 0.25)], rough: 0.2, breath: 0.12, level: 1.0, attack: 0.006, release: 0.025),
+            (at: 0.18, length: 0.34, pitch: (700.0, 600.0, 260.0), mouth: [(850.0, 1000.0, 200.0, 1.0), (1900.0, 2100.0, 300.0, 0.7), (3300.0, 3300.0, 500.0, 0.25)], rough: 0.2, breath: 0.12, level: 0.7, attack: 0.006, release: 0.025),
+    ]),
+    (name: "horse_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.3, pitch: (620.0, 1050.0, 980.0), mouth: [(750.0, 500.0, 180.0, 1.0), (1500.0, 1100.0, 280.0, 0.8), (2700.0, 2200.0, 450.0, 0.3)], vibrato: (7.0, 0.02), breath: 0.12, attack: 0.04, release: 0.03),
+            (at: 0.27, length: 0.95, pitch: (960.0, 640.0, 260.0), mouth: [(750.0, 500.0, 180.0, 1.0), (1500.0, 1100.0, 280.0, 0.8), (2700.0, 2200.0, 450.0, 0.3)], vibrato: (11.0, 0.11), flutter: (11.0, 0.4), rough: 0.25, breath: 0.15, release: 0.4),
+            (at: 1.3, length: 0.35, pitch: (70.0, 65.0, 55.0), mouth: [(350.0, 300.0, 250.0, 1.0), (1400.0, 1000.0, 900.0, 0.5)], flutter: (24.0, 0.95), breath: 0.9, level: 0.4, release: 0.15),
+    ]),
+    (name: "horse_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.45, pitch: (800.0, 1000.0, 420.0), mouth: [(750.0, 500.0, 180.0, 1.0), (1500.0, 1100.0, 280.0, 0.8), (2700.0, 2200.0, 450.0, 0.3)], vibrato: (14.0, 0.09), rough: 0.4, breath: 0.2, attack: 0.015, release: 0.14),
+    ]),
+    (name: "horse_death", takes: 1, syllables: [
+            (at: 0.0, length: 1.2, pitch: (900.0, 500.0, 150.0), mouth: [(750.0, 500.0, 180.0, 1.0), (1500.0, 1100.0, 280.0, 0.8), (2700.0, 2200.0, 450.0, 0.3)], vibrato: (9.0, 0.12), flutter: (9.0, 0.45), rough: 0.4, breath: 0.22, release: 0.7),
+            (at: 1.2, length: 0.4, pitch: (60.0, 55.0, 45.0), mouth: [(300.0, 250.0, 250.0, 1.0), (1200.0, 800.0, 900.0, 0.4)], flutter: (18.0, 0.9), breath: 0.95, level: 0.35, release: 0.25),
+    ]),
+    (name: "alpaca_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.7, pitch: (215.0, 232.0, 305.0), mouth: [(300.0, 330.0, 90.0, 1.0), (1050.0, 1200.0, 160.0, 0.25), (2400.0, 2500.0, 300.0, 0.06)], vibrato: (6.5, 0.025), breath: 0.06, attack: 0.12, release: 0.2),
+    ]),
+    (name: "alpaca_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.35, pitch: (420.0, 560.0, 330.0), mouth: [(600.0, 700.0, 150.0, 1.0), (1500.0, 1700.0, 220.0, 0.5), (2600.0, 2600.0, 300.0, 0.15)], vibrato: (15.0, 0.05), rough: 0.25, breath: 0.15, attack: 0.015, release: 0.09),
+    ]),
+    (name: "alpaca_death", takes: 1, syllables: [
+            (at: 0.0, length: 1.1, pitch: (350.0, 280.0, 160.0), mouth: [(300.0, 330.0, 90.0, 1.0), (1050.0, 1200.0, 160.0, 0.25), (2400.0, 2500.0, 300.0, 0.06)], vibrato: (7.0, 0.05), breath: 0.12, attack: 0.04, release: 0.65),
+    ]),
+    (name: "villager_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.2, pitch: (135.0, 150.0, 140.0), mouth: [(420.0, 520.0, 100.0, 1.0), (1000.0, 1150.0, 150.0, 0.45), (2500.0, 2500.0, 300.0, 0.1)], breath: 0.05, attack: 0.04, release: 0.05),
+            (at: 0.27, length: 0.32, pitch: (150.0, 185.0, 170.0), mouth: [(420.0, 520.0, 100.0, 1.0), (1000.0, 1150.0, 150.0, 0.45), (2500.0, 2500.0, 300.0, 0.1)], vibrato: (5.0, 0.015), breath: 0.05, attack: 0.04, release: 0.1),
+    ]),
+    (name: "villager_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.28, pitch: (230.0, 200.0, 130.0), mouth: [(700.0, 500.0, 140.0, 1.0), (1200.0, 900.0, 180.0, 0.6)], rough: 0.2, breath: 0.15, attack: 0.01, release: 0.09),
+    ]),
+    (name: "villager_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.9, pitch: (200.0, 140.0, 75.0), mouth: [(650.0, 350.0, 130.0, 1.0), (1100.0, 700.0, 170.0, 0.5)], rough: 0.2, breath: 0.2, release: 0.55),
+    ]),
+    (name: "prowler_idle", takes: 3, syllables: [
+            (at: 0.0, length: 1.2, pitch: (52.0, 66.0, 44.0), mouth: [(380.0, 300.0, 140.0, 1.0), (900.0, 650.0, 220.0, 0.7), (2000.0, 1600.0, 500.0, 0.25)], flutter: (23.0, 0.7), rough: 0.8, breath: 0.4, attack: 0.3, release: 0.45),
+    ]),
+    (name: "prowler_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.35, pitch: (120.0, 150.0, 80.0), mouth: [(380.0, 300.0, 140.0, 1.0), (900.0, 650.0, 220.0, 0.7), (2000.0, 1600.0, 500.0, 0.25)], flutter: (31.0, 0.5), rough: 0.9, breath: 0.4, attack: 0.01, release: 0.12),
+    ]),
+    (name: "prowler_death", takes: 1, syllables: [
+            (at: 0.0, length: 1.5, pitch: (95.0, 60.0, 30.0), mouth: [(380.0, 300.0, 140.0, 1.0), (900.0, 650.0, 220.0, 0.7), (2000.0, 1600.0, 500.0, 0.25)], flutter: (16.0, 0.8), rough: 0.9, breath: 0.5, release: 1.0),
+    ]),
+    (name: "spitter_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.11, pitch: (90.0, 140.0, 190.0), mouth: [(300.0, 900.0, 120.0, 1.0), (1300.0, 1900.0, 400.0, 0.35)], breath: 0.35, rough: 0.3, level: 1.0, attack: 0.01, release: 0.04),
+            (at: 0.17, length: 0.09, pitch: (110.0, 170.0, 230.0), mouth: [(300.0, 900.0, 120.0, 1.0), (1300.0, 1900.0, 400.0, 0.35)], breath: 0.35, rough: 0.3, level: 0.8, attack: 0.01, release: 0.04),
+            (at: 0.31, length: 0.14, pitch: (80.0, 125.0, 170.0), mouth: [(300.0, 900.0, 120.0, 1.0), (1300.0, 1900.0, 400.0, 0.35)], breath: 0.35, rough: 0.3, level: 0.9, attack: 0.01, release: 0.04),
+            (at: 0.4, length: 0.4, pitch: (200.0, 180.0, 120.0), mouth: [(2600.0, 1800.0, 1200.0, 1.0), (5200.0, 3800.0, 2000.0, 0.5)], breath: 1.0, level: 0.25, attack: 0.05, release: 0.24),
+    ]),
+    (name: "spitter_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.14, pitch: (260.0, 190.0, 120.0), mouth: [(300.0, 900.0, 120.0, 1.0), (1300.0, 1900.0, 400.0, 0.35)], breath: 0.35, rough: 0.3, level: 1.0, attack: 0.01, release: 0.04),
+            (at: 0.05, length: 0.28, pitch: (200.0, 180.0, 120.0), mouth: [(2600.0, 1800.0, 1200.0, 1.0), (5200.0, 3800.0, 2000.0, 0.5)], breath: 1.0, level: 0.6, attack: 0.05, release: 0.168),
+    ]),
+    (name: "spitter_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.18, pitch: (200.0, 145.0, 90.0), mouth: [(300.0, 900.0, 120.0, 1.0), (1300.0, 1900.0, 400.0, 0.35)], breath: 0.35, rough: 0.3, level: 1.0, attack: 0.01, release: 0.04),
+            (at: 0.22, length: 0.2, pitch: (140.0, 100.0, 60.0), mouth: [(300.0, 900.0, 120.0, 1.0), (1300.0, 1900.0, 400.0, 0.35)], breath: 0.35, rough: 0.3, level: 0.8, attack: 0.01, release: 0.04),
+            (at: 0.3, length: 0.9, pitch: (200.0, 180.0, 120.0), mouth: [(2600.0, 1800.0, 1200.0, 1.0), (5200.0, 3800.0, 2000.0, 0.5)], breath: 1.0, level: 0.5, attack: 0.05, release: 0.54),
+    ]),
+    (name: "fish_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.07, pitch: (120.0, 90.0, 70.0), mouth: [(700.0, 400.0, 500.0, 1.0), (2400.0, 1500.0, 1500.0, 0.4)], breath: 0.9, level: 1.0, attack: 0.004, release: 0.045),
+            (at: 0.11, length: 0.07, pitch: (120.0, 90.0, 70.0), mouth: [(700.0, 400.0, 500.0, 1.0), (2400.0, 1500.0, 1500.0, 0.4)], breath: 0.9, level: 0.6, attack: 0.004, release: 0.045),
+    ]),
+    (name: "fish_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.07, pitch: (120.0, 90.0, 70.0), mouth: [(700.0, 400.0, 500.0, 1.0), (2400.0, 1500.0, 1500.0, 0.4)], breath: 0.9, level: 1.0, attack: 0.004, release: 0.045),
+            (at: 0.13, length: 0.07, pitch: (120.0, 90.0, 70.0), mouth: [(700.0, 400.0, 500.0, 1.0), (2400.0, 1500.0, 1500.0, 0.4)], breath: 0.9, level: 0.7, attack: 0.004, release: 0.045),
+            (at: 0.29, length: 0.07, pitch: (120.0, 90.0, 70.0), mouth: [(700.0, 400.0, 500.0, 1.0), (2400.0, 1500.0, 1500.0, 0.4)], breath: 0.9, level: 0.45, attack: 0.004, release: 0.045),
+            (at: 0.52, length: 0.07, pitch: (120.0, 90.0, 70.0), mouth: [(700.0, 400.0, 500.0, 1.0), (2400.0, 1500.0, 1500.0, 0.4)], breath: 0.9, level: 0.25, attack: 0.004, release: 0.045),
+    ]),
+]

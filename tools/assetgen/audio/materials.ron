@@ -1,0 +1,25 @@
+// Les sons des matières, synthétisés par `src/sounds/materials.rs` (quatre prises chacun).
+// grains / grain : combien d'éclats et leur durée ; band : leur hauteur (Hz) ; thump : le choc
+// grave (Hz, force) ; modes : les notes qui résonnent (Hz, force, durée en secondes).
+// Après un changement : `cargo run -p assetgen -- --sounds-only`.
+[
+    (name: "break_soft", length: 0.300, grains: 22, grain: 0.0110, band: (350.0, 2600.0), width: 900.0, thump: (95.0, 0.55), modes: [], lowpass: 4800.0, loudness: -22.0),
+    (name: "place_soft", length: 0.195, grains: 7, grain: 0.0110, band: (280.0, 2080.0), width: 900.0, thump: (95.0, 0.7150000000000001), modes: [], lowpass: 4080.0, loudness: -23.0),
+    (name: "step_soft", length: 0.165, grains: 11, grain: 0.0099, band: (315.0, 2340.0), width: 900.0, thump: (95.0, 0.385), modes: [], lowpass: 3840.0, loudness: -28.0),
+    (name: "break_hard", length: 0.280, grains: 14, grain: 0.0090, band: (700.0, 3800.0), width: 1100.0, thump: (150.0, 0.6), modes: [], lowpass: 6000.0, loudness: -22.0),
+    (name: "place_hard", length: 0.182, grains: 4, grain: 0.0090, band: (560.0, 3040.0), width: 1100.0, thump: (150.0, 0.78), modes: [], lowpass: 5100.0, loudness: -23.0),
+    (name: "step_hard", length: 0.154, grains: 7, grain: 0.0081, band: (630.0, 3420.0), width: 1100.0, thump: (150.0, 0.42), modes: [], lowpass: 4800.0, loudness: -28.0),
+    (name: "break_wood", length: 0.260, grains: 9, grain: 0.0080, band: (300.0, 1500.0), width: 420.0, thump: (130.0, 0.5), modes: [(215.0, 0.5, 0.045), (430.0, 0.28, 0.032), (710.0, 0.14, 0.022)], lowpass: 4500.0, loudness: -22.0),
+    (name: "place_wood", length: 0.169, grains: 3, grain: 0.0080, band: (240.0, 1200.0), width: 420.0, thump: (130.0, 0.65), modes: [(215.0, 0.4, 0.0315), (430.0, 0.22400000000000003, 0.0224), (710.0, 0.11200000000000002, 0.015399999999999999)], lowpass: 3825.0, loudness: -23.0),
+    (name: "step_wood", length: 0.143, grains: 4, grain: 0.0072, band: (270.0, 1350.0), width: 420.0, thump: (130.0, 0.35), modes: [(215.0, 0.175, 0.027), (430.0, 0.098, 0.0192), (710.0, 0.049, 0.013199999999999998)], lowpass: 3600.0, loudness: -28.0),
+    (name: "break_sand", length: 0.320, grains: 40, grain: 0.0060, band: (1400.0, 5200.0), width: 2600.0, thump: (80.0, 0.2), modes: [], lowpass: 6200.0, loudness: -22.0),
+    (name: "place_sand", length: 0.208, grains: 13, grain: 0.0060, band: (1120.0, 4160.0), width: 2600.0, thump: (80.0, 0.26), modes: [], lowpass: 5270.0, loudness: -23.0),
+    (name: "step_sand", length: 0.176, grains: 20, grain: 0.0054, band: (1260.0, 4680.0), width: 2600.0, thump: (80.0, 0.13999999999999999), modes: [], lowpass: 4960.0, loudness: -28.0),
+    (name: "break_snow", length: 0.320, grains: 30, grain: 0.0130, band: (500.0, 2100.0), width: 800.0, thump: (70.0, 0.3), modes: [], lowpass: 3600.0, loudness: -22.0),
+    (name: "place_snow", length: 0.208, grains: 10, grain: 0.0130, band: (400.0, 1680.0), width: 800.0, thump: (70.0, 0.39), modes: [], lowpass: 3060.0, loudness: -23.0),
+    (name: "step_snow", length: 0.176, grains: 15, grain: 0.0117, band: (450.0, 1890.0), width: 800.0, thump: (70.0, 0.21), modes: [], lowpass: 2880.0, loudness: -28.0),
+    (name: "break_metal", length: 0.380, grains: 7, grain: 0.0060, band: (1200.0, 4800.0), width: 1000.0, thump: (170.0, 0.25), modes: [(523.0, 0.24, 0.09), (1187.0, 0.2, 0.11), (1873.0, 0.14, 0.08), (2791.0, 0.07, 0.05)], lowpass: 6500.0, loudness: -22.0),
+    (name: "place_metal", length: 0.247, grains: 3, grain: 0.0060, band: (960.0, 3840.0), width: 1000.0, thump: (170.0, 0.325), modes: [(523.0, 0.192, 0.063), (1187.0, 0.16000000000000003, 0.077), (1873.0, 0.11200000000000002, 0.055999999999999994), (2791.0, 0.05600000000000001, 0.034999999999999996)], lowpass: 5525.0, loudness: -23.0),
+    (name: "step_metal", length: 0.209, grains: 3, grain: 0.0054, band: (1080.0, 4320.0), width: 1000.0, thump: (170.0, 0.175), modes: [(523.0, 0.08399999999999999, 0.054), (1187.0, 0.06999999999999999, 0.066), (1873.0, 0.049, 0.048), (2791.0, 0.0245, 0.03)], lowpass: 5200.0, loudness: -28.0),
+    (name: "break_glass", length: 0.360, grains: 18, grain: 0.0070, band: (2600.0, 7000.0), width: 1500.0, thump: (240.0, 0.15), modes: [(2093.0, 0.16, 0.05), (3136.0, 0.13, 0.07), (4186.0, 0.09, 0.04)], lowpass: 7500.0, loudness: -22.0),
+]
