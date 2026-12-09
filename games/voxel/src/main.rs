@@ -324,6 +324,7 @@ impl VoxelGame {
         };
         renderer.set_vsync(settings.vsync);
         renderer.water_reflections = settings.water_reflections;
+        renderer.temporal_aa = settings.temporal_aa;
         if let Some(speed) = autofly {
             log::info!("vol automatique à {speed} blocs/s");
         }

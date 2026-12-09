@@ -11,6 +11,7 @@ mod arena;
 mod camera;
 mod drops;
 mod frustum;
+mod gpu_counters;
 mod gpu_timer;
 mod lines;
 mod mesh;
@@ -20,12 +21,14 @@ mod sky;
 mod spinners;
 mod sun_rays;
 mod sun_shadows;
+mod taa;
 mod water;
 mod wind;
 
 pub use arena::ArenaStats;
 pub use camera::Camera;
 pub use frustum::{Aabb, Frustum};
+pub use gpu_counters::GpuCounters;
 pub use mesh::ColorVertex;
 pub use renderer::{
     CHUNK_SHADER_PATH, CHUNK_SHADER_SOURCE, Capture, CubeInstance, Fog, HandInstance, MeshId,
@@ -56,6 +59,7 @@ mod tests {
             crate::renderer::HAND_SHADER_SOURCE,
             include_str!("sky.wgsl"),
             crate::sun_rays::SOURCE,
+            crate::taa::SOURCE,
         ] {
             let module = wgpu::naga::front::wgsl::parse_str(source)
                 .unwrap_or_else(|error| panic!("{}", error.emit_to_string(source)));

@@ -31,6 +31,10 @@ struct Camera {
     // Le terrain lointain se retire sous les chunks détaillés : xy : la colonne (en chunks) au
     // centre du monde détaillé, z : le rayon au carré (0 : aucun découpage).
     far_cutout: vec4<f32>,
+    // La cascade d'ombres lointaine : sa projection ; x : 1 si une carte est prête, y : sa couche
+    // (2 ou 3 : elles alternent, voir `FarCascade`).
+    shadow_far_projection: mat4x4<f32>,
+    shadow_far: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -756,7 +760,16 @@ fn filtered_shadow(uv: vec2<f32>, reference: f32, slope: vec2<f32>, elevation: f
     return visible / norm;
 }
 
-fn shadow_visibility(world: vec3<f32>, normal: vec3<f32>, projection: mat4x4<f32>, layer: i32) -> f32 {
+// Ce que la carte d'ombres `layer` dit d'un point : la lumière directe que sa face reçoit
+// (selon son angle), la visibilité du soleil (1 : éclairé) et la part de la carte qui le couvre
+// (0 hors de la carte, 1 au milieu : les bords s'estompent).
+struct ShadowSample {
+    direct: f32,
+    visible: f32,
+    coverage: f32,
+};
+
+fn shadow_sample(world: vec3<f32>, normal: vec3<f32>, projection: mat4x4<f32>, layer: i32, fine: bool) -> ShadowSample {
     let axes = transpose(projection);
     let toward_light = -normalize(axes[2].xyz);
     let facing = dot(normal, toward_light);
@@ -764,23 +777,47 @@ fn shadow_visibility(world: vec3<f32>, normal: vec3<f32>, projection: mat4x4<f32
     // devient mal conditionnée lorsqu'elle est parallèle aux rayons.
     let direct = smoothstep(0.05, 0.20, facing);
     if direct <= 0.0 {
-        return 0.0;
+        return ShadowSample(0.0, 1.0, 0.0);
     }
     let p = (projection * vec4(world, 1.0)).xyz;
     let edge = max(abs(p.x), abs(p.y));
     if edge >= 0.995 || p.z <= 0.0 || p.z >= 1.0 {
-        return direct;
+        return ShadowSample(direct, 1.0, 0.0);
     }
     let uv = vec2(0.5 + 0.5 * p.x, 0.5 - 0.5 * p.y);
     let coverage = 1.0 - smoothstep(0.76, 0.995, edge);
     let slope = vec2(dot(normal, axes[0].xyz) / dot(axes[0].xyz, axes[0].xyz),
                     -dot(normal, axes[1].xyz) / dot(axes[1].xyz, axes[1].xyz))
         * (2.0 * length(axes[2].xyz) / facing);
+    if !fine {
+        // Cascade lointaine : un seul échantillon comparé (filtré par le matériel) suffit, ses
+        // texels sont déjà larges. Le biais suit la pente sur un texel, plus une marge.
+        let size = f32(textureDimensions(sun_depth).x);
+        let bias = 0.0004 + 0.5 * (abs(slope.x) + abs(slope.y)) / size;
+        let visible = textureSampleCompareLevel(sun_depth, sun_compare, uv, layer, p.z - bias);
+        return ShadowSample(direct, visible, coverage);
+    }
     // Petit biais numérique en profondeur. Le point reste sur la géométrie :
     // le décaler le long de la normale détacherait l'ombre au pied des blocs.
     let bias = 0.012 / camera.shadow_strength.z;
     let shadow = filtered_shadow(uv, p.z - bias, slope, toward_light.y, layer);
-    return direct * mix(1.0, shadow, coverage);
+    return ShadowSample(direct, shadow, coverage);
+}
+
+// Visibilité pour une direction : la cascade proche (fine) là où elle couvre, la lointaine
+// (grossière, une seule direction) au-delà, avec un fondu sur le bord de la proche.
+fn shadow_visibility(world: vec3<f32>, normal: vec3<f32>, near_projection: mat4x4<f32>, near_layer: i32) -> f32 {
+    let near = shadow_sample(world, normal, near_projection, near_layer, true);
+    if near.direct <= 0.0 {
+        return 0.0;
+    }
+    var visible = mix(1.0, near.visible, near.coverage);
+    if near.coverage < 1.0 && camera.shadow_far.x > 0.5 {
+        let far = shadow_sample(world, normal, camera.shadow_far_projection, i32(camera.shadow_far.y), false);
+        let far_visible = mix(1.0, far.visible, far.coverage);
+        visible = mix(far_visible, near.visible, near.coverage);
+    }
+    return near.direct * visible;
 }
 
 fn solar_visibility(world: vec3<f32>, normal: vec3<f32>) -> f32 {

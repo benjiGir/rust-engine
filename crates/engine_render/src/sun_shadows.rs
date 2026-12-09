@@ -1,6 +1,8 @@
-//! Carte de profondeur locale du soleil. La projection suit la caméra avec un
-//! pas d'un texel. Deux directions fixes encadrent celle de l'astre : le
-//! terrain interpole leur visibilité pendant que l'astre tourne.
+//! Cartes de profondeur locales du soleil, en **deux cascades** : une proche, fine (rayon
+//! 76 blocs), et une lointaine, plus grossière (rayon 320 blocs), qui prolonge les ombres des
+//! arbres et du relief. La projection suit la caméra avec un pas d'un texel. Deux directions fixes
+//! encadrent celle de l'astre : le terrain interpole leur visibilité pendant que l'astre tourne.
+//! Chaque cascade a donc deux couches : 0 et 1 pour la proche, 2 et 3 pour la lointaine.
 
 use glam::{Mat4, Vec3, Vec4};
 
@@ -8,13 +10,17 @@ use crate::{Camera, Sun};
 
 pub(crate) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const RESOLUTION: u32 = 2048;
+/// Rayon (en blocs) de la cascade proche et de la lointaine.
 const RADIUS: f32 = 76.0;
+const FAR_RADIUS: f32 = 320.0;
+/// Le nombre de couches de la carte : deux directions fois deux cascades.
+pub(crate) const LAYERS: usize = 4;
 const ANGLE_STEPS: i32 = 4800;
 const ANGLE_STEP: f32 = std::f32::consts::TAU / ANGLE_STEPS as f32;
 pub(crate) const DEPTH_SPAN: f32 = 384.0;
 
 struct Target {
-    layers: [wgpu::TextureView; 2],
+    layers: [wgpu::TextureView; LAYERS],
     binding: wgpu::BindGroup,
 }
 
@@ -27,7 +33,10 @@ pub(crate) struct SunShadows {
 
 #[derive(Clone, Copy)]
 pub(crate) struct ShadowFrame {
+    /// La cascade proche : les deux directions qui encadrent celle de l'astre (couches 0 et 1).
     pub projections: [Mat4; 2],
+    /// La direction exacte vers l'astre (la lune la nuit), pour la cascade lointaine.
+    pub direction: Vec3,
     pub blend: f32,
     pub strength: f32,
     pub moon: bool,
@@ -113,7 +122,7 @@ impl Target {
             size: wgpu::Extent3d {
                 width: size,
                 height: size,
-                depth_or_array_layers: 2,
+                depth_or_array_layers: LAYERS as u32,
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -172,7 +181,8 @@ fn shadow_frame(camera: &Camera, sun: Sun, moonlight: bool, overcast: f32) -> Op
     let center = camera.position + camera.forward_flat() * 16.0;
     let (directions, blend) = shadow_directions(direction);
     Some(ShadowFrame {
-        projections: directions.map(|direction| shadow_projection(center, direction)),
+        projections: directions.map(|direction| shadow_projection(center, direction, RADIUS)),
+        direction,
         blend,
         strength,
         moon,
@@ -194,20 +204,86 @@ fn shadow_directions(direction: Vec3) -> ([Vec3; 2], f32) {
     ([endpoint(lower as i32), endpoint(lower as i32 + 1)], blend)
 }
 
-fn shadow_projection(center: Vec3, direction: Vec3) -> Mat4 {
+fn shadow_projection(center: Vec3, direction: Vec3, radius: f32) -> Mat4 {
     let right = Vec3::Z.cross(direction).normalize();
     let up = direction.cross(right).normalize();
-    let texel = 2.0 * RADIUS / RESOLUTION as f32;
+    let texel = 2.0 * radius / RESOLUTION as f32;
     let align = |axis: Vec3| (center.dot(axis) / texel).round() * texel;
     // Les points vers le soleil ont la profondeur la plus petite. Cette
     // matrice produit directement les coordonnées clip [−1,1] × [−1,1] × [0,1].
     Mat4::from_cols(
-        (right / RADIUS).extend(-align(right) / RADIUS),
-        (up / RADIUS).extend(-align(up) / RADIUS),
+        (right / radius).extend(-align(right) / radius),
+        (up / radius).extend(-align(up) / radius),
         (-direction / DEPTH_SPAN).extend(0.5 + center.dot(direction) / DEPTH_SPAN),
         Vec4::W,
     )
     .transpose()
+}
+
+/// En combien d'images se trace la cascade lointaine : elle coûte autant qu'une image du décor, on
+/// la répartit donc sur plusieurs images (une tranche des maillages à chaque fois).
+pub(crate) const FAR_SLICES: u32 = 8;
+
+/// Ce que la cascade lointaine doit tracer cette image.
+#[derive(Clone, Copy)]
+pub(crate) struct FarPass {
+    /// La couche (2 ou 3) où l'on trace.
+    pub layer: usize,
+    /// Sa projection, fixée au début de la série de tranches.
+    pub projection: Mat4,
+    /// Quelle tranche (de 0 à [`FAR_SLICES`] - 1) ; la première efface la couche.
+    pub slice: u32,
+}
+
+/// La cascade lointaine : deux couches en alternance. L'une, terminée, est lue par le terrain ;
+/// l'autre se construit tranche par tranche. Quand la dernière tranche est tracée, elles
+/// s'échangent. La carte lue garde sa propre projection (centre et direction du début de sa
+/// construction) : elle reste juste, seulement un peu en retard sur la caméra et le soleil, ce qui
+/// ne se voit pas à plus de 76 blocs.
+#[derive(Default)]
+pub(crate) struct FarCascade {
+    slice: u32,
+    /// 0 ou 1 : la couche en construction (la couche de la carte est `2 + building`).
+    building: usize,
+    projection: Mat4,
+    /// La carte terminée : sa couche et sa projection.
+    ready: Option<(usize, Mat4)>,
+}
+
+impl FarCascade {
+    /// Prépare le travail de cette image.
+    pub fn step(&mut self, camera: &Camera, direction: Vec3) -> FarPass {
+        if self.slice == 0 {
+            // La cascade est centrée un peu en avant : elle sert surtout à ce que l'on regarde.
+            let center = camera.position + camera.forward_flat() * FAR_RADIUS * 0.3;
+            self.projection = shadow_projection(center, direction, FAR_RADIUS);
+        }
+        FarPass {
+            layer: 2 + self.building,
+            projection: self.projection,
+            slice: self.slice,
+        }
+    }
+
+    /// À appeler une fois la tranche tracée.
+    pub fn finish(&mut self) {
+        self.slice += 1;
+        if self.slice == FAR_SLICES {
+            self.slice = 0;
+            self.ready = Some((2 + self.building, self.projection));
+            self.building = 1 - self.building;
+        }
+    }
+
+    /// La carte terminée (couche, projection), s'il y en a une.
+    pub fn ready(&self) -> Option<(usize, Mat4)> {
+        self.ready
+    }
+
+    /// Plus d'ombres (nuit, réglage coupé) : on repart de zéro à leur retour.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
 }
 
 pub(crate) fn depth_pipeline(
@@ -277,8 +353,8 @@ mod tests {
             assert!(blend_before > 0.98 && blend_after < 0.02);
             let center = Vec3::new(137.0, 73.0, -81.0);
             assert_eq!(
-                shadow_projection(center, before[1]),
-                shadow_projection(center, after[0]),
+                shadow_projection(center, before[1], RADIUS),
+                shadow_projection(center, after[0], RADIUS),
             );
         }
     }

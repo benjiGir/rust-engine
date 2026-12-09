@@ -41,6 +41,7 @@ fn main() -> Result<()> {
         "build-mods" => build_mods(),
         "check-arch" => check_arch::run(&root()),
         "ctl" => ctl::run(std::env::args().skip(2).collect()),
+        "frame-stable" => ctl::frame_stable(std::env::args().skip(2).collect()),
         "new-mod" => new_mod::run(&root(), &std::env::args().skip(2).collect::<Vec<_>>()),
         "test-mod" => new_mod::test(
             &root(),

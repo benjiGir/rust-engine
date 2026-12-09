@@ -240,3 +240,43 @@ sombres. Cause non élucidée (eau lointaine).
 (`water.wgsl`). Les ombres solaires gardent leur profondeur classique. Un test vérifie 1 au proche et
 0 au lointain. Captures en jeu (terrain, eau, ciel, bras) correctes. Non mesuré : le gain de
 scintillement au loin (il faudrait un cas de surfaces superposées à grande distance).
+
+### TAA (anticrénelage temporel), 9 décembre (non commité)
+
+Le décor se trace dans une texture à part avec un décalage (Halton 2,3 sur 8 positions, moins d'un
+pixel) ; une passe plein écran (`taa.rs`, `taa.wgsl`) mélange cette image à la précédente
+reprojetée avec la profondeur (mouvement de la caméra seul), après avoir ramené l'historique dans la
+boîte des couleurs du voisinage 3 x 3 (contre les traînées des objets qui bougent). Le résultat va à
+l'écran et dans l'historique (Rgba16Float). Le contour de sélection, le réticule, le bras et
+l'interface se dessinent après, sans décalage. Réglage « Lissage des arêtes » dans les options,
+commande `cargo xtask ctl taa on|off`, `Renderer::temporal_aa`. Les captures dessinent 8 images
+d'échauffement pour que l'historique converge.
+
+Vérifié : captures avec et sans (silhouettes d'arbres et arêtes de neige nettement plus lisses,
+netteté conservée). **Non vérifié** : l'image en mouvement (traînées, flou) : les captures sont
+immobiles ; à regarder à la main en marchant, en volant et près de l'eau. Pas de mesure du coût GPU
+(une passe plein écran). Limites connues : pas de vecteurs de mouvement pour les créatures, feuillages
+et vagues ; le bras n'est pas lissé.
+Aussi : `renderer.rs` dépassait 2 500 lignes, les textures des blocs sont passées dans `renderer/textures.rs`.
+
+### Test « image stable » (9 décembre, non commité)
+
+`cargo xtask frame-stable [secondes]` (jeu lancé avec `VOXEL_CONTROL`, monde chargé, caméra immobile) lit
+les objets GPU vivants (tampons, textures, vues, groupes de liaison, pipelines, échantillonneurs,
+modules de shader) par la commande `gpu` de ctl, attend (20 s), les relit et échoue si l'un a
+augmenté. Mesuré sur le monde d'essai : 158 tampons, 15 textures, 19 groupes de liaison, 17 pipelines,
+identiques avant et après 20 s. Limites : ce sont des objets **vivants** (un objet créé et détruit à
+chaque image, comme le groupe de liaison de la TAA, n'apparaît pas) ; Metal ne renseigne pas la
+mémoire (octets à 0). Pas encore branché sur la CI : il faut un jeu lancé.
+
+## Ombres en cascades (9/12)
+
+Les ombres du soleil (pack `crepuscule`, `sun_shadows: true`) couvraient 76 blocs autour du joueur. Une seconde cascade, grossière, couvre maintenant 320 blocs (centrée un peu en avant de la caméra, une seule direction du soleil, un seul échantillon de comparaison matériel). La proche (fine, PCF) s'estompe vers la lointaine sur son bord.
+
+- **Coût mesuré** (benchmark « forêt », 2 passages) : tracée à chaque image, la cascade lointaine coûtait +60 % de GPU (16,8 → 26,9 ms). Tracée **par tranches** (1/8 des maillages par image, deux cartes en alternance, `FarCascade` dans `sun_shadows.rs`), le surcoût tombe à +5 % (≈ bruit), pour une carte rafraîchie toutes les 8 images.
+- **Vérifié** : différence d'images avec/sans cascade lointaine = les ombres des arbres et des reliefs entre 76 et 320 blocs.
+- **Pas vérifié** : l'œil sur un lever/coucher de soleil en mouvement (la carte lointaine a un léger retard, invisible à cette distance en théorie) ; le raccord proche/lointain sur de longues marches.
+
+## Compilation des pipelines en arrière-plan : abandonnée (9/12)
+
+Mesuré : créer les pipelines des chunks (opaque, translucide, ombres, pièces tournantes) prend ~20 ms, deux fois au démarrage (création puis application du pack). Un changement de pack en jeu coûte donc une image de ~20 ms. Un thread de compilation (états partagés, remplacement différé) n'apporte pas assez pour sa complexité.

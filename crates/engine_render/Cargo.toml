@@ -9,7 +9,8 @@ license.workspace = true
 engine_trace = { workspace = true }
 egui = { workspace = true }
 egui-wgpu = { workspace = true }
-wgpu = { workspace = true }
+# `counters` : les compteurs d'objets GPU vivants (voir `gpu_counters.rs`), presque gratuits.
+wgpu = { workspace = true, features = ["counters"] }
 winit = { workspace = true }
 glam = { workspace = true }
 bytemuck = { workspace = true }

@@ -672,6 +672,7 @@ impl VoxelGame {
     pub(crate) fn apply_settings(&mut self) {
         self.client.camera.fov_y = self.settings.fov.to_radians();
         self.client.renderer.water_reflections = self.settings.water_reflections;
+        self.client.renderer.temporal_aa = self.settings.temporal_aa;
         self.client.hand.visible = self.settings.show_arm && !matches!(self.mode, Mode::Title(_));
         if let Some(audio) = &mut self.client.audio {
             let (effects, music) = self.settings.volumes();

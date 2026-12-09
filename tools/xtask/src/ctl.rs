@@ -71,3 +71,80 @@ pub fn run(mut commands: Vec<String>) -> Result<()> {
     }
     Ok(())
 }
+
+/// Les compteurs d'objets GPU que lit `frame-stable` (voir `crates/engine_render/src/gpu_counters.rs`).
+const GPU_KEYS: [&str; 10] = [
+    "buffers",
+    "textures",
+    "texture_views",
+    "bind_groups",
+    "render_pipelines",
+    "samplers",
+    "shader_modules",
+    "memory_allocations",
+    "buffer_bytes",
+    "texture_bytes",
+];
+
+/// Un nombre du JSON d'une réponse : `"clé":123`.
+fn json_number(reply: &str, key: &str) -> Option<i64> {
+    let start = reply.find(&format!("\"{key}\":"))? + key.len() + 3;
+    let digits: String = reply[start..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '-')
+        .collect();
+    digits.parse().ok()
+}
+
+/// `cargo xtask frame-stable [secondes]` : le test « image stable ». Sur le jeu lancé avec
+/// `VOXEL_CONTROL`, caméra immobile et monde chargé, lit les objets GPU vivants, attend (20 s par
+/// défaut), les relit et échoue si l'un d'eux a augmenté : une fuite ou une création à chaque image.
+/// À lancer après le chargement et un premier `wait`, pour que l'échauffement soit passé.
+pub fn frame_stable(args: Vec<String>) -> Result<()> {
+    let seconds: f32 = args
+        .first()
+        .map_or(Ok(20.0), |s| s.parse())
+        .context("secondes")?;
+    if !(1.0..=120.0).contains(&seconds) {
+        bail!("frame-stable : de 1 à 120 secondes");
+    }
+    let port = match std::env::var("VOXEL_CONTROL")
+        .ok()
+        .map(|v| v.trim().parse::<u16>())
+    {
+        Some(Ok(1)) | None => DEFAULT_PORT,
+        Some(Ok(port)) => port,
+        Some(Err(_)) => bail!("VOXEL_CONTROL doit être un numéro de port"),
+    };
+    let stream = TcpStream::connect(("127.0.0.1", port))
+        .with_context(|| format!("pas de jeu sur le port {port}"))?;
+    stream.set_read_timeout(Some(Duration::from_secs(150)))?;
+    let mut writer = stream.try_clone()?;
+    let mut replies = BufReader::new(stream).lines();
+    let mut ask = |command: &str| -> Result<String> {
+        writeln!(writer, "{command}")?;
+        replies
+            .next()
+            .context("le jeu a fermé la connexion")?
+            .context("pas de réponse du jeu")
+    };
+    let before = ask("gpu")?;
+    ask(&format!("wait {seconds}"))?;
+    let after = ask("gpu")?;
+    let mut grew = Vec::new();
+    for key in GPU_KEYS {
+        let (Some(a), Some(b)) = (json_number(&before, key), json_number(&after, key)) else {
+            bail!("réponse inattendue du jeu : {before}");
+        };
+        println!("{key:>20} : {a} -> {b}");
+        if b > a {
+            grew.push(format!("{key} (+{})", b - a));
+        }
+    }
+    if grew.is_empty() {
+        println!("image stable : aucun objet GPU en plus après {seconds} s");
+        Ok(())
+    } else {
+        bail!("pas stable : {}", grew.join(", "))
+    }
+}
