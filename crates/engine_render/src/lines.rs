@@ -147,7 +147,7 @@ impl Lines {
         };
         Self {
             // Le contour est caché par les blocs placés devant lui.
-            world_pipeline: pipeline("vs_world", wgpu::CompareFunction::LessEqual),
+            world_pipeline: pipeline("vs_world", wgpu::CompareFunction::GreaterEqual),
             // Le réticule est toujours visible.
             screen_pipeline: pipeline("vs_screen", wgpu::CompareFunction::Always),
             buffer: device.create_buffer(&wgpu::BufferDescriptor {

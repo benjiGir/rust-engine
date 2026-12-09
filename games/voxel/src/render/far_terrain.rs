@@ -121,6 +121,10 @@ impl FarTerrain {
     }
 }
 
+/// Largeur, en chunks, du fondu tramé entre le monde détaillé et le terrain lointain (voir
+/// `chunk_shader.wgsl`). 0 redonnerait une coupure nette.
+const FADE_BAND_CHUNKS: f32 = 2.0;
+
 impl VoxelGame {
     /// À chaque image : met à jour les tuiles voulues autour de la caméra (tous les threads du
     /// terrain lointain travaillent, voir plus bas) et règle le disque où le shader le retire, celui
@@ -140,6 +144,11 @@ impl VoxelGame {
         far.streamer.refresh(eye);
         // Les colonnes de chunks dessinées (32 blocs) cachent le terrain lointain (voir
         // `chunk_shader.wgsl`) ; le rayon est celui du plus grand disque entièrement prêt.
-        self.client.renderer.far_cutout = [centre.x as f32, centre.z as f32, displayed as f32, 0.0];
+        self.client.renderer.far_cutout = [
+            centre.x as f32,
+            centre.z as f32,
+            displayed as f32,
+            FADE_BAND_CHUNKS,
+        ];
     }
 }

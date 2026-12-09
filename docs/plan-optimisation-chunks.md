@@ -224,3 +224,19 @@ environ 2,5 Go au total :
 
 Hors fuite, 2,5 Go est la valeur normale. Aucune de ces pistes n'est un petit correctif ; je
 propose d'y revenir seulement si 2,5 Go te gêne.
+
+### Suite du 9 décembre : fondu tramé et profondeur inversée (non commité)
+
+**Fondu proche/lointain.** Au bord du disque détaillé, sur 2 chunks de large, chaque pixel est tiré au
+sort (bruit « interleaved gradient » stable par pixel) : le détaillé en perd vers le bord, le lointain en
+gagne autant, avec le même bruit des deux côtés, donc sans trou ni superposition (`chunk_shader.wgsl`,
+`far_cutout.w`, constante `FADE_BAND_CHUNKS` dans `far_terrain.rs`). Vu en jeu : plus de coupure nette.
+Défaut déjà présent avant : sur un grand lac, à la limite, une bande sombre d'une colonne de chunks
+(là où ni l'eau proche ni l'eau lointaine ne se dessine) ; avec le fondu elle devient quelques points
+sombres. Cause non élucidée (eau lointaine).
+
+**Profondeur inversée.** Plan proche = 1, plan lointain = 0, tampon effacé à 0, comparaison `Greater`
+(caméra, bras, pipelines de chunks, toupies, lignes), ciel dessiné à 0, linéarisation de l'eau adaptée
+(`water.wgsl`). Les ombres solaires gardent leur profondeur classique. Un test vérifie 1 au proche et
+0 au lointain. Captures en jeu (terrain, eau, ciel, bras) correctes. Non mesuré : le gain de
+scintillement au loin (il faudrait un cas de surfaces superposées à grande distance).

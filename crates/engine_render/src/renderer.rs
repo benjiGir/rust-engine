@@ -409,7 +409,8 @@ struct CameraUniform {
     /// Le chemin parcouru par l'air (xy), en blocs.
     wind_flow: [f32; 4],
     /// Colonne centrale (xy, en chunks) et rayon au carré (z) du monde détaillé, où le terrain
-    /// lointain n'est pas dessiné (0 : aucun découpage).
+    /// lointain n'est pas dessiné (0 : aucun découpage), et largeur (w, en chunks) du fondu tramé au
+    /// bord du disque.
     far_cutout: [f32; 4],
 }
 
@@ -475,7 +476,8 @@ pub struct Renderer {
     /// perte des rouges et les reflets mouvants sous l'eau.
     pub underwater: f32,
     /// Le monde détaillé : colonne centrale (xy, en chunks) et rayon au carré (z). Le terrain
-    /// lointain est écarté dans ce disque ; `z = 0` le dessine partout.
+    /// lointain est écarté dans ce disque ; `z = 0` le dessine partout. `w` : la largeur, en chunks,
+    /// du fondu tramé entre les deux au bord du disque (0 : coupure nette).
     pub far_cutout: [f32; 4],
     /// L'altitude de la surface au-dessus de la caméra, quand elle est sous l'eau.
     pub water_surface: f32,
@@ -1437,12 +1439,13 @@ impl Renderer {
             );
         }
         if self.hand_count > 0 {
-            // Une projection à part : proche (0,05) pour ne jamais couper le bras.
+            // Une projection à part : proche (0,05) pour ne jamais couper le bras. Profondeur
+            // inversée (lointain puis proche), comme celle de la caméra.
             let proj = glam::camera::rh::proj::directx::perspective(
                 self.hand_fov.to_radians(),
                 aspect,
-                0.05,
                 10.0,
+                0.05,
             );
             let hand = HandUniform {
                 proj: proj.to_cols_array_2d(),
@@ -1537,7 +1540,7 @@ impl Renderer {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
+                        load: wgpu::LoadOp::Clear(0.0),
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
@@ -1761,7 +1764,7 @@ impl Renderer {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
+                        load: wgpu::LoadOp::Clear(0.0),
                         store: wgpu::StoreOp::Discard,
                     }),
                     stencil_ops: None,
@@ -2368,7 +2371,8 @@ fn create_pipeline(
             // Le translucide lit la profondeur (il est caché derrière un mur) mais ne
             // l'écrit pas : sinon une vitre cacherait l'eau derrière elle.
             depth_write_enabled: Some(!translucent),
-            depth_compare: Some(wgpu::CompareFunction::Less),
+            // Profondeur inversée : le plus proche a la plus grande valeur.
+            depth_compare: Some(wgpu::CompareFunction::Greater),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         }),

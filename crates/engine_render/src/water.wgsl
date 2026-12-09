@@ -50,10 +50,10 @@ fn scene_texel_depth(uv: vec2<f32>) -> f32 {
     return textureLoad(scene_depth, at, 0);
 }
 
-// La profondeur du tampon (0 près, 1 au loin) ramenée à des blocs devant la caméra.
+// La profondeur du tampon (inversée : 1 près, 0 au loin) ramenée à des blocs devant la caméra.
 fn view_distance(depth: f32) -> f32 {
     return water_scene.near * water_scene.far
-        / (water_scene.far - depth * (water_scene.far - water_scene.near));
+        / (water_scene.near + depth * (water_scene.far - water_scene.near));
 }
 
 fn screen_uv(clip: vec4<f32>) -> vec2<f32> {
@@ -69,7 +69,7 @@ struct Behind {
 
 fn scene_behind(uv: vec2<f32>) -> Behind {
     let depth = scene_texel_depth(uv);
-    return Behind(view_distance(depth), depth >= 1.0);
+    return Behind(view_distance(depth), depth <= 0.0);
 }
 
 // De combien le fond est sous la surface, à la verticale, pour le rayon qui touche l'eau en

@@ -150,7 +150,7 @@ pub(crate) fn pipelines(
         depth_stencil: Some(wgpu::DepthStencilState {
             format: depth,
             depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::Less),
+            depth_compare: Some(wgpu::CompareFunction::Greater),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         }),

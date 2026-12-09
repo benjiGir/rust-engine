@@ -833,12 +833,29 @@ fn mining_fissure(local: vec3<f32>, progress: f32, footprint: f32) -> vec2<f32> 
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-    // Le terrain lointain ne se dessine pas là où les chunks détaillés le font : une colonne de
-    // chunks (32 blocs) dans le rayon détaillé est écartée, sans quoi les deux surfaces se
-    // superposent autour de la limite.
-    if in.is_far != 0u && camera.far_cutout.z > 0.0 {
-        let column = floor(in.world_position.xz / 32.0) - camera.far_cutout.xy;
-        if dot(column, column) <= camera.far_cutout.z {
+    // Fondu entre le monde détaillé et le terrain lointain. `far_cutout` : xy = la colonne de chunks
+    // du centre, z = le rayon² (en chunks) du disque entièrement dessiné, w = la largeur du fondu
+    // (en chunks, 0 = coupure nette). Le détaillé occupe le disque ; sur la dernière bande de
+    // largeur w, chaque pixel est tiré au sort : le détaillé en perd de plus en plus vers le bord,
+    // le lointain en gagne autant. Le même bruit sert aux deux, donc ils se complètent sans trou
+    // ni superposition. Un tramage (pixels alternés) évite tout mélange de couleurs à payer.
+    if camera.far_cutout.z > 0.0 {
+        let radius = sqrt(camera.far_cutout.z) + 0.5;
+        let offset = in.world_position.xz / 32.0 - (camera.far_cutout.xy + vec2<f32>(0.5));
+        let band = max(camera.far_cutout.w, 0.001);
+        // 0 à l'intérieur du fondu, 1 au bord du disque détaillé, plus loin : 1 aussi.
+        let t = smoothstep(radius - band, radius, length(offset));
+        // Bruit « interleaved gradient » (Jimenez) : stable par pixel d'écran, sans texture.
+        let noise = fract(52.9829189 * fract(dot(in.clip_position.xy, vec2<f32>(0.06711056, 0.00583715))));
+        if in.is_far != 0u {
+            // Lointain : absent dans le disque (t = 0), de plus en plus présent vers le bord. Sans
+            // fondu (w = 0), coupure nette au bord du disque.
+            let hidden = select(length(offset) < radius, noise >= t, camera.far_cutout.w > 0.0);
+            if hidden {
+                discard;
+            }
+        } else if camera.far_cutout.w > 0.0 && noise < t {
+            // Détaillé : retiré là où le lointain prend la place.
             discard;
         }
     }

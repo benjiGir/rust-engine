@@ -126,7 +126,7 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
     };
 
     let day_horizon = [0.40, 0.62, 0.78, 0.0];
-    let day = draw(camera, camera.forward(), clear, day_horizon, 1.0);
+    let day = draw(camera, camera.forward(), clear, day_horizon, 0.0);
     let covered = draw(
         camera,
         camera.forward(),
@@ -135,7 +135,7 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
             ..clear
         },
         day_horizon,
-        1.0,
+        0.0,
     );
     let drift = draw(
         camera,
@@ -145,10 +145,10 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
             ..clear
         },
         day_horizon,
-        1.0,
+        0.0,
     );
     let night_horizon = [0.008, 0.012, 0.035, 0.0];
-    let sun = draw(above_clouds, camera.forward(), clear, day_horizon, 1.0);
+    let sun = draw(above_clouds, camera.forward(), clear, day_horizon, 0.0);
     let night_camera = Camera {
         pitch: 0.70,
         ..above_clouds
@@ -158,7 +158,7 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
         -night_camera.forward(),
         clear,
         night_horizon,
-        1.0,
+        0.0,
     );
     let hidden = draw(
         night_camera,

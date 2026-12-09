@@ -57,8 +57,15 @@ impl Camera {
 
     /// Projection perspective. wgpu suit la convention DirectX / Metal :
     /// profondeur entre 0 et 1 et Y vers le haut, contrairement à OpenGL (-1 à 1).
+    ///
+    /// **Profondeur inversée** : le plan proche donne 1 et le plan lointain 0 (on passe `far` puis
+    /// `near` à la fonction). Un flottant a beaucoup plus de précision près de 0 ; avec la
+    /// profondeur classique (proche = 0), c'est le proche qui en avait trop et le lointain qui n'en
+    /// avait presque plus, d'où des surfaces lointaines qui scintillent l'une dans l'autre. Inversée,
+    /// la précision des flottants compense celle de la perspective : elle devient à peu près
+    /// uniforme. Le tampon est donc effacé à 0, et la comparaison est `Greater`.
     pub fn projection(&self, aspect: f32) -> Mat4 {
-        proj::directx::perspective(self.fov_y, aspect, self.near, self.far)
+        proj::directx::perspective(self.fov_y, aspect, self.far, self.near)
     }
 
     pub fn view_projection(&self, aspect: f32) -> Mat4 {
@@ -87,6 +94,19 @@ mod tests {
             "centre de l'écran"
         );
         assert!((0.0..=1.0).contains(&ndc.z), "profondeur entre 0 et 1");
+    }
+
+    #[test]
+    fn depth_is_reversed_one_at_the_near_plane_zero_at_the_far_plane() {
+        let cam = Camera::default();
+        let depth_at = |distance: f32| {
+            let clip = cam.view_projection(16.0 / 9.0) * Vec3::new(distance, 0.0, 0.0).extend(1.0);
+            clip.z / clip.w
+        };
+        assert!((depth_at(cam.near) - 1.0).abs() < 1e-4, "proche : 1");
+        assert!(depth_at(cam.far).abs() < 1e-4, "lointain : 0");
+        // Plus on s'éloigne, plus la profondeur baisse.
+        assert!(depth_at(5.0) > depth_at(50.0) && depth_at(50.0) > depth_at(500.0));
     }
 
     #[test]
