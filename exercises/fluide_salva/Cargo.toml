@@ -1,0 +1,16 @@
+# Essai isolé (plan-eau, phase E5) : hors de l'espace de travail, le jeu n'en dépend pas.
+[workspace]
+
+[package]
+name = "fluide_salva"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+salva3d = { version = "0.11.0", features = ["rapier", "parallel", "sampling"] }
+rapier3d = "0.36.1"
+nalgebra = "0.35"
+
+[profile.release]
+debug = false
