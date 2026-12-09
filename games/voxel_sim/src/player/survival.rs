@@ -388,6 +388,8 @@ pub struct Senses {
     pub head_under: bool,
     /// Les dégâts par seconde du fluide où il se trouve (la lave), 0 sinon.
     pub fluid_damage: f32,
+    /// Le corps est dans les flammes : il prend feu.
+    pub in_fire: bool,
     /// En vol : ni chute ni noyade.
     pub flying: bool,
 }
@@ -490,6 +492,9 @@ impl Vitals {
             }
         } else {
             self.lava_timer = rules.lava_interval; // Un coup dès qu'on y remet le pied.
+            if senses.in_fire {
+                self.burning = rules.burn_time;
+            }
             if senses.in_water {
                 self.burning = 0.0;
             }
@@ -587,6 +592,11 @@ impl crate::server::VoxelServer {
         let streamer = self.streamer();
         let world = streamer.world();
         let fluid_at = |p: Vec3| self.fluids.kind_of(world.block(p.floor().as_ivec3()));
+        let flames = world.registry().id(engine_voxel::FIRE);
+        let in_fire = [0.2, 1.2].into_iter().any(|dy| {
+            let cell = (body.position + Vec3::Y * dy).floor().as_ivec3();
+            Some(world.block(cell)) == flames
+        });
         // Les fluides autour du corps (les pieds, puis le torse) : la lave blesse, l'eau
         // éteint le feu. Lus dans les blocs : l'état de la physique ne suit pas en vol.
         let body_fluids: Vec<f32> = [0.2, 1.2]
@@ -619,6 +629,7 @@ impl crate::server::VoxelServer {
             in_water,
             head_under: surface.is_some_and(|s| eye.y + BREATH_MARGIN < s),
             fluid_damage,
+            in_fire,
             flying: player::mode(&self.ecs, self.players.entity()) == MoveMode::Fly,
         }
     }
@@ -957,6 +968,21 @@ mod tests {
             feet_y: y,
             ..Senses::default()
         }
+    }
+
+    #[test]
+    fn standing_in_flames_sets_you_alight() {
+        let rules = SurvivalRules::default();
+        let mut vitals = Vitals::new(&rules);
+        let flames = Senses {
+            in_fire: true,
+            ..standing(10.0)
+        };
+        let mut hits = 0;
+        for _ in 0..300 {
+            hits += vitals.step(&rules, flames, 1.0 / 60.0).len();
+        }
+        assert!(hits >= 3 && vitals.burning > 0.0);
     }
 
     #[test]

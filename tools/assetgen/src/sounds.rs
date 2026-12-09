@@ -2,6 +2,7 @@
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use std::{
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -9,6 +10,11 @@ use std::{
 #[derive(Debug, Clone, Copy, Deserialize)]
 enum Kind {
     Effect,
+    Footstep,
+    Placement,
+    Impact,
+    Break,
+    Voice,
     Ambient,
     Loop,
     Music,
@@ -33,6 +39,15 @@ struct Recipe {
     kind: Kind,
     #[serde(default)]
     lowpass: Option<f32>,
+    /// Début et durée de la prise, en secondes dans l'enregistrement.
+    #[serde(default)]
+    cut: Option<(f32, f32)>,
+    /// Transposition légère d'une prise de voix pour les réactions en jeu.
+    #[serde(default = "natural_speed")]
+    speed: f32,
+}
+fn natural_speed() -> f32 {
+    1.0
 }
 #[derive(Debug, Clone)]
 struct Clip {
@@ -41,9 +56,25 @@ struct Clip {
     samples: Vec<f32>,
 }
 fn bank(root: &Path) -> Result<Vec<Recipe>> {
-    Ok(ron::from_str(&fs::read_to_string(
-        root.join("tools/assetgen/audio/bank.ron"),
-    )?)?)
+    let dir = root.join("tools/assetgen/audio");
+    let read = |file: &str| -> Result<Vec<Recipe>> {
+        let path = dir.join(file);
+        Ok(ron::from_str(&fs::read_to_string(&path)?).with_context(|| file.to_owned())?)
+    };
+    let mut recipes = read("bank.ron")?;
+    let recorded = read("recordings.ron")?;
+    let overrides: HashSet<_> = recorded.iter().map(|recipe| recipe.name.as_str()).collect();
+    recipes.retain(|recipe| !overrides.contains(recipe.name.as_str()));
+    recipes.extend(recorded);
+    let mut names = HashSet::new();
+    for recipe in &recipes {
+        ensure!(
+            names.insert(&recipe.name),
+            "prise en double : {}",
+            recipe.name
+        );
+    }
+    Ok(recipes)
 }
 
 /// Les sources sont importées en PCM une fois ; aucun codec externe à la génération.
@@ -409,8 +440,83 @@ fn electric_arc(source: &Clip) -> Clip {
     }
 }
 
+fn rms(clip: &Clip) -> f32 {
+    (clip
+        .samples
+        .iter()
+        .map(|s| (*s as f64).powi(2))
+        .sum::<f64>()
+        / clip.samples.len() as f64)
+        .sqrt() as f32
+}
+
+/// Retient les pointes isolées pour que la matière reste audible au même volume.
+fn round_transients(clip: &mut Clip) {
+    let knee = (rms(clip) * 4.0).max(0.002);
+    for sample in &mut clip.samples {
+        let excess = sample.abs() - knee;
+        if excess > 0.0 {
+            *sample = sample.signum() * (knee + knee * (excess / knee).tanh());
+        }
+    }
+}
+
+fn normalize(clip: &mut Clip, rms_db: f32, peak_db: f32, name: &str) -> Result<()> {
+    let rms = rms(clip);
+    let peak = clip
+        .samples
+        .iter()
+        .copied()
+        .fold(0.0f32, |m, s| m.max(s.abs()));
+    ensure!(
+        rms > 0.000001 && peak.is_finite(),
+        "source silencieuse : {}",
+        name
+    );
+    // Garder de la marge au mélange, sans amplifier un souffle de plus de 12 dB.
+    let gain = (db(rms_db) / rms).min(db(peak_db) / peak).min(4.0);
+    for sample in &mut clip.samples {
+        *sample *= gain;
+    }
+    Ok(())
+}
+
 fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
     let mut clip = read_wav(&root.join("tools/assetgen/audio").join(&recipe.source))?;
+    if let Some((start, duration)) = recipe.cut {
+        let rate = clip.rate as f32;
+        let frame = |seconds: f32| (seconds * rate).round() as usize * clip.channels;
+        let from = frame(start);
+        let to = frame(start + duration).min(clip.samples.len());
+        ensure!(
+            start.is_finite() && start >= 0.0 && duration.is_finite() && from < to,
+            "coupe invalide : {}",
+            recipe.name
+        );
+        clip.samples = clip.samples[from..to].to_vec();
+    }
+    if recipe.speed != 1.0 {
+        ensure!(
+            (0.7..=1.3).contains(&recipe.speed),
+            "vitesse invalide : {}",
+            recipe.name
+        );
+        let frames = clip.samples.len() / clip.channels;
+        let out_frames = (frames as f32 / recipe.speed) as usize;
+        let mut shifted = Vec::with_capacity(out_frames * clip.channels);
+        for frame in 0..out_frames {
+            let at = frame as f32 * recipe.speed;
+            let lo = (at as usize).min(frames - 1);
+            let hi = (lo + 1).min(frames - 1);
+            let mix = at.fract();
+            for channel in 0..clip.channels {
+                let a = clip.samples[lo * clip.channels + channel];
+                let b = clip.samples[hi * clip.channels + channel];
+                shifted.push(a + (b - a) * mix);
+            }
+        }
+        clip.samples = shifted;
+    }
     filter(&mut clip, recipe.lowpass);
     if matches!(recipe.kind, Kind::Chime) {
         clip = chime(&clip);
@@ -443,8 +549,19 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
         trim(&mut clip);
         fades(&mut clip);
     }
+    if matches!(
+        recipe.kind,
+        Kind::Footstep | Kind::Placement | Kind::Impact | Kind::Break
+    ) {
+        round_transients(&mut clip);
+    }
     let (rms_db, peak_db) = match recipe.kind {
         Kind::Effect => (-23.0, -6.0),
+        Kind::Footstep => (-27.0, -9.0),
+        Kind::Placement => (-23.0, -7.0),
+        Kind::Impact => (-26.0, -9.0),
+        Kind::Break => (-22.0, -6.0),
+        Kind::Voice => (-25.0, -7.0),
         Kind::Ambient => (-28.0, -10.0),
         Kind::Loop => (-31.0, -12.0),
         Kind::Chime => (-27.0, -9.0),
@@ -459,28 +576,7 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
         Kind::PotionMist => (-27.0, -10.0),
         Kind::Music => unreachable!("les morceaux sont des masters OGG versionnés"),
     };
-    let rms = (clip
-        .samples
-        .iter()
-        .map(|s| (*s as f64).powi(2))
-        .sum::<f64>()
-        / clip.samples.len() as f64)
-        .sqrt() as f32;
-    let peak = clip
-        .samples
-        .iter()
-        .copied()
-        .fold(0.0f32, |m, s| m.max(s.abs()));
-    ensure!(
-        rms > 0.000001 && peak.is_finite(),
-        "source silencieuse : {}",
-        recipe.name
-    );
-    // Garder de la marge au mélange, sans amplifier un souffle de plus de 12 dB.
-    let gain = (db(rms_db) / rms).min(db(peak_db) / peak).min(4.0);
-    for sample in &mut clip.samples {
-        *sample *= gain;
-    }
+    normalize(&mut clip, rms_db, peak_db, &recipe.name)?;
     Ok(clip)
 }
 
@@ -567,6 +663,53 @@ mod tests {
                 assert_eq!(*clip.samples.last().unwrap(), 0.0, "{}", recipe.name);
             }
         }
+    }
+    #[test]
+    fn recorded_takes_have_distinct_cuts_and_fit_their_actions() {
+        let root = root();
+        let mut takes = std::collections::HashMap::<_, Vec<Vec<f32>>>::new();
+        for recipe in bank(&root).unwrap().into_iter().filter(|recipe| {
+            matches!(
+                recipe.kind,
+                Kind::Footstep | Kind::Placement | Kind::Impact | Kind::Break | Kind::Voice
+            )
+        }) {
+            let clip = prepare(&root, &recipe).unwrap();
+            let seconds = clip.samples.len() as f32 / clip.rate as f32;
+            let limit = if matches!(recipe.kind, Kind::Voice) {
+                2.5
+            } else {
+                0.52
+            };
+            assert_eq!(clip.channels, 1, "{}", recipe.name);
+            assert!(
+                (0.04..limit).contains(&seconds),
+                "{} : {seconds} s",
+                recipe.name
+            );
+            let family = recipe
+                .name
+                .trim_end_matches(|c: char| c.is_ascii_digit())
+                .trim_end_matches('_');
+            let previous = takes.entry(family.to_owned()).or_default();
+            assert!(!previous.contains(&clip.samples), "{}", recipe.name);
+            previous.push(clip.samples);
+        }
+        for material in ["soft", "hard", "wood", "sand", "snow", "metal"] {
+            for action in ["step", "place", "break"] {
+                assert_eq!(takes[&format!("{action}_{material}")].len(), 4);
+            }
+        }
+        assert_eq!(takes["break_glass"].len(), 4);
+        for animal in [
+            "cow", "sheep", "pig", "chicken", "horse", "alpaca", "villager", "prowler", "spitter",
+        ] {
+            for (event, count) in [("idle", 3), ("hurt", 2), ("death", 1)] {
+                assert_eq!(takes[&format!("{animal}_{event}")].len(), count);
+            }
+        }
+        assert_eq!(takes["fish_hurt"].len(), 2);
+        assert_eq!(takes["fish_death"].len(), 1);
     }
     #[test]
     fn loop_joint_is_natural_and_stereo_stays_in_phase() {

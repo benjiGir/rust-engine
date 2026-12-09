@@ -1,5 +1,6 @@
 //! Matière CPU commune aux textures et à la planche de contrôle.
-//! Les mêmes champs sont calculés dans engine_render/src/lava.wgsl.
+//! Une version fixe de la matière, pour la texture du bloc ; la lave du monde vient de
+//! engine_render/src/lava.wgsl.
 use std::f32::consts::TAU;
 
 pub struct Sample {

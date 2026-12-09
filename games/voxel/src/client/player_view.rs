@@ -20,6 +20,30 @@ impl VoxelGame {
                     audio.play_block(&self.client.registry, engine_voxel::BlockId(block), kind);
                 }
             }
+            Feedback::SoundAt {
+                sound,
+                at,
+                reach,
+                pitch,
+            } => {
+                let camera = &self.client.camera;
+                let Some(heard) =
+                    crate::audio::spatial::hear(at - camera.position, camera.right(), reach)
+                else {
+                    return;
+                };
+                if let Some(audio) = &mut self.client.audio {
+                    match sound {
+                        Sound::Key(key) => audio.play_from(&key, heard, pitch),
+                        Sound::Block { block, kind } => {
+                            let block = engine_voxel::BlockId(block);
+                            if let Some(key) = audio.block_key(&self.client.registry, block, kind) {
+                                audio.play_from(&key, heard, pitch);
+                            }
+                        }
+                    }
+                }
+            }
             Feedback::Toast(text) => {
                 self.client.ui.toast = Some((text, Instant::now()));
             }

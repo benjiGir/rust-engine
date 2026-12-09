@@ -251,7 +251,7 @@ fn a_large_boiler_needs_water_then_builds_pressure_and_pulls_more() {
         ServerMsg::Feedback(Feedback::RailMotion(RailMotion::SteamJet { car, .. })) if *car == id
     )));
     assert!(server.replies.iter().any(|(_, msg)| matches!(msg,
-        ServerMsg::Feedback(Feedback::Sound(Sound::Key(key))) if key == crate::world::sound_ids::TRAIN_VALVE_HISS
+        ServerMsg::Feedback(Feedback::SoundAt { sound: Sound::Key(key), .. }) if key == crate::world::sound_ids::TRAIN_VALVE_HISS
     )));
     assert!(server.use_car_firebox(id, heat.0));
     assert!(server.replies.iter().any(|(_, msg)| matches!(msg,

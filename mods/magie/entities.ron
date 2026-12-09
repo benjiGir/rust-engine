@@ -3,6 +3,7 @@
     (
         id: "magie:mage", name: "Mage", health: 30.0, speed: 0.8, size: (0.6, 1.9),
         spawn_on: [], weight: 0,
+        sounds: (idle: "core:villager_idle", hurt: "core:villager_hurt", death: "core:villager_death"),
         parts: [
             // La robe, longue et sombre, et sa ceinture.
             (offset: (0.0, 0.84, 0.0), size: (0.40, 0.88, 0.58), color: (0.050, 0.045, 0.200)),

@@ -28,7 +28,9 @@
 //   finit par `_wool` forment la toison, celles en `_fur` suivent la couleur sans être tondues ;
 // - spit : (range, interval, speed, damage, color), elle crache sur qui la frappe ;
 // - horse_coat : `true` : elle naît avec une robe de cheval (voir mobs/horse_coats.rs et
-//   horse_coats.ron) ; `breeds` peut aussi donner `also_food` : d'autres aliments qui l'élèvent.
+//   horse_coats.ron) ; `breeds` peut aussi donner `also_food` : d'autres aliments qui l'élèvent ;
+// - sounds : sa voix, (idle, hurt, death, every : (min, max) secondes entre deux cris), des noms de
+//   fichiers de `sounds/` (les prises `_1`, `_2`... sont tirées au hasard). Sans `sounds` : muette.
 [
     (
         id: "core:pig", name: "Cochon", health: 10.0, speed: 1.6, size: (0.9, 0.9),
@@ -36,6 +38,7 @@
         breeds: (food: "core:carrot"),
         drops: [(item: "core:raw_pork", count: (1, 3))],
         xp: (1, 3),
+        sounds: (idle: "pig_idle", hurt: "pig_hurt", death: "pig_death"),
         parts: [
             (offset: (-0.06, 0.56, 0.0), size: (1.0, 0.55, 0.65), color: (0.58892, 0.27615, 0.20049), texture: "core:mob_pig_skin"),
             (offset: (-0.48, 0.56, 0.0), size: (0.29, 0.47, 0.57), color: (0.58892, 0.27615, 0.20049), texture: "core:mob_pig_skin"),
@@ -73,6 +76,7 @@
         breeds: (food: "core:wheat"),
         drops: [(item: "core:raw_beef", count: (1, 3)), (item: "core:leather", count: (0, 2))],
         xp: (1, 3),
+        sounds: (idle: "cow_idle", hurt: "cow_hurt", death: "cow_death"),
         parts: [
             (offset: (-0.02, 0.87, 0.0), size: (1.24, 0.64, 0.73), color: (0.39825, 0.33669, 0.21815), texture: "core:mob_cow_hide"),
             (offset: (0.49, 0.84, 0.0), size: (0.28, 0.58, 0.67), color: (0.39825, 0.33669, 0.21815), texture: "core:mob_cow_hide"),
@@ -216,6 +220,7 @@
         spawn_on: ["core:grass", "core:dirt", "core:stone", "core:deepstone", "core:sand", "core:gravel", "core:snow"],
         drops: [(item: "core:shadow_dust", count: (0, 2))],
         xp: (3, 6),
+        sounds: (idle: "prowler_idle", hurt: "prowler_hurt", death: "prowler_death", every: (6.0, 16.0)),
         parts: [
             (offset: (0.0, 1.23, 0.0), size: (0.33, 0.65, 0.47), color: (0.06502, 0.10668, 0.11418), texture: "core:mob_prowler_cloth"),
             (offset: (0.0, 1.53, 0.0), size: (0.38, 0.15, 0.62), color: (0.06502, 0.10668, 0.11418), texture: "core:mob_prowler_cloth"),
@@ -249,6 +254,7 @@
         ranged: (range: 11.0, interval: 2.5, speed: 12.0, damage: 3.0, color: (0.78, 0.82, 0.35)),
         drops: [(item: "core:spores", count: (1, 3))],
         xp: (2, 5),
+        sounds: (idle: "spitter_idle", hurt: "spitter_hurt", death: "spitter_death"),
         parts: [
             (offset: (0.0, 0.35, 0.0), size: (0.39, 0.62, 0.4), color: (0.60162, 0.51544, 0.27913), bone: Head, texture: "core:mob_spore_stem"),
             (offset: (-0.02, 0.08, 0.0), size: (0.61, 0.15, 0.54), color: (0.60162, 0.51544, 0.27913), texture: "core:mob_spore_stem"),
@@ -273,6 +279,7 @@
     (
         id: "core:farmer", name: "Fermier", health: 20.0, speed: 1.1, size: (0.6, 1.9),
         spawn_on: [], weight: 0,
+        sounds: (idle: "villager_idle", hurt: "villager_hurt", death: "villager_death", every: (15.0, 45.0)),
         parts: [
             (offset: (0.0, 0.9, 0.0), size: (0.38, 0.85, 0.58), color: (0.26, 0.38, 0.29)),
             (offset: (0.0, 1.55, 0.0), size: (0.46, 0.5, 0.46), color: (0.86, 0.68, 0.54), bone: Head),
@@ -293,6 +300,7 @@
     (
         id: "core:smith", name: "Forgeron", health: 20.0, speed: 1.1, size: (0.6, 1.9),
         spawn_on: [], weight: 0,
+        sounds: (idle: "villager_idle", hurt: "villager_hurt", death: "villager_death", every: (15.0, 45.0)),
         parts: [
             (offset: (0.0, 0.9, 0.0), size: (0.38, 0.85, 0.58), color: (0.24, 0.32, 0.35)),
             (offset: (0.0, 1.55, 0.0), size: (0.46, 0.5, 0.46), color: (0.86, 0.68, 0.54), bone: Head),
@@ -311,6 +319,7 @@
     (
         id: "core:merchant", name: "Marchand", health: 20.0, speed: 1.1, size: (0.6, 1.9),
         spawn_on: [], weight: 0,
+        sounds: (idle: "villager_idle", hurt: "villager_hurt", death: "villager_death", every: (15.0, 45.0)),
         parts: [
             (offset: (0.0, 0.9, 0.0), size: (0.38, 0.85, 0.58), color: (0.34, 0.31, 0.45)),
             (offset: (0.0, 1.55, 0.0), size: (0.46, 0.5, 0.46), color: (0.86, 0.68, 0.54), bone: Head),
@@ -333,6 +342,7 @@
         spawn_on: ["core:grass"], group: (2, 3),
         breeds: (food: "core:wheat"), drops: [(item: "core:wool", count: (1, 2)), (item: "core:raw_mutton", count: (1, 2))], xp: (1, 3),
         fleece: (count: (1, 3), regrow: 60.0, skin: (0.78, 0.58, 0.5)),
+        sounds: (idle: "sheep_idle", hurt: "sheep_hurt", death: "sheep_death"),
         parts: [
             (offset: (0.0, 0.65, 0.0), size: (1.0, 0.6, 0.64), color: (0.67763, 0.63398, 0.46825), texture: "core:mob_sheep_wool"),
             (offset: (0.0, 0.97, 0.0), size: (0.8, 0.11, 0.54), color: (0.67763, 0.63398, 0.46825), texture: "core:mob_sheep_wool"),
@@ -366,6 +376,7 @@
         id: "core:chicken", name: "Poule", health: 4.0, speed: 1.5, size: (0.45, 1.02),
         spawn_on: ["core:grass"], group: (2, 4),
         breeds: (food: "core:wheat"), drops: [(item: "core:raw_chicken", count: (1, 1)), (item: "core:feather", count: (0, 2))], xp: (1, 2),
+        sounds: (idle: "chicken_idle", hurt: "chicken_hurt", death: "chicken_death"),
         parts: [
             (offset: (-0.03, 0.44, 0.0), size: (0.45, 0.39, 0.34), color: (0.72392, 0.66844, 0.4607), texture: "core:mob_chicken_feathers"),
             (offset: (0.18, 0.46, 0.0), size: (0.18, 0.34, 0.28), color: (0.72392, 0.66844, 0.4607), texture: "core:mob_chicken_feathers"),
@@ -392,6 +403,7 @@
         id: "core:fish", name: "Poisson", health: 4.0, speed: 1.4, size: (0.55, 0.44), aquatic: true,
         spawn_on: ["core:water"], light: (0, 15), group: (3, 5),
         drops: [(item: "core:raw_fish", count: (1, 1))], xp: (1, 2),
+        sounds: (hurt: "fish_hurt", death: "fish_death"),
         parts: [
             (offset: (0.04, 0.22, 0.0), size: (0.49, 0.27, 0.15), color: (0.22419, 0.32885, 0.22111), texture: "core:mob_fish_scales"),
             (offset: (0.2, 0.22, 0.0), size: (0.2, 0.25, 0.17), color: (0.22419, 0.32885, 0.22111), texture: "core:mob_fish_scales"),
@@ -422,6 +434,7 @@
         drops: [(item: "core:wool", count: (1, 2)), (item: "core:leather", count: (0, 1))], xp: (1, 3),
         fleece: (coats: Alpaca, count: (1, 3), regrow: 90.0, skin: (0.62, 0.5, 0.44)),
         spit: (range: 12.0, interval: 2.5, speed: 14.0, damage: 1.5, color: (0.78, 0.84, 0.56)),
+        sounds: (idle: "alpaca_idle", hurt: "alpaca_hurt", death: "alpaca_death"),
         parts: [
             // Toison enveloppante, avec garrot et croupe étagés.
             (offset: (-0.02, 0.86, 0.0), size: (0.94, 0.49, 0.53), color: (1.0, 1.0, 1.0), texture: "core:mob_alpaca_wool"),
@@ -484,6 +497,7 @@
         drops: [(item: "core:leather", count: (0, 2))], xp: (1, 3),
         horse_coat: true,
         mount: (speed: (6.0, 10.5), jump: (1.3, 2.6), tries: (2, 5), seat: (-0.1, 1.15)),
+        sounds: (idle: "horse_idle", hurt: "horse_hurt", death: "horse_death", every: (18.0, 50.0)),
         parts: [
             // Bassin, ventre, poitrine et garrot dessinent la silhouette de profil.
             (offset: (-0.085, 1.145, 0.0), size: (1.401, 0.50, 0.59), color: (1.0, 1.0, 1.0), texture: "core:mob_horse_coat"),

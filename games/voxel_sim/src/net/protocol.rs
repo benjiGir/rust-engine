@@ -411,6 +411,9 @@ pub enum ServerMsg {
         up: f32,
         impulse: Vec3,
     },
+    /// Une gerbe de lave : le départ, la vitesse et la taille de chaque paquet (le client refait
+    /// le même vol, voir `engine_voxel::Blob`).
+    Spatter(Vec<(Vec3, Vec3, f32)>),
     /// La structure qui porte le joueur a tourné : sa caméra tourne avec (radians).
     Turn(f32),
     /// Un chunk hors de portée : le client l'oublie.

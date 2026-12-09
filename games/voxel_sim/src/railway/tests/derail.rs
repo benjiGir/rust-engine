@@ -54,7 +54,7 @@ fn the_end_of_the_line_taken_fast_throws_the_car_off_with_all_it_carries() {
         if contacts[0].distance(contacts[1]) > 1.0
     )));
     assert!(server.replies.iter().any(|(_, msg)| matches!(msg,
-        ServerMsg::Feedback(Feedback::Sound(Sound::Key(key)))
+        ServerMsg::Feedback(Feedback::SoundAt { sound: Sound::Key(key), .. })
         if key == crate::world::sound_ids::TRAIN_DERAIL
     )));
     let subs = server.mods.subgrids.borrow();

@@ -583,6 +583,7 @@ impl VoxelGame {
                 }
                 if self.hosting() {
                     ui.checkbox(&mut self.server.derailment, "Les trains peuvent dérailler");
+                    ui.checkbox(&mut self.server.fires.spread, "Le feu se propage");
                 }
                 let label = if self.server.store.is_some() {
                     "Sauvegarder et retourner au menu"
@@ -720,6 +721,7 @@ mod tests {
                 items: None,
                 difficulty: 1,
                 derailment: true,
+                fire_spread: true,
                 dimension: String::new(),
                 arriving: false,
                 adventure: Default::default(),

@@ -18,6 +18,8 @@
 //! Les sons passent par deux pistes (« bus ») dont on règle le volume séparément,
 //! comme sur une table de mixage : les effets (pas, blocs) et l'ambiance (vent, grillons).
 
+pub mod spatial;
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use voxel_sim::world::sound_ids::{
@@ -33,7 +35,7 @@ use kira::sound::FromFileError;
 use kira::sound::static_sound::{StaticSoundData, StaticSoundHandle};
 use kira::sound::streaming::{StreamingSoundData, StreamingSoundHandle};
 use kira::track::{MainTrackBuilder, TrackBuilder, TrackHandle};
-use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Tween};
+use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Panning, Tween};
 
 const AMBIENCE_DAY: &str = "core:ambience_day";
 const AMBIENCE_NIGHT: &str = "core:ambience_night";
@@ -61,6 +63,38 @@ pub const UI_SOUNDS: &[&str] = &[
     "core:gulp",
     CHEST_OPEN,
     CHEST_CLOSE,
+];
+
+/// Les familles de casse déjà déclarées par les blocs, avec leurs deux banques d'impact.
+const MINING_HITS: &[(&str, [&str; 2])] = &[
+    (
+        "core:break_soft",
+        ["core:hit_hand_soft", "core:hit_tool_soft"],
+    ),
+    (
+        "core:break_hard",
+        ["core:hit_hand_hard", "core:hit_tool_hard"],
+    ),
+    (
+        "core:break_wood",
+        ["core:hit_hand_wood", "core:hit_tool_wood"],
+    ),
+    (
+        "core:break_sand",
+        ["core:hit_hand_sand", "core:hit_tool_sand"],
+    ),
+    (
+        "core:break_snow",
+        ["core:hit_hand_snow", "core:hit_tool_snow"],
+    ),
+    (
+        "core:break_metal",
+        ["core:hit_hand_metal", "core:hit_tool_metal"],
+    ),
+    (
+        "core:break_glass",
+        ["core:hit_hand_glass", "core:hit_tool_glass"],
+    ),
 ];
 
 /// Les réglages, lus dans l'environnement.
@@ -127,6 +161,8 @@ pub struct Audio {
     ambience: TrackHandle,
     /// Les sons décodés, par identifiant (`core:step_soft`...).
     sounds: HashMap<String, SoundBank>,
+    /// Les sons des créatures, cités par `entities.ron` et non par les blocs.
+    voices: Vec<String>,
     /// Les morceaux longs se décodent au fil de la lecture, pas tous en mémoire.
     music_paths: HashMap<String, PathBuf>,
     music: Option<StreamingSoundHandle<FromFileError>>,
@@ -145,12 +181,16 @@ pub struct Audio {
 
 impl Audio {
     /// `None` si le son est coupé ou s'il n'y a pas de sortie audio : le jeu continue.
-    pub fn new(registry: &BlockRegistry, settings: AudioSettings) -> Option<Self> {
+    pub fn new(
+        registry: &BlockRegistry,
+        voices: Vec<String>,
+        settings: AudioSettings,
+    ) -> Option<Self> {
         if settings.muted {
             log::info!("son coupé (VOXEL_MUTE)");
             return None;
         }
-        match Self::try_new(registry, settings) {
+        match Self::try_new(registry, voices, settings) {
             Ok(audio) => Some(audio),
             Err(err) => {
                 log::warn!("pas d'audio : {err:#}");
@@ -159,7 +199,11 @@ impl Audio {
         }
     }
 
-    fn try_new(registry: &BlockRegistry, settings: AudioSettings) -> Result<Self> {
+    fn try_new(
+        registry: &BlockRegistry,
+        voices: Vec<String>,
+        settings: AudioSettings,
+    ) -> Result<Self> {
         let settings_manager = AudioManagerSettings {
             main_track_builder: MainTrackBuilder::new().volume(Decibels(-3.0)).with_effect(
                 CompressorBuilder::new()
@@ -179,7 +223,8 @@ impl Audio {
             _manager: manager,
             effects,
             ambience,
-            sounds: load_sounds(registry),
+            sounds: load_sounds(registry, &voices),
+            voices,
             music_paths: music_paths(registry),
             music: None,
             day: None,
@@ -212,7 +257,7 @@ impl Audio {
 
     /// Relit les fichiers (rechargement à chaud) et relance l'ambiance.
     pub fn reload(&mut self, registry: &BlockRegistry) {
-        self.sounds = load_sounds(registry);
+        self.sounds = load_sounds(registry, &self.voices);
         self.music_paths = music_paths(registry);
         if let Some(mut handle) = self.music.take() {
             handle.stop(Tween::default());
@@ -316,30 +361,72 @@ impl Audio {
 
     /// Joue un son sur le bus des effets, avec une légère variation de hauteur.
     pub fn play(&mut self, key: &str) {
+        self.play_from(key, spatial::Heard::HERE, 1.0);
+    }
+
+    /// Comme [`Self::play`], tel qu'on l'entend d'un point du monde et à la hauteur `pitch`.
+    pub fn play_from(&mut self, key: &str, heard: spatial::Heard, pitch: f32) {
         let Some(bank) = self.sounds.get_mut(key) else {
             return;
         };
         let index = take_index(&mut self.seed, bank.takes.len(), bank.last);
         bank.last = Some(index);
         // Deux pour cent seulement : garder le timbre des prises enregistrées.
-        let pitch = 0.98 + (self.seed.rotate_left(11) % 1000) as f64 / 1000.0 * 0.04;
+        let wobble = 0.98 + (self.seed.rotate_left(11) % 1000) as f64 / 1000.0 * 0.04;
         // Cloner un `StaticSoundData` ne copie pas les échantillons : ils sont dans un `Arc`.
-        let data = bank.takes[index].clone().playback_rate(pitch);
+        let data = bank.takes[index]
+            .clone()
+            .playback_rate(wobble * f64::from(pitch))
+            .volume(to_decibels(heard.gain))
+            .panning(Panning(heard.pan));
         if let Err(err) = self.effects.play(data) {
             log::debug!("son « {key} » non joué : {err}");
         }
     }
 
-    /// Le son d'un bloc, tel que décrit dans `blocks.ron`.
-    pub fn play_block(&mut self, registry: &BlockRegistry, block: BlockId, kind: BlockSound) {
+    /// L'identifiant du son d'un bloc, tel que décrit dans `blocks.ron`.
+    pub fn block_key(
+        &self,
+        registry: &BlockRegistry,
+        block: BlockId,
+        kind: BlockSound,
+    ) -> Option<String> {
         let sounds = &registry.def(block).sounds;
-        let key = match kind {
-            BlockSound::Step => &sounds.step,
-            BlockSound::Break => &sounds.break_,
-            BlockSound::Place => &sounds.place,
-        };
-        if let Some(key) = key.clone() {
+        match kind {
+            BlockSound::Step => sounds.step.clone(),
+            BlockSound::Break => sounds.break_.clone(),
+            BlockSound::Place => sounds.place.clone(),
+        }
+    }
+
+    /// Le son d'un bloc, ici même.
+    pub fn play_block(&mut self, registry: &BlockRegistry, block: BlockId, kind: BlockSound) {
+        if let Some(key) = self.block_key(registry, block, kind) {
             self.play(&key);
+        }
+    }
+
+    pub fn play_mining_hit(&mut self, registry: &BlockRegistry, block: BlockId, with_tool: bool) {
+        let sounds = &registry.def(block).sounds;
+        let key = MINING_HITS
+            .iter()
+            .find(|(material, _)| Some(*material) == sounds.break_.as_deref())
+            .map(|(_, hits)| hits[usize::from(with_tool)])
+            // Les blocs de mods peuvent définir leurs propres sons de pose ou de pas.
+            .into_iter()
+            .chain(sounds.place.as_deref())
+            .chain(sounds.step.as_deref())
+            .find(|key| self.sounds.contains_key(*key));
+        if let Some(key) = key {
+            let gain = if with_tool { 1.0 } else { 0.8 };
+            self.play_from(
+                key,
+                spatial::Heard {
+                    gain,
+                    ..spatial::Heard::HERE
+                },
+                1.0,
+            );
         }
     }
 }
@@ -360,7 +447,7 @@ fn music_paths(registry: &BlockRegistry) -> HashMap<String, PathBuf> {
         .collect()
 }
 
-fn load_sounds(registry: &BlockRegistry) -> HashMap<String, SoundBank> {
+fn load_sounds(registry: &BlockRegistry, voices: &[String]) -> HashMap<String, SoundBank> {
     let places = [
         AMBIENCE_DAY,
         AMBIENCE_NIGHT,
@@ -384,7 +471,9 @@ fn load_sounds(registry: &BlockRegistry) -> HashMap<String, SoundBank> {
         .into_iter()
         .chain(AMBIENT_SOUNDS.iter().copied())
         .chain(UI_SOUNDS.iter().copied())
+        .chain(MINING_HITS.iter().flat_map(|(_, hits)| *hits))
         .map(str::to_owned)
+        .chain(voices.iter().cloned())
         .collect();
     for (_, def) in registry.iter() {
         for key in [&def.sounds.step, &def.sounds.break_, &def.sounds.place]
@@ -455,6 +544,24 @@ mod tests {
     }
 
     #[test]
+    fn mining_hits_have_three_short_takes_for_each_material_and_striker() {
+        let registry = crate::test_registry();
+        let banks = load_sounds(&registry, &[]);
+        for (_, hits) in MINING_HITS {
+            for key in hits {
+                let takes = &banks[*key].takes;
+                assert_eq!(takes.len(), 3, "{key}");
+                for take in takes {
+                    assert!(
+                        (0.045..0.2).contains(&take.duration().as_secs_f32()),
+                        "{key}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn music_streams_and_material_banks_have_four_real_takes() {
         let registry = crate::test_registry();
         let paths = music_paths(&registry);
@@ -462,7 +569,7 @@ mod tests {
             let data = StreamingSoundData::from_file(paths.get(*key).unwrap()).unwrap();
             assert!(data.duration().as_secs_f32() > 60.0, "{key}");
         }
-        let banks = load_sounds(&registry);
+        let banks = load_sounds(&registry, &[]);
         for material in ["soft", "hard", "sand", "snow", "wood", "metal"] {
             let key = format!("core:step_{material}");
             assert_eq!(banks.get(&key).unwrap().takes.len(), 4, "{key}");
@@ -473,7 +580,7 @@ mod tests {
     #[test]
     fn every_referenced_sound_decodes() {
         let registry = crate::test_registry();
-        let sounds = load_sounds(&registry);
+        let sounds = load_sounds(&registry, &[]);
         for key in [
             AMBIENCE_DAY,
             AMBIENCE_NIGHT,
@@ -501,6 +608,20 @@ mod tests {
                 .get(key)
                 .unwrap_or_else(|| panic!("son « {key} » absent"));
             assert!(sound.takes[0].duration().as_secs_f64() > 0.05, "{key}");
+        }
+    }
+
+    #[test]
+    fn every_creature_voice_has_a_file() {
+        let registry = crate::test_registry();
+        let assets = voxel_sim::common::assets_dir();
+        let mods = voxel_sim::modding::mod_dirs(&voxel_sim::modding::resolve_order(&assets));
+        let mobs = voxel_sim::mobs::MobRegistry::load(&assets, &mods, &registry).unwrap();
+        let voices = mobs.voice_keys();
+        assert!(voices.len() > 20);
+        let sounds = load_sounds(&registry, &voices);
+        for key in &voices {
+            assert!(sounds.contains_key(key), "son « {key} » absent");
         }
     }
 }

@@ -57,12 +57,12 @@
     ),
     (
         id: "core:sand", name: "Sable", color: (0.6415, 0.5137, 0.2690), texture: "sand",
-        sounds: (step: "step_sand", break: "break_soft", place: "place_soft"),
+        sounds: (step: "step_sand", break: "break_sand", place: "place_sand"),
         hardness: 0.5, tool: Shovel, gravity: true,
     ),
     (
         id: "core:snow", name: "Neige", color: (0.7976, 0.8924, 0.8228), texture: "snow",
-        sounds: (step: "step_snow", break: "break_soft", place: "place_soft"),
+        sounds: (step: "step_snow", break: "break_snow", place: "place_snow"),
         hardness: 0.2, tool: Shovel,
     ),
     (
@@ -153,7 +153,7 @@
     ),
     (
         id: "core:gravel", name: "Gravier", color: (0.1271, 0.1271, 0.1141), texture: "gravel",
-        sounds: (step: "step_sand", break: "break_soft", place: "place_soft"),
+        sounds: (step: "step_sand", break: "break_sand", place: "place_sand"),
         hardness: 0.5, tool: Shovel, gravity: true,
     ),
     (
@@ -1163,12 +1163,12 @@
     ),
     (
         id: "core:coarse_dirt", name: "Terre grossière", color: (0.2167, 0.1368, 0.0865), texture: "coarse_dirt",
-        sounds: (step: "step_sand", break: "break_soft", place: "place_soft"),
+        sounds: (step: "step_sand", break: "break_sand", place: "place_sand"),
         hardness: 0.5, tool: Shovel,
     ),
     (
         id: "core:red_sand", name: "Sable rouge", color: (0.508, 0.1635, 0.0528), texture: "red_sand",
-        sounds: (step: "step_sand", break: "break_soft", place: "place_soft"),
+        sounds: (step: "step_sand", break: "break_sand", place: "place_sand"),
         hardness: 0.5, tool: Shovel, gravity: true,
     ),
     (
@@ -1641,7 +1641,7 @@
     ),    // ----- La génération v3, vague 3 (chaud et volcanique) : cendres, oliviers, fleurs du désert -----
     (
         id: "core:ash", name: "Cendres volcaniques", color: (0.16, 0.16, 0.17), texture: "ash",
-        sounds: (step: "step_sand", break: "break_soft", place: "place_soft"),
+        sounds: (step: "step_sand", break: "break_sand", place: "place_sand"),
         hardness: 0.5, tool: Shovel, gravity: true,
     ),
     (
@@ -2038,25 +2038,25 @@
     ),
     // ----- Le sol et le sous-bois (lots NM3 à NM7 de docs/plan-nature-mods.md). -----
     (
-        id: "core:leaf_litter", name: "Feuilles mortes", color: (0.45, 0.31, 0.14), texture: "leaf_litter", shape: Flat,
+        id: "core:leaf_litter", flammable: true, name: "Feuilles mortes", color: (0.45, 0.31, 0.14), texture: "leaf_litter", shape: Flat,
         cutout: true, solid: false, transparent: true, light_opacity: 0, placeable: false,
         sounds: (break: "break_soft", place: "place_soft"),
         hardness: 0.0, support: Floor,
     ),
     (
-        id: "core:leaf_litter_birch", name: "Feuilles mortes de bouleau", color: (0.7, 0.58, 0.2), texture: "leaf_litter_birch", shape: Flat,
+        id: "core:leaf_litter_birch", flammable: true, name: "Feuilles mortes de bouleau", color: (0.7, 0.58, 0.2), texture: "leaf_litter_birch", shape: Flat,
         cutout: true, solid: false, transparent: true, light_opacity: 0, placeable: false,
         sounds: (break: "break_soft", place: "place_soft"),
         hardness: 0.0, support: Floor,
     ),
     (
-        id: "core:leaf_litter_maple", name: "Feuilles mortes d'érable", color: (0.72, 0.28, 0.1), texture: "leaf_litter_maple", shape: Flat,
+        id: "core:leaf_litter_maple", flammable: true, name: "Feuilles mortes d'érable", color: (0.72, 0.28, 0.1), texture: "leaf_litter_maple", shape: Flat,
         cutout: true, solid: false, transparent: true, light_opacity: 0, placeable: false,
         sounds: (break: "break_soft", place: "place_soft"),
         hardness: 0.0, support: Floor,
     ),
     (
-        id: "core:needle_litter", name: "Aiguilles mortes", color: (0.36, 0.26, 0.14), texture: "needle_litter", shape: Flat,
+        id: "core:needle_litter", flammable: true, name: "Aiguilles mortes", color: (0.36, 0.26, 0.14), texture: "needle_litter", shape: Flat,
         cutout: true, solid: false, transparent: true, light_opacity: 0, placeable: false,
         sounds: (break: "break_soft", place: "place_soft"),
         hardness: 0.0, support: Floor,
@@ -2068,7 +2068,7 @@
         hardness: 0.0, support: Floor,
     ),
     (
-        id: "core:twigs", name: "Brindilles", color: (0.36, 0.24, 0.12), texture: "twigs", shape: Flat,
+        id: "core:twigs", flammable: true, name: "Brindilles", color: (0.36, 0.24, 0.12), texture: "twigs", shape: Flat,
         cutout: true, solid: false, transparent: true, light_opacity: 0, placeable: false,
         sounds: (break: "break_soft", place: "place_soft"),
         hardness: 0.0, support: Floor,
@@ -2514,7 +2514,7 @@
     // ----- Le sel, le granit et le bois pétrifié (génération v5, lot L4). -----
     (
         id: "core:salt", name: "Sel", color: (0.745, 0.730, 0.700), texture: "salt",
-        sounds: (step: "step_sand", break: "break_soft", place: "place_soft"),
+        sounds: (step: "step_sand", break: "break_sand", place: "place_sand"),
         hardness: 0.8, tool: Shovel,
     ),
     (
@@ -2683,5 +2683,12 @@
         ],
         sounds: (step: "step_metal", break: "break_metal", place: "place_metal"),
         hardness: 2.0,
+    ),
+    // Les flammes (voir `blocks/fire.rs`) : dessinées par le shader, sans texture ni objet.
+    (
+        id: "core:fire", name: "Feu", color: (1.0, 0.42, 0.05), shape: Cross,
+        solid: false, transparent: true, placeable: false, cutout: true, light_emission: 14,
+        sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
+        hardness: 0.0,
     ),
 ]

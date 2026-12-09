@@ -13,6 +13,7 @@ const SURFACE_LAVA_BUBBLE: u32 = 4u;
 const SURFACE_LAVA_DROP: u32 = 5u;
 const SURFACE_SOFT_PARTICLE: u32 = 6u;
 const SURFACE_WATER_DROP: u32 = 7u;
+const SURFACE_LAVA_STAIN: u32 = 8u;
 
 @group(0) @binding(0)
 var<uniform> camera: Camera;
@@ -177,11 +178,24 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         let highlight = pow(max(dot(n, normalize(vec3(-0.4, 0.6, 1.0))), 0.0), 28.0);
         if in.cutout == SURFACE_LAVA_BUBBLE {
             let rim = (1.0 - smoothstep(0.0, 0.48, z)) * (0.45 + 0.55 * max(-p.y, 0.0));
-            lit = vec3(0.065, 0.016, 0.008) * (0.65 + 0.7 * z)
-                + in.color * rim * 0.85 + vec3(0.8, 0.24, 0.025) * highlight * 0.65;
+            // Une cloque de matière en fusion : rouge au sommet, plus vive là où sa peau s'amincit.
+            lit = mix(vec3(0.5, 0.045, 0.002), in.color, 0.25 + 0.75 * rim) * (0.8 + 0.3 * z)
+                + vec3(0.9, 0.5, 0.08) * highlight * 0.6;
         } else {
             lit = in.color * (0.45 + 0.55 * z) + vec3(0.18, 0.045, 0.002) * highlight;
         }
+    }
+    if in.cutout == SURFACE_LAVA_STAIN {
+        // Seul le dessus se voit ; le contour part en pointes, différentes d'une tache à l'autre.
+        if in.normal.y < 0.5 { discard; }
+        let p = in.uv * 2.0 - 1.0;
+        let angle = atan2(p.y, p.x);
+        let seed = dot(floor(in.world_position.xz * 2.0), vec2(1.7, 2.9));
+        let edge = 0.66 + 0.2 * sin(angle * 3.0 + seed) + 0.13 * sin(angle * 7.0 - seed * 2.0);
+        let r = length(p);
+        if r > edge { discard; }
+        // Le bord refroidit avant le cœur.
+        lit = in.color * (1.15 - 0.65 * smoothstep(0.35, 1.0, r / edge));
     }
     var drop_shape = 1.0;
     if in.cutout == SURFACE_WATER_DROP {

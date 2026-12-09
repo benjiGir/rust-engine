@@ -149,6 +149,7 @@ impl crate::server::VoxelServer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::server::boot::tests::headless;
 
     #[test]
     fn fortune_multiplies_by_one_to_level_plus_one() {
@@ -170,5 +171,12 @@ mod tests {
         assert_eq!(fall_after_feather(10.0, 0.0), 10.0);
         assert!((fall_after_feather(10.0, 0.36) - 6.4).abs() < 1e-5);
         assert_eq!(fall_after_feather(10.0, 2.0), 0.0, "borné à 100 %");
+    }
+
+    #[test]
+    fn a_punched_out_flame_drops_nothing() {
+        let mut server = headless();
+        let fire = server.registry.id(engine_voxel::FIRE).unwrap();
+        assert!(server.roll_loot(fire, None, true).is_empty());
     }
 }

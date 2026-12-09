@@ -331,8 +331,10 @@ impl VoxelGame {
             log::info!("démo : le joueur marche, saute, casse et pose des blocs tout seul");
         }
         let (effects, music) = settings.volumes();
+        let voices = server.ecs.resource::<Arc<MobRegistry>>().voice_keys();
         let audio = audio::Audio::new(
             &registry,
+            voices,
             audio::AudioSettings {
                 effects,
                 ambience: music,

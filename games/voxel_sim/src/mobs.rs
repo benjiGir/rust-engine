@@ -16,6 +16,7 @@ pub mod spawning;
 pub mod trading;
 pub mod variants;
 pub mod villagers;
+pub mod voices;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -113,6 +114,9 @@ struct MobFileEntry {
     /// On peut la monter (voir `mobs/mounts.rs`).
     #[serde(default)]
     mount: Option<crate::mobs::mounts::MountDef>,
+    /// Sa voix (voir `mobs/voices.rs`).
+    #[serde(default)]
+    sounds: crate::mobs::voices::MobSounds,
 }
 
 /// Ce que lâche une créature à sa mort : un objet, un nombre (min, max), une chance.
@@ -171,6 +175,8 @@ pub struct MobDef {
     pub horse_coat: bool,
     /// Sa monture : vitesse, saut, apprivoisement, siège (voir `mobs/mounts.rs`).
     pub mount: Option<crate::mobs::mounts::MountDef>,
+    /// Sa voix : cri, douleur, mort (voir `mobs/voices.rs`).
+    pub sounds: crate::mobs::voices::MobSounds,
 }
 
 /// Toutes les créatures connues. Leur numéro (`Mob::kind`) est leur place dans la liste.
@@ -286,9 +292,22 @@ impl MobRegistry {
                 spit: entry.spit,
                 horse_coat: entry.horse_coat,
                 mount: entry.mount,
+                sounds: entry.sounds.qualify(namespace),
             });
         }
         Ok(())
+    }
+
+    /// Les sons cités par les créatures.
+    pub fn voice_keys(&self) -> Vec<String> {
+        let mut keys: Vec<String> = self
+            .defs
+            .iter()
+            .flat_map(|def| def.sounds.keys().cloned())
+            .collect();
+        keys.sort();
+        keys.dedup();
+        keys
     }
 
     /// Ajoute les surfaces des créatures après celles des blocs, pour le pack actif.
@@ -871,6 +890,8 @@ pub fn environment(world: &mut World) {
                         collider.height,
                     ),
                 fluid_damage,
+                // Le feu compte déjà parmi les blocs dangereux (`fluid_damage`).
+                in_fire: false,
                 flying: false,
             };
             for (amount, cause) in vitals.0.step(&rules, senses, dt) {
@@ -1052,6 +1073,7 @@ pub fn damage_mob(world: &mut World, entity: Entity, amount: f32, from: Vec3) ->
         wander.panic = 4.0;
     }
     crate::mobs::projectiles::spit_back(world, entity);
+    crate::mobs::voices::hurt(world, entity);
     true
 }
 

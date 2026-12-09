@@ -102,7 +102,7 @@ pub struct Hand {
 }
 
 /// Durée d'un coup de bras, en secondes.
-const SWING_TIME: f32 = 0.3;
+pub(crate) const SWING_TIME: f32 = 0.3;
 const EQUIP_TIME: f32 = 0.25;
 // Centre de la prise dans les deux dessins de la baguette, en coordonnées du modèle.
 const WAND_HANDLE: Vec3 = Vec3::new(-0.25, -0.23, 0.0);

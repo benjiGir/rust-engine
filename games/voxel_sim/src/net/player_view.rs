@@ -223,6 +223,14 @@ pub enum Feedback {
     },
     RailMotion(RailMotion),
     Workshop(engine_voxel::WorkshopEffect),
+    /// Un son venu d'un point du monde : la fenêtre règle son volume et son côté. `reach` est la
+    /// distance où il s'éteint, `pitch` sa hauteur (1 : inchangée).
+    SoundAt {
+        sound: Sound,
+        at: Vec3,
+        reach: f32,
+        pitch: f32,
+    },
 }
 
 /// Ce que la fenêtre a reçu de son joueur.
@@ -607,6 +615,11 @@ impl crate::server::VoxelServer {
 
     /// Un son placé en `at`, pour tous les joueurs à portée d'oreille.
     pub fn sound_near(&mut self, sound: Sound, at: Vec3) {
+        self.sound_near_pitched(sound, at, 1.0);
+    }
+
+    /// Comme [`Self::sound_near`], à une autre hauteur (la voix d'un petit).
+    pub fn sound_near_pitched(&mut self, sound: Sound, at: Vec3, pitch: f32) {
         let heard: Vec<PlayerId> = self
             .players
             .iter()
@@ -617,8 +630,13 @@ impl crate::server::VoxelServer {
             .map(|p| p.id)
             .collect();
         for id in heard {
-            self.replies
-                .push((id, ServerMsg::Feedback(Feedback::Sound(sound.clone()))));
+            let feedback = Feedback::SoundAt {
+                sound: sound.clone(),
+                at,
+                reach: HEARING,
+                pitch,
+            };
+            self.replies.push((id, ServerMsg::Feedback(feedback)));
         }
     }
 
@@ -664,8 +682,13 @@ impl crate::server::VoxelServer {
             .map(|p| p.id)
             .collect();
         for id in near {
-            self.replies
-                .push((id, ServerMsg::Feedback(Feedback::Sound(Sound::key(key)))));
+            let feedback = Feedback::SoundAt {
+                sound: Sound::key(key),
+                at: position,
+                reach,
+                pitch: 1.0,
+            };
+            self.replies.push((id, ServerMsg::Feedback(feedback)));
         }
     }
 
@@ -846,6 +869,12 @@ mod tests {
                 block: 7,
                 kind: BlockSound::Break,
             }),
+            Feedback::SoundAt {
+                sound: Sound::key("core:cow_idle"),
+                at: Vec3::new(1.0, 2.0, 3.0),
+                reach: HEARING,
+                pitch: 1.4,
+            },
             Feedback::Toast("Niveau 3".into()),
             Feedback::RailMotion(RailMotion::Impact {
                 ends: [

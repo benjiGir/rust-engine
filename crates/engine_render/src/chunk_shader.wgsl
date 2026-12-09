@@ -211,12 +211,18 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
         let shelter = 0.3 + 0.7 * smoothstep(0.34, 0.89, vertex.light.x);
         world.y += swell(world.xz, camera.wind_flow.z, camera.wind_flow.w).x * reach * shelter;
     }
+    let lava = (vertex.texture & FLAG_LAVA) == FLAG_LAVA;
+    if lava && (vertex.position.w & 1u) == 1u {
+        world.y += lava_bulge(world.xz, camera.sun_color.w);
+    }
     // Une eau qui vient de changer glisse de son ancienne hauteur à la nouvelle, le temps d'un
-    // pas de la simulation (`position.w`, octet haut ; `lean.x`, l'heure de l'envoi).
+    // pas de la simulation (`position.w`, octet haut ; `lean.x`, l'heure de l'envoi). La lave
+    // n'avance qu'un pas sur six : elle met six fois plus longtemps (`trail::LAVA_GLIDE`).
     let glide = vertex.position.w >> 8u;
-    if water && glide != 0u {
+    if (water || lava) && glide != 0u {
         let from_height = f32(bitcast<i32>(glide << 24u) >> 24u) / 127.0;
-        let done = clamp((camera.sun_color.w - vertex.lean.x) / 0.1, 0.0, 1.0);
+        let pace = select(0.1, 0.6, lava);
+        let done = clamp((camera.sun_color.w - vertex.lean.x) / pace, 0.0, 1.0);
         world.y += from_height * (1.0 - done);
     }
     // Le côté d'une chute ondule. Le décalage ne dépend que du point : deux faces qui partagent
@@ -226,6 +232,12 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
         let wave = camera.sun_color.w * 5.5;
         world.x += sin(world.y * 2.1 + wave + world.z * 3.1) * 0.055;
         world.z += sin(world.y * 2.6 + wave * 0.86 + world.x * 2.7) * 0.055;
+    }
+    // Une chute de lave ondule aussi, en bourrelets lents qui descendent.
+    if lava && drop > 0.0 && abs(vertex.normal.y) < 0.5 {
+        let wave = camera.sun_color.w * 2.2;
+        world.x += sin(world.y * 3.3 + wave + world.z * 2.3) * 0.05;
+        world.z += sin(world.y * 2.9 + wave * 0.9 + world.x * 2.1) * 0.05;
     }
     var position = world;
     // Le vent (voir `sway.wgsl`) : une plante, un feuillage ou une algue. Un endroit coupé du
@@ -252,7 +264,11 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
     // Interpolée entre les sommets : c'est ce qui rend la lumière « douce ».
     out.light = vertex.light.xyz;
     out.water_depth = vertex.light.w * 4.0;
-    out.water_edge = select(vec2<f32>(0.0), vec2<f32>(max(vertex.normal.w, 0.0), drop), water);
+    // Pour les autres blocs, `x` porte la lueur de la lave voisine. Les pièces qui tournent et les
+    // couvercles rangent autre chose dans `normal.w`.
+    let moving = (vertex.texture & (FLAG_ROTATE | FLAG_CHEST_LID)) != 0u;
+    out.water_edge = vec2<f32>(
+        select(max(vertex.normal.w, 0.0), 0.0, moving), select(0.0, drop, water || lava));
     out.texture = vertex.texture & TEXTURE_MASK;
     out.flags = vertex.texture & ~TEXTURE_MASK;
     out.side_tint = select(vertex.position.w, 0u, water);
@@ -912,6 +928,14 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // Occlusion ambiante : un coin enfermé descend à 45 % de la lumière.
     light *= 0.45 + 0.55 * in.light.z;
     var lit = albedo.rgb * light;
+    // La lueur de la lave : orange, un peu vacillante, discrète sous le plein soleil.
+    let warmth = in.water_edge.x;
+    if warmth > 0.0 && !is_water && !is_lava {
+        let waver = 0.9 + 0.1 * sin(time * 1.7 + dot(in.world_position, vec3<f32>(0.9, 0.4, 0.7)));
+        let outshone = 1.0 - 0.55 * daylight * smoothstep(0.5, 1.0, in.light.x);
+        lit += (albedo.rgb * 0.85 + 0.12) * vec3<f32>(1.0, 0.30, 0.035) * pow(warmth, 1.6)
+            * waver * outshone * (0.45 + 0.55 * in.light.z);
+    }
     var alpha = albedo.a;
     let world_dx = max(length(dpdx(in.world_position)), 0.001);
     let world_dy = max(length(dpdy(in.world_position)), 0.001);
@@ -932,9 +956,16 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         alpha = 1.0;
     }
     if (in.flags & FLAG_TORCH_FLAME) != 0u {
-        let flame = torch_flame(in.color.xy, time, in.color.z * 16.0);
+        // La marque dans l'alpha sépare la petite flamme d'une torche du brasier d'un bloc.
+        var flame = vec4<f32>(0.0);
+        if in.color.a < 0.75 {
+            flame = block_fire(in.color.xy, time, in.color.z * 16.0);
+        } else {
+            flame = torch_flame(in.color.xy, time, in.color.z * 16.0);
+        }
         if flame.a < 0.5 { discard; }
         lit = flame.rgb;
+        alpha = 1.0;
     }
     if (in.flags & FLAG_TORCH_WOOD) != 0u {
         let phase = dot(floor(in.tex_position), vec3(0.71, 0.51, 1.17));

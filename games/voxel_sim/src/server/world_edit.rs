@@ -31,6 +31,31 @@ impl crate::server::VoxelServer {
         self.fluid_report = report;
     }
 
+    /// Les feux d'un pas : ils consument, se propagent autour des joueurs et s'éteignent sous la
+    /// pluie (voir `engine_voxel::FireSim`).
+    pub fn tend_fires(&mut self, dt: f32) {
+        let players: Vec<IVec3> = crate::mobs::player_spots(&self.ecs)
+            .iter()
+            .map(|spot| spot.position.floor().as_ivec3())
+            .collect();
+        let raining = self.weather.sky != crate::world::weather::Sky::Clear;
+        let changed = self.fires.step(
+            &mut self.world.borrow_mut(),
+            dt,
+            &players,
+            // La pluie ne touche que ce qui voit le ciel, là où il pleut (pas sur la neige).
+            |world, pos| {
+                raining
+                    && world.light(pos).0 == 15
+                    && engine_voxel::precipitation_at(world, pos)
+                        == engine_voxel::Precipitation::Rain
+            },
+        );
+        for pos in changed {
+            self.after_edit(pos);
+        }
+    }
+
     /// Ramasse les objets au sol tout proches.
     pub fn pick_up_drops(&mut self, dt: f32) {
         let feet = player::body(&self.ecs, self.players.entity()).position;

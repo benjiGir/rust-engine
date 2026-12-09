@@ -40,6 +40,44 @@ pub(crate) struct Mining {
     /// Premier point touché, conservé tant qu'on mine le même bloc.
     pub impact: Vec3,
     pub progress: f32,
+    /// Temps restant avant le prochain impact de minage.
+    pub until_impact: f32,
+}
+
+impl Mining {
+    fn impact_due(&mut self, dt: f32) -> bool {
+        self.until_impact -= dt;
+        if self.until_impact > 0.0 {
+            return false;
+        }
+        let period = crate::render::hand_model::SWING_TIME;
+        self.until_impact = period - (-self.until_impact % period);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mining_impacts_start_immediately_and_repeat_at_the_swing_period() {
+        let period = crate::render::hand_model::SWING_TIME;
+        let mut mining = Mining {
+            grid: None,
+            pos: IVec3::ZERO,
+            block: BlockId(1),
+            impact: Vec3::ZERO,
+            progress: 0.0,
+            until_impact: 0.0,
+        };
+        assert!(mining.impact_due(0.0));
+        assert!(!mining.impact_due(period * 0.75));
+        assert!(mining.impact_due(period * 0.5));
+        assert!(!mining.impact_due(period * 0.5));
+        assert!(mining.impact_due(period * 2.5));
+        assert!(!mining.impact_due(0.0));
+    }
 }
 
 /// L'état de la fenêtre : ce que le serveur ne doit pas lire (lot 4 du multijoueur,

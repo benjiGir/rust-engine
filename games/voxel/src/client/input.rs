@@ -317,6 +317,7 @@ impl VoxelGame {
                     block,
                     impact,
                     progress: 0.0,
+                    until_impact: 0.0,
                 }
             }
         };
@@ -336,6 +337,18 @@ impl VoxelGame {
                 grid,
             });
         } else {
+            if mining.impact_due(dt)
+                && let Some(audio) = &mut self.client.audio
+            {
+                let with_tool = self
+                    .client
+                    .view
+                    .me
+                    .inventory
+                    .selected_stack()
+                    .is_some_and(|stack| self.client.content.items.get(stack.item).tool.is_some());
+                audio.play_mining_hit(&self.client.registry, block, with_tool);
+            }
             self.client.mining = Some(mining);
         }
     }

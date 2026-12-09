@@ -57,8 +57,10 @@ pub use blocks::farming::{
     FarmBlocks, IRRIGATION_REACH, fertilized, is_farmland, is_irrigated, is_ripe, next_stage,
     picked_bush, regrown, tilled,
 };
+pub use blocks::fire::{FIRE, FireSim};
 pub use blocks::machine_placement::machine_placement;
 pub use blocks::machine_use::{BUCKET, FERTILIZER, MachineUse, machine_use};
+pub use blocks::spatter::{BLOB_STEP, Blob, BlobFlight, SpatterEvent, SpatterSim};
 pub use blocks::sprinkler::{MIST_USE, SPRINKLER, SPRINKLER_DROP, SPRINKLER_REACH};
 pub use chisel::{ChiselGroup, ChiselGroups, ChiselMode};
 pub use chunk::{BlockEntity, CHUNK_SIZE, Chunk, DEFAULT_LIGHT, WireError};

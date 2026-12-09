@@ -106,6 +106,7 @@ impl VoxelGame {
                 ServerMsg::Push { up, impulse } => self.client.body.push(up, impulse),
                 ServerMsg::Sky(view) => self.receive_sky(view),
                 ServerMsg::Turn(turn) => self.client.camera.yaw += turn,
+                ServerMsg::Spatter(blobs) => self.client.lava_fx.throw(&blobs),
                 ServerMsg::Feedback(feedback) => self.apply_feedback(feedback),
                 ServerMsg::Chat(line) => self.show_chat(&line),
                 ServerMsg::PlayerList(names) => self.client.online = names,

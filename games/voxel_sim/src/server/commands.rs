@@ -108,6 +108,18 @@ impl VoxelServer {
                     "les trains ne déraillent plus".into()
                 })
             }
+            "fire" => {
+                self.fires.spread = match args.first().copied() {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("fire <on|off>"),
+                };
+                Ok(if self.fires.spread {
+                    "le feu se propage".into()
+                } else {
+                    "le feu ne se propage plus".into()
+                })
+            }
             "weather" => {
                 let sky = match args.first().copied() {
                     Some("clear") => Sky::Clear,

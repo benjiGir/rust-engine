@@ -11,9 +11,12 @@ use rustc_hash::FxHashMap;
 
 use crate::chunk::Chunk;
 
-/// Au-delà, le changement est trop vieux pour être rejoué : un remaillage tardif (pour la
-/// lumière, par exemple) ne doit pas faire revenir la surface en arrière.
+/// Au-delà, le changement d'une eau est trop vieux pour être rejoué : un remaillage tardif (pour
+/// la lumière, par exemple) ne doit pas faire revenir la surface en arrière.
 const LIFE: Duration = Duration::from_millis(80);
+/// La lave n'avance qu'un pas sur six : elle glisse pendant toute cette durée (la même que dans
+/// `chunk_shader.wgsl`). Un remaillage en cours de route reprend là où elle en est.
+const LAVA_GLIDE: Duration = Duration::from_millis(600);
 
 #[derive(Debug)]
 pub struct FluidTrail {
@@ -50,6 +53,18 @@ impl FluidTrail {
     }
 
     pub(crate) fn fresh(&self) -> bool {
-        self.at.elapsed() < LIFE
+        self.at.elapsed() < LAVA_GLIDE
+    }
+
+    /// La part du chemin qu'il reste à faire, de 1 (le changement vient d'arriver) à 0.
+    pub(crate) fn remaining(&self, lava: bool) -> f32 {
+        let age = self.at.elapsed();
+        if lava {
+            (1.0 - age.as_secs_f32() / LAVA_GLIDE.as_secs_f32()).max(0.0)
+        } else if age < LIFE {
+            1.0
+        } else {
+            0.0
+        }
     }
 }

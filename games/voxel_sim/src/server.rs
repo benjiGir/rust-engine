@@ -118,6 +118,10 @@ pub struct VoxelServer {
     pub difficulty: u8,
     /// Les trains peuvent quitter la voie (réglage du monde).
     pub derailment: bool,
+    /// Les feux en cours (voir `blocks/fire.rs`) ; `spread` est le réglage du monde.
+    pub fires: engine_voxel::FireSim,
+    /// Les projections de lave en vol.
+    pub spatter: engine_voxel::SpatterSim,
     /// Les définitions des potions.
     pub potions: potions::Potions,
     /// Ce que propose la table d'enchantement : change après chaque enchantement.

@@ -443,7 +443,7 @@ fn cube_look(s: &Scratch, hood: &Neighbourhood, p: IVec3, face: Face, block: Blo
         water_depth: [0; 4],
         swell: 0,
         motion: [0; 4],
-        shore: [0; 4],
+        shore: hood.face_warmth(p, face),
         descent: [0; 4],
         flags: fire
             | if tint_kind == Tint::Grass {

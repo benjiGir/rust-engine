@@ -4,6 +4,7 @@
         id: "example:slime", name: "Slime", health: 8.0, speed: 2.4, size: (0.8, 0.8),
         hostile: true, damage: 2.0, hops: true, xp: (1, 4),
         spawn_on: ["core:grass", "core:sand"],
+        sounds: (idle: "core:spitter_idle", hurt: "core:spitter_hurt", death: "core:spitter_death"),
         parts: [
             (offset: (0.0, 0.25, 0.0), size: (0.86, 0.43, 0.77), color: (0.11098, 0.35550, 0.07749), texture: "example:mob_slime_gel"),
             (offset: (-0.015, 0.55, 0.0), size: (0.73, 0.27, 0.65), color: (0.11098, 0.35550, 0.07749), texture: "example:mob_slime_gel"),
@@ -27,6 +28,7 @@
         hostile: true, brain: true, xp: (2, 6), weight: 1,
         spawn_on: ["core:grass", "core:stone"],
         drops: [(item: "core:ruby", count: (0, 2), chance: 0.6)],
+        sounds: (idle: "core:villager_idle", hurt: "core:villager_hurt", death: "core:villager_death"),
         parts: [
             (offset: (0.0, 0.96, 0.0), size: (0.37, 0.62, 0.53), color: (0.15645, 0.21894, 0.23638), texture: "example:mob_guard_plate"),
             (offset: (0.0, 0.68, 0.0), size: (0.4, 0.09, 0.56), color: (0.09477, 0.05221, 0.03081), texture: "example:mob_guard_leather"),

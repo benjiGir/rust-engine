@@ -135,7 +135,7 @@ fn a_gentle_touch_couples_and_a_hard_one_bounces() {
     });
     assert!(received, "les tampons réagissent au contact côté client");
     assert!(server.replies.iter().any(|(_, msg)| matches!(msg,
-        ServerMsg::Feedback(Feedback::Sound(Sound::Key(key)))
+        ServerMsg::Feedback(Feedback::SoundAt { sound: Sound::Key(key), .. })
         if key == crate::world::sound_ids::TRAIN_COUPLE
     )));
 }

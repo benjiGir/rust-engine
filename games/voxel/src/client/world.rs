@@ -148,6 +148,7 @@ impl ClientWorld {
             | ServerMsg::Push { .. }
             | ServerMsg::Sky(_)
             | ServerMsg::Turn(_)
+            | ServerMsg::Spatter(_)
             | ServerMsg::Feedback(_)
             | ServerMsg::Died { .. }
             | ServerMsg::Respawned

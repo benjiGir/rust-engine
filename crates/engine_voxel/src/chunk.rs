@@ -258,6 +258,11 @@ impl Chunk {
         self.light.all(f)
     }
 
+    /// Vrai si au moins une case du chunk contient ce bloc (immédiat quand sa palette l'ignore).
+    pub fn contains(&self, block: BlockId) -> bool {
+        !self.blocks.all(|b| b != block)
+    }
+
     /// Vrai si le chunk ne contient que de l'air (rien à mailler).
     pub fn is_empty(&self) -> bool {
         self.blocks.all(|b| b.is_air())

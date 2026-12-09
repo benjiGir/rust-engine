@@ -13,7 +13,7 @@ fn heard(server: &mut VoxelServer) -> usize {
     std::mem::take(&mut server.replies)
         .into_iter()
         .filter(|(_, msg)| {
-            matches!(msg, ServerMsg::Feedback(Feedback::Sound(Sound::Key(key)))
+            matches!(msg, ServerMsg::Feedback(Feedback::SoundAt { sound: Sound::Key(key), .. })
                 if key == TRAIN_WHISTLE)
         })
         .count()

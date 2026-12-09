@@ -129,6 +129,11 @@ impl VoxelServer {
             .unwrap_or(1)
             .min(2);
         let derailment = meta.as_ref().is_none_or(|m| m.derailment);
+        let fire_spread = meta.as_ref().is_none_or(|m| m.fire_spread);
+        // Le feu : sa graine vient du monde, pour que deux lancements ne brûlent pas pareil ailleurs.
+        let mut fires = engine_voxel::FireSim::new(&registry, u64::from(seed));
+        fires.spread = fire_spread;
+        let spatter = engine_voxel::SpatterSim::new(u64::from(seed));
         let config = StreamingConfig {
             view_radius: env_parse("VOXEL_RADIUS").unwrap_or(settings.render_distance.clamp(4, 32)),
             // `VOXEL_LEAF_CULLING=0` : garder toutes les faces de feuilles, pour comparer.
@@ -304,13 +309,16 @@ impl VoxelServer {
         ecs.insert_resource(ships::ShipEvents::default());
         ecs.insert_resource(Arc::new(mob_registry));
         ecs.insert_resource(components::GravityScale(dims.current.gravity));
-        // Les blocs où les créatures ne vont jamais : les fluides qui blessent (la lave).
+        // Les blocs où les créatures ne vont jamais : les fluides qui blessent (la lave) et le feu.
+        let flames = registry.id(engine_voxel::FIRE);
         ecs.insert_resource(Arc::new(navigation::DangerBlocks(
             (0..registry.len())
                 .map(|i| {
-                    fluids
-                        .kind_of(BlockId(i as u16))
-                        .map_or(0.0, |kind| kind.damage)
+                    let block = BlockId(i as u16);
+                    if Some(block) == flames {
+                        return 1.0;
+                    }
+                    fluids.kind_of(block).map_or(0.0, |kind| kind.damage)
                 })
                 .collect(),
         )));
@@ -318,6 +326,7 @@ impl VoxelServer {
         ecs.insert_resource(Arc::new(survival::load_rules(&assets).0));
         ecs.insert_resource(mobs::FixedDt(fixed_dt));
         ecs.insert_resource(mobs::GameRng(0x2545_F491_4F6C_DD1D ^ seed as u64));
+        ecs.insert_resource(mobs::voices::Cries::default());
         ecs.insert_resource(mobs::SimClock::default());
         carts::setup(&mut ecs, settings, &content, store.as_deref());
         ecs.insert_resource(spawning::Difficulty(difficulty));
@@ -368,6 +377,7 @@ impl VoxelServer {
             .add(Stage::FixedUpdate, "créatures : tirs", projectiles::shoot)
             .add(Stage::FixedUpdate, "projectiles", projectiles::fly)
             .add(Stage::FixedUpdate, "élites : régénération", elites::regen)
+            .add(Stage::FixedUpdate, "créatures : voix", mobs::voices::idle)
             .add(Stage::FixedUpdate, "créatures : mort", mobs::cleanup);
         let readers = EventReaders::new(&ecs);
         let mod_readers = EventReaders::new(&ecs);
@@ -466,6 +476,8 @@ impl VoxelServer {
             mod_settings_saved: std::time::Instant::now(),
             difficulty,
             derailment,
+            fires,
+            spatter,
             potions,
             enchant_seed: seed ^ 0xE5C4,
             villages: villagers::Villages::default(),

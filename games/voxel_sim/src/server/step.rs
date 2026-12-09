@@ -3,6 +3,7 @@
 //! les entités. La fenêtre n'y prend aucune part : elle donne l'intention de son joueur avant, et
 //! lit les réponses après.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use engine_ecs::{Events, Stage};
@@ -11,6 +12,8 @@ use engine_voxel::GridPos;
 use glam::{IVec3, Vec3};
 
 use crate::events::{BlockBroken, BlockPlaced, EntityDied, PlayerDamaged};
+use crate::mobs::MobRegistry;
+use crate::mobs::voices::Cries;
 use crate::player;
 use crate::server::VoxelServer;
 
@@ -55,6 +58,8 @@ impl VoxelServer {
             stress.record(machine_tick.map(|t| t.duration), start.elapsed());
         }
         self.step_fluids();
+        self.tend_fires(dt);
+        self.throw_lava(dt);
         self.update_cart_blocks();
         self.run_docks();
         self.run_moorings();
@@ -201,7 +206,13 @@ impl VoxelServer {
             .read(&self.ecs.resource::<Events<EntityDied>>())
         {
             log::info!("{} est mort", event.kind);
-            sounds.push((Sound::key("core:break_soft"), event.position));
+            let mobs = self.ecs.resource::<Arc<MobRegistry>>();
+            let cry = mobs
+                .id(&event.kind)
+                .and_then(|kind| mobs.get(kind))
+                .and_then(|def| def.sounds.death.clone());
+            let key = cry.unwrap_or_else(|| "core:break_soft".to_string());
+            sounds.push((Sound::Key(key), event.position));
         }
         let mut cries = Vec::new();
         for event in self
@@ -214,6 +225,10 @@ impl VoxelServer {
         }
         for (sound, at) in sounds {
             self.sound_near(sound, at);
+        }
+        let voices = std::mem::take(&mut self.ecs.resource_mut::<Cries>().0);
+        for cry in voices {
+            self.sound_near_pitched(Sound::Key(cry.key), cry.at, cry.pitch);
         }
         // Le cri de douleur : seulement pour le joueur touché.
         for player in cries {

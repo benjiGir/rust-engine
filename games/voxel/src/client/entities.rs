@@ -362,6 +362,7 @@ impl ClientEntities {
             | ServerMsg::Push { .. }
             | ServerMsg::Sky(_)
             | ServerMsg::Turn(_)
+            | ServerMsg::Spatter(_)
             | ServerMsg::Kinetics(_)
             | ServerMsg::QuestBook(_)
             | ServerMsg::Unload(_)

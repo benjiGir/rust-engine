@@ -286,6 +286,7 @@ mod tests {
             items: None,
             difficulty: 1,
             derailment: true,
+            fire_spread: true,
             dimension: dimension.into(),
             arriving,
             adventure: Default::default(),

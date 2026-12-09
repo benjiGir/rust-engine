@@ -142,7 +142,7 @@ fn a_parcel_posted_at_one_halt_arrives_in_the_mailbox_of_the_other() {
             .iter()
             .filter(|(_, msg)| {
                 matches!(msg,
-                    ServerMsg::Feedback(Feedback::Sound(Sound::Key(key)))
+                    ServerMsg::Feedback(Feedback::SoundAt { sound: Sound::Key(key), .. })
                     if key == crate::world::sound_ids::MAIL_FLAG_RAISE
                 )
             })

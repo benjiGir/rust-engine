@@ -1,4 +1,7 @@
 //! Bulles et projections décoratives de lave, bornées et locales à la fenêtre.
+mod falls;
+mod spatter;
+
 use engine_render::CubeInstance;
 use engine_voxel::{BlockId, FLUID_FULL, World};
 use glam::{IVec3, Vec3};
@@ -34,6 +37,8 @@ pub struct LavaFx {
     vents: Vec<Vent>,
     bubbles: Vec<Bubble>,
     drops: Vec<Drop>,
+    falls: falls::Falls,
+    spatter: spatter::Spatter,
     pending: f32,
     column: usize,
     rng: u32,
@@ -136,6 +141,8 @@ impl LavaFx {
                 life,
             });
         }
+        self.lavafalls(world, camera, dt);
+        self.spatter_step(world, camera, dt);
         let mut bursts = Vec::new();
         self.bubbles.retain_mut(|b| {
             if !exposed(world, b.cell) || b.center.distance_squared(camera) > 28. * 28. {
@@ -192,13 +199,16 @@ impl LavaFx {
     }
 
     pub fn instances(&self, camera: Vec3, out: &mut Vec<CubeInstance>) {
+        self.falls.instances(camera, out);
+        self.spatter.instances(camera, out);
         for b in &self.bubbles {
             if b.center.distance_squared(camera) < 0.35 {
                 continue;
             }
             let growth = (b.age / b.life).sqrt();
             let r = b.radius * (0.35 + 0.65 * growth);
-            let center = b.center + Vec3::Y * r * 0.12;
+            // Un peu au-dessus : le dessus de la lave se bombe de quelques centimètres.
+            let center = b.center + Vec3::Y * (r * 0.12 + 0.025);
             out.push(
                 CubeInstance::new(
                     center,
@@ -213,7 +223,7 @@ impl LavaFx {
                 continue;
             }
             let cool = (d.age / 1.1).clamp(0., 1.);
-            let color = Vec3::new(1., 0.46, 0.028).lerp(Vec3::new(0.19, 0.012, 0.002), cool);
+            let color = Vec3::new(1., 0.27, 0.01).lerp(Vec3::new(0.19, 0.012, 0.002), cool);
             let r = d.radius * (1. - 0.28 * cool);
             out.push(
                 CubeInstance::new(d.position, Vec3::new(r * 2., r * 2.6, r * 2.), color)

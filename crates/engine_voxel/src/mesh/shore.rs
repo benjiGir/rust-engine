@@ -47,12 +47,28 @@ impl Neighbourhood {
         (near, descent)
     }
 
+    /// À quel point le coin (cx, cz) d'une lave est un front, de 0 à 255 : une nappe mince, ou
+    /// qui s'avance dans le vide. C'est là qu'elle refroidit et se boursoufle.
+    pub(super) fn lava_front(&self, lava: BlockId, y: i32, cx: i32, cz: i32) -> u8 {
+        let thin = (super::FLUID_SURFACE - self.corner_height(lava, y, cx, cz)) / 0.6;
+        let open = [(-1, -1), (0, -1), (-1, 0), (0, 0)]
+            .into_iter()
+            .filter(|&(dx, dz)| self.get(IVec3::new(cx + dx, y, cz + dz)).is_air())
+            .count();
+        ((thin.max(0.0) * 0.85 + open as f32 * 0.25).min(1.0) * 255.0).round() as u8
+    }
+
     /// De l'eau avec de l'air à côté d'elle (comme les pieds de chute des particules).
     fn falling_at(&self, water: BlockId, p: IVec3) -> bool {
         self.get(p) == water
             && [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
                 .into_iter()
                 .any(|side| self.get(p + side).is_air())
+    }
+
+    /// Un bloc plein qui n'est pas un liquide (la lave est opaque, mais n'est pas sa propre rive).
+    fn is_bank(&self, block: BlockId) -> bool {
+        self.occludes(block) && !self.registry.def(block).liquid
     }
 
     /// La proximité de la berge au coin (cx, cz) de la surface de la couche `y` : 127 quand un
@@ -66,13 +82,20 @@ impl Neighbourhood {
                 let dx = (x - cx).max(cx - x - 1).max(0);
                 let dz = (z - cz).max(cz - z - 1).max(0);
                 let distance = (dx * dx + dz * dz) as f32;
-                if distance < nearest && self.occludes(self.get(IVec3::new(x, y, z))) {
+                if distance < nearest && self.is_bank(self.get(IVec3::new(x, y, z))) {
                     nearest = distance;
                 }
             }
         }
         ((1.0 - nearest.sqrt() / SHORE_REACH as f32) * FULL).round() as u8
     }
+}
+
+/// Les quatre coins d'une surface sont-ils presque pleins (leur descente en 1/255 de bloc) ?
+/// Une coulée, elle, s'amincit bien plus que cela.
+pub(super) fn resting(drops: [u8; 4]) -> bool {
+    // De 0,10 à 0,43 bloc sous le haut : un bloc plein est à 0,125.
+    drops.iter().all(|d| (26..=110).contains(d))
 }
 
 #[cfg(test)]
@@ -116,6 +139,106 @@ mod tests {
         assert_eq!(near(1.0, 5.0), Some(127));
         assert_eq!(near(2.0, 5.0), Some(85));
         assert_eq!(near(3.0, 5.0), Some(42));
+    }
+
+    #[test]
+    fn open_lava_is_not_its_own_bank() {
+        let mut world = World::new();
+        let lava = world.registry().id("core:lava").unwrap();
+        for x in 0..12 {
+            for z in 0..12 {
+                world.set_block(IVec3::new(x, 4, z), lava);
+            }
+        }
+        let hood = Neighbourhood::from_world(&world, IVec3::ZERO).unwrap();
+        let mesh = Mesher::Binary.mesh(&hood);
+        let centre = mesh.vertices.iter().filter(|v| {
+            let p = v.local_position();
+            v.normal[1] > 0 && (3.0..=9.0).contains(&p[0]) && (3.0..=9.0).contains(&p[2])
+        });
+        assert!(centre.clone().count() > 0);
+        assert!(
+            centre
+                .clone()
+                .all(|v| v.normal[3] == 0 && v.position[3] == 1)
+        );
+    }
+
+    #[test]
+    fn a_lava_flow_cools_at_its_front_and_knows_its_fall() {
+        let mut world = World::new();
+        let lava = world.registry().id("core:lava").unwrap();
+        let stone = world.registry().id("core:stone").unwrap();
+        // Une nappe posée sur la pierre, ouverte à son bout, et une colonne qui tombe plus loin.
+        for x in -1..10 {
+            world.set_block(IVec3::new(x, 3, 4), stone);
+            // Deux murets : la coulée n'est ouverte qu'à son bout.
+            for z in [3, 5] {
+                world.set_block(IVec3::new(x.min(7), 4, z), stone);
+            }
+        }
+        world.set_block(IVec3::new(-1, 4, 4), stone);
+        for x in 0..8 {
+            world.set_block(IVec3::new(x, 4, 4), lava);
+        }
+        for y in 8..14 {
+            world.set_block(IVec3::new(20, y, 4), lava);
+        }
+        let hood = Neighbourhood::from_world(&world, IVec3::ZERO).unwrap();
+        let mesh = Mesher::Binary.mesh(&hood);
+        let front = |x: f32| {
+            mesh.vertices
+                .iter()
+                .filter(|v| v.normal[1] > 0 && v.texture & FLAG_LAVA == FLAG_LAVA)
+                .filter(|v| v.local_position()[0] == x && v.local_position()[1] < 6.0)
+                .map(|v| v.light[3])
+                .max()
+                .unwrap()
+        };
+        assert!(front(8.0) > 150, "le bout de la coulée fige");
+        assert!(front(8.0) > front(0.0), "contre la source, elle reste vive");
+        let descents = mesh
+            .vertices
+            .iter()
+            .filter(|v| v.normal[0] > 0 && v.local_position()[0] == 21.0)
+            .map(|v| (v.position[3] >> 1 & 127) / 8);
+        assert_eq!(descents.max(), Some(6));
+    }
+
+    #[test]
+    fn a_bumpy_lava_lake_stays_flat_to_the_shader_but_a_thin_flow_leans() {
+        let normals = |amounts: [u16; 2]| {
+            let mut world = World::new();
+            let lava = world.registry().id("core:lava").unwrap();
+            let stone = world.registry().id("core:stone").unwrap();
+            for x in 0..10 {
+                for z in 0..10 {
+                    world.set_block(IVec3::new(x, 3, z), stone);
+                    let edge = x == 0 || x == 9 || z == 0 || z == 9;
+                    world.set_block(IVec3::new(x, 4, z), if edge { stone } else { lava });
+                    if !edge {
+                        let share = amounts[usize::from(x > 4)];
+                        world.chunk_mut(IVec3::ZERO).set_fluid_amount(
+                            x as usize,
+                            4,
+                            z as usize,
+                            Some(share),
+                        );
+                    }
+                }
+            }
+            let hood = Neighbourhood::from_world(&world, IVec3::ZERO).unwrap();
+            Mesher::Binary
+                .mesh(&hood)
+                .vertices
+                .into_iter()
+                .filter(|v| v.texture & FLAG_LAVA == FLAG_LAVA && v.normal[1] > 0)
+                .map(|v| v.normal[0])
+                .collect::<Vec<_>>()
+        };
+        let full = crate::fluids::sim::FULL as u16;
+        assert!(normals([full, full - full / 8]).iter().all(|&x| x == 0));
+        assert!(normals([full / 2, full / 5]).iter().any(|&x| x != 0));
     }
 
     #[test]

@@ -32,11 +32,13 @@ use crate::registry::{BlockBox, BlockDef, BlockRegistry, RotationAxis, Shape, Ti
 use crate::world::World;
 
 mod binary;
+mod flames;
 mod motion;
 mod shaped;
 mod shore;
 mod tints;
 mod vegetation;
+mod warmth;
 
 const SIZE: i32 = CHUNK_SIZE as i32;
 /// La lumière moyenne d'un coin est gardée en entier, de 0 à 60 (4 × 15) :
@@ -308,12 +310,15 @@ impl ChunkMesh {
                 .map(|(p, d)| *p - Vec3::Y * (d as f32 / 255.0))
                 .collect();
             let tilt = (lowered[1] - lowered[0]).cross(lowered[2] - lowered[0]);
-            if tilt.y > 1e-4 {
+            // Un lac de lave versé à la main garde de petites bosses : ce n'est pas un courant.
+            let rest = look.flags & FLAG_LAVA == FLAG_LAVA && shore::resting(drops);
+            if tilt.y > 1e-4 && !rest {
                 normal = tilt.normalize().to_array();
             }
         }
         let depths = order.map(|c| look.water_depth[c]);
-        let water = look.flags & FLAG_LAVA == FLAG_WATER;
+        // L'eau et la lave (qui porte aussi ce drapeau).
+        let fluid = look.flags & FLAG_WATER != 0;
         for ((((position, corner), drop), depth), source) in positions
             .into_iter()
             .zip(corners)
@@ -336,11 +341,11 @@ impl ChunkMesh {
             );
             let vertex = self.vertices.last_mut().expect("sommet ajouté");
             vertex.light[3] = depth;
-            // Pour l'eau, ce champ dit au shader si la houle soulève le sommet (bit 0), de
-            // combien il est sous le sommet d'une chute (bits 1 à 7) et d'où il part quand la
-            // quantité vient de changer (octet haut).
-            vertex.position[3] = if water {
-                vertex.normal[3] = look.shore[source] as i8;
+            vertex.normal[3] = look.shore[source] as i8;
+            // Pour un fluide, ce champ dit au shader si la houle (ou le bombement de la lave)
+            // soulève le sommet (bit 0), de combien il est sous le sommet d'une chute (bits 1 à 7)
+            // et d'où il part quand la quantité vient de changer (octet haut).
+            vertex.position[3] = if fluid {
                 u16::from(look.swell >> source & 1)
                     | u16::from(look.descent[source]) << 1
                     | u16::from(look.motion[source] as u8) << 8
@@ -442,7 +447,8 @@ struct FaceLook {
     /// Pour un fluide : de combien chaque coin du haut descend sous le haut du bloc, en
     /// 255e de bloc (0 : rien). La surface suit la quantité de fluide.
     drops: [u8; 4],
-    /// Profondeur optique de l'eau, moyennée aux coins pour raccorder les cellules.
+    /// Profondeur optique de l'eau, moyennée aux coins pour raccorder les cellules ; pour la lave,
+    /// à quel point chaque coin du dessus est un front qui fige.
     water_depth: [u8; 4],
     /// Un bit par coin du dessus d'une eau que la houle peut soulever. Une telle face n'est pas
     /// fusionnée : il faut un sommet par bloc pour dessiner les vagues.
@@ -450,8 +456,9 @@ struct FaceLook {
     /// D'où part chaque coin du haut d'une eau qui vient de changer, en 127e de bloc au-dessus
     /// de sa hauteur actuelle (voir `mesh/motion.rs`). Une telle face n'est pas fusionnée.
     motion: [i8; 4],
-    /// Pour l'eau, à chaque coin : la proximité d'une berge (dessus) ou du pied d'une chute
-    /// (côtés), de 0 (loin) à 127 (dessus). Voir `mesh/shore.rs`.
+    /// À chaque coin, de 0 à 127. Pour l'eau : la proximité d'une berge (dessus) ou du pied d'une
+    /// chute (côtés), voir `mesh/shore.rs` ; pour la lave : la proximité d'une berge ; pour les
+    /// autres blocs : la lueur de la lave voisine, voir `mesh/warmth.rs`.
     shore: [u8; 4],
     /// De combien chaque coin du côté d'une chute est sous son sommet, en 8e de bloc.
     descent: [u8; 4],
@@ -465,6 +472,7 @@ impl FaceLook {
             && self.motion == [0; 4]
             && self.shore == [self.shore[0]; 4]
             && self.descent == [0; 4]
+            && (self.flags & FLAG_LAVA != FLAG_LAVA || self.water_depth == [self.water_depth[0]; 4])
     }
 }
 
@@ -497,6 +505,8 @@ pub struct Neighbourhood {
     rail_instruments: bool,
     animated_models: Option<Arc<std::collections::HashSet<IVec3>>>,
     trails: Option<Box<[Option<Arc<crate::fluids::trail::FluidTrail>>; 27]>>,
+    /// La proximité de la lave, calculée au premier besoin (voir `mesh/warmth.rs`).
+    warmth: std::sync::OnceLock<Option<Box<[u8]>>>,
     /// La plus basse couche de chunks du monde : en dessous, un chunk absent est le vide noir.
     bottom: i32,
 }
@@ -537,6 +547,7 @@ impl Neighbourhood {
             rail_instruments: false,
             animated_models: None,
             trails: None,
+            warmth: Default::default(),
             bottom: world.vertical().start,
         })
     }
@@ -861,7 +872,10 @@ impl Neighbourhood {
             [0; 4]
         };
         let flags = block_flags(def);
-        let water_depth = if flags & FLAG_LAVA != FLAG_WATER {
+        let water_depth = if flags & FLAG_LAVA == FLAG_LAVA && face.axis == 1 && face.positive {
+            // La lave n'a pas de profondeur à voir : ce champ dit où elle fige (son front).
+            [IVec3::ZERO, u, u + v, v].map(|o| self.lava_front(block, p.y, p.x + o.x, p.z + o.z))
+        } else if flags & FLAG_LAVA != FLAG_WATER {
             [0; 4]
         } else if face.axis == 1 && face.positive {
             let offsets = [IVec3::ZERO, u, u + v, v];
@@ -873,7 +887,7 @@ impl Neighbourhood {
         } else {
             [255; 4]
         };
-        let swell = if flags & FLAG_LAVA == FLAG_WATER && face.axis == 1 && face.positive {
+        let swell = if flags & FLAG_WATER != 0 && face.axis == 1 && face.positive {
             [IVec3::ZERO, u, u + v, v]
                 .iter()
                 .enumerate()
@@ -882,10 +896,10 @@ impl Neighbourhood {
         } else {
             0
         };
-        let (shore, descent) = if flags & FLAG_LAVA == FLAG_WATER {
+        let (shore, descent) = if flags & FLAG_WATER != 0 {
             self.water_edges(block, p, face)
         } else {
-            ([0; 4], [0; 4])
+            (self.face_warmth(p, face), [0; 4])
         };
         let fire = self.furnace_fire(p, def, face);
         FaceLook {
@@ -972,6 +986,10 @@ fn plants(hood: &Neighbourhood, mesh: &mut ChunkMesh) {
                     continue;
                 }
                 let p = IVec3::new(x, y, z);
+                if def.key == crate::FIRE {
+                    flames::block_fire(hood, mesh, p, (origin + p).as_vec3());
+                    continue;
+                }
                 if hood
                     .animated_models
                     .as_ref()

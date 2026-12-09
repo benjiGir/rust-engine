@@ -94,6 +94,8 @@ pub struct BlockDef {
     pub tint: Tint,
     /// Se balance au vent (feuilles, herbes).
     pub sway: bool,
+    /// Le feu peut le consumer (`flammable:`, sinon déduit : voir `blocks/fire.rs`).
+    pub flammable: bool,
     /// Rotation visuelle des boîtes du modèle, autour du centre du bloc.
     pub rotation: Option<BlockRotation>,
     /// Secondes de minage à la main (avant les bonus d'outil). Négatif : incassable.
@@ -692,6 +694,8 @@ struct BlockFileEntry {
     #[serde(default)]
     sway: bool,
     #[serde(default)]
+    flammable: Option<bool>,
+    #[serde(default)]
     rotation: Option<BlockRotation>,
     #[serde(default = "one")]
     hardness: f32,
@@ -827,6 +831,7 @@ impl BlockRegistry {
             cutout: false,
             tint: Tint::None,
             sway: false,
+            flammable: false,
             rotation: None,
             hardness: 0.0,
             tool: None,
@@ -1381,6 +1386,15 @@ impl BlockRegistry {
                 cutout: entry.cutout || entry.rail.is_some(),
                 tint: entry.tint,
                 sway: entry.sway,
+                flammable: entry.flammable.unwrap_or_else(|| {
+                    crate::blocks::fire::burns_by_default(
+                        entry.tool,
+                        entry.cutout,
+                        entry.sway,
+                        entry.behavior.is_some(),
+                        entry.hardness < 0.0,
+                    )
+                }),
                 rotation: entry.rotation.clone(),
                 // Le socle incassable : une dureté négative.
                 hardness: if entry.unbreakable {
