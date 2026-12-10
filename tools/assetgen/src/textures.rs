@@ -2148,6 +2148,19 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             piston(true, [0.45, 0.75, 0.3]),
         ),
         (core.join("piston_head.png"), piston_head()),
+        (
+            core.join("piston_side.png"),
+            machines::draw("piston_side", false),
+        ),
+        (core.join("lamp_top.png"), machines::draw("lamp_top", false)),
+        (
+            core.join("logic_side.png"),
+            machines::draw("logic_side", false),
+        ),
+        (
+            core.join("cable_side.png"),
+            machines::draw("cable_side", false),
+        ),
         (core.join("farmland_dry.png"), farmland(false)),
         (core.join("farmland_wet.png"), farmland(true)),
         (core.join("cobblestone.png"), cobblestone()),

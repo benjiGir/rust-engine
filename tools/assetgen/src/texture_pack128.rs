@@ -8,10 +8,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod appliances;
 mod birch;
 mod geology;
+mod hardware;
 mod material;
 mod metal;
+mod plants;
+mod soils;
 mod tree_paint;
 mod trees;
 use material::Atlas;
@@ -75,7 +79,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         let name = relative.file_stem().unwrap().to_str().unwrap();
         let (native, base) = read(&input)?;
         let painted = if namespace == "core" && kind == "textures" {
-            minerals.block(name)
+            minerals.block(name).or_else(|| plants::draw(name))
         } else {
             None
         };

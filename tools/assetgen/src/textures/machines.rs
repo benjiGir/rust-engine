@@ -110,6 +110,47 @@ pub(super) fn draw(kind: &str, on: bool) -> Image {
                 }
             }
         }
+        "piston_side" => {
+            // Le flanc : la même tôle et les mêmes bandes, avec une plaque creusée au lieu du cadran.
+            image = Image::filled(scale(IRON, 0.7)).noise(scale(IRON, 0.7), 0.04, 514);
+            for y in [2, 5, 12] {
+                rect(&mut image, [1, y, 15, y + 1], COPPER);
+            }
+            rect(&mut image, [4, 6, 12, 11], scale(IRON, 0.5));
+            rect(&mut image, [5, 7, 11, 10], scale(IRON, 0.62));
+        }
+        "lamp_top" => {
+            // Le chapeau de la lampe : une plaque de cuivre rivetée.
+            image = Image::filled(scale(COPPER, 0.9)).noise(scale(COPPER, 0.9), 0.04, 518);
+            for (x, y, w, h) in [(0, 0, 16, 1), (0, 15, 16, 1), (0, 0, 1, 16), (15, 0, 1, 16)] {
+                rect(&mut image, [x, y, x + w, y + h], scale(COPPER, 0.62));
+            }
+            for (x, y) in [(2, 2), (13, 2), (2, 13), (13, 13)] {
+                image.set(x, y, scale(COPPER, 1.2));
+            }
+            rect(&mut image, [6, 6, 10, 10], scale(INK, 1.5));
+        }
+        "logic_side" => {
+            // Le chant d'un composant : une tôle d'acier avec un filet de cuivre.
+            image = Image::filled(scale(IRON, 0.7)).noise(scale(IRON, 0.7), 0.04, 519);
+            rect(&mut image, [0, 3, 16, 4], scale(COPPER, 0.7));
+            rect(&mut image, [0, 12, 16, 13], scale(IRON, 0.5));
+        }
+        "cable_side" => {
+            // Un câble vu de côté : gaine sombre et brins de cuivre torsadés en biais.
+            image = Image::filled(INK).noise(INK, 0.04, 520);
+            for y in 0..16usize {
+                for x in 0..16usize {
+                    if (x + y) % 4 < 2 {
+                        image.set(
+                            x,
+                            y,
+                            scale(COPPER, if (x + y) % 4 == 0 { 0.9 } else { 0.7 }),
+                        );
+                    }
+                }
+            }
+        }
         "tank" => {
             image = Image::filled(patina).noise(patina, 0.04, 516);
             for y in [1, 3, 12, 14] {

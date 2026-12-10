@@ -98,6 +98,9 @@ fn family(name: &str) -> Option<(&str, [f32; 3])> {
 }
 
 pub(super) fn draw(name: &str, atlas: &Atlas) -> Option<Vec<Pixel>> {
+    if let Some(pixels) = super::soils::draw(name, atlas) {
+        return Some(pixels);
+    }
     if name == "crystal_cluster" {
         return Some(crystal_cluster());
     }
@@ -174,6 +177,18 @@ pub(super) fn draw(name: &str, atlas: &Atlas) -> Option<Vec<Pixel>> {
                     "sandstone" | "limestone" | "chalk" => {
                         let strata = (TAU * (v * 6.0 + (broad - 0.5) * 0.25)).sin();
                         light += strata * if family == "chalk" { 0.015 } else { 0.04 };
+                        if family == "sandstone" {
+                            // Lits de sédiments de largeurs inégales, plus ocre ou plus pâles,
+                            // avec des grains de quartz épars.
+                            let bed = noise(u * 0.02, v + (medium - 0.5) * 0.03, 11, seed + 8);
+                            color = mix(color, [172.0, 128.0, 82.0], (bed - 0.5) * 1.3);
+                            light += (TAU * (v * 17.0 + broad * 0.6)).sin() * 0.025;
+                            if dust > 0.96 {
+                                light *= 1.10;
+                            } else if dust < 0.03 {
+                                light *= 0.93;
+                            }
+                        }
                         if family == "limestone" {
                             let fossil = grain(u, v, 19, seed + 5);
                             light -= (1.0 - fossil.distance / 0.13).max(0.0) * 0.10;
@@ -196,7 +211,30 @@ pub(super) fn draw(name: &str, atlas: &Atlas) -> Option<Vec<Pixel>> {
                     }
                     _ => {
                         let fracture = grain(u + warp, v - warp, 4, seed + 5);
-                        light -= (1.0 - fracture.joint / 0.018).clamp(0.0, 1.0) * 0.14;
+                        light -= (1.0 - fracture.joint / 0.018).clamp(0.0, 1.0) * 0.22;
+                        if family == "stone" {
+                            // Fissures secondaires, plages plus claires ou rouillées,
+                            // veines de quartz et éclats de mica.
+                            let small = grain(u - warp, v + warp, 9, seed + 9);
+                            let hairline = (1.0 - small.joint / 0.010).clamp(0.0, 1.0);
+                            light -= hairline
+                                * 0.10
+                                * (noise(u, v, 5, seed + 10) - 0.30).clamp(0.0, 1.0);
+                            color = mix(
+                                color,
+                                [150.0, 133.0, 112.0],
+                                (noise(u, v, 3, seed + 11) - 0.58).clamp(0.0, 0.3) * 0.8,
+                            );
+                            let vein = (noise(u, v, 6, seed + 12) - 0.5).abs();
+                            if vein < 0.012 && noise(u, v, 3, seed + 13) > 0.55 {
+                                light += 0.10;
+                            }
+                            if dust > 0.985 {
+                                light *= 1.22;
+                            } else if dust < 0.012 {
+                                light *= 0.72;
+                            }
+                        }
                     }
                 }
                 if masonry {

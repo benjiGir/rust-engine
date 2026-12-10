@@ -350,6 +350,36 @@ fn finish(name: &str, is_item: bool) -> (Surface, f32) {
     }
 }
 
+/// Fibres longues, cernes ondulés et un nœud par planche, par-dessus le grain du scan.
+fn plank_grain(pixel: Pixel, x: usize, y: usize, row: usize, joint: usize) -> Pixel {
+    use crate::textures::{periodic_noise, texel_hash};
+    let seed = 700 + row as u64 * 13;
+    let (fx, fy) = (joint as f32 / 128.0, (y % 32) as f32);
+    let sway = periodic_noise(fx * 6.0, fy / 32.0 * 2.0, 6, seed);
+    let rings = (fy * 0.55 + sway * 5.0 + row as f32 * 3.0).sin() * 0.055;
+    let streak = (texel_hash(joint / 24, y, seed + 1) & 255) as f32 / 255.0 - 0.5;
+    let pore = texel_hash(joint, y, seed + 2) & 255;
+    // Le nœud : anneaux serrés autour d'un point, qui dévient les cernes alentour.
+    let (kx, ky) = ([40.0, 96.0, 18.0, 70.0][row], 12.0 + (seed % 9) as f32);
+    let d = ((joint as f32 - kx) / 1.7).hypot(fy - ky);
+    let knot = if d < 7.0 {
+        (d * 1.6).sin() * 0.10 - (1.0 - d / 7.0) * 0.20
+    } else {
+        0.0
+    };
+    let mut gain = 1.0 + rings + streak * 0.10 + knot;
+    if pore < 5 {
+        gain *= 0.78;
+    }
+    let _ = x;
+    [
+        (f32::from(pixel[0]) * gain).clamp(0.0, 255.0) as u8,
+        (f32::from(pixel[1]) * gain).clamp(0.0, 255.0) as u8,
+        (f32::from(pixel[2]) * gain).clamp(0.0, 255.0) as u8,
+        pixel[3],
+    ]
+}
+
 pub(super) fn draw(
     atlas: &Atlas,
     namespace: &str,
@@ -374,6 +404,12 @@ pub(super) fn draw(
     if core
         && !item
         && let Some(pixels) = super::geology::draw(name, atlas)
+    {
+        return pixels;
+    }
+    if core
+        && !item
+        && let Some(pixels) = super::hardware::draw(name, atlas)
     {
         return pixels;
     }
@@ -435,7 +471,8 @@ pub(super) fn draw(
                 let edge = y % 32;
                 let joint = (x + [73, 28, 95, 49][row]) % SIDE;
                 let wood = rgba(tone.map(|c| c * [0.97, 1.06, 1.00, 0.94][row]), pixel[3]);
-                let mut wood = atlas.detail(wood, Surface::Timber, x + row * 41, y, 1.1);
+                let mut wood = atlas.detail(wood, Surface::Timber, x + row * 41, y, 0.7);
+                wood = plank_grain(wood, x, y, row, joint);
                 let bevel = match (edge, joint) {
                     (0, _) | (_, 0) => 0.49,
                     (1, _) | (_, 1) => 0.77,
