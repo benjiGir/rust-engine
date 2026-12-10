@@ -9,6 +9,7 @@ use std::{
 };
 
 mod birch;
+mod geology;
 mod material;
 mod metal;
 mod tree_paint;
@@ -38,6 +39,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     let atlas = Atlas::load(&art.join("terres-materials.png"))?;
     let birch = birch::Birch::load(&art.join("bouleau-128.png"))?;
     let trees = trees::Trees::load(&art)?;
+    let minerals = metal::Materials::load(&art)?;
     let inputs = inputs(root, &source)?;
 
     let core = |name: &str| -> Result<Vec<Pixel>> {
@@ -72,7 +74,15 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             .unwrap();
         let name = relative.file_stem().unwrap().to_str().unwrap();
         let (native, base) = read(&input)?;
-        let mut pixels = if namespace == "core" && kind == "textures" {
+        let painted = if namespace == "core" && kind == "textures" {
+            minerals.block(name)
+        } else {
+            None
+        };
+        let authored = painted.is_some();
+        let mut pixels = if let Some(pixels) = painted {
+            pixels
+        } else if namespace == "core" && kind == "textures" {
             match name {
                 "stone" => stone.clone(),
                 "dirt" => dirt.clone(),
@@ -98,7 +108,9 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
                     mask
                 }
                 _ => {
-                    if let Some(pixels) = birch.draw(name) {
+                    if let Some(pixels) = geology::draw(name, &atlas) {
+                        pixels
+                    } else if let Some(pixels) = birch.draw(name) {
                         pixels
                     } else if let Some(pixels) = trees.draw(name, &base, native) {
                         pixels
@@ -106,7 +118,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
                         crate::ore_veins::ORES.iter().find(|ore| ore.name == name)
                     {
                         let mut pixels = stone.clone();
-                        crate::texture_pack64::paint_vein(ore.name, &mut pixels, SIDE);
+                        minerals.paint_ore(ore.name, &mut pixels);
                         pixels
                     } else {
                         material::draw(&atlas, namespace, kind, name, &base, native)
@@ -116,7 +128,9 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         } else {
             material::draw(&atlas, namespace, kind, name, &base, native)
         };
-        crate::pack_style::Style::Raw.apply(namespace, kind, name, &mut pixels, SIDE);
+        if !authored {
+            crate::pack_style::Style::Raw.apply(namespace, kind, name, &mut pixels, SIDE);
+        }
         let path = assets.join("assets").join(relative);
         save(&path, SIDE as u32, &pixels)?;
         written.push(path);

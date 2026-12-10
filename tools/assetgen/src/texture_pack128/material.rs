@@ -77,10 +77,11 @@ impl Atlas {
             std::array::from_fn(|i| (f32::from(tile.pixels[index][i]) - tile.mean[i]) / 128.);
         let relief = variation[0] * 0.25 + variation[1] * 0.60 + variation[2] * 0.15;
         let detail = tile.relief[index] * 0.32;
-        let rgb = std::array::from_fn(|i| {
-            let local = pixel[i] as f32;
-            local + amount * (local * (relief + detail) + 30. * (variation[i] - relief))
-        });
+        // Le scan fournit le relief. Son éclairage coloré ne teinte pas la matière.
+        // Limiter le gain commun évite de décolorer les pigments dans les hautes lumières.
+        let peak = f32::from(pixel[0].max(pixel[1]).max(pixel[2])).max(1.0);
+        let gain = (1.0 + amount * (relief + detail)).clamp(0.0, 255.0 / peak);
+        let rgb = std::array::from_fn(|i| f32::from(pixel[i]) * gain);
         rgba(rgb, pixel[3])
     }
 }
@@ -123,6 +124,51 @@ impl Scan {
 
     pub(super) fn tile(&self, index: usize) -> Vec<Pixel> {
         periodic_tile(|x, y| self.sample(index, x, y))
+    }
+
+    /// Un sprite détouré conserve sa silhouette et ses marges dans la case de l'atlas.
+    pub(super) fn sprite(&self, index: usize) -> Vec<Pixel> {
+        let cell_width = self.width / self.grid;
+        let cell_height = self.height / self.grid;
+        (0..SIDE * SIDE)
+            .map(|i| {
+                let u = (i % SIDE) as f32 + 0.5;
+                let v = (i / SIDE) as f32 + 0.5;
+                let u = (u * cell_width as f32 / SIDE as f32 - 0.5).max(0.0);
+                let v = (v * cell_height as f32 / SIDE as f32 - 0.5).max(0.0);
+                let mut rgb = [0.0; 3];
+                let mut alpha = 0.0;
+                for (dx, wx) in [(0, 1.0 - u.fract()), (1, u.fract())] {
+                    for (dy, wy) in [(0, 1.0 - v.fract()), (1, v.fract())] {
+                        let x =
+                            index % self.grid * cell_width + (u as usize + dx).min(cell_width - 1);
+                        let y = index / self.grid * cell_height
+                            + (v as usize + dy).min(cell_height - 1);
+                        let at = (x + y * self.width) * self.channels;
+                        let opacity = if self.channels == 4 {
+                            // Les résidus presque transparents du détourage ne teintent pas la roche.
+                            let alpha = self.bytes[at + 3];
+                            if alpha < 8 {
+                                0.0
+                            } else {
+                                f32::from(alpha) / 255.0
+                            }
+                        } else {
+                            1.0
+                        };
+                        let weight = wx * wy * opacity;
+                        alpha += weight;
+                        for (c, channel) in rgb.iter_mut().enumerate() {
+                            *channel += f32::from(self.bytes[at + c]) * weight;
+                        }
+                    }
+                }
+                if alpha == 0.0 {
+                    return [0; 4];
+                }
+                rgba(rgb.map(|c| c / alpha), (alpha * 255.0).round() as u8)
+            })
+            .collect()
     }
 
     pub(super) fn sample(&self, index: usize, u: f32, v: f32) -> Pixel {
@@ -325,14 +371,14 @@ pub(super) fn draw(
     }
     let mechanics = namespace == "mecanique";
     let core = namespace == "core";
-    if core && !item && name == "lava" {
-        return crate::natural_surfaces::draw(name, SIDE).unwrap();
-    }
     if core
         && !item
-        && let Some(panel) = super::metal::block(name)
+        && let Some(pixels) = super::geology::draw(name, atlas)
     {
-        return panel;
+        return pixels;
+    }
+    if core && !item && name == "lava" {
+        return crate::natural_surfaces::draw(name, SIDE).unwrap();
     }
     let drawn = if core && item {
         crate::texture_pack64::draw_tool(name, SIDE)
@@ -427,6 +473,46 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transparent_ore_edges_keep_their_color_when_resampled() {
+        let scan = Scan {
+            bytes: vec![255, 0, 0, 255, 0, 0, 255, 0, 255, 0, 0, 255, 0, 0, 255, 0],
+            width: 2,
+            height: 2,
+            channels: 4,
+            grid: 1,
+        };
+        let pixels = scan.sprite(0);
+        assert!(pixels.iter().any(|p| p[3] > 0 && p[3] < 255));
+        assert!(pixels.iter().any(|p| *p == [0; 4]));
+        for pixel in pixels.iter().filter(|p| p[3] > 0) {
+            assert_eq!(pixel[..3], [255, 0, 0]);
+        }
+    }
+
+    #[test]
+    fn scan_grain_preserves_the_pigment_of_neutral_and_warm_materials() {
+        let art = Path::new(env!("CARGO_MANIFEST_DIR")).join("art/terres-materials.png");
+        let atlas = Atlas::load(&art).unwrap();
+        for surface in [
+            Surface::Stone,
+            Surface::Iron,
+            Surface::Timber,
+            Surface::Earth,
+        ] {
+            for y in 0..SIDE {
+                for x in 0..SIDE {
+                    let gray = atlas.detail([120, 120, 120, 255], surface, x, y, 1.0);
+                    assert_eq!(gray[0], gray[1]);
+                    assert_eq!(gray[1], gray[2]);
+                    let warm = atlas.detail([140, 100, 70, 255], surface, x, y, 1.0);
+                    assert!((f32::from(warm[0]) - f32::from(warm[1]) * 1.4).abs() < 1.3);
+                    assert!((f32::from(warm[2]) - f32::from(warm[1]) * 0.7).abs() < 1.0);
+                }
+            }
+        }
+    }
 
     #[test]
     fn adjacent_colors_reconstruct_a_gradient_without_leaking_into_cutouts() {

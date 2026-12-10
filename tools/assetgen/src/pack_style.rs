@@ -288,7 +288,7 @@ impl Style {
         }
     }
 
-    fn color(self, mat: Material, light: f32) -> ([f32; 3], f32) {
+    fn color(self, mat: Material, _light: f32) -> ([f32; 3], f32) {
         use Material::*;
         // La dérive se concentre sur le support. Les couleurs très saturées, comme la laine,
         // les cristaux et les voyants, restent identifiables.
@@ -305,15 +305,7 @@ impl Style {
                 Liquid | Glass => ([3.0, 4.0, -5.0], 0.98),
                 _ => ([12.0, 6.0, -8.0], 0.98),
             },
-            Self::Raw => {
-                let ambient = (0.50 - light / 255.0) * 7.5;
-                match mat {
-                    Rock | Metal | Crafted | Glass => ([-5.0 + ambient, -2.0, 2.5], 0.92),
-                    Ground | Leaf => ([-2.0, 3.0, 1.0], 0.90),
-                    Wood | Organic => ([3.0, -4.0, -5.0], 0.93),
-                    _ => ([0.0, 0.0, 2.0], 0.96),
-                }
-            }
+            Self::Raw => ([0.0; 3], 1.0),
         }
     }
 
@@ -351,7 +343,21 @@ impl Style {
                 continue;
             }
             let [r, g, b, _] = *p;
-            let (r, g, b) = (f32::from(r), f32::from(g), f32::from(b));
+            let (mut r, mut g, mut b) = (f32::from(r), f32::from(g), f32::from(b));
+            if matches!(self, Self::Raw) && matches!(mat, Rock | Metal | Crafted | Wood | Ground) {
+                // Corrige aussi les dominantes héritées des dessins sources du pack 64.
+                // Les pigments francs et la végétation gardent leurs propres couleurs.
+                let light = r * 0.25 + g * 0.60 + b * 0.15;
+                let saturation = (r.max(g).max(b) - r.min(g).min(b)) / light.max(1.0);
+                let strength = ((0.40 - saturation) / 0.24).clamp(0.0, 1.0);
+                let warmth = r - b;
+                let green = (r + b) * 0.5 + warmth * 0.12;
+                let correction = (green - g) * strength;
+                // Conserve la luminance, y compris dans les joints et les ombres.
+                r -= correction * 0.60;
+                g += correction * 0.40;
+                b -= correction * 0.60;
+            }
             let light = (r * 0.25 + g * 0.60) + b * 0.15;
             let chroma = r.max(g).max(b) - r.min(g).min(b);
             let tint = (1.0 - chroma / 105.0).clamp(0.13, 1.0);
@@ -383,5 +389,25 @@ impl Style {
                 };
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn raw_metal_removes_green_and_purple_casts_from_neutral_surfaces() {
+        let mut pixels = vec![
+            [99, 110, 101, 255],
+            [109, 99, 110, 255],
+            [20, 130, 110, 255],
+        ];
+        Style::Raw.apply("core", "textures", "iron_block", &mut pixels, 2);
+        for pixel in &pixels[..2] {
+            let [r, g, b, _] = pixel.map(f32::from);
+            assert!((g - (r + b) * 0.5).abs() <= 1.0, "{pixel:?}");
+        }
+        assert_eq!(pixels[2], [20, 130, 110, 255]);
     }
 }

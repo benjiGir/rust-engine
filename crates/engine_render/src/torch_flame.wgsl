@@ -52,6 +52,32 @@ fn fire_noise(p: vec2<f32>) -> f32 {
                mix(fire_hash(i + vec2(0.0, 1.0)), fire_hash(i + vec2(1.0, 1.0)), s.x), s.y);
 }
 
+// Foyer du pack 128 : langues continues, braises et cœur incandescent dans la bouche du four.
+fn furnace_fire(uv: vec2<f32>, time: f32, phase: f32) -> vec4<f32> {
+    let local = (uv - vec2(0.25, 0.4375)) / vec2(0.5, 0.4375);
+    if any(local < vec2(0.0)) || any(local >= vec2(1.0)) { return vec4(0.0); }
+    let p = (floor(local * vec2(64.0, 56.0)) + 0.5) / vec2(64.0, 56.0);
+    let h = 1.0 - p.y;
+    let t = time + phase;
+    let sway = (fire_noise(vec2(h * 4.0 - t * 1.4, phase)) - 0.5) * h * 0.15;
+    let x = p.x + sway;
+    let rising = fire_noise(vec2(x * 7.0 + phase, h * 4.0 - t * 2.8));
+    let fine = fire_noise(vec2(x * 19.0 - phase, h * 11.0 - t * 5.2));
+    let tongues = 0.5 + 0.5 * sin(x * 31.0 + sin(t * 3.2 + x * 8.0) * 1.3);
+    let heat = 0.53 + rising * 0.33 + fine * 0.13 + tongues * 0.18
+        - h * 1.15 - pow(abs(p.x - 0.5) * 2.0, 6.0) * 0.23;
+    // La voûte, le cadre et les rivets restent à l'extérieur du foyer.
+    let opening = abs(p.x - 0.5) < min(0.49, 0.14 + p.y * 1.15);
+    if opening && heat > 0.12 {
+        var color = mix(vec3(0.45, 0.025, 0.003), vec3(1.0, 0.23, 0.009),
+            smoothstep(0.12, 0.33, heat));
+        color = mix(color, vec3(1.0, 0.66, 0.055), smoothstep(0.34, 0.63, heat));
+        color = mix(color, vec3(1.0, 0.95, 0.57), smoothstep(0.64, 0.93, heat));
+        return vec4(color, smoothstep(0.12, 0.17, heat));
+    }
+    return vec4(0.0);
+}
+
 // Le brasier d'un bloc en feu : un bruit qui monte, d'autant plus rare qu'on s'élève. Les langues
 // se détachent d'elles-mêmes, sans image à faire défiler.
 fn block_fire(uv: vec2<f32>, time: f32, phase: f32) -> vec4<f32> {

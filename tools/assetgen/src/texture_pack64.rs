@@ -16,7 +16,6 @@ mod tools;
 mod workshop;
 
 pub(crate) use meadow::draw_cultivated;
-pub(crate) use minerals::paint_vein;
 
 pub(crate) fn draw_tool(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
     let (tier, tool) = name.split_once('_')?;

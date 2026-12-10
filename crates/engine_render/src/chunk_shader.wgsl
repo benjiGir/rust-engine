@@ -1026,14 +1026,20 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         lit += torch_embers(albedo.rgb, time, phase);
     }
     if (in.flags & FLAG_FURNACE_FIRE) != 0u && !is_lava {
-        // Même bouche 8 × 6 que furnace_front.png. Animation pixel art à 10 images/s,
-        // calculée sur place : aucune texture transférée ni chunk remaillé par image.
-        let pixel = floor(fract(face_uv(in.tex_position, in.tex_normal)) * 16.0);
-        let frame = floor(camera.sun_color.w * 10.0);
-        let height = 2.0 + floor(3.0 * fract(sin(pixel.x * 12.9898 + frame * 4.1414) * 43758.5453));
-        if pixel.x >= 4.0 && pixel.x < 12.0 && pixel.y >= 14.0 - height && pixel.y < 14.0 {
-            // Les flammes éclairent leur propre surface, même dans une grotte.
-            lit = select(vec3<f32>(1.0, 0.22, 0.015), vec3<f32>(1.0, 0.72, 0.12), pixel.y >= 12.0);
+        if textureDimensions(block_textures).x >= 128u {
+            let phase = dot(floor(in.world_position - normal * 0.002), vec3(0.71, 0.51, 1.17));
+            let fire = furnace_fire(fract(face_uv(in.tex_position, in.tex_normal)), time, phase);
+            lit = mix(lit, fire.rgb, fire.a);
+        } else {
+            // Même bouche 8 × 6 que furnace_front.png. Animation pixel art à 10 images/s,
+            // calculée sur place : aucune texture transférée ni chunk remaillé par image.
+            let pixel = floor(fract(face_uv(in.tex_position, in.tex_normal)) * 16.0);
+            let frame = floor(camera.sun_color.w * 10.0);
+            let height = 2.0 + floor(3.0 * fract(sin(pixel.x * 12.9898 + frame * 4.1414) * 43758.5453));
+            if pixel.x >= 4.0 && pixel.x < 12.0 && pixel.y >= 14.0 - height && pixel.y < 14.0 {
+                // Les flammes éclairent leur propre surface, même dans une grotte.
+                lit = select(vec3<f32>(1.0, 0.22, 0.015), vec3<f32>(1.0, 0.72, 0.12), pixel.y >= 12.0);
+            }
         }
     }
     let progress = camera.mining_block.w;
