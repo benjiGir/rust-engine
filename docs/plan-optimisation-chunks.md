@@ -280,3 +280,20 @@ Les ombres du soleil (pack `crepuscule`, `sun_shadows: true`) couvraient 76 bloc
 ## Compilation des pipelines en arrière-plan : abandonnée (9/12)
 
 Mesuré : créer les pipelines des chunks (opaque, translucide, ombres, pièces tournantes) prend ~20 ms, deux fois au démarrage (création puis application du pack). Un changement de pack en jeu coûte donc une image de ~20 ms. Un thread de compilation (états partagés, remplacement différé) n'apporte pas assez pour sa complexité.
+
+## Eau par colonnes : état des lieux (9/12)
+
+L'idée vient de l'étude de Miplands : un solveur par colonnes (intervalles d'eau verticaux) plutôt que par cellules.
+Mesure de départ (`cargo bench -p engine_voxel --bench fluids`, M3 Pro, release) sur l'automate actuel (`fluids/sim.rs`) :
+
+| Scénario | Calcul total | Par étape (10 Hz) | Pire étape | Temps de jeu avant repos |
+| --- | --- | --- | --- | --- |
+| Lac 24×24×3 qui se vide | 7,7 s | ~2,3 ms (2 572 cellules × 885 ns) | 10,3 ms | **318 s** |
+| Grotte 30×6×30 inondée | 1,3 s | ~1,0 ms | 14,8 ms | 129 s |
+
+Constat : le coût par étape est déjà borné par un budget et un lac au repos ne coûte rien. Le vrai défaut est la **lenteur
+de convergence** : un lac met plus de cinq minutes de jeu à se mettre à niveau, parce que l'eau s'étale d'un quart de la
+différence par cellule et par étape. Un solveur par colonnes (une hauteur d'eau par colonne et par poche, niveaux
+égalisés d'un coup entre poches reliées) convergerait en quelques secondes et coûterait moins par étape, mais il remplace
+la représentation (quantité par cellule) dont dépendent les mailles de l'eau, les vagues et courants (`swell`, `trail`),
+les arroseurs, les pompes, la sauvegarde et le ciseau.
