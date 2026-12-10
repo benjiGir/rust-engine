@@ -1,6 +1,6 @@
 # Packs de textures
 
-Dans le menu principal, ouvrir **Packs de textures…**, choisir un pack puis
+Dans le menu principal (Options, onglet Graphismes), ouvrir **Packs de textures…**, choisir un pack puis
 sélectionner **Appliquer** avant d'ouvrir ou de créer un monde. Le jeu mémorise
 la préférence. **Classique · 16 × 16** restaure le rendu d'origine.
 

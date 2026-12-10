@@ -62,21 +62,26 @@ impl VoxelGame {
         );
         let mut respawn = false;
         let mut quit = false;
-        Self::menu_window(ctx, "Vous êtes mort", |ui| {
-            ui.label(
-                RichText::new(message)
-                    .size(18.0)
-                    .color(crate::ui::skin::MUTED),
-            );
-            ui.add_space(12.0);
-            respawn = button(ui, "Réapparaître");
-            let label = if self.server.store.is_some() {
-                "Sauvegarder et retourner au menu"
-            } else {
-                "Retourner au menu"
-            };
-            quit = button(ui, label);
-        });
+        Self::menu_window(
+            ctx,
+            "Vous êtes mort",
+            crate::ui::menus::width::NARROW,
+            |ui| {
+                ui.label(
+                    RichText::new(message)
+                        .size(18.0)
+                        .color(crate::ui::skin::MUTED),
+                );
+                ui.add_space(12.0);
+                respawn = button(ui, "Réapparaître");
+                let label = if self.server.store.is_some() {
+                    "Sauvegarder et retourner au menu"
+                } else {
+                    "Retourner au menu"
+                };
+                quit = button(ui, label);
+            },
+        );
         if respawn {
             self.send_now(voxel_sim::net::protocol::ClientMsg::Respawn);
         } else if quit {

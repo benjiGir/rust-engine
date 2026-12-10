@@ -614,21 +614,15 @@ mod tests {
                     |ui| {
                         menu(ui.ctx(), "Voxel", 500.0, |ui| {
                             crate::ui::skin::menu_button(ui, "Jouer");
-                            crate::ui::skin::menu_button(ui, "Nouveau monde");
-                            crate::ui::skin::menu_button(ui, "Packs de textures…");
+                            crate::ui::skin::menu_button(ui, "Multijoueur");
+                            crate::ui::skin::menu_button(ui, "Options");
                             ui.add_space(10.0);
-                            paired_buttons(ui, "Options…", "Quitter");
+                            crate::ui::skin::menu_button(ui, "Quitter");
                         })
                     },
                 );
                 if frame > 0 {
-                    for label in [
-                        "Jouer",
-                        "Nouveau monde",
-                        "Packs de textures…",
-                        "Options…",
-                        "Quitter",
-                    ] {
+                    for label in ["Jouer", "Multijoueur", "Options", "Quitter"] {
                         assert!(
                             output.shapes.iter().any(|shape| match &shape.shape {
                                 egui::Shape::Text(t) =>

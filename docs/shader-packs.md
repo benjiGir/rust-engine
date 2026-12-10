@@ -1,6 +1,6 @@
 # Packs de shaders
 
-Depuis le menu principal, ouvrir **Packs de shaders…**, sélectionner un pack
+Depuis le menu principal (Options, onglet Graphismes), ouvrir **Packs de shaders…**, sélectionner un pack
 puis **Appliquer**. Le décor du menu montre immédiatement l'effet et le jeu
 mémorise le choix. **Standard** restaure le rendu intégré. La préférence est
 locale au joueur et se combine avec son pack de textures.

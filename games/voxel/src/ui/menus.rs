@@ -31,13 +31,12 @@ pub enum TitlePage {
         error: Option<String>,
     },
     Options,
+    /// Les packs de textures et de shaders s'ouvrent depuis les options (onglet Graphismes),
+    /// et y reviennent.
     TexturePacks {
         selected: voxel_sim::settings::TexturePack,
     },
-    ShaderPacks {
-        selection: crate::render::shader_packs::Selection,
-        from_options: bool,
-    },
+    ShaderPacks(crate::render::shader_packs::Selection),
     /// Rejoindre une partie : celles annoncées sur le réseau local, ou une adresse.
     Join {
         address: String,
@@ -45,11 +44,16 @@ pub enum TitlePage {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PausePage {
     Main,
     Options,
+    TexturePacks {
+        selected: voxel_sim::settings::TexturePack,
+    },
     ShaderPacks(crate::render::shader_packs::Selection),
+    /// Les réglages de la partie en cours : réseau local, règles de l'hôte, mods.
+    Game,
     /// La page d'options d'un mod (son identifiant).
     ModOptions(String),
 }
@@ -172,6 +176,18 @@ pub fn parse_seed(text: &str) -> u32 {
     })
 }
 
+/// Les largeurs des pages de menu : une par famille de page.
+pub(crate) mod width {
+    /// Le menu principal, avec son logo.
+    pub const TITLE: f32 = 500.0;
+    /// Les pages denses : options, packs.
+    pub const WIDE: f32 = 640.0;
+    /// La liste des mondes.
+    pub const WORLDS: f32 = 600.0;
+    /// Les petites pages : pause, formulaires.
+    pub const NARROW: f32 = 360.0;
+}
+
 /// Un gros bouton de menu.
 pub(crate) fn button(ui: &mut egui::Ui, text: &str) -> bool {
     crate::ui::skin::menu_button(ui, text)
@@ -188,37 +204,22 @@ impl VoxelGame {
         }
     }
 
-    pub(crate) fn menu_window(ctx: &egui::Context, title: &str, add: impl FnOnce(&mut egui::Ui)) {
-        crate::ui::layout::menu(
-            ctx,
-            title,
-            if title == "Voxel" {
-                500.0
-            } else if matches!(title, "Options" | "Packs de textures" | "Packs de shaders") {
-                640.0
-            } else if title == "Mondes" {
-                600.0
-            } else {
-                360.0
-            },
-            add,
-        );
+    /// Une page de menu. La largeur est déclarée par la page elle-même (voir [`width`]).
+    pub(crate) fn menu_window(
+        ctx: &egui::Context,
+        title: &str,
+        width: f32,
+        add: impl FnOnce(&mut egui::Ui),
+    ) {
+        crate::ui::layout::menu(ctx, title, width, add);
     }
 
     fn draw_title(&mut self, ctx: &egui::Context, page: TitlePage) {
         match page {
-            TitlePage::Main => Self::menu_window(ctx, "Voxel", |ui| {
+            TitlePage::Main => Self::menu_window(ctx, "Voxel", width::TITLE, |ui| {
                 if button(ui, "Jouer") {
                     self.client.worlds = saved_worlds();
                     self.mode = Mode::Title(TitlePage::Worlds { confirm: None });
-                }
-                if button(ui, "Nouveau monde") {
-                    self.mode = Mode::Title(TitlePage::NewWorld {
-                        name: "Nouveau monde".into(),
-                        seed: String::new(),
-                        difficulty: 1,
-                        error: None,
-                    });
                 }
                 if button(ui, "Multijoueur") {
                     self.mode = Mode::Title(TitlePage::Join {
@@ -226,102 +227,103 @@ impl VoxelGame {
                         error: None,
                     });
                 }
-                let (textures, shaders) = crate::ui::layout::paired_buttons(
-                    ui,
-                    "Packs de textures…",
-                    "Packs de shaders…",
-                );
-                if textures {
-                    self.mode = Mode::Title(TitlePage::TexturePacks {
-                        selected: self.settings.texture_pack,
-                    });
-                }
-                if shaders {
-                    self.mode = Mode::Title(TitlePage::ShaderPacks {
-                        selection: self.shader_selection(),
-                        from_options: false,
-                    });
-                }
-                ui.add_space(10.0);
-                let (options, quit) = crate::ui::layout::paired_buttons(ui, "Options…", "Quitter");
-                if options {
+                if button(ui, "Options") {
                     self.mode = Mode::Title(TitlePage::Options);
                 }
-                if quit {
+                ui.add_space(10.0);
+                if button(ui, "Quitter") {
                     self.client.request = Some(Request::Quit);
                 }
             }),
-            TitlePage::Worlds { confirm } => Self::menu_window(ctx, "Mondes", |ui| {
-                if self.client.worlds.is_empty() {
-                    ui.label("Aucun monde sauvegardé.");
-                }
-                let mut delete = None;
-                egui::ScrollArea::vertical()
-                    .max_height(320.0)
-                    .show(ui, |ui| {
-                        for world in self.client.worlds.clone() {
-                            ui.vertical(|ui| {
-                                ui.vertical(|ui| {
-                                    ui.label(RichText::new(&world.name).strong().size(16.0));
-                                    let seed = world
-                                        .seed
-                                        .map_or(String::new(), |s| format!(" — graine {s}"));
-                                    ui.label(format!("{}{seed}", world.date));
-                                    if let Some(reason) = &world.unplayable {
-                                        ui.label(RichText::new(reason).color(crate::ui::skin::RED));
-                                    }
-                                });
-                                ui.horizontal_wrapped(|ui| {
-                                    if confirm.as_deref() == Some(world.name.as_str()) {
-                                        if ui.button("Annuler").clicked() {
-                                            self.mode =
-                                                Mode::Title(TitlePage::Worlds { confirm: None });
-                                        }
-                                        if ui
-                                            .button(
-                                                RichText::new("Supprimer définitivement")
-                                                    .color(crate::ui::skin::RED),
-                                            )
-                                            .clicked()
-                                        {
-                                            delete = Some(world.clone());
-                                        }
-                                    } else {
-                                        if ui.button("Supprimer").clicked() {
-                                            self.mode = Mode::Title(TitlePage::Worlds {
-                                                confirm: Some(world.name.clone()),
-                                            });
-                                        }
-                                        if world.unplayable.is_none()
-                                            && ui.button(RichText::new("Jouer").strong()).clicked()
-                                        {
-                                            self.client.request = Some(Request::Play(Launch {
-                                                world: Some(world.dir.clone()),
-                                                seed: None,
-                                                title: false,
-                                                difficulty: None,
-                                                dimension: None,
-                                                join: None,
-                                            }));
-                                        }
-                                    }
-                                });
-                            });
-                            ui.separator();
-                        }
-                    });
-                if let Some(world) = delete {
-                    match std::fs::remove_dir_all(&world.dir) {
-                        Ok(()) => log::info!("monde « {} » supprimé", world.name),
-                        Err(err) => log::error!("suppression de {} : {err}", world.dir.display()),
+            TitlePage::Worlds { confirm } => {
+                Self::menu_window(ctx, "Mondes", width::WORLDS, |ui| {
+                    if button(ui, "Nouveau monde") {
+                        self.mode = Mode::Title(TitlePage::NewWorld {
+                            name: "Nouveau monde".into(),
+                            seed: String::new(),
+                            difficulty: 1,
+                            error: None,
+                        });
                     }
-                    self.client.worlds = saved_worlds();
-                    self.mode = Mode::Title(TitlePage::Worlds { confirm: None });
-                }
-                if button(ui, "Retour") {
-                    self.mode = Mode::Title(TitlePage::Main);
-                }
-            }),
+                    ui.add_space(6.0);
+                    if self.client.worlds.is_empty() {
+                        ui.label("Aucun monde sauvegardé.");
+                    }
+                    let mut delete = None;
+                    egui::ScrollArea::vertical()
+                        .max_height(320.0)
+                        .show(ui, |ui| {
+                            for world in self.client.worlds.clone() {
+                                ui.vertical(|ui| {
+                                    ui.vertical(|ui| {
+                                        ui.label(RichText::new(&world.name).strong().size(16.0));
+                                        let seed = world
+                                            .seed
+                                            .map_or(String::new(), |s| format!(" — graine {s}"));
+                                        ui.label(format!("{}{seed}", world.date));
+                                        if let Some(reason) = &world.unplayable {
+                                            ui.label(
+                                                RichText::new(reason).color(crate::ui::skin::RED),
+                                            );
+                                        }
+                                    });
+                                    ui.horizontal_wrapped(|ui| {
+                                        if confirm.as_deref() == Some(world.name.as_str()) {
+                                            if ui.button("Annuler").clicked() {
+                                                self.mode = Mode::Title(TitlePage::Worlds {
+                                                    confirm: None,
+                                                });
+                                            }
+                                            if ui
+                                                .button(
+                                                    RichText::new("Supprimer définitivement")
+                                                        .color(crate::ui::skin::RED),
+                                                )
+                                                .clicked()
+                                            {
+                                                delete = Some(world.clone());
+                                            }
+                                        } else {
+                                            if ui.button("Supprimer").clicked() {
+                                                self.mode = Mode::Title(TitlePage::Worlds {
+                                                    confirm: Some(world.name.clone()),
+                                                });
+                                            }
+                                            if world.unplayable.is_none()
+                                                && ui
+                                                    .button(RichText::new("Jouer").strong())
+                                                    .clicked()
+                                            {
+                                                self.client.request = Some(Request::Play(Launch {
+                                                    world: Some(world.dir.clone()),
+                                                    seed: None,
+                                                    title: false,
+                                                    difficulty: None,
+                                                    dimension: None,
+                                                    join: None,
+                                                }));
+                                            }
+                                        }
+                                    });
+                                });
+                                ui.separator();
+                            }
+                        });
+                    if let Some(world) = delete {
+                        match std::fs::remove_dir_all(&world.dir) {
+                            Ok(()) => log::info!("monde « {} » supprimé", world.name),
+                            Err(err) => {
+                                log::error!("suppression de {} : {err}", world.dir.display())
+                            }
+                        }
+                        self.client.worlds = saved_worlds();
+                        self.mode = Mode::Title(TitlePage::Worlds { confirm: None });
+                    }
+                    if button(ui, "Retour") {
+                        self.mode = Mode::Title(TitlePage::Main);
+                    }
+                })
+            }
             TitlePage::NewWorld {
                 mut name,
                 mut seed,
@@ -330,7 +332,7 @@ impl VoxelGame {
             } => {
                 let mut create = false;
                 let mut back = false;
-                Self::menu_window(ctx, "Nouveau monde", |ui| {
+                Self::menu_window(ctx, "Nouveau monde", width::NARROW, |ui| {
                     ui.label("Nom");
                     ui.add(
                         egui::TextEdit::singleline(&mut name)
@@ -393,50 +395,29 @@ impl VoxelGame {
                         }));
                     }
                 }
-                self.mode = Mode::Title(if back { TitlePage::Main } else { page });
+                self.mode = Mode::Title(if back {
+                    TitlePage::Worlds { confirm: None }
+                } else {
+                    page
+                });
             }
-            TitlePage::Options => Self::menu_window(ctx, "Options", |ui| {
+            TitlePage::Options => Self::menu_window(ctx, "Options", width::WIDE, |ui| {
                 if self.options_panel(ui) {
                     self.mode = Mode::Title(TitlePage::Main);
                 }
             }),
             TitlePage::TexturePacks { mut selected } => {
-                let mut action = crate::render::texture_packs::Action::None;
-                Self::menu_window(ctx, "Packs de textures", |ui| {
-                    action = crate::render::texture_packs::panel(
-                        ui,
-                        &voxel_sim::paths::get().texture_pack_dirs(),
-                        &mut selected,
-                        self.settings.texture_pack,
-                    );
-                });
-                self.mode = Mode::Title(match action {
-                    crate::render::texture_packs::Action::Apply => {
-                        self.settings.texture_pack = selected;
-                        self.settings.save(&project_root());
-                        TitlePage::Main
-                    }
-                    crate::render::texture_packs::Action::Back => TitlePage::Main,
-                    crate::render::texture_packs::Action::None => {
-                        TitlePage::TexturePacks { selected }
-                    }
+                self.mode = Mode::Title(if self.texture_panel(ctx, &mut selected) {
+                    TitlePage::Options
+                } else {
+                    TitlePage::TexturePacks { selected }
                 });
             }
-            TitlePage::ShaderPacks {
-                mut selection,
-                from_options,
-            } => {
+            TitlePage::ShaderPacks(mut selection) => {
                 self.mode = Mode::Title(if self.shader_panel(ctx, &mut selection) {
-                    if from_options {
-                        TitlePage::Options
-                    } else {
-                        TitlePage::Main
-                    }
+                    TitlePage::Options
                 } else {
-                    TitlePage::ShaderPacks {
-                        selection,
-                        from_options,
-                    }
+                    TitlePage::ShaderPacks(selection)
                 });
             }
             TitlePage::Join { mut address, error } => {
@@ -455,7 +436,7 @@ impl VoxelGame {
                     .unwrap_or_default();
                 let mut join = None;
                 let mut back = false;
-                Self::menu_window(ctx, "Multijoueur", |ui| {
+                Self::menu_window(ctx, "Multijoueur", width::NARROW, |ui| {
                     if games.is_empty() {
                         ui.label("Aucune partie annoncée sur le réseau local.");
                     }
@@ -504,6 +485,34 @@ impl VoxelGame {
         }
     }
 
+    /// La page des packs de textures, commune au titre et à la pause. Renvoie `true` quand on
+    /// la quitte (« Appliquer » enregistre d'abord le choix, « Retour » l'abandonne).
+    fn texture_panel(
+        &mut self,
+        ctx: &egui::Context,
+        selected: &mut voxel_sim::settings::TexturePack,
+    ) -> bool {
+        use crate::render::texture_packs::{Action, panel};
+        let mut action = Action::None;
+        Self::menu_window(ctx, "Packs de textures", width::WIDE, |ui| {
+            action = panel(
+                ui,
+                &voxel_sim::paths::get().texture_pack_dirs(),
+                selected,
+                self.settings.texture_pack,
+            );
+        });
+        match action {
+            Action::None => false,
+            Action::Back => true,
+            Action::Apply => {
+                self.settings.texture_pack = *selected;
+                self.settings.save(&project_root());
+                true
+            }
+        }
+    }
+
     fn shader_selection(&self) -> crate::render::shader_packs::Selection {
         crate::render::shader_packs::Selection::open(
             &voxel_sim::paths::get().shader_pack_dirs(),
@@ -518,7 +527,7 @@ impl VoxelGame {
     ) -> bool {
         use crate::render::shader_packs::{self, Action};
         let mut action = Action::None;
-        Self::menu_window(ctx, "Packs de shaders", |ui| {
+        Self::menu_window(ctx, "Packs de shaders", width::WIDE, |ui| {
             action = shader_packs::panel(ui, selection, self.settings.shader_pack.as_deref());
         });
         match action {
@@ -544,47 +553,17 @@ impl VoxelGame {
 
     fn draw_pause(&mut self, ctx: &egui::Context, page: PausePage) {
         match page {
-            PausePage::Main => Self::menu_window(ctx, "Pause", |ui| {
+            PausePage::Main => Self::menu_window(ctx, "Pause", width::NARROW, |ui| {
                 if button(ui, "Reprendre") {
                     self.mode = Mode::Playing;
                 }
                 if button(ui, "Options") {
                     self.mode = Mode::Paused(PausePage::Options);
                 }
-                // Les mods qui ont une page d'options.
-                let mods = self.server.mods.options_mods.clone();
-                for (id, name) in mods {
-                    if button(ui, &format!("Options : {name}")) {
-                        self.open_mod_options(&id);
-                    }
+                if button(ui, "Partie") {
+                    self.mode = Mode::Paused(PausePage::Game);
                 }
-                // Ouvrir la partie au réseau local (l'hôte seulement, une fois).
-                if self.hosting()
-                    && self.server.net.is_none()
-                    && button(ui, "Ouvrir au réseau local")
-                {
-                    match self.server.open_lan(voxel_sim::net::host::DEFAULT_PORT) {
-                        Ok(port) => self
-                            .server
-                            .toast(&format!("Partie ouverte au réseau local (port {port})")),
-                        Err(err) => self.server.toast(&format!("Impossible d'ouvrir : {err}")),
-                    }
-                }
-                if let Some(net) = &self.server.net {
-                    ui.label(format!(
-                        "Ouverte au réseau local, port {} ({} invité(s))",
-                        net.port(),
-                        net.peer_count()
-                    ));
-                    ui.checkbox(
-                        &mut self.server.guests_command,
-                        "Commandes pour les invités (/give, /time, /tp…)",
-                    );
-                }
-                if self.hosting() {
-                    ui.checkbox(&mut self.server.derailment, "Les trains peuvent dérailler");
-                    ui.checkbox(&mut self.server.fires.spread, "Le feu se propage");
-                }
+                ui.add_space(10.0);
                 let label = if self.server.store.is_some() {
                     "Sauvegarder et retourner au menu"
                 } else {
@@ -594,11 +573,18 @@ impl VoxelGame {
                     self.client.request = Some(Request::Title);
                 }
             }),
-            PausePage::Options => Self::menu_window(ctx, "Options", |ui| {
+            PausePage::Options => Self::menu_window(ctx, "Options", width::WIDE, |ui| {
                 if self.options_panel(ui) {
                     self.mode = Mode::Paused(PausePage::Main);
                 }
             }),
+            PausePage::TexturePacks { mut selected } => {
+                self.mode = Mode::Paused(if self.texture_panel(ctx, &mut selected) {
+                    PausePage::Options
+                } else {
+                    PausePage::TexturePacks { selected }
+                });
+            }
             PausePage::ShaderPacks(mut selection) => {
                 self.mode = Mode::Paused(if self.shader_panel(ctx, &mut selection) {
                     PausePage::Options
@@ -606,6 +592,9 @@ impl VoxelGame {
                     PausePage::ShaderPacks(selection)
                 });
             }
+            PausePage::Game => Self::menu_window(ctx, "Partie", width::NARROW, |ui| {
+                self.game_panel(ui);
+            }),
             PausePage::ModOptions(id) => {
                 let title = self
                     .server
@@ -614,7 +603,7 @@ impl VoxelGame {
                     .iter()
                     .find(|(m, _)| *m == id)
                     .map_or_else(|| id.clone(), |(_, name)| name.clone());
-                Self::menu_window(ctx, &title, |ui| {
+                Self::menu_window(ctx, &title, width::NARROW, |ui| {
                     // Le menu est sorti de l'état pendant le dessin ; les actions sont mises en file.
                     if let Some((owner, mut menu)) = self.client.ui.options_menu.take() {
                         let mut events = Vec::new();
@@ -634,10 +623,61 @@ impl VoxelGame {
                     ui.add_space(8.0);
                     if button(ui, "Retour") {
                         self.leave_mod_options();
-                        self.mode = Mode::Paused(PausePage::Main);
+                        self.mode = Mode::Paused(PausePage::Game);
                     }
                 });
             }
+        }
+    }
+
+    /// La page « Partie » : tout ce qui règle la partie en cours, par sections. Les règles
+    /// de l'hôte ne sont proposées qu'à l'hôte ; la page des mods, que s'il y en a.
+    fn game_panel(&mut self, ui: &mut egui::Ui) {
+        if self.hosting() {
+            ui.label(RichText::new("Réseau").strong());
+            if self.server.net.is_none() {
+                if button(ui, "Ouvrir au réseau local") {
+                    match self.server.open_lan(voxel_sim::net::host::DEFAULT_PORT) {
+                        Ok(port) => self
+                            .server
+                            .toast(&format!("Partie ouverte au réseau local (port {port})")),
+                        Err(err) => self.server.toast(&format!("Impossible d'ouvrir : {err}")),
+                    }
+                }
+            } else if let Some(net) = &self.server.net {
+                ui.label(format!(
+                    "Ouverte au réseau local, port {} ({} invité(s))",
+                    net.port(),
+                    net.peer_count()
+                ));
+                ui.checkbox(
+                    &mut self.server.guests_command,
+                    "Commandes pour les invités (/give, /time, /tp…)",
+                );
+            }
+            ui.add_space(8.0);
+            ui.label(RichText::new("Règles").strong());
+            ui.checkbox(&mut self.server.derailment, "Les trains peuvent dérailler");
+            ui.checkbox(&mut self.server.fires.spread, "Le feu se propage");
+            ui.horizontal(|ui| {
+                ui.label("Vitesse max. des wagons (blocs/s)");
+            });
+            ui.add(egui::Slider::new(&mut self.settings.cart_max_speed, 1.0..=30.0).step_by(0.5));
+            ui.add_space(8.0);
+        }
+        let mods = self.server.mods.options_mods.clone();
+        if !mods.is_empty() {
+            ui.label(RichText::new("Mods").strong());
+            for (id, name) in mods {
+                if button(ui, &name) {
+                    self.open_mod_options(&id);
+                }
+            }
+            ui.add_space(8.0);
+        }
+        if button(ui, "Retour") {
+            self.settings.save(&project_root());
+            self.mode = Mode::Paused(PausePage::Main);
         }
     }
 
@@ -647,19 +687,21 @@ impl VoxelGame {
         let navigation =
             crate::ui::options::panel(ui, &mut self.settings, &mut self.client.waiting_key);
         self.apply_settings();
-        if navigation == crate::ui::options::Navigation::Shaders {
+        use crate::ui::options::Navigation;
+        if matches!(navigation, Navigation::Textures | Navigation::Shaders) {
             self.client.waiting_key = None;
-            let selection = self.shader_selection();
-            self.mode = if matches!(self.mode, Mode::Title(_)) {
-                Mode::Title(TitlePage::ShaderPacks {
-                    selection,
-                    from_options: true,
-                })
-            } else {
-                Mode::Paused(PausePage::ShaderPacks(selection))
+            self.settings.save(&project_root());
+            let title = matches!(self.mode, Mode::Title(_));
+            let textures = navigation == Navigation::Textures;
+            let selected = self.settings.texture_pack;
+            self.mode = match (title, textures) {
+                (true, true) => Mode::Title(TitlePage::TexturePacks { selected }),
+                (true, false) => Mode::Title(TitlePage::ShaderPacks(self.shader_selection())),
+                (false, true) => Mode::Paused(PausePage::TexturePacks { selected }),
+                (false, false) => Mode::Paused(PausePage::ShaderPacks(self.shader_selection())),
             };
         }
-        if navigation == crate::ui::options::Navigation::Back {
+        if navigation == Navigation::Back {
             self.client.waiting_key = None;
             self.settings.save(&project_root());
             self.client.renderer.set_vsync(self.settings.vsync);

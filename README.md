@@ -97,7 +97,7 @@ Variables du jeu :
 - `VOXEL_CAVE_CULLING=0` (dessine aussi les grottes invisibles, pour comparer ; aussi avec F6) ;
 - `VOXEL_LEAF_CULLING=0` (sans culling des feuilles, pour comparer ; avec, une feuille entourée de feuilles
   est dessinée opaque et les faces contre elle disparaissent) ;
-- sans aucune de ces variables, le jeu s'ouvre sur le menu principal (Jouer, Nouveau monde,
+- sans aucune de ces variables, le jeu s'ouvre sur le menu principal (Jouer, Multijoueur,
   Options, Quitter) ; Échap ouvre la pause. Les options sont dans `settings.ron` ;
 - `VOXEL_MENU_DEMO=1` (scénario automatique : menu, un monde, retour au menu, quitter) ;
 - `VOXEL_WORLD=nom` (le monde à ouvrir dans `saves/`, « world » par défaut ; sauvegarde toutes les 30 s et à la fermeture) ;

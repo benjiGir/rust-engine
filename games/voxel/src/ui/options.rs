@@ -35,6 +35,9 @@ fn row(ui: &mut egui::Ui, label: &str, control: impl FnOnce(&mut egui::Ui)) {
 #[derive(PartialEq, Eq)]
 pub enum Navigation {
     Stay,
+    /// Ouvrir la page des packs de textures.
+    Textures,
+    /// Ouvrir la page des packs de shaders.
     Shaders,
     Back,
 }
@@ -48,8 +51,18 @@ pub fn panel(ui: &mut egui::Ui, s: &mut Settings, waiting: &mut Option<Action>) 
         .max_height((ui.ctx().content_rect().height() - 210.0).max(30.0))
         .min_scrolled_height(0.0)
         .show(ui, |ui| {
-            if tab == 0 && crate::ui::skin::menu_button(ui, "Packs de shaders…") {
-                navigation = Navigation::Shaders;
+            // Les packs sont des réglages graphiques : ils vivent en tête de l'onglet Graphismes.
+            if tab == 0 {
+                let (textures, shaders) = crate::ui::layout::paired_buttons(
+                    ui,
+                    "Packs de textures…",
+                    "Packs de shaders…",
+                );
+                if textures {
+                    navigation = Navigation::Textures;
+                } else if shaders {
+                    navigation = Navigation::Shaders;
+                }
             }
             controls(ui, s, waiting, tab);
         });
@@ -61,12 +74,15 @@ pub fn panel(ui: &mut egui::Ui, s: &mut Settings, waiting: &mut Option<Action>) 
     }
 }
 
+/// Les onglets des options, communs au menu principal et à la pause.
+const TABS: [&str; 4] = ["Graphismes", "Interface", "Audio", "Commandes"];
+
 fn categories(ui: &mut egui::Ui) -> usize {
     let id = ui.scope_id().with("options_category");
     let mut tab = ui.ctx().data_mut(|d| d.get_temp::<usize>(id).unwrap_or(0));
     ui.horizontal_wrapped(|ui| {
-        let width = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
-        for (i, label) in ["Affichage", "Audio", "Commandes"].into_iter().enumerate() {
+        let width = (ui.available_width() - 3.0 * ui.spacing().item_spacing.x) / 4.0;
+        for (i, label) in TABS.into_iter().enumerate() {
             ui.vertical(|ui| {
                 ui.set_width(width);
                 if crate::ui::skin::menu_button_sized(ui, label, width) {
@@ -87,6 +103,7 @@ fn categories(ui: &mut egui::Ui) -> usize {
 fn controls(ui: &mut egui::Ui, s: &mut Settings, waiting: &mut Option<Action>, tab: usize) {
     ui.spacing_mut().slider_width = (ui.available_width() * 0.45 - 50.0).clamp(40.0, 140.0);
     match tab {
+        // Graphismes : ce qui change le rendu et son coût.
         0 => {
             row(ui, "Distance de rendu (chunks)", |ui| {
                 ui.add(egui::Slider::new(&mut s.render_distance, 4..=32))
@@ -99,26 +116,26 @@ fn controls(ui: &mut egui::Ui, s: &mut Settings, waiting: &mut Option<Action>, t
             row(ui, "Champ de vision (°)", |ui| {
                 ui.add(egui::Slider::new(&mut s.fov, 50.0..=110.0));
             });
+            ui.checkbox(&mut s.vsync, "Synchronisation verticale");
+            ui.checkbox(&mut s.water_reflections, "Reflets et réfraction de l'eau");
+            ui.checkbox(
+                &mut s.temporal_aa,
+                "Lissage des arêtes (anticrénelage temporel)",
+            );
+        }
+        // Interface : ce qui s'affiche par-dessus le jeu.
+        1 => {
             row(ui, "Échelle de l’interface", |ui| {
                 ui.add(egui::Slider::new(&mut s.ui_scale, 0.75..=1.5).step_by(0.05));
             });
-            ui.checkbox(&mut s.vsync, "Synchronisation verticale");
             ui.checkbox(
                 &mut s.target_info,
                 "Identifier le bloc ou la créature visée",
             );
             ui.checkbox(&mut s.chest_preview, "Aperçu des coffres");
             ui.checkbox(&mut s.show_arm, "Afficher le bras");
-            ui.checkbox(&mut s.water_reflections, "Reflets et réfraction de l'eau");
-            ui.checkbox(
-                &mut s.temporal_aa,
-                "Lissage des arêtes (anticrénelage temporel)",
-            );
-            row(ui, "Vitesse max. des wagons (blocs/s)", |ui| {
-                ui.add(egui::Slider::new(&mut s.cart_max_speed, 1.0..=30.0).step_by(0.5));
-            });
         }
-        1 => {
+        2 => {
             row(ui, "Volume général", |ui| {
                 ui.add(egui::Slider::new(&mut s.volume_master, 0.0..=1.0));
             });
