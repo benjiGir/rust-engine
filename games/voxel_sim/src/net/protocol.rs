@@ -688,6 +688,12 @@ mod tests {
                 look: Look {
                     hurt: true,
                     coat: Some(3),
+                    armor: [
+                        Some(engine_voxel::ItemId(19)),
+                        None,
+                        None,
+                        Some(engine_voxel::ItemId(72)),
+                    ],
                     ..Look::default()
                 },
             },

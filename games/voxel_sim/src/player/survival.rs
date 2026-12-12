@@ -774,12 +774,13 @@ impl crate::server::VoxelServer {
                     e.shorn,
                     e.saddled,
                     e.killer,
+                    e.variant,
                 )
             })
             .collect();
         let player_at = player::body(&self.ecs, self.players.entity()).position;
         let me = self.players.local_id();
-        for (kind, position, elite, coat, shorn, saddled, killer) in died {
+        for (kind, position, elite, coat, shorn, saddled, killer, variant) in died {
             let (drops, xp, hostile, boss) = self
                 .ecs
                 .resource::<std::sync::Arc<crate::mobs::MobRegistry>>()
@@ -806,7 +807,20 @@ impl crate::server::VoxelServer {
                     near,
                 );
             }
+            let variant_id = self
+                .ecs
+                .resource::<std::sync::Arc<crate::mobs::MobRegistry>>()
+                .by_key(&kind)
+                .and_then(|def| def.variants.get((variant as usize).checked_sub(1)?))
+                .map(|v| v.id.clone());
             for drop in drops {
+                if drop
+                    .variant
+                    .as_ref()
+                    .is_some_and(|v| Some(v) != variant_id.as_ref())
+                {
+                    continue;
+                }
                 let mut rng = engine_voxel::Rng64::new(self.next_random());
                 if rng.next_f32() >= drop.chance {
                     continue;

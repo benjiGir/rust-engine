@@ -1,6 +1,7 @@
-//! Vrais modèles et articulations des créatures, skins 16/32/64, sans fenêtre ni sauvegarde.
+//! Vrais modèles et articulations des créatures, skins 16/32/64/128, sans fenêtre ni sauvegarde.
 #[path = "../src/render"]
 mod render {
+    pub mod armor;
     pub mod mobs;
 }
 #[path = "../src/assets.rs"]
@@ -40,12 +41,24 @@ struct Breed {
     parts: Vec<mobs::model::MobPart>,
 }
 
-fn render(parts: &[CubeInstance], textures: &[Vec<u8>], direction: Vec3, height: f32) -> Vec<u8> {
+fn render(
+    parts: &[CubeInstance],
+    textures: &[Vec<u8>],
+    direction: Vec3,
+    height: f32,
+    heroes: bool,
+) -> Vec<u8> {
     let (w, h) = (288, 196);
     let direction = direction.normalize();
     let right = Vec3::Y.cross(-direction).normalize();
     let up = right.cross(direction).normalize();
-    let zoom = if height <= 1.4 { 81.0 } else { 60.0 };
+    let zoom = if heroes {
+        170.0 / height
+    } else if height <= 1.4 {
+        81.0
+    } else {
+        60.0
+    };
     let target = Vec3::Y * (height * 0.5);
     let mut pixels = [27, 36, 39, 255].repeat(w * h);
     let models: Vec<_> = parts
@@ -151,10 +164,16 @@ fn main() -> Result<()> {
             || (args.len() == 4
                 && matches!(
                     args[3].as_str(),
-                    "--fauna" | "--sheep-colors" | "--breeds" | "--alpacas-horses"
+                    "--fauna"
+                        | "--sheep-colors"
+                        | "--breeds"
+                        | "--alpacas-horses"
+                        | "--wild"
+                        | "--heroes"
+                        | "--armor"
                 )))
-            && matches!(args[1].as_str(), "16" | "32" | "64"),
-        "creature_review <racine RON> <16|32|64> <sortie.png> [--fauna|--sheep-colors|--breeds|--alpacas-horses]"
+            && matches!(args[1].as_str(), "16" | "32" | "64" | "128"),
+        "creature_review <racine RON> <16|32|64|128> <sortie.png> [--fauna|--sheep-colors|--breeds|--alpacas-horses|--wild|--heroes|--armor]"
     );
     let source = Path::new(&args[0]);
     let sheep_colors = args.get(3).is_some_and(|a| a == "--sheep-colors");
@@ -168,17 +187,88 @@ fn main() -> Result<()> {
             side,
         )?;
     }
+    let armor = args.get(3).is_some_and(|a| a == "--armor");
+    let heroes = armor || args.get(3).is_some_and(|a| a == "--heroes");
+    let mut outfits = Vec::new();
     let mut creatures = Vec::new();
+    if heroes {
+        let mut parts: Vec<mobs::model::MobPart> = ron::from_str(&std::fs::read_to_string(
+            source.join("assets/core/explorer.ron"),
+        )?)?;
+        mobs::model::bind_textures(&mut parts, "core", &mut blocks);
+        let explorer = Creature {
+            id: "core:explorer".into(),
+            name: "Explorateur".into(),
+            size: (0.6, 1.94),
+            parts,
+            variants: vec![],
+        };
+        if armor {
+            let items =
+                engine_voxel::ItemRegistry::load_mods(&blocks, &source.join("assets"), &[])?;
+            for (name, materials) in [
+                ("Cuivre", ["copper"; 4]),
+                ("Fer", ["iron"; 4]),
+                ("Or", ["golden"; 4]),
+                ("Saphir", ["sapphire"; 4]),
+                ("Tenue mixte", ["iron", "copper", "sapphire", "golden"]),
+            ] {
+                let mut worn = [None; 4];
+                for (i, suffix) in ["helmet", "chestplate", "leggings", "boots"]
+                    .iter()
+                    .enumerate()
+                {
+                    let key = format!("core:{}_{suffix}", materials[i]);
+                    worn[i] = Some(items.id(&key).context(key)?);
+                }
+                outfits.push(render::armor::layers(&items, worn));
+                creatures.push(Creature {
+                    name: name.into(),
+                    ..explorer.clone()
+                });
+            }
+        } else {
+            creatures.push(explorer);
+        }
+    }
     for path in [
         "assets/core/entities.ron",
         "mods/example/entities.ron",
         "mods/donjons/entities.ron",
     ] {
+        if armor {
+            break;
+        }
         let entries: Vec<Creature> = ron::Options::default()
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
             .from_str(&std::fs::read_to_string(source.join(path))?)?;
         for mut c in entries {
+            if heroes
+                && !matches!(
+                    c.id.as_str(),
+                    "core:prowler" | "core:spore_spitter" | "donjons:warden"
+                )
+            {
+                continue;
+            }
             if alpacas_horses && !matches!(c.id.as_str(), "core:alpaca" | "core:horse") {
+                continue;
+            }
+            if args.get(3).is_some_and(|a| a == "--wild")
+                && ![
+                    "core:cat",
+                    "core:dog",
+                    "core:duck",
+                    "core:goose",
+                    "core:bird",
+                    "core:shark",
+                    "core:rabbit",
+                    "core:deer",
+                    "core:fox",
+                    "core:capybara",
+                ]
+                .contains(&c.id.as_str())
+            {
                 continue;
             }
             if sheep_colors && c.id != "core:sheep" {
@@ -266,22 +356,37 @@ fn main() -> Result<()> {
         }
         let mut row = Vec::new();
         for (i, direction) in [
-            Vec3::new(-1.0, -0.45, -1.1),
+            if heroes {
+                Vec3::new(-1.0, -0.17, -0.34)
+            } else {
+                Vec3::new(-1.0, -0.45, -1.1)
+            },
             Vec3::new(-0.02, -0.25, -1.0),
             Vec3::new(1.0, -0.4, -0.9),
-            Vec3::new(-1.0, -0.4, -1.0),
+            if heroes {
+                Vec3::new(-1.0, -0.22, -0.59)
+            } else {
+                Vec3::new(-1.0, -0.4, -1.0)
+            },
         ]
         .into_iter()
         .enumerate()
         .take(if sheep_colors { 1 } else { 4 })
         {
+            let layers = outfits.get(index).map(Vec::as_slice).unwrap_or_default();
             let parts: Vec<_> = crate::render::mobs::instances(
                 &c.parts,
+                layers,
                 1.0,
                 if i == 3 { 0.85 } else { 0.0 },
                 if i == 3 { 0.65 } else { 0.0 },
+                if heroes && (armor || index == 0) && i == 3 {
+                    0.55
+                } else {
+                    0.0
+                },
             )
-            .zip(&c.parts)
+            .zip(c.parts.iter().chain(layers))
             .filter_map(|(mut cube, part)| {
                 let tint = if let Some(coat) = horse {
                     coat.tint_part(part, false)?
@@ -296,7 +401,7 @@ fn main() -> Result<()> {
                 format!("{}:{i}", c.id),
                 egui::ColorImage::from_rgba_unmultiplied(
                     [288, 196],
-                    &render(&parts, &textures, direction, height),
+                    &render(&parts, &textures, direction, height, heroes),
                 ),
                 egui::TextureOptions::NEAREST,
             ));
@@ -328,7 +433,14 @@ fn main() -> Result<()> {
                 p.text(
                     egui::pos2(18.0, 12.0),
                     egui::Align2::LEFT_TOP,
-                    if sheep_colors {
+                    if armor {
+                        format!("TERRE & CUIVRE  ·  Armures de l’explorateur  /  {side} × {side}")
+                    } else if heroes {
+                        format!(
+                            "TERRE & CUIVRE  ·  Modèles articulés  /  {} × {}",
+                            side, side
+                        )
+                    } else if sheep_colors {
                         format!("MOUTONS ET LAINES · {} × {}", args[1], args[1])
                     } else {
                         format!(
@@ -343,7 +455,11 @@ fn main() -> Result<()> {
                     "Trois-quarts avant",
                     "Profil",
                     "Trois-quarts arrière",
-                    "Marche / nage et regard",
+                    if heroes {
+                        "Marche et regard"
+                    } else {
+                        "Marche / nage et regard"
+                    },
                 ]
                 .iter()
                 .enumerate()

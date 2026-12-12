@@ -39,9 +39,10 @@ fn main() -> Result<()> {
             || args == ["--sounds-only"]
             || args == ["--pack32-only"]
             || args == ["--pack64-only"]
+            || args == ["--characters-only"]
             || args == ["--pack128-only"]
             || args == ["--chisel-only"],
-        "usage : cargo run -p assetgen -- [--textures-only|--sounds-only|--pack32-only|--pack64-only|--pack128-only|--chisel-only]"
+        "usage : cargo run -p assetgen -- [--textures-only|--sounds-only|--pack32-only|--pack64-only|--pack128-only|--characters-only|--chisel-only]"
     );
     let mut written: Vec<PathBuf> = Vec::new();
     if args.is_empty() || args == ["--textures-only"] {
@@ -66,6 +67,11 @@ fn main() -> Result<()> {
     }
     if args.is_empty() || args == ["--sounds-only"] {
         written.extend(sounds::generate(&root)?);
+    }
+    if args == ["--characters-only"] {
+        for side in [16, 32, 64, 128] {
+            written.extend(creature_skins::characters::generate(&root, side)?);
+        }
     }
     for path in &written {
         println!(

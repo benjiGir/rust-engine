@@ -6,13 +6,81 @@ use glam::Vec3;
 
 use voxel_sim::mobs::model::{Bone, MobPart};
 
-/// Modèle local, +X vers l'avant. Les textures restent attachées aux boîtes animées.
-pub fn instances(
+/// Les extrémités de la pièce principale définissent épaule et coude (ou hanche et genou).
+/// Les ornements tournent autour des mêmes points, même décalés vers l'avant.
+#[derive(Clone, Copy)]
+pub struct Limb {
+    root: Vec3,
+    joint: Vec3,
+    angle: f32,
+    bend: f32,
+}
+
+impl Limb {
+    pub fn point(self, mut pos: Vec3, distal: bool) -> Vec3 {
+        if distal {
+            pos = self.joint + glam::Quat::from_rotation_z(self.bend) * (pos - self.joint);
+        }
+        self.root + glam::Quat::from_rotation_z(self.angle) * (pos - self.root)
+    }
+
+    pub fn angle(self, distal: bool) -> f32 {
+        self.angle + if distal { self.bend } else { 0.0 }
+    }
+}
+
+pub fn limb(
     parts: &[MobPart],
+    arm: bool,
+    right: bool,
+    phase: f32,
+    stride: f32,
+    raise: f32,
+) -> Option<Limb> {
+    let bone = if arm { Bone::UpperArm } else { Bone::Thigh };
+    let p = parts
+        .iter()
+        .filter(|p| p.bone == bone && (p.offset.2 > 0.0) == right)
+        .max_by(|a, b| a.size.1.total_cmp(&b.size.1))?;
+    let center = Vec3::from(p.offset);
+    let half = Vec3::Y * (0.5 * p.size.1);
+    let swing = phase.sin() * stride * if right == arm { 1.0 } else { -1.0 };
+    let (angle, bend) = if arm {
+        (
+            0.54 * swing + if right { raise } else { 0.0 },
+            0.12 + 0.26 * swing.max(0.0),
+        )
+    } else {
+        (0.62 * swing, -0.48 * (-swing).max(0.0))
+    };
+    Some(Limb {
+        root: center + half,
+        joint: center - half,
+        angle,
+        bend,
+    })
+}
+
+/// Modèle local, +X vers l'avant. Les textures restent attachées aux boîtes animées.
+pub fn instances<'a>(
+    parts: &'a [MobPart],
+    armor: &'a [MobPart],
     phase: f32,
     stride: f32,
     look: f32,
-) -> impl Iterator<Item = CubeInstance> + '_ {
+    raise: f32,
+) -> impl Iterator<Item = CubeInstance> + 'a {
+    let mut limbs = [None; 4];
+    for p in parts {
+        if matches!(p.bone, Bone::UpperArm | Bone::Thigh) {
+            let arm = p.bone == Bone::UpperArm;
+            let right = p.offset.2 > 0.0;
+            let slot = &mut limbs[2 * arm as usize + right as usize];
+            if slot.is_none() {
+                *slot = limb(parts, arm, right, phase, stride, raise);
+            }
+        }
+    }
     let volume = |p: &MobPart| p.size.0 * p.size.1 * p.size.2;
     let neck = parts
         .iter()
@@ -34,7 +102,7 @@ pub fn instances(
         .filter(|p| p.bone == Bone::Tail)
         .max_by(|a, b| volume(a).total_cmp(&volume(b)))
         .map(|p| (p.offset.0 + p.size.0 * 0.4, p.offset.2));
-    parts.iter().map(move |part| {
+    parts.iter().chain(armor).map(move |part| {
         let (mut x, mut y, mut z) = part.offset;
         let mut yaw = 0.0;
         let mut swing = [part.pitch, 0.0];
@@ -55,6 +123,14 @@ pub fn instances(
                     x = nx + rx * angle.cos() - rz * angle.sin();
                     z = nz + rx * angle.sin() + rz * angle.cos();
                     yaw = angle;
+                }
+            }
+            Bone::UpperArm | Bone::Forearm | Bone::Thigh | Bone::Shin => {
+                let arm = matches!(part.bone, Bone::UpperArm | Bone::Forearm);
+                let distal = matches!(part.bone, Bone::Forearm | Bone::Shin);
+                if let Some(chain) = limbs[2 * arm as usize + (z > 0.0) as usize] {
+                    (x, y, z) = chain.point(Vec3::from(part.offset), distal).into();
+                    swing[0] += chain.angle(distal);
                 }
             }
             Bone::Leg | Bone::Arm => {
@@ -111,6 +187,37 @@ mod tests {
     use voxel_sim::mobs::model::{MobPart, bind_textures};
 
     #[test]
+    fn raised_arm_keeps_the_elbow_connected_and_the_cuff_on_the_wrist() {
+        let parts: Vec<MobPart> =
+            ron::from_str(include_str!("../../../../assets/core/explorer.ron")).unwrap();
+        for phase in [0.0, 1.57, 4.71] {
+            let arm = limb(&parts, true, true, phase, 1.0, 1.35).unwrap();
+            assert!(
+                arm.point(arm.joint, true)
+                    .distance(arm.point(arm.joint, false))
+                    < 1e-5
+            );
+            let rest = instances(&parts, &[], phase, 1.0, 0.0, 0.0);
+            let raised = instances(&parts, &[], phase, 1.0, 0.0, 1.35);
+            let mut moved = 0;
+            for ((p, a), b) in parts.iter().zip(rest).zip(raised) {
+                if p.offset.2 > 0.0 && matches!(p.bone, Bone::UpperArm | Bone::Forearm) {
+                    assert!((b.swing[0] - a.swing[0] - 1.35).abs() < 1e-5);
+                    assert!(
+                        Vec3::from_array(b.center)
+                            .distance(arm.point(p.offset.into(), p.bone == Bone::Forearm))
+                            < 1e-5
+                    );
+                    moved += 1;
+                } else {
+                    assert_eq!(a.center, b.center);
+                }
+            }
+            assert!(moved >= 5);
+        }
+    }
+
+    #[test]
     fn sloped_hoof_keeps_its_hip_pivot_and_mark_accepts_transparency() {
         let parts: Vec<MobPart> = ron::from_str(
             r#"[
@@ -120,7 +227,7 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let posed: Vec<_> = instances(&parts, 1.0, 0.8, 0.2).collect();
+        let posed: Vec<_> = instances(&parts, &[], 1.0, 0.8, 0.2, 0.0).collect();
         let angle = posed[0].swing[0];
         let hip = Vec3::new(0.4, 0.86, 0.2);
         let hoof = hip + glam::Quat::from_rotation_z(angle) * Vec3::new(0.0, -0.81, 0.0);
@@ -139,8 +246,8 @@ mod tests {
         ]"#,
         )
         .unwrap();
-        let a: Vec<_> = instances(&parts, 0.0, 0.8, 0.0).collect();
-        let b: Vec<_> = instances(&parts, 1.0, 0.8, 0.0).collect();
+        let a: Vec<_> = instances(&parts, &[], 0.0, 0.8, 0.0, 0.0).collect();
+        let b: Vec<_> = instances(&parts, &[], 1.0, 0.8, 0.0, 0.0).collect();
         assert_eq!(b[0].yaw, b[1].yaw);
         assert!(b[0].yaw.abs() > 0.1);
         assert!(
@@ -161,7 +268,7 @@ mod tests {
         ]"#).unwrap();
         let mut blocks = BlockRegistry::empty();
         bind_textures(&mut parts, "test", &mut blocks);
-        let posed: Vec<_> = instances(&parts, 1.0, 1.0, 0.6).collect();
+        let posed: Vec<_> = instances(&parts, &[], 1.0, 1.0, 0.6, 0.0).collect();
         assert_eq!(posed[0].textures, [1; 3]);
         assert_eq!(posed[0].color, [1.0; 3]);
         assert_eq!(posed[1].textures, [0; 3]);

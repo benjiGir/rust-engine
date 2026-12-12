@@ -350,6 +350,25 @@ impl VoxelServer {
             .add(Stage::FixedUpdate, "créatures : soleil", spawning::dissolve)
             .add(Stage::FixedUpdate, "créatures : élevage", breeding::update)
             .add(Stage::FixedUpdate, "créatures : pâture", fleece::graze)
+            .add(
+                Stage::FixedUpdate,
+                "créatures : familiers",
+                mobs::pets::guard,
+            )
+            .add(
+                Stage::FixedUpdate,
+                "créatures : chasse du renard",
+                mobs::wildlife::hunt,
+            )
+            .add(
+                Stage::FixedUpdate,
+                "créatures : oies, sang, chats",
+                |world: &mut engine_ecs::World| {
+                    mobs::wildlife::goose_bite(world);
+                    mobs::wildlife::shark_blood(world);
+                    mobs::wildlife::cat_naps(world);
+                },
+            )
             .add(Stage::FixedUpdate, "créatures : IA", mobs::wander)
             .add(
                 Stage::FixedUpdate,

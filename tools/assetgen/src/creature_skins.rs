@@ -7,6 +7,7 @@ use std::{
 };
 
 mod animals;
+pub mod characters;
 
 pub(crate) fn draw_animal(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
     animals::draw(name, side)
@@ -34,6 +35,32 @@ const SKINS: &[(&str, &str)] = &[
     ("core", "mob_cow_highland_head"),
     ("core", "mob_cow_zebu_hide"),
     ("core", "mob_cow_zebu_head"),
+    ("core", "mob_fur_rabbit_brown"),
+    ("core", "mob_fur_rabbit_white"),
+    ("core", "mob_fur_rabbit_sand"),
+    ("core", "mob_fur_stag"),
+    ("core", "mob_fur_doe"),
+    ("core", "mob_fur_fox_red"),
+    ("core", "mob_fur_fox_arctic"),
+    ("core", "mob_fur_fox_grey"),
+    ("core", "mob_fur_capybara"),
+    ("core", "mob_fur_shark"),
+    ("core", "mob_fur_cat_tabby"),
+    ("core", "mob_fur_cat_black"),
+    ("core", "mob_fur_cat_grey"),
+    ("core", "mob_fur_cat_orange"),
+    ("core", "mob_fur_dog_tan"),
+    ("core", "mob_fur_dog_brown"),
+    ("core", "mob_fur_dog_husky"),
+    ("core", "mob_fur_dog_black"),
+    ("core", "mob_plume_mallard"),
+    ("core", "mob_plume_duck_white"),
+    ("core", "mob_plume_duck_grey"),
+    ("core", "mob_plume_goose_grey"),
+    ("core", "mob_plume_goose_white"),
+    ("core", "mob_plume_sparrow"),
+    ("core", "mob_plume_parrot"),
+    ("core", "mob_plume_gull"),
     ("core", "mob_hoof"),
     ("core", "mob_horn"),
     ("core", "mob_prowler_cloth"),
@@ -191,6 +218,22 @@ pub fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                             0.0
                         },
                 ),
+                plume if animals::plume_tint(plume).is_some() => {
+                    // Un plumage serré, de la couleur de l'oiseau : des barbes plus claires par endroits.
+                    let barb = noise(u * 2.0, v * 1.5, if side == 32 { 14 } else { 7 }, 3481);
+                    shade(
+                        animals::plume_tint(plume).unwrap(),
+                        0.88 + broad * 0.06 + barb * 0.1 + fine * 0.04 - v * 0.03,
+                    )
+                }
+                fur if animals::fur_tint(fur).is_some() => {
+                    // Un poil dense, de la couleur de l'animal : de fines stries claires.
+                    let strand = noise(u * 3.0, v * 0.6, if side == 32 { 16 } else { 8 }, 3471);
+                    shade(
+                        animals::fur_tint(fur).unwrap(),
+                        0.9 + broad * 0.05 + strand * 0.08 + fine * 0.04 - v * 0.03,
+                    )
+                }
                 "mob_cow_leg" => shade(
                     [196, 181, 143],
                     0.95 + broad * 0.05 + fine * 0.045 - v * 0.07,
@@ -369,5 +412,6 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         )?;
         paths.push(path);
     }
+    paths.extend(characters::generate(root, 16)?);
     Ok(paths)
 }

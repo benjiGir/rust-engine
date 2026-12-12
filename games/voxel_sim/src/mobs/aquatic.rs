@@ -82,6 +82,23 @@ pub fn step(body: &mut PlayerBody, world: &World, desired: Vec3, dt: f32) -> boo
     true
 }
 
+/// `point` est-il dans l'eau (la case de ses hanches) ?
+pub fn wet(world: &World, point: Vec3) -> bool {
+    let at = (point + Vec3::Y * 0.3).floor().as_ivec3();
+    world.registry().def(world.block(at)).fluid.as_deref() == Some("core:water")
+}
+
+/// La direction vers `target` si le corps tient dans l'eau un peu plus loin ; sinon sa version
+/// horizontale ; sinon `None` (le requin retombe sur sa nage ordinaire).
+pub fn toward(world: &World, position: Vec3, collider: &Collider, target: Vec3) -> Option<Vec3> {
+    let direct = (target - position).normalize_or_zero();
+    let flat = Vec3::new(direct.x, 0.0, direct.z).normalize_or_zero();
+    [direct, flat]
+        .into_iter()
+        .filter(|d| *d != Vec3::ZERO)
+        .find(|d| fits(world, position + *d * 0.65, collider.width, collider.height))
+}
+
 pub fn wander(
     world: &World,
     position: Vec3,

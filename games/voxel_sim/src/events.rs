@@ -56,6 +56,8 @@ pub struct EntityDied {
     pub saddled: bool,
     /// Le joueur qui l'a tuée (`None` : chute, feu, soleil...).
     pub killer: Option<PlayerId>,
+    /// Sa variante (voir `mobs/variants.rs`) : le cerf seul laisse ses bois.
+    pub variant: u8,
 }
 
 /// Une créature frappe le joueur : le jeu en fait un coup (armure, invulnérabilité),

@@ -355,6 +355,7 @@ pub fn setup(
     crate::logistics::setup(world, store.map(|s| s.dir()));
     crate::templates::setup(world);
     crate::railway::setup(world, store.map(|s| s.dir()));
+    crate::mobs::pets::setup(world, store.map(|s| s.dir()));
     if let Some(store) = store {
         match engine_voxel::load_carts(store.dir()) {
             Ok(saved) => {
@@ -376,6 +377,7 @@ pub fn save(world: &World, dir: &std::path::Path) {
     trains::save(world, dir);
     crate::railway::save(world, dir);
     crate::logistics::save(world, dir);
+    crate::mobs::pets::save(world, dir);
 }
 
 /// Crée un wagon. `ride` : sur un rail ou libre. Renvoie son entité.

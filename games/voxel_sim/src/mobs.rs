@@ -6,10 +6,12 @@ pub mod brains;
 pub mod breeding;
 pub mod elites;
 pub mod fleece;
+pub mod flight;
 pub mod horse_coats;
 pub mod model;
 pub mod mounts;
 pub mod navigation;
+pub mod pets;
 pub mod projectiles;
 pub mod sheep_colors;
 pub mod spawning;
@@ -17,6 +19,8 @@ pub mod trading;
 pub mod variants;
 pub mod villagers;
 pub mod voices;
+pub mod waterfowl;
+pub mod wildlife;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -45,6 +49,8 @@ use crate::player::survival::{Senses, SurvivalRules, Vitals};
 const DESPAWN_DISTANCE: f32 = 96.0;
 /// Distance à laquelle une créature hostile repère le joueur.
 const CHASE_DISTANCE: f32 = 14.0;
+/// À cette distance (blocs), un requin sent un nageur.
+const AQUATIC_CHASE_DISTANCE: f32 = 22.0;
 
 // ----- La description des créatures -----
 
@@ -114,6 +120,18 @@ struct MobFileEntry {
     /// On peut la monter (voir `mobs/mounts.rs`).
     #[serde(default)]
     mount: Option<crate::mobs::mounts::MountDef>,
+    /// À cette distance (blocs), elle détale devant le joueur sans qu'on la frappe.
+    #[serde(default)]
+    skittish: Option<f32>,
+    /// On peut l'apprivoiser : chat, chien (voir `mobs/pets.rs`).
+    #[serde(default)]
+    pet: Option<crate::mobs::pets::PetDef>,
+    /// Elle nage à la surface de l'eau et y va d'elle-même (canards, oies).
+    #[serde(default)]
+    swims: bool,
+    /// Elle vole (voir `mobs/flight.rs`) : des oiseaux.
+    #[serde(default)]
+    flies: bool,
     /// Sa voix (voir `mobs/voices.rs`).
     #[serde(default)]
     sounds: crate::mobs::voices::MobSounds,
@@ -127,6 +145,9 @@ pub struct MobDrop {
     pub count: (u32, u32),
     #[serde(default = "always")]
     pub chance: f32,
+    /// Seule la variante de cet identifiant le laisse (les bois du cerf, pas de la biche).
+    #[serde(default)]
+    pub variant: Option<String>,
 }
 
 fn always() -> f32 {
@@ -175,6 +196,14 @@ pub struct MobDef {
     pub horse_coat: bool,
     /// Sa monture : vitesse, saut, apprivoisement, siège (voir `mobs/mounts.rs`).
     pub mount: Option<crate::mobs::mounts::MountDef>,
+    /// La distance où elle prend peur du joueur et s'enfuit ; `None` : elle ne le craint pas.
+    pub skittish: Option<f32>,
+    /// Son apprivoisement (voir `mobs/pets.rs`) ; `None` : elle reste sauvage.
+    pub pet: Option<crate::mobs::pets::PetDef>,
+    /// Elle flotte et nage en surface (voir `mobs/waterfowl.rs`).
+    pub swims: bool,
+    /// Elle vole (voir `mobs/flight.rs`).
+    pub flies: bool,
     /// Sa voix : cri, douleur, mort (voir `mobs/voices.rs`).
     pub sounds: crate::mobs::voices::MobSounds,
 }
@@ -183,6 +212,7 @@ pub struct MobDef {
 #[derive(Debug, Default, Clone)]
 pub struct MobRegistry {
     defs: Vec<MobDef>,
+    pub explorer: Vec<model::MobPart>,
 }
 
 impl MobRegistry {
@@ -190,6 +220,12 @@ impl MobRegistry {
     /// `assets/core/entities.ron`, puis celui de chaque mod dans l'ordre de chargement.
     pub fn load(assets: &Path, mods: &[(String, PathBuf)], blocks: &BlockRegistry) -> Result<Self> {
         let mut registry = Self::default();
+        let avatar = assets.join("core/explorer.ron");
+        registry.explorer = ron::from_str(&if avatar.exists() {
+            std::fs::read_to_string(avatar)?
+        } else {
+            include_str!("../../../assets/core/explorer.ron").to_owned()
+        })?;
         let core = assets.join("core").join("entities.ron");
         if core.exists() {
             registry.add_file("core", &core, blocks)?;
@@ -292,6 +328,10 @@ impl MobRegistry {
                 spit: entry.spit,
                 horse_coat: entry.horse_coat,
                 mount: entry.mount,
+                skittish: entry.skittish,
+                pet: entry.pet,
+                swims: entry.swims,
+                flies: entry.flies,
                 sounds: entry.sounds.qualify(namespace),
             });
         }
@@ -312,6 +352,7 @@ impl MobRegistry {
 
     /// Ajoute les surfaces des créatures après celles des blocs, pour le pack actif.
     pub fn bind_textures(&mut self, blocks: &mut BlockRegistry) {
+        model::bind_textures(&mut self.explorer, "core", blocks);
         for def in &mut self.defs {
             let namespace = def.key.split_once(':').unwrap().0;
             crate::mobs::model::bind_textures(&mut def.parts, namespace, blocks);
@@ -545,7 +586,9 @@ pub fn physics(world: &mut World) {
                     velocity.0 = Vec3::ZERO;
                     return;
                 }
-                if !world.has::<crate::components::Aquatic>(entity)
+                if world.has::<crate::components::Winged>(entity) {
+                    crate::mobs::flight::step(&mut body, streamer.world(), intent.walk, dt);
+                } else if !world.has::<crate::components::Aquatic>(entity)
                     || !crate::mobs::aquatic::step(&mut body, streamer.world(), intent.walk, dt)
                 {
                     body.step(streamer.world(), intent.walk, intent.jump, dt);
@@ -664,6 +707,9 @@ pub fn spawn_mob_with_coat(
     if def.aquatic {
         world.insert(entity, crate::components::Aquatic);
     }
+    if def.flies {
+        world.insert(entity, crate::components::Winged);
+    }
     let rules = world.resource::<Arc<SurvivalRules>>().clone();
     world.insert(entity, MobVitals(Vitals::new(&rules)));
     events::send(
@@ -674,6 +720,15 @@ pub fn spawn_mob_with_coat(
         },
     );
     Some(entity)
+}
+
+/// Le joueur (en jeu) à qui appartient un familier.
+fn pet_owner<'a>(world: &World, spots: &'a [PlayerSpot], uuid: u128) -> Option<&'a PlayerSpot> {
+    spots.iter().find(|s| {
+        world
+            .get::<crate::components::PlayerUuid>(s.entity)
+            .is_some_and(|u| u.0 == uuid)
+    })
 }
 
 /// L'IA : chacune choisit un but (poursuivre le joueur, fuir après un coup, errer vers
@@ -710,6 +765,20 @@ pub fn wander(world: &mut World) {
                 if world.has::<crate::mobs::mounts::Ridden>(entity) {
                     return;
                 }
+                // Un familier laissé loin derrière rejoint son maître, même hors de la zone de
+                // simulation (voir `mobs/pets.rs`).
+                if let Some(pet) = world.get::<crate::mobs::pets::Pet>(entity).map(|p| *p)
+                    && !pet.sitting
+                    && let Some(owner) = pet_owner(world, &spots, pet.owner)
+                    && crate::mobs::spawning::horizontal_distance(
+                        owner.position,
+                        transform.position,
+                    ) > crate::mobs::pets::TELEPORT
+                {
+                    transform.position = owner.position;
+                    follow.clear();
+                    return;
+                }
                 let position = transform.position;
                 // Le joueur le plus proche : sa cible, son regard, ce qu'elle fuit.
                 let target = nearest_position(&spots, position);
@@ -726,14 +795,37 @@ pub fn wander(world: &mut World) {
                 wander.panic = (wander.panic - dt).max(0.0);
                 wander.attack_cooldown = (wander.attack_cooldown - dt).max(0.0);
                 if def.aquatic {
-                    let direction = crate::mobs::aquatic::wander(
-                        streamer.world(),
-                        position,
-                        collider,
-                        wander,
-                        &mut rng,
-                        target,
-                    );
+                    // Un requin ne chasse que qui est à l'eau, et de près.
+                    let hunted = target.filter(|t| {
+                        def.hostile
+                            && t.distance(position) < AQUATIC_CHASE_DISTANCE
+                            && crate::mobs::aquatic::wet(streamer.world(), *t)
+                    });
+                    // Ou une proie blessée dont il sent le sang (`mobs/wildlife.rs`).
+                    let hunted = hunted.or_else(|| {
+                        world
+                            .get::<crate::mobs::wildlife::BloodScent>(entity)
+                            .map(|b| b.at)
+                    });
+                    let direction = hunted
+                        .and_then(|t| {
+                            crate::mobs::aquatic::toward(
+                                streamer.world(),
+                                position,
+                                collider,
+                                t + Vec3::Y * 0.9,
+                            )
+                        })
+                        .unwrap_or_else(|| {
+                            crate::mobs::aquatic::wander(
+                                streamer.world(),
+                                position,
+                                collider,
+                                wander,
+                                &mut rng,
+                                target,
+                            )
+                        });
                     intent.walk =
                         direction * def.speed * if wander.panic > 0.0 { 1.5 } else { 1.0 };
                     intent.jump = false;
@@ -742,6 +834,82 @@ pub fn wander(world: &mut World) {
                         transform.yaw += wrap_angle(wanted - transform.yaw) * (dt * 5.0).min(1.0);
                     }
                     return;
+                }
+                // Un oiseau vole : son IA et sa physique sont à lui (`mobs/flight.rs`).
+                if def.flies {
+                    if let (Some(fear), Some(t)) = (def.skittish, target)
+                        && t.distance(position) < fear
+                    {
+                        wander.panic = wander.panic.max(2.0);
+                    }
+                    let direction = crate::mobs::flight::wander(
+                        streamer.world(),
+                        position,
+                        collider,
+                        wander,
+                        &mut rng,
+                        target,
+                    );
+                    intent.walk =
+                        direction * def.speed * if wander.panic > 0.0 { 1.4 } else { 1.0 };
+                    intent.jump = false;
+                    if direction.x != 0.0 || direction.z != 0.0 {
+                        let wanted = direction.z.atan2(direction.x);
+                        transform.yaw += wrap_angle(wanted - transform.yaw) * (dt * 6.0).min(1.0);
+                    }
+                    return;
+                }
+                // Une proie farouche prend peur dès que le joueur s'approche.
+                if let (Some(fear), Some(t)) = (def.skittish, target)
+                    && !world.has::<crate::mobs::pets::Pet>(entity)
+                    && wander.panic < 1.0
+                    && t.distance(position) < fear
+                {
+                    wander.panic = 3.0;
+                }
+                // Une volatile aquatique va à l'eau, nage, et revient parfois à la rive.
+                if def.swims
+                    && let Some(direction) = crate::mobs::waterfowl::steer(
+                        streamer.world(),
+                        position,
+                        collider,
+                        wander,
+                        &mut rng,
+                        dt,
+                    )
+                {
+                    let speed = if wander.panic > 0.0 { 1.5 } else { 1.0 } * def.speed;
+                    intent.walk = direction * speed;
+                    intent.jump = false;
+                    wander.direction = direction;
+                    if direction != Vec3::ZERO {
+                        let wanted = direction.z.atan2(direction.x);
+                        transform.yaw += wrap_angle(wanted - transform.yaw) * (dt * 6.0).min(1.0);
+                    }
+                    return;
+                }
+                // Un familier suit son maître, reste assis, ou poursuit un ennemi.
+                let pet = world.get::<crate::mobs::pets::Pet>(entity).map(|p| *p);
+                let mut pet_goal = None;
+                let mut pet_runs = false;
+                if let Some(pet) = pet {
+                    if pet.sitting {
+                        intent.walk = Vec3::ZERO;
+                        intent.jump = false;
+                        follow.clear();
+                        return;
+                    }
+                    if let Some(owner) = pet_owner(world, &spots, pet.owner) {
+                        let gap =
+                            crate::mobs::spawning::horizontal_distance(owner.position, position);
+                        if let Some(cell) = pet.target {
+                            pet_goal = Some(cell);
+                            pet_runs = true;
+                        } else if gap > crate::mobs::pets::FOLLOW {
+                            pet_goal = Some(cell_of(owner.position));
+                            pet_runs = gap > crate::mobs::pets::RUN_FROM;
+                        }
+                    }
                 }
                 let chasing =
                     def.hostile && target.is_some_and(|t| t.distance(position) < CHASE_DISTANCE);
@@ -756,6 +924,9 @@ pub fn wander(world: &mut World) {
                     let away = Vec3::new(position.x - from.x, 0.0, position.z - from.z)
                         .normalize_or_zero();
                     Some(cell_of(position + away * 8.0))
+                } else if pet.is_some() {
+                    // Près de son maître, un familier reste là.
+                    pet_goal
                 } else {
                     // Un habitant reste près de chez lui : ses idées partent de sa maison.
                     let home = world.get::<crate::components::Home>(entity).map(|h| h.0);
@@ -827,7 +998,7 @@ pub fn wander(world: &mut World) {
                         transform.yaw += delta * (dt * 8.0).min(1.0);
                     }
                 }
-                let speed = if wander.panic > 0.0 {
+                let speed = if wander.panic > 0.0 || pet_runs {
                     def.speed * 1.5
                 } else {
                     def.speed
@@ -988,6 +1159,9 @@ pub fn cleanup(world: &mut World) {
                         killer: world
                             .get::<crate::player::players::LastHitBy>(entity)
                             .map(|k| k.0),
+                        variant: world
+                            .get::<crate::mobs::variants::Variant>(entity)
+                            .map_or(0, |v| v.0),
                     },
                 );
                 world.commands().despawn(entity);
@@ -995,6 +1169,7 @@ pub fn cleanup(world: &mut World) {
                 .iter()
                 .all(|s| transform.position.distance(s.position) > DESPAWN_DISTANCE)
                 && !world.has::<crate::mobs::mounts::Tamed>(entity)
+                && !world.has::<crate::mobs::pets::Pet>(entity)
             {
                 // Loin de tous les joueurs : elle disparaît.
                 world.commands().despawn(entity);
@@ -1650,6 +1825,7 @@ pub mod tests {
                 shorn: false,
                 saddled: false,
                 killer: None,
+                variant: 0,
             }]
         );
     }

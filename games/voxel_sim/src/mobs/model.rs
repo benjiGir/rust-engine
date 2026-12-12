@@ -29,6 +29,11 @@ pub enum Bone {
     Fixed,
     Leg,
     Arm,
+    /// Membres bipèdes à deux segments. Le signe de Z distingue les côtés.
+    UpperArm,
+    Forearm,
+    Thigh,
+    Shin,
     Head,
     /// Queue et nageoire caudale : pivot commun, oscillation latérale pendant la nage.
     Tail,

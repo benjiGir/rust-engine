@@ -266,6 +266,18 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             sources.sort();
             for source in sources {
                 let name = source.file_stem().unwrap().to_string_lossy();
+                if let Some(pixels) =
+                    crate::creature_skins::characters::draw(&namespace, kind, &name, SIDE)
+                {
+                    let path = pack
+                        .join("assets")
+                        .join(&namespace)
+                        .join(kind)
+                        .join(format!("{name}.png"));
+                    save(&path, SIDE as u32, &pixels)?;
+                    paths.push(path);
+                    continue;
+                }
                 let (size, source_pixels) = read(&source)?;
                 let atelier = crate::textures::industry::contains(&namespace, kind, &name);
                 let native = if atelier {

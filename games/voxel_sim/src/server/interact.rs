@@ -361,6 +361,40 @@ impl crate::server::VoxelServer {
         true
     }
 
+    /// Clic droit sur un chat ou un chien : un aliment qu'il aime l'apprivoise (parfois), et un
+    /// clic à vide sur le sien le fait asseoir ou se relever (voir `mobs/pets.rs`).
+    pub fn use_pet(&mut self) -> bool {
+        use crate::mobs::pets::{self, Outcome};
+        let Some(mob) = self.aim().mob else {
+            return false;
+        };
+        let held = self
+            .players
+            .me_mut()
+            .inventory
+            .selected_item()
+            .map(|item| self.content.items.get(item).key.clone());
+        let roll = engine_voxel::Rng64::new(self.next_random()).next_f32();
+        let player = self.players.entity();
+        match pets::interact(&mut self.ecs, player, mob, held.as_deref(), roll) {
+            Outcome::Ignored => return false,
+            Outcome::Refused => {
+                self.players.me_mut().inventory.consume_selected();
+                self.toast("Il renifle l'offrande, mais se méfie encore.");
+                self.sound("core:place_soft");
+            }
+            Outcome::Tamed => {
+                self.players.me_mut().inventory.consume_selected();
+                self.toast("Il te fait confiance : c'est ton compagnon.");
+                self.sound("core:place_soft");
+            }
+            Outcome::Sat => self.toast("Il reste assis."),
+            Outcome::Stood => self.toast("Il te suit de nouveau."),
+        }
+        self.punch();
+        true
+    }
+
     /// Un aliment en main, clic droit sur un animal qui l'aime : il entre en rut.
     pub fn feed_mob(&mut self) -> bool {
         let Some(item) = self.players.me_mut().inventory.selected_item() else {

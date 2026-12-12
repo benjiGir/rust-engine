@@ -33,7 +33,7 @@ use crate::shared::StreamerExt as _;
 pub const SIM_DISTANCE: f32 = 48.0;
 /// Les limites, dans la zone de simulation.
 pub const HOSTILE_CAP: usize = 16;
-pub const PASSIVE_CAP: usize = 10;
+pub const PASSIVE_CAP: usize = 14;
 /// Les bancs de poissons ne prennent pas la place des animaux terrestres.
 pub const AQUATIC_CAP: usize = 12;
 /// L'anneau où elles apparaissent autour du joueur (ni sous son nez, ni trop loin).
@@ -220,7 +220,12 @@ pub fn spawn(world: &mut World) {
             std::array::from_fn(|_| rng.next_f32())
         };
         let hostile = world.resource::<Difficulty>().0 > 0 && r_kind < 0.5;
-        let aquatic = !hostile && r_cave < 0.35;
+        // Les requins sont des hostiles aquatiques : une part des essais hostiles se fait à l'eau.
+        let aquatic = if hostile {
+            r_kind < 0.06
+        } else {
+            r_cave < 0.35
+        };
         if (hostile && hostiles >= HOSTILE_CAP)
             || (aquatic && aquatics >= AQUATIC_CAP)
             || (!hostile && !aquatic && passives >= PASSIVE_CAP)

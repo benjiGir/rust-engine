@@ -77,6 +77,16 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             .to_str()
             .unwrap();
         let name = relative.file_stem().unwrap().to_str().unwrap();
+        if let Some(pixels) = crate::creature_skins::characters::draw(namespace, kind, name, SIDE) {
+            let path = assets
+                .join("assets")
+                .join(namespace)
+                .join(kind)
+                .join(format!("{name}.png"));
+            save(&path, SIDE as u32, &pixels)?;
+            written.push(path);
+            continue;
+        }
         let (native, base) = read(&input)?;
         let painted = if namespace == "core" && kind == "textures" {
             minerals.block(name).or_else(|| plants::draw(name))

@@ -33,9 +33,9 @@ pub struct ArmColors {
 impl Default for ArmColors {
     fn default() -> Self {
         Self {
-            skin: (0.86, 0.66, 0.52),
-            sleeve: (0.24, 0.36, 0.33),
-            cuff: (0.68, 0.49, 0.31),
+            skin: (0.797, 0.384, 0.160),
+            sleeve: (0.0135, 0.1166, 0.1669),
+            cuff: (0.715, 0.548, 0.335),
         }
     }
 }
@@ -62,6 +62,7 @@ impl ArmColors {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HandInput {
     pub dt: f32,
+    pub chest: Option<ItemId>,
     /// Vitesse horizontale du joueur, en blocs par seconde.
     pub speed: f32,
     pub sprinting: bool,
@@ -84,6 +85,8 @@ pub struct Hand {
     pub visible: bool,
     /// La phase du pas, en radians.
     pub walk_phase: f32,
+    breath_phase: f32,
+    chest: Option<ItemId>,
     /// L'ampleur du balancement (lissée), de 0 (arrêt) à 1,6 (sprint).
     pub walk_amount: f32,
     /// Le coup en cours, de 0 à 1 (`None` : au repos).
@@ -114,6 +117,8 @@ impl Hand {
             colors,
             visible: std::env::var("VOXEL_HIDE_ARM").is_err(),
             walk_phase: 0.0,
+            breath_phase: 0.0,
+            chest: None,
             walk_amount: 0.0,
             swing: None,
             equip: 0.0,
@@ -179,6 +184,8 @@ impl Hand {
             return;
         }
         let dt = input.dt.min(0.1);
+        self.chest = input.chest;
+        self.breath_phase = (self.breath_phase + dt * PI * 0.5) % (2.0 * PI);
         // Lissage exponentiel : on rejoint la cible d'une fraction qui dépend de dt,
         // pour que l'animation ait la même vitesse à 30 et à 120 images par seconde.
         let smooth = |current: f32, target: f32, rate: f32| {
@@ -232,7 +239,13 @@ impl Hand {
         );
         let swing = self.swing.map_or(0.0, |t| (t * PI).sin());
         let equip = self.equip * self.equip * (3.0 - 2.0 * self.equip);
+        let breath = self.breath_phase.sin()
+            * 0.0035
+            * (1.0 - self.walk_amount.min(1.0))
+            * (1.0 - swing)
+            * (1.0 - equip);
         let offset = walk
+            + Vec3::Y * breath
             + Vec3::new(
                 -swing * 0.1 + self.sway.x * 0.25,
                 -swing * 0.03 - equip * 0.45 - self.sway.y * 0.25,
@@ -273,14 +286,55 @@ impl Hand {
                 color(self.colors.sleeve),
             ),
             HandInstance::new(
-                part(Vec3::new(0.0, 0.0, -0.05), Vec3::new(0.155, 0.155, 0.04)),
+                part(Vec3::new(0.0, 0.0, -0.05), Vec3::new(0.166, 0.166, 0.044)),
                 color(self.colors.cuff),
             ),
             HandInstance::new(
-                part(Vec3::new(0.0, 0.0, -0.17), Vec3::new(0.13, 0.13, 0.2)),
+                part(Vec3::new(0.0, 0.0, -0.124), Vec3::new(0.121, 0.121, 0.112)),
                 color(self.colors.skin),
             ),
+            // Bracelet, boucle de cuivre, paume et pouce.
+            HandInstance::new(
+                part(Vec3::new(0.0, 0.0, -0.154), Vec3::new(0.136, 0.136, 0.045)),
+                [0.127, 0.058, 0.029],
+            ),
+            HandInstance::new(
+                part(
+                    Vec3::new(-0.027, 0.07, -0.154),
+                    Vec3::new(0.046, 0.014, 0.031),
+                ),
+                [0.74, 0.318, 0.061],
+            ),
+            HandInstance::new(
+                part(Vec3::new(0.0, 0.0, -0.225), Vec3::new(0.139, 0.127, 0.099)),
+                color(self.colors.skin),
+            ),
+            HandInstance::new(
+                part(
+                    Vec3::new(-0.071, 0.028, -0.218),
+                    Vec3::new(0.048, 0.056, 0.069),
+                ),
+                color(self.colors.skin).map(|c| c * 0.86),
+            ),
         ];
+        if let Some(id) = self.chest.filter(|id| (id.0 as usize) < items.len()) {
+            let metal = Vec3::from_array(items.get(id).color);
+            for (z, width, depth, tint) in [
+                (-0.115, 0.146, 0.087, metal),
+                (-0.077, 0.153, 0.022, metal * 0.42),
+                (
+                    -0.159,
+                    0.151,
+                    0.022,
+                    (metal * 1.85 + Vec3::splat(0.055)).min(Vec3::ONE),
+                ),
+            ] {
+                out.push(HandInstance::new(
+                    part(Vec3::new(0.0, 0.0, z), Vec3::new(width, width, depth)),
+                    tint.to_array(),
+                ));
+            }
+        }
         let Some(item) = held else { return out };
         let def = items.get(item);
         let handheld = def.tool.is_some() || def.category == Category::Tool;
@@ -597,11 +651,11 @@ mod tests {
             }
             let actual = hand.instances(Some(item), &items, &blocks);
             let source = crate::render::item_models::build(item, &items, &blocks);
-            assert_eq!(actual.len(), source.len() + 3);
+            assert_eq!(actual.len(), source.len() + 7);
             let grip = hand.arm_pose().transform_point3(WAND_GRIP);
             let mut has_handle = false;
             let mut has_tip = false;
-            for (part, raw) in actual[3..].iter().zip(&source) {
+            for (part, raw) in actual[7..].iter().zip(&source) {
                 let local = Vec3::from_array(raw.center);
                 let held = Mat4::from_cols_array_2d(&part.model).transform_point3(Vec3::ZERO);
                 has_handle |= local.distance(WAND_HANDLE) < 0.065 && held.distance(grip) < 0.035;
@@ -618,7 +672,7 @@ mod tests {
         let items = ItemRegistry::builtin(&blocks).unwrap();
         let mut hand = Hand::new(ArmColors::default());
         hand.visible = true;
-        assert_eq!(hand.instances(None, &items, &blocks).len(), 3);
+        assert_eq!(hand.instances(None, &items, &blocks).len(), 7);
         let item = items.id("core:iron_sword").unwrap();
         let parts = hand.instances(Some(item), &items, &blocks);
         assert!(!hand.models.is_empty());
@@ -647,8 +701,8 @@ mod tests {
             let source = crate::render::item_models::build(item, &items, &blocks);
             let held = hand.instances(Some(item), &items, &blocks);
             assert!(!source.is_empty(), "{key}");
-            assert_eq!(held.len(), 3 + source.len(), "{key}");
-            for (part, raw) in held[3..].iter().zip(&source) {
+            assert_eq!(held.len(), 7 + source.len(), "{key}");
+            for (part, raw) in held[7..].iter().zip(&source) {
                 assert_eq!(
                     (part.textures, part.cutout, part.uv_min, part.uv_max),
                     (raw.textures, raw.cutout, raw.uv_min, raw.uv_max),
@@ -667,6 +721,31 @@ mod tests {
             on_ground: true,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn idle_hand_breathes_freezes_and_loses_the_bracer_when_unequipped() {
+        let blocks = crate::test_registry();
+        let items = ItemRegistry::builtin(&blocks).unwrap();
+        let mut hand = Hand::new(ArmColors::default());
+        hand.visible = true;
+        let rest = hand.arm_pose();
+        let bare = hand.instances(None, &items, &blocks).len();
+        for _ in 0..10 {
+            hand.update(HandInput {
+                chest: items.id("core:copper_chestplate"),
+                ..input(0.1)
+            });
+        }
+        let lifted = hand.arm_pose();
+        assert!(lifted.w_axis.y > rest.w_axis.y);
+        assert_eq!(hand.instances(None, &items, &blocks).len(), bare + 3);
+        hand.frozen = true;
+        hand.update(input(0.1));
+        assert_eq!(hand.arm_pose(), lifted);
+        hand.frozen = false;
+        hand.update(input(0.1));
+        assert_eq!(hand.instances(None, &items, &blocks).len(), bare);
     }
 
     #[test]

@@ -7,7 +7,6 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::LazyLock;
 
 use engine_render::{CubeInstance, egui};
 use engine_voxel::{BlockRegistry, ItemId, ItemRegistry, Swell, World, rotate_y};
@@ -17,7 +16,7 @@ use crate::VoxelGame;
 use crate::client::entities::{ClientEntities, EntityView};
 use voxel_sim::mobs::MobRegistry;
 use voxel_sim::mobs::horse_coats::HorseCoat;
-use voxel_sim::mobs::model::{Bone, MobPart};
+use voxel_sim::mobs::model::MobPart;
 use voxel_sim::mobs::sheep_colors::{SheepCoat, is_fleece_texture};
 use voxel_sim::net::entities::{EliteLook, EntityKind};
 use voxel_sim::player::inventory::ItemStack;
@@ -55,51 +54,10 @@ fn afloat(env: &DrawEnv, feet: Vec3, reach: f32) -> Option<f32> {
 const ITEM_SIZE: f32 = 0.28;
 const PROJECTILE_SIZE: f32 = 0.22;
 
-/// Le modèle d'un autre joueur : un corps de blocs (+x vers l'avant), à teinte unie, qui marche
-/// comme une créature.
-fn player_parts() -> &'static [MobPart] {
-    static PARTS: LazyLock<Vec<MobPart>> = LazyLock::new(|| {
-        let part = |offset: (f32, f32, f32), size: (f32, f32, f32), color, bone| MobPart {
-            offset,
-            size,
-            color,
-            bone,
-            pitch: 0.0,
-            texture: None,
-            cutout: false,
-            texture_layer: 0,
-        };
-        let skin = (0.87, 0.68, 0.52);
-        let shirt = (0.22, 0.45, 0.72);
-        let trousers = (0.24, 0.26, 0.5);
-        vec![
-            part((0.0, 1.05, 0.0), (0.3, 0.7, 0.5), shirt, Bone::Fixed),
-            part((0.0, 1.62, 0.0), (0.5, 0.5, 0.5), skin, Bone::Head),
-            part(
-                (0.26, 1.64, -0.13),
-                (0.02, 0.07, 0.07),
-                (0.1, 0.1, 0.12),
-                Bone::Head,
-            ),
-            part(
-                (0.26, 1.64, 0.13),
-                (0.02, 0.07, 0.07),
-                (0.1, 0.1, 0.12),
-                Bone::Head,
-            ),
-            part((0.0, 0.35, -0.12), (0.22, 0.7, 0.24), trousers, Bone::Leg),
-            part((0.0, 0.35, 0.12), (0.22, 0.7, 0.24), trousers, Bone::Leg),
-            part((0.0, 1.05, -0.37), (0.2, 0.7, 0.2), skin, Bone::Arm),
-            part((0.0, 1.05, 0.37), (0.2, 0.7, 0.2), skin, Bone::Arm),
-        ]
-    });
-    &PARTS
-}
-
 /// Les boîtes de toutes les entités répliquées, interpolées entre deux envois.
 pub fn draw(entities: &ClientEntities, env: &DrawEnv, out: &mut Vec<CubeInstance>) {
     let now = entities.now(env.alpha);
-    for (_, view) in entities.iter() {
+    for (id, view) in entities.iter() {
         let mut pose = view.pose_at(now);
         if matches!(
             view.kind,
@@ -107,6 +65,8 @@ pub fn draw(entities: &ClientEntities, env: &DrawEnv, out: &mut Vec<CubeInstance
         ) {
             pose.position.y += afloat(env, pose.position, 0.8).unwrap_or(0.0);
         }
+        // Décaler les cycles entre voisins, sans ajouter de données aux poses réseau.
+        let phase = (id.0 % 997) as f32 * 2.4;
         match &view.kind {
             EntityKind::Mob { kind, .. } => {
                 let Some(def) = env.mobs.get(*kind) else {
@@ -131,10 +91,11 @@ pub fn draw(entities: &ClientEntities, env: &DrawEnv, out: &mut Vec<CubeInstance
                     .fleece
                     .filter(|_| view.look.shorn)
                     .map(|f| Vec3::new(f.skin.0, f.skin.1, f.skin.2));
-                draw_model(def.parts_for(view.look.variant), &model, env, out);
+                model.breath = breathing(&def.key, env.time, phase, model.stride);
+                draw_model(def.parts_for(view.look.variant), &[], &model, env, out);
             }
             EntityKind::Player { .. } => {
-                draw_player(view, now, &pose, env, entities.item_models(), out)
+                draw_player(view, now, &pose, phase, env, entities.item_models(), out)
             }
             EntityKind::Projectile { color } => {
                 out.push(CubeInstance::new(
@@ -153,12 +114,8 @@ pub fn draw(entities: &ClientEntities, env: &DrawEnv, out: &mut Vec<CubeInstance
     }
 }
 
-/// Le bras droit dans [`player_parts`] (+z est la droite quand +x est l'avant), et son épaule.
-const RIGHT_ARM: usize = 7;
-const SHOULDER: Vec3 = Vec3::new(0.0, 1.40, 0.37);
-/// Le centre de l'objet tenu, depuis l'épaule, le bras pendant : un peu devant la main, qui le
-/// tient par le bas. Et sa taille : presque la longueur du bras (0,7).
-const HAND: Vec3 = Vec3::new(0.24, -0.56, 0.0);
+/// Centre de l'objet devant la paume, dans la pose de repos.
+const HAND: Vec3 = Vec3::new(0.22, 0.84, 0.367);
 const HELD_SIZE: f32 = 0.62;
 /// L'objet tenu est tourné d'un huitième de tour : on le reconnaît de face comme de profil.
 const HELD_TURN: f32 = std::f32::consts::FRAC_PI_4;
@@ -169,22 +126,26 @@ fn draw_player(
     view: &EntityView,
     now: f32,
     pose: &voxel_sim::net::entities::Pose,
+    phase: f32,
     env: &DrawEnv,
     models: &RefCell<HashMap<ItemId, Vec<CubeInstance>>>,
     out: &mut Vec<CubeInstance>,
 ) {
-    let model = Model::of(view, 1.0, pose);
+    let mut model = Model::of(view, 1.0, pose);
+    model.raise = view.arm_raise(now);
+    let parts = &env.mobs.explorer;
     let start = out.len();
-    draw_model(player_parts(), &model, env, out);
-    let raise = view.arm_raise(now);
-    let arm = &mut out[start + RIGHT_ARM];
-    arm.swing[0] += raise;
-    let angle = arm.swing[0];
-    let light = arm.light;
-    let Some(stack) = view.look.held else {
+    model.breath = breathing("core:explorer", env.time, phase, model.stride);
+    let armor = super::armor::layers(env.items, view.look.armor);
+    draw_model(parts, &armor, &model, env, out);
+    let Some(stack) = view.look.held else { return };
+    let Some(arm) =
+        crate::render::mobs::limb(parts, true, true, model.phase, model.stride, model.raise)
+    else {
         return;
     };
-    // Le bras tourne autour de l'épaule, vers l'avant (+x) pour un angle positif : la main suit.
+    let angle = arm.angle(true);
+    let light = out[start].light;
     let turn = |v: Vec3| {
         let (c, s) = (angle.cos(), angle.sin());
         Vec3::new(v.x * c - v.y * s, v.x * s + v.y * c, v.z)
@@ -198,7 +159,7 @@ fn draw_player(
                 local.x * s + local.z * c,
             )
     };
-    let hand = SHOULDER + turn(HAND);
+    let hand = arm.point(HAND, true) + Vec3::Y * model.breath;
     let mut models = models.borrow_mut();
     let parts = models
         .entry(stack.item)
@@ -226,6 +187,8 @@ struct Model {
     scale: f32,
     phase: f32,
     stride: f32,
+    raise: f32,
+    breath: f32,
     look: f32,
     coat: Option<SheepCoat>,
     /// La robe d'un cheval : teinte le poil et la crinière, montre ou cache les marques.
@@ -256,6 +219,8 @@ impl Model {
             scale,
             phase: pose.phase,
             stride: pose.stride,
+            raise: 0.0,
+            breath: 0.0,
             look: pose.look,
             coat: view.look.coat.map(SheepCoat),
             horse: view.look.horse.map(HorseCoat),
@@ -267,19 +232,52 @@ impl Model {
     }
 }
 
-fn draw_model(parts: &[MobPart], model: &Model, env: &DrawEnv, out: &mut Vec<CubeInstance>) {
+fn breathing(key: &str, time: f32, phase: f32, stride: f32) -> f32 {
+    let (period, amplitude) = match key {
+        "core:explorer" => (4.0, 0.012),
+        "core:prowler" => (3.1, 0.019),
+        "core:spore_spitter" => (2.6, 0.028),
+        "donjons:warden" => (5.8, 0.015),
+        _ => return 0.0,
+    };
+    (time * std::f32::consts::TAU / period + phase).sin()
+        * amplitude
+        * (1.0 - stride.clamp(0.0, 1.0))
+}
+
+fn draw_model(
+    parts: &[MobPart],
+    armor: &[MobPart],
+    model: &Model,
+    env: &DrawEnv,
+    out: &mut Vec<CubeInstance>,
+) {
     let (c, s) = (model.yaw.cos(), model.yaw.sin());
     // La lumière au milieu de la créature, pour qu'elle soit sombre dans une grotte.
     let (sky, block) = env
         .world
         .light((model.position + Vec3::Y * 0.5).floor().as_ivec3());
-    for (part, mut cube) in parts.iter().zip(crate::render::mobs::instances(
-        parts,
-        model.phase,
-        model.stride,
-        model.look,
-    )) {
-        let local = Vec3::from_array(cube.center);
+    for (part, mut cube) in parts
+        .iter()
+        .chain(armor)
+        .zip(crate::render::mobs::instances(
+            parts,
+            armor,
+            model.phase,
+            model.stride,
+            model.look,
+            model.raise,
+        ))
+    {
+        // Les pieds et les racines restent ancrés. La ceinture amortit la transition.
+        use voxel_sim::mobs::model::Bone;
+        let mut local = Vec3::from_array(cube.center);
+        local.y += model.breath
+            * match part.bone {
+                Bone::Head | Bone::UpperArm | Bone::Forearm => 1.0,
+                Bone::Fixed => ((part.offset.1 - 0.74) * 4.0).clamp(0.0, 1.0),
+                _ => 0.0,
+            };
         cube.center = (model.position
             + Vec3::new(
                 local.x * c - local.z * s,
@@ -593,6 +591,21 @@ mod tests {
     }
 
     #[test]
+    fn breathing_stops_at_full_stride_and_leaves_other_mobs_alone() {
+        assert!((breathing("core:explorer", 1.0, 0.0, 0.0) - 0.012).abs() < 1e-6);
+        for key in [
+            "core:explorer",
+            "core:prowler",
+            "core:spore_spitter",
+            "donjons:warden",
+        ] {
+            assert_ne!(breathing(key, 1.0, 0.0, 0.0), 0.0);
+            assert_eq!(breathing(key, 1.0, 0.0, 1.0), 0.0);
+        }
+        assert_eq!(breathing("core:pig", 1.0, 0.0, 0.0), 0.0);
+    }
+
+    #[test]
     fn another_player_is_drawn_as_a_body_and_not_the_local_one() {
         let mut world = sim();
         let local = world.resource::<mobs::PlayerEntities>().0[0];
@@ -610,7 +623,13 @@ mod tests {
         // Le suivi du joueur local ne le renvoie pas à lui-même (voir `net/entities.rs`) ; ici on
         // dessine tout ce que répliquerait un client sans entité propre : les deux corps.
         let boxes = support::boxes(&mut world, 1.0);
-        assert_eq!(boxes.len(), 2 * player_parts().len());
+        assert_eq!(
+            boxes.len(),
+            2 * world
+                .resource::<std::sync::Arc<MobRegistry>>()
+                .explorer
+                .len()
+        );
     }
 
     #[test]

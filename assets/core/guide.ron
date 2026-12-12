@@ -119,12 +119,17 @@
                 (
                     title: "Chasser et cuire",
                     text: "Les cochons donnent de la viande de porc, les vaches du bœuf et du cuir, les moutons de la laine et de la viande, et les poules du poulet et parfois des plumes. Crue, la viande nourrit peu : cuis-la au four. Les arbres lâchent parfois des fruits en perdant leurs feuilles.",
-                    items: ["raw_pork", "cooked_beef", "raw_mutton", "cooked_chicken", "wool", "feather"],
+                    items: ["raw_pork", "cooked_beef", "raw_mutton", "cooked_chicken", "raw_venison", "raw_rabbit", "wool", "feather"],
                 ),
                 (
                     title: "Cultiver",
                     text: "Un clic droit avec une houe laboure la terre. Les graines, carottes et pommes de terre se plantent d'un clic droit sur la terre labourée, et il faut de l'eau à 4 blocs au plus pour que la terre reste humide ; sèche, elle redevient de la terre. L'engrais (spores, graines et terre) accélère la pousse.\n\nTrois blés en ligne donnent un pain. Le blé et les carottes servent aussi à attirer et faire se reproduire les animaux.",
                     items: ["wooden_hoe", "seeds", "wheat", "bread", "carrot", "potato", "fertilizer"],
+                ),
+                (
+                    title: "Faune sauvage et compagnons",
+                    text: "Lapins, cerfs, biches, renards, capybaras, canards, oies, oiseaux : chaque biome a ses habitants, et la plupart fuient quand on s'approche. Le capybara, lui, reste tranquille. Les canards et les oies nagent sur les étangs, les oiseaux se posent et s'envolent. Dans l'eau profonde, méfie-toi des requins.\n\nUn chat ou un chien se gagne avec une offrande : du poisson ou du poulet cru pour le chat, de la viande pour le chien. Une fois apprivoisé, il te suit et te rejoint si tu t'éloignes ; un clic droit à mains vides le fait s'asseoir ou se relever. Le chien défend son maître. Les familiers sont gardés dans la sauvegarde.\n\nQuelques habitudes : le renard chasse poules et lapins, l'oie pince qui s'approche de trop près, un chat sauvage va dormir sur un lit de feuillage, et un animal blessé dans l'eau attire les requins. Le cerf laisse parfois ses bois.",
+                    items: ["raw_venison", "cooked_venison", "raw_rabbit", "cooked_rabbit", "raw_fish", "feather", "antler", "bed"],
                 ),
                 (
                     title: "Élever les animaux",

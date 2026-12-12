@@ -14,6 +14,11 @@ pub const NAMES: &[&str] = &[
     "cooked_chicken",
     "raw_fish",
     "cooked_fish",
+    "raw_venison",
+    "cooked_venison",
+    "raw_rabbit",
+    "cooked_rabbit",
+    "antler",
 ];
 fn shade(c: [u8; 3], f: f32) -> [u8; 3] {
     c.map(|v| (v as f32 * f).clamp(0.0, 255.0) as u8)
@@ -53,6 +58,27 @@ pub fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                         },
                     ))
                 }
+            } else if name == "antler" {
+                // Un bois : une branche principale qui monte, trois andouillers.
+                let seg = |a: (f32, f32), b: (f32, f32), w: f32| {
+                    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+                    let t =
+                        (((u - a.0) * dx + (v - a.1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+                    let d = ((u - a.0 - dx * t).powi(2) + (v - a.1 - dy * t).powi(2)).sqrt();
+                    (d < w * (1.0 - 0.45 * t)).then_some(t)
+                };
+                let beams = [
+                    ((0.2, 0.92), (0.72, 0.1), 0.075),
+                    ((0.4, 0.62), (0.18, 0.28), 0.05),
+                    ((0.5, 0.45), (0.9, 0.5), 0.05),
+                    ((0.62, 0.28), (0.5, 0.06), 0.04),
+                ];
+                beams.iter().find_map(|&(a, b, w)| seg(a, b, w)).map(|t| {
+                    shade(
+                        [206, 190, 152],
+                        0.78 + 0.34 * (1.0 - t) + 0.1 * (u - v).sin(),
+                    )
+                })
             } else if name == "feather" {
                 let along = (u - v + 0.76) * std::f32::consts::FRAC_1_SQRT_2;
                 let across = (u + v - 1.0) * std::f32::consts::FRAC_1_SQRT_2;
@@ -109,7 +135,7 @@ pub fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                         )
                     })
                 }
-            } else if name.ends_with("chicken") {
+            } else if name.ends_with("chicken") || name.ends_with("rabbit") {
                 let meat = ((u - 0.43) / 0.27).powi(2) + ((v - 0.40) / 0.24).powi(2) < 1.0;
                 let bone = (u - v).abs() < 0.06 && (0.52..0.82).contains(&u);
                 let joint = ((u - 0.80).powi(2) + (v - 0.76).powi(2) < 0.004)
@@ -118,6 +144,8 @@ pub fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                     Some(shade(
                         if cooked {
                             [177, 112, 59]
+                        } else if name.ends_with("rabbit") {
+                            [200, 128, 118]
                         } else {
                             [214, 171, 139]
                         },
@@ -138,7 +166,12 @@ pub fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                         [221, 202, 166]
                     } else {
                         shade(
-                            if cooked { [142, 87, 53] } else { [183, 96, 91] },
+                            match (cooked, name.ends_with("venison")) {
+                                (true, true) => [112, 66, 44],
+                                (false, true) => [150, 64, 66],
+                                (true, false) => [142, 87, 53],
+                                (false, false) => [183, 96, 91],
+                            },
                             if u + v < 0.75 {
                                 1.16
                             } else if side == 32 && (x + y) % 11 == 0 {

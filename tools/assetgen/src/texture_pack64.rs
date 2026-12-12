@@ -277,6 +277,19 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
                 {
                     continue;
                 }
+                if let Some(pixels) =
+                    crate::creature_skins::characters::draw(&ns, kind, &name, SIDE)
+                {
+                    let path = pack
+                        .folder
+                        .join("assets")
+                        .join(&ns)
+                        .join(kind)
+                        .join(format!("{name}.png"));
+                    save(&path, SIDE as u32, &pixels)?;
+                    pack.paths.push(path);
+                    continue;
+                }
                 let industry = crate::textures::industry::contains(&ns, kind, &name);
                 let native = if industry
                     || matches!(

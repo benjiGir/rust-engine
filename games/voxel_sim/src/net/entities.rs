@@ -142,6 +142,8 @@ pub struct Look {
     /// Le compte des gestes d'un joueur ([`crate::player::players::PlayerState::swings`]) : son
     /// bras se lève chez les autres à chaque changement.
     pub swings: u8,
+    /// Casque, plastron, jambières, bottes. L'usure ne change pas la silhouette.
+    pub armor: [Option<engine_voxel::ItemId>; 4],
     /// Le joueur creuse : son bras va et vient.
     pub digging: bool,
 }

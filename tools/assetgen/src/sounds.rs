@@ -7,6 +7,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod voices;
+
 #[derive(Debug, Clone, Copy, Deserialize)]
 enum Kind {
     Effect,
@@ -66,6 +68,27 @@ fn bank(root: &Path) -> Result<Vec<Recipe>> {
     let overrides: HashSet<_> = recorded.iter().map(|recipe| recipe.name.as_str()).collect();
     recipes.retain(|recipe| !overrides.contains(recipe.name.as_str()));
     recipes.extend(recorded);
+    // Les voix synthétisées de la faune : une recette par prise, `synth:<voix>:<prise>`.
+    let synthetic: Vec<voices::Voice> =
+        ron::from_str(&fs::read_to_string(dir.join("synth_voices.ron"))?)
+            .context("synth_voices.ron")?;
+    for voice in synthetic {
+        for take in 0..voice.takes {
+            let name = if take == 0 {
+                voice.name.clone()
+            } else {
+                format!("{}_{take}", voice.name)
+            };
+            recipes.push(Recipe {
+                name,
+                source: format!("synth:{}:{take}", voice.name),
+                kind: Kind::Voice,
+                lowpass: None,
+                cut: None,
+                speed: 1.0,
+            });
+        }
+    }
     let mut names = HashSet::new();
     for recipe in &recipes {
         ensure!(
@@ -482,7 +505,11 @@ fn normalize(clip: &mut Clip, rms_db: f32, peak_db: f32, name: &str) -> Result<(
 }
 
 fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
-    let mut clip = read_wav(&root.join("tools/assetgen/audio").join(&recipe.source))?;
+    let mut clip = if let Some(rest) = recipe.source.strip_prefix("synth:") {
+        synthesize(root, rest)?
+    } else {
+        read_wav(&root.join("tools/assetgen/audio").join(&recipe.source))?
+    };
     if let Some((start, duration)) = recipe.cut {
         let rate = clip.rate as f32;
         let frame = |seconds: f32| (seconds * rate).round() as usize * clip.channels;
@@ -578,6 +605,21 @@ fn prepare(root: &Path, recipe: &Recipe) -> Result<Clip> {
     };
     normalize(&mut clip, rms_db, peak_db, &recipe.name)?;
     Ok(clip)
+}
+
+/// Une prise synthétisée : `voix:prise`, cherchée dans `synth_voices.ron`.
+fn synthesize(root: &Path, spec: &str) -> Result<Clip> {
+    let (name, take) = spec
+        .rsplit_once(':')
+        .context("source synthétique invalide")?;
+    let voices: Vec<voices::Voice> = ron::from_str(&fs::read_to_string(
+        root.join("tools/assetgen/audio/synth_voices.ron"),
+    )?)?;
+    let voice = voices
+        .iter()
+        .find(|v| v.name == name)
+        .with_context(|| format!("voix inconnue : {name}"))?;
+    Ok(voices::take(voice, take.parse()?))
 }
 
 fn wav_bytes(clip: &Clip) -> Vec<u8> {
@@ -703,10 +745,14 @@ mod tests {
         assert_eq!(takes["break_glass"].len(), 4);
         for animal in [
             "cow", "sheep", "pig", "chicken", "horse", "alpaca", "villager", "prowler", "spitter",
+            "rabbit", "deer", "fox", "capybara", "duck", "goose", "bird", "cat", "dog",
         ] {
             for (event, count) in [("idle", 3), ("hurt", 2), ("death", 1)] {
                 assert_eq!(takes[&format!("{animal}_{event}")].len(), count);
             }
+        }
+        for (name, count) in [("shark_hurt", 2), ("shark_death", 1)] {
+            assert_eq!(takes[name].len(), count);
         }
         assert_eq!(takes["fish_hurt"].len(), 2);
         assert_eq!(takes["fish_death"].len(), 1);

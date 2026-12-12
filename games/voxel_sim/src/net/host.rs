@@ -41,7 +41,8 @@ use crate::server::VoxelServer;
 /// 26 : compression des tampons et mouvement du levier de décrochage.
 /// 28 : déraillement, cric et effets de chaudière répliqués.
 /// 30 : effets d’atelier répliqués.
-pub const PROTOCOL: u32 = 30;
+/// 31 : pièces d'armure visibles des autres joueurs.
+pub const PROTOCOL: u32 = 31;
 /// Le port par défaut (le suivant s'il est pris).
 pub const DEFAULT_PORT: u16 = 25600;
 /// Au-delà de ces octets en attente vers un joueur, ses chunks neufs attendent.

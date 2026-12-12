@@ -14,6 +14,7 @@ enum Material {
     Horse(bool),
     HorseMark(HorseMark),
     Feather,
+    Plumage(Rgb),
     Scale,
     Fin,
     PinkSkin,
@@ -50,6 +51,46 @@ impl HorseMark {
     }
 }
 
+/// Les pelages de la faune sauvage : un poil par couleur d'animal (la couleur est dans la texture).
+pub(super) fn fur_tint(name: &str) -> Option<Rgb> {
+    Some(match name {
+        "mob_fur_rabbit_brown" => [140, 100, 64],
+        "mob_fur_rabbit_white" => [238, 238, 240],
+        "mob_fur_rabbit_sand" => [196, 158, 102],
+        "mob_fur_stag" => [150, 102, 62],
+        "mob_fur_doe" => [172, 124, 80],
+        "mob_fur_fox_red" => [206, 98, 36],
+        "mob_fur_fox_arctic" => [240, 242, 246],
+        "mob_fur_fox_grey" => [140, 136, 132],
+        "mob_fur_capybara" => [138, 104, 66],
+        "mob_fur_shark" => [118, 132, 146],
+        "mob_fur_cat_tabby" => [150, 118, 80],
+        "mob_fur_cat_black" => [38, 36, 40],
+        "mob_fur_cat_grey" => [140, 140, 148],
+        "mob_fur_cat_orange" => [214, 128, 52],
+        "mob_fur_dog_tan" => [196, 150, 92],
+        "mob_fur_dog_brown" => [120, 82, 52],
+        "mob_fur_dog_husky" => [150, 156, 166],
+        "mob_fur_dog_black" => [46, 42, 44],
+        _ => return None,
+    })
+}
+
+/// Les plumages des oiseaux : un plumage par couleur d'oiseau (la couleur est dans la texture).
+pub(super) fn plume_tint(name: &str) -> Option<Rgb> {
+    Some(match name {
+        "mob_plume_mallard" => [72, 52, 40],
+        "mob_plume_duck_white" => [244, 242, 238],
+        "mob_plume_duck_grey" => [120, 112, 104],
+        "mob_plume_goose_grey" => [142, 128, 112],
+        "mob_plume_goose_white" => [246, 244, 240],
+        "mob_plume_sparrow" => [150, 118, 84],
+        "mob_plume_parrot" => [206, 36, 40],
+        "mob_plume_gull" => [246, 246, 244],
+        _ => return None,
+    })
+}
+
 impl Material {
     fn of(name: &str) -> Option<Self> {
         Some(match name {
@@ -58,6 +99,8 @@ impl Material {
             "mob_sheep_face" => Self::Fur([128, 113, 91]),
             "mob_alpaca_fur" => Self::AlpacaFur,
             "mob_cow_leg" => Self::Fur([195, 180, 143]),
+            plume if plume_tint(plume).is_some() => Self::Plumage(plume_tint(plume).unwrap()),
+            fur if fur_tint(fur).is_some() => Self::Fur(fur_tint(fur).unwrap()),
             "mob_horse_coat" => Self::Horse(false),
             "mob_horse_mane" => Self::Horse(true),
             "mob_horse_blaze" => Self::HorseMark(HorseMark::Blaze),
@@ -199,6 +242,11 @@ pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                         tint,
                         0.91 + 0.06 * fine + 0.065 * shaft + 0.025 * barb - 0.17 * rim,
                     )
+                }
+                Material::Plumage(base) => {
+                    let (_, length, rim, grain) = overlap(u, v, 8, 7, 6199);
+                    let tint = mix(shade(base, 0.84), shade(base, 1.06), 0.3 + grain * 0.6);
+                    shade(tint, 0.93 + 0.06 * fine - 0.14 * rim * length)
                 }
                 Material::Scale => {
                     let (across, length, rim, grain) = overlap(u, v, 10, 8, 6197);

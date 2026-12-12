@@ -414,6 +414,7 @@ impl Players {
     pub fn sync_ecs(&self, world: &mut engine_ecs::World) {
         for player in &self.list {
             world.insert(player.entity, player.id);
+            world.insert(player.entity, crate::components::PlayerUuid(player.uuid));
         }
         world.insert_resource(crate::mobs::PlayerEntities(self.entities()));
     }

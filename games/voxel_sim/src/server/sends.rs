@@ -112,6 +112,7 @@ impl VoxelServer {
                         .selected_stack()
                         .map(|stack| crate::player::inventory::ItemStack { count: 1, ..stack }),
                     swings: p.swings,
+                    armor: p.inventory.armor.map(|slot| slot.map(|stack| stack.item)),
                     digging: p.dig.is_some(),
                     ..crate::net::entities::Look::default()
                 };

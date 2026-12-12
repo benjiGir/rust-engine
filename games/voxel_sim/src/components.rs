@@ -85,6 +85,15 @@ pub struct Mob {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Aquatic;
 
+/// L'identifiant stable d'un joueur (voir `PlayerState::uuid`) : il survit aux séances, au contraire
+/// de son entité ; les familiers s'en servent pour reconnaître leur maître.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerUuid(pub u128);
+
+/// Une créature qui vole (voir `mobs/flight.rs`) : déplacement 3D, sans gravité.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Winged;
+
 /// L'IA d'errance : une direction gardée quelques secondes, puis une autre.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Inspect)]
 pub struct Wander {
@@ -94,6 +103,11 @@ pub struct Wander {
     pub attack_cooldown: f32,
     /// Après un coup, un animal fuit pendant ce temps.
     pub panic: f32,
+    /// Un oiseau qui descend se poser (voir `mobs/flight.rs`).
+    pub landing: bool,
+    /// Une volatile aquatique marche tout droit vers l'eau pendant ce temps (voir
+    /// `mobs/waterfowl.rs`).
+    pub journey: f32,
 }
 
 /// La gravité de la dimension où l'on est (un multiple de la gravité normale), pour la physique

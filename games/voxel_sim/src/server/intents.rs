@@ -410,6 +410,7 @@ impl crate::server::VoxelServer {
             || self.use_machine()
             || self.trade_with_villager()
             || self.shear_mob()
+            || self.use_pet()
             || self.feed_mob()
             || self.use_mount()
             || self.pick_berries()

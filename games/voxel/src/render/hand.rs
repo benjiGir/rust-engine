@@ -11,6 +11,8 @@ impl crate::VoxelGame {
         let on_ground = self.client.body.body.on_ground || self.client.body.mode == MoveMode::Fly;
         self.client.hand.update(HandInput {
             dt,
+            chest: self.client.view.me.inventory.armor[engine_voxel::ArmorSlot::Chest as usize]
+                .map(|stack| stack.item),
             speed: Vec2::new(velocity.x, velocity.z).length(),
             sprinting: ctx.input.key_held(KeyCode::ControlLeft),
             on_ground,

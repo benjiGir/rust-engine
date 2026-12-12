@@ -1,0 +1,100 @@
+// Voix synthétisées de la faune sauvage (lapin, cerf, renard, capybara) : aucune prise enregistrée,
+// donc aucune licence à suivre. Chaque voix donne ses prises `nom`, `nom_1`, `nom_2`...
+// Les paramètres sont ceux de `sounds/voices.rs`.
+[
+    // La faune sauvage : lapin (couinement), cerf (brame doux), renard (jappement), capybara (sifflement placide).
+    (name: "rabbit_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.13, pitch: (900.0, 1150.0, 850.0), mouth: [(900.0, 1200.0, 200.0, 1.0), (3000.0, 3300.0, 500.0, 0.2)], breath: 0.3, level: 0.55, attack: 0.01, release: 0.05),
+    ]),
+    (name: "rabbit_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.22, pitch: (1400.0, 1900.0, 1100.0), mouth: [(1000.0, 1400.0, 200.0, 1.0), (3200.0, 3400.0, 500.0, 0.3)], rough: 0.3, breath: 0.15, attack: 0.008, release: 0.07),
+    ]),
+    (name: "rabbit_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.55, pitch: (1500.0, 900.0, 450.0), mouth: [(1000.0, 800.0, 200.0, 1.0), (3000.0, 2400.0, 500.0, 0.25)], rough: 0.3, breath: 0.2, release: 0.3),
+    ]),
+    (name: "deer_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.55, pitch: (190.0, 235.0, 170.0), mouth: [(500.0, 620.0, 120.0, 1.0), (1500.0, 1700.0, 250.0, 0.3), (2600.0, 2700.0, 400.0, 0.08)], vibrato: (7.0, 0.03), breath: 0.2, attack: 0.1, release: 0.2),
+    ]),
+    (name: "deer_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.3, pitch: (330.0, 450.0, 250.0), mouth: [(650.0, 800.0, 140.0, 1.0), (1700.0, 1900.0, 250.0, 0.4)], rough: 0.3, breath: 0.15, attack: 0.012, release: 0.08),
+    ]),
+    (name: "deer_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.95, pitch: (300.0, 210.0, 110.0), mouth: [(500.0, 450.0, 120.0, 1.0), (1500.0, 1200.0, 250.0, 0.3)], vibrato: (6.0, 0.05), breath: 0.2, release: 0.55),
+    ]),
+    (name: "fox_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.13, pitch: (500.0, 820.0, 650.0), mouth: [(700.0, 1100.0, 150.0, 1.0), (2400.0, 2800.0, 400.0, 0.4)], rough: 0.15, breath: 0.15, attack: 0.01, release: 0.04),
+            (at: 0.2, length: 0.18, pitch: (650.0, 980.0, 520.0), mouth: [(700.0, 1100.0, 150.0, 1.0), (2400.0, 2800.0, 400.0, 0.4)], rough: 0.15, breath: 0.15, attack: 0.01, release: 0.06),
+    ]),
+    (name: "fox_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.3, pitch: (700.0, 1000.0, 500.0), mouth: [(800.0, 1200.0, 150.0, 1.0), (2500.0, 2900.0, 400.0, 0.4)], rough: 0.4, breath: 0.2, attack: 0.01, release: 0.09),
+    ]),
+    (name: "fox_death", takes: 1, syllables: [
+            (at: 0.0, length: 1.0, pitch: (600.0, 350.0, 150.0), mouth: [(700.0, 500.0, 150.0, 1.0), (2200.0, 1600.0, 400.0, 0.3)], rough: 0.35, breath: 0.25, release: 0.6),
+    ]),
+    (name: "capybara_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.28, pitch: (520.0, 700.0, 560.0), mouth: [(600.0, 800.0, 100.0, 1.0), (1800.0, 2200.0, 300.0, 0.3)], vibrato: (9.0, 0.03), breath: 0.1, attack: 0.05, release: 0.09),
+    ]),
+    (name: "capybara_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.3, pitch: (700.0, 900.0, 500.0), mouth: [(700.0, 900.0, 150.0, 1.0), (2000.0, 2300.0, 300.0, 0.35)], rough: 0.3, breath: 0.15, attack: 0.012, release: 0.09),
+    ]),
+    (name: "capybara_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.9, pitch: (500.0, 300.0, 150.0), mouth: [(600.0, 500.0, 120.0, 1.0), (1700.0, 1300.0, 300.0, 0.3)], vibrato: (7.0, 0.04), breath: 0.2, release: 0.5),
+    ]),
+    // Eau et ciel : canard (coin), oie (cornement), oiseau (pépiement), requin (grondement sourd).
+    (name: "duck_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.16, pitch: (480.0, 520.0, 380.0), mouth: [(900.0, 1100.0, 200.0, 1.0), (2300.0, 2600.0, 400.0, 0.4)], rough: 0.5, breath: 0.2, attack: 0.012, release: 0.07),
+            (at: 0.24, length: 0.15, pitch: (460.0, 500.0, 360.0), mouth: [(900.0, 1100.0, 200.0, 1.0), (2300.0, 2600.0, 400.0, 0.4)], rough: 0.5, breath: 0.2, level: 0.8, attack: 0.012, release: 0.07),
+    ]),
+    (name: "duck_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.22, pitch: (640.0, 760.0, 440.0), mouth: [(1000.0, 1300.0, 200.0, 1.0), (2500.0, 2800.0, 400.0, 0.4)], rough: 0.6, breath: 0.2, attack: 0.01, release: 0.08),
+    ]),
+    (name: "duck_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.7, pitch: (560.0, 400.0, 220.0), mouth: [(900.0, 800.0, 200.0, 1.0), (2300.0, 1800.0, 400.0, 0.3)], rough: 0.5, breath: 0.25, release: 0.4),
+    ]),
+    (name: "goose_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.4, pitch: (330.0, 420.0, 300.0), mouth: [(700.0, 950.0, 160.0, 1.0), (1900.0, 2200.0, 300.0, 0.45)], rough: 0.4, vibrato: (8.0, 0.03), breath: 0.15, attack: 0.04, release: 0.12),
+    ]),
+    (name: "goose_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.3, pitch: (450.0, 560.0, 340.0), mouth: [(800.0, 1100.0, 160.0, 1.0), (2000.0, 2300.0, 300.0, 0.5)], rough: 0.5, breath: 0.2, attack: 0.012, release: 0.1),
+    ]),
+    (name: "goose_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.9, pitch: (400.0, 290.0, 150.0), mouth: [(700.0, 600.0, 160.0, 1.0), (1800.0, 1500.0, 300.0, 0.4)], rough: 0.45, vibrato: (7.0, 0.04), breath: 0.25, release: 0.5),
+    ]),
+    (name: "bird_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.07, pitch: (2600.0, 3300.0, 2900.0), mouth: [(2800.0, 3400.0, 400.0, 1.0), (5200.0, 5600.0, 700.0, 0.2)], breath: 0.05, level: 0.5, attack: 0.006, release: 0.03),
+            (at: 0.12, length: 0.07, pitch: (3300.0, 2700.0, 3200.0), mouth: [(2800.0, 3400.0, 400.0, 1.0), (5200.0, 5600.0, 700.0, 0.2)], breath: 0.05, level: 0.5, attack: 0.006, release: 0.03),
+            (at: 0.26, length: 0.09, pitch: (2800.0, 3600.0, 3000.0), mouth: [(2800.0, 3400.0, 400.0, 1.0), (5200.0, 5600.0, 700.0, 0.2)], vibrato: (28.0, 0.03), breath: 0.05, level: 0.45, attack: 0.006, release: 0.04),
+    ]),
+    (name: "bird_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.12, pitch: (3400.0, 4200.0, 2600.0), mouth: [(3000.0, 3600.0, 400.0, 1.0), (5400.0, 5800.0, 700.0, 0.2)], rough: 0.2, breath: 0.1, level: 0.6, attack: 0.005, release: 0.05),
+    ]),
+    (name: "bird_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.35, pitch: (3200.0, 2000.0, 900.0), mouth: [(2800.0, 2000.0, 400.0, 1.0), (5000.0, 3600.0, 700.0, 0.2)], rough: 0.2, breath: 0.15, level: 0.6, release: 0.2),
+    ]),
+    (name: "shark_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.5, pitch: (110.0, 150.0, 80.0), mouth: [(260.0, 330.0, 120.0, 1.0), (700.0, 900.0, 220.0, 0.35)], flutter: (14.0, 0.5), rough: 0.7, breath: 0.45, attack: 0.04, release: 0.2),
+    ]),
+    (name: "shark_death", takes: 1, syllables: [
+            (at: 0.0, length: 1.4, pitch: (90.0, 60.0, 35.0), mouth: [(240.0, 200.0, 120.0, 1.0), (650.0, 450.0, 220.0, 0.3)], flutter: (10.0, 0.6), rough: 0.7, breath: 0.5, attack: 0.08, release: 0.9),
+    ]),
+    // Les familiers : chat (miaulement, feulement) et chien (aboiement, gémissement).
+    (name: "cat_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.55, pitch: (520.0, 760.0, 480.0), mouth: [(700.0, 1100.0, 140.0, 1.0), (2400.0, 2900.0, 350.0, 0.35)], vibrato: (6.0, 0.02), breath: 0.1, attack: 0.07, release: 0.2),
+    ]),
+    (name: "cat_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.4, pitch: (800.0, 1000.0, 600.0), mouth: [(900.0, 1300.0, 160.0, 1.0), (2600.0, 3000.0, 350.0, 0.4)], rough: 0.5, breath: 0.45, attack: 0.012, release: 0.14),
+    ]),
+    (name: "cat_death", takes: 1, syllables: [
+            (at: 0.0, length: 0.9, pitch: (640.0, 420.0, 200.0), mouth: [(700.0, 600.0, 140.0, 1.0), (2200.0, 1700.0, 350.0, 0.3)], rough: 0.3, breath: 0.3, release: 0.5),
+    ]),
+    (name: "dog_idle", takes: 3, syllables: [
+            (at: 0.0, length: 0.17, pitch: (280.0, 330.0, 220.0), mouth: [(600.0, 850.0, 150.0, 1.0), (1500.0, 1800.0, 280.0, 0.45)], rough: 0.3, breath: 0.2, attack: 0.01, release: 0.07),
+            (at: 0.3, length: 0.17, pitch: (270.0, 320.0, 210.0), mouth: [(600.0, 850.0, 150.0, 1.0), (1500.0, 1800.0, 280.0, 0.45)], rough: 0.3, breath: 0.2, level: 0.9, attack: 0.01, release: 0.07),
+    ]),
+    (name: "dog_hurt", takes: 2, syllables: [
+            (at: 0.0, length: 0.3, pitch: (600.0, 900.0, 450.0), mouth: [(800.0, 1200.0, 150.0, 1.0), (2200.0, 2600.0, 300.0, 0.35)], rough: 0.25, breath: 0.15, attack: 0.01, release: 0.1),
+    ]),
+    (name: "dog_death", takes: 1, syllables: [
+            (at: 0.0, length: 1.0, pitch: (520.0, 380.0, 180.0), mouth: [(700.0, 550.0, 150.0, 1.0), (1900.0, 1500.0, 300.0, 0.3)], vibrato: (6.0, 0.05), rough: 0.15, breath: 0.2, release: 0.6),
+    ]),
+]
