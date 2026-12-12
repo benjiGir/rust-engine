@@ -700,6 +700,7 @@ pub mod tests {
             walk: Vec3::ZERO,
             jump: false,
             frozen: false,
+            sneaking: false,
             mode: player::MoveMode::Walk,
             step: 1,
             deck: Some(DeckMove {
@@ -834,6 +835,7 @@ pub mod tests {
             walk: Vec3::ZERO,
             jump: false,
             frozen: false,
+            sneaking: false,
             mode: player::MoveMode::Walk,
             step: 1,
             deck: None,

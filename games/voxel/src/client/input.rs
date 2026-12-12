@@ -210,8 +210,7 @@ impl VoxelGame {
                 self.predict_mining(dt);
             }
             if left_pressed && chiseling {
-                let reverse =
-                    input.key_held(KeyCode::ShiftLeft) || input.key_held(KeyCode::ShiftRight);
+                let reverse = input.key_held(self.settings.keys.key(Action::Descend));
                 let aim = self.window_aim();
                 self.send(ClientMsg::Chisel { aim, reverse });
                 self.client.hand.punch();
@@ -223,8 +222,7 @@ impl VoxelGame {
             self.client.air_swing = mining && self.client.mining.is_none();
             // Un clic droit : une porte, un lit, un conteneur, sinon poser.
             if right_pressed {
-                let sneaking =
-                    input.key_held(KeyCode::ShiftLeft) || input.key_held(KeyCode::ShiftRight);
+                let sneaking = input.key_held(self.settings.keys.key(Action::Descend));
                 let aim = self.window_aim();
                 self.send(ClientMsg::Use { aim, sneaking });
             }

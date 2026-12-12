@@ -464,6 +464,13 @@ impl VoxelGame {
         let input = &ctx.input;
         let keys = &self.settings.keys;
         let busy = self.client.ui.inventory_open;
+        // La touche « descendre » accroupit au sol (et fait descendre en vol, ou aux commandes d'un
+        // vaisseau, où elle garde son sens).
+        let sneak = !busy
+            && self.client.demo.is_none()
+            && self.client.view.piloting.is_none()
+            && remote.is_none()
+            && input.key_held(keys.key(Action::Descend));
         let (walk, jump) = match &self.client.demo {
             _ if remote.is_some() => remote.unwrap_or_default(),
             Some(_) => Demo::walk(
@@ -477,7 +484,11 @@ impl VoxelGame {
                 // `net/player_view.rs`).
                 let vitals = self.client.view.me.vitals.as_ref();
                 let can_sprint = vitals.is_none_or(|v| v.can_sprint);
-                let speed = if input.key_held(keys.key(Action::Sprint)) && can_sprint {
+                // Accroupi (même sans que la touche soit tenue : sous un plafond bas), on marche
+                // lentement et on ne court pas.
+                let speed = if self.client.body.body.crouched || sneak {
+                    WALK_SPEED * engine_voxel::SNEAK_SPEED_FACTOR
+                } else if input.key_held(keys.key(Action::Sprint)) && can_sprint {
                     SPRINT_SPEED
                 } else {
                     WALK_SPEED
@@ -494,7 +505,7 @@ impl VoxelGame {
             (walk, jump)
         };
         // La fenêtre joue le mouvement de son joueur et l'envoie (voir `net/predicted.rs`).
-        self.predict_move(walk, jump, ctx.fixed_dt);
+        self.predict_move(walk, jump, sneak, ctx.fixed_dt);
         if self.hosting() {
             self.server.fixed_step(ctx.fixed_dt);
         }

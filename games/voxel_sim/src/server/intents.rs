@@ -647,6 +647,7 @@ impl crate::server::VoxelServer {
                 in_liquid,
                 walk,
                 jump,
+                sneaking,
                 frozen,
                 mode,
                 step,
@@ -663,6 +664,7 @@ impl crate::server::VoxelServer {
                 self.exert_movement(walk, jump, sprinting, crate::player::movement::STEP_SECONDS);
                 let (sin_yaw, cos_yaw) = yaw.sin_cos();
                 let (sin_pitch, cos_pitch) = pitch.sin_cos();
+                self.players.me_mut().sneaking = sneaking && mode == crate::player::MoveMode::Walk;
                 self.players.me_mut().look =
                     Vec3::new(cos_yaw * cos_pitch, sin_pitch, sin_yaw * cos_pitch);
                 // Contrôlé si `VOXEL_CHECK_MOVES=1`, puis rangé (voir `net/predicted.rs`).

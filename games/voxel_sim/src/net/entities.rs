@@ -146,6 +146,8 @@ pub struct Look {
     pub armor: [Option<engine_voxel::ItemId>; 4],
     /// Le joueur creuse : son bras va et vient.
     pub digging: bool,
+    /// Le joueur est accroupi : son corps est plus bas.
+    pub sneaking: bool,
 }
 
 /// Les blocs d'une structure mobile, tels que le serveur les a au moment de l'envoi. Les chunks

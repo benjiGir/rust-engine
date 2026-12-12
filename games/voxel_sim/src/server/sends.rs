@@ -114,6 +114,7 @@ impl VoxelServer {
                     swings: p.swings,
                     armor: p.inventory.armor.map(|slot| slot.map(|stack| stack.item)),
                     digging: p.dig.is_some(),
+                    sneaking: p.sneaking,
                     ..crate::net::entities::Look::default()
                 };
                 (p.name.clone(), look)

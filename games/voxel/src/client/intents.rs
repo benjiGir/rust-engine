@@ -167,6 +167,7 @@ impl VoxelGame {
             in_liquid: body.body.in_liquid,
             walk,
             jump,
+            sneaking: body.body.crouched,
             frozen: body.frozen,
             mode: body.mode,
             step: self.server.sim_step,

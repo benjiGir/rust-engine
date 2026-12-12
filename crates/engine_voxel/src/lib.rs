@@ -143,7 +143,10 @@ pub use motion::track::{
     track_axis, track_end, track_entity, track_entity_with, track_gauge, track_links,
     track_phantom, track_switch, track_target,
 };
-pub use physics::{GRAVITY, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerBody};
+pub use physics::{
+    GRAVITY, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerBody, SNEAK_EYE_HEIGHT,
+    SNEAK_HEIGHT, SNEAK_SPEED_FACTOR,
+};
 pub use raycast::{RayHit, ray_aabb, raycast};
 pub use registry::RailFitting;
 pub use registry::{

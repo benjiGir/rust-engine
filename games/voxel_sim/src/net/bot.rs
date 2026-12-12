@@ -217,6 +217,7 @@ impl Bot {
             walk: Vec3::ZERO,
             jump: false,
             frozen: false,
+            sneaking: false,
             mode: MoveMode::Walk,
             step: self.step,
             deck: None,

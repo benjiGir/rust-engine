@@ -14,7 +14,9 @@
 //! La caméra se place d'après ce corps, interpolé entre ses deux derniers pas : le joueur se voit
 //! bouger sans attendre le serveur, ce qui comptera quand celui-ci sera à l'autre bout d'un réseau.
 
-use engine_voxel::{ChunkStreamer, GridId, PLAYER_EYE_HEIGHT, PlayerBody, SubGrid, TurnAxis};
+use engine_voxel::{
+    ChunkStreamer, GridId, PLAYER_EYE_HEIGHT, PlayerBody, SNEAK_EYE_HEIGHT, SubGrid, TurnAxis,
+};
 use glam::Vec3;
 
 use crate::net::protocol::DeckMove;
@@ -50,11 +52,26 @@ pub struct PredictedBody {
     pub frozen: bool,
     /// Un wagon porte le joueur (ou il conduit un train) : le serveur le simule, la fenêtre suit.
     pub carried: bool,
+    /// De 0 (debout) à 1 (accroupi) : la caméra descend en douceur (voir [`Self::eye`]).
+    pub crouch: f32,
     /// Sur le pont d'une structure mobile ; `body` en est alors le reflet dans le monde.
     pub aboard: Option<Aboard>,
     /// Revenu à bord : la place à reprendre dès que la structure est là, et depuis combien de
     /// temps on l'attend. Rien ne part au serveur d'ici là : c'est lui qui nous porte.
     awaiting: Option<(DeckMove, f32)>,
+}
+
+/// Ce qu'il faut de secondes pour baisser ou relever la caméra du joueur qui s'accroupit.
+const CROUCH_SECONDS: f32 = 0.12;
+
+/// Rapproche `value` de `target` d'un pas de `dt` secondes sur `CROUCH_SECONDS`.
+fn approach(value: f32, target: f32, dt: f32) -> f32 {
+    let step = dt / CROUCH_SECONDS;
+    if value < target {
+        (value + step).min(target)
+    } else {
+        (value - step).max(target)
+    }
 }
 
 /// Au-delà, on n'attend plus la structure où l'on doit revenir.
@@ -68,6 +85,7 @@ impl PredictedBody {
             mode,
             frozen: false,
             carried: false,
+            crouch: 0.0,
             aboard: None,
             awaiting: None,
         }
@@ -95,16 +113,18 @@ impl PredictedBody {
         } else {
             self.body.position
         };
-        feet + Vec3::Y * PLAYER_EYE_HEIGHT
+        feet + Vec3::Y * (PLAYER_EYE_HEIGHT - (PLAYER_EYE_HEIGHT - SNEAK_EYE_HEIGHT) * self.crouch)
     }
 
     /// Un pas de physique en marche, sur le monde et les structures que voit la fenêtre.
+    #[allow(clippy::too_many_arguments)]
     pub fn step(
         &mut self,
         world: &ChunkStreamer,
         ships: &Ships,
         walk: Vec3,
         jump: bool,
+        sneak: bool,
         gravity: f32,
         dt: f32,
     ) {
@@ -112,15 +132,21 @@ impl PredictedBody {
         if self.mode == MoveMode::Fly || self.carried {
             self.aboard = None;
             self.awaiting = None;
+            self.body.sneaking = false;
+            self.body.crouched = false;
+            self.body.height = engine_voxel::PLAYER_HEIGHT;
+            self.crouch = 0.0;
             return;
         }
+        self.body.sneaking = sneak;
+        self.crouch = approach(self.crouch, if self.body.crouched { 1.0 } else { 0.0 }, dt);
         if self.awaiting.is_some() {
             self.take_place(ships, dt);
             return;
         }
         self.body.gravity = gravity;
         if self.aboard.is_some() {
-            self.step_aboard(ships, walk, jump, gravity, dt);
+            self.step_aboard(ships, walk, jump, sneak, gravity, dt);
             return;
         }
         self.frozen = !crate::mobs::surroundings_ready(world, &self.body);
@@ -182,7 +208,15 @@ impl PredictedBody {
         self.body.position = grid.to_world(local);
     }
 
-    fn step_aboard(&mut self, ships: &Ships, walk: Vec3, jump: bool, gravity: f32, dt: f32) {
+    fn step_aboard(
+        &mut self,
+        ships: &Ships,
+        walk: Vec3,
+        jump: bool,
+        sneak: bool,
+        gravity: f32,
+        dt: f32,
+    ) {
         let Some(aboard) = &mut self.aboard else {
             return;
         };
@@ -194,6 +228,7 @@ impl PredictedBody {
         self.frozen = false;
         aboard.previous = aboard.body.position;
         aboard.body.gravity = gravity;
+        aboard.body.sneaking = sneak;
         aboard
             .body
             .step(grid.world(), grid.direction_to_local(walk), jump, dt);
@@ -203,6 +238,8 @@ impl PredictedBody {
         self.body.velocity = grid.direction_to_world(local.velocity);
         self.body.impulse = grid.direction_to_world(local.impulse);
         self.body.on_ground = local.on_ground;
+        self.body.crouched = local.crouched;
+        self.body.height = local.height;
         self.body.in_liquid = false;
         self.body.submersion = 0.0;
         self.body.splash = 0.0;
@@ -529,7 +566,7 @@ mod tests {
             grid.position.x += 0.05;
             grid.yaw += 0.01;
             let ships = [(id, &*grid)];
-            body.step_aboard(&ships, Vec3::ZERO, false, 32.0, 1.0 / 60.0);
+            body.step_aboard(&ships, Vec3::ZERO, false, false, 32.0, 1.0 / 60.0);
             turned += body.follow(&ships);
         }
         let now = body.deck().expect("toujours à bord").local;
@@ -539,7 +576,14 @@ mod tests {
         assert!(body.body.on_ground);
         // Marcher jusqu'au bord et tomber : de retour dans le monde.
         for _ in 0..180 {
-            body.step_aboard(&[(id, &*grid)], Vec3::X * 4.3, false, 32.0, 1.0 / 60.0);
+            body.step_aboard(
+                &[(id, &*grid)],
+                Vec3::X * 4.3,
+                false,
+                false,
+                32.0,
+                1.0 / 60.0,
+            );
         }
         assert!(body.deck().is_none());
     }

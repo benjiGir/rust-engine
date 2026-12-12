@@ -114,6 +114,8 @@ pub fn draw(entities: &ClientEntities, env: &DrawEnv, out: &mut Vec<CubeInstance
     }
 }
 
+/// De combien le buste d'un joueur accroupi descend, en blocs.
+const SNEAK_DROP: f32 = 0.3;
 /// Centre de l'objet devant la paume, dans la pose de repos.
 const HAND: Vec3 = Vec3::new(0.22, 0.84, 0.367);
 const HELD_SIZE: f32 = 0.62;
@@ -136,6 +138,11 @@ fn draw_player(
     let parts = &env.mobs.explorer;
     let start = out.len();
     model.breath = breathing("core:explorer", env.time, phase, model.stride);
+    if view.look.sneaking {
+        // Accroupi : le buste et la tête descendent, les jambes restent (même mécanisme que la
+        // respiration, qui lève ces os).
+        model.breath -= SNEAK_DROP;
+    }
     let armor = super::armor::layers(env.items, view.look.armor);
     draw_model(parts, &armor, &model, env, out);
     let Some(stack) = view.look.held else { return };

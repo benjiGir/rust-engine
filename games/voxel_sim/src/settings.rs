@@ -64,7 +64,7 @@ impl Action {
             Self::Left => "Gauche",
             Self::Right => "Droite",
             Self::Jump => "Sauter / monter",
-            Self::Descend => "Descendre (vol)",
+            Self::Descend => "S'accroupir / descendre (vol)",
             Self::Sprint => "Courir",
             Self::Inventory => "Inventaire",
             Self::Drop => "Jeter un objet",

@@ -30,7 +30,7 @@ impl crate::VoxelGame {
     }
 
     /// Un pas de la physique du joueur, chez la fenêtre, puis son envoi au serveur.
-    pub(crate) fn predict_move(&mut self, walk: Vec3, jump: bool, dt: f32) {
+    pub(crate) fn predict_move(&mut self, walk: Vec3, jump: bool, sneak: bool, dt: f32) {
         // La gravité de la dimension (transitoire : lue au serveur, elle viendra d'une vue).
         let gravity = engine_voxel::GRAVITY
             * self
@@ -39,9 +39,15 @@ impl crate::VoxelGame {
                 .get_resource::<voxel_sim::components::GravityScale>()
                 .map_or(1.0, |g| g.0);
         let ships = self.client.view.entities.ships();
-        self.client
-            .body
-            .step(self.client.view.replica(), &ships, walk, jump, gravity, dt);
+        self.client.body.step(
+            self.client.view.replica(),
+            &ships,
+            walk,
+            jump,
+            sneak,
+            gravity,
+            dt,
+        );
         // En attente de sa structure, le serveur nous porte : un `Move` d'ici nous en ferait
         // descendre.
         if !self.client.body.awaiting_deck() {

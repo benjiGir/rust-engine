@@ -95,6 +95,8 @@ pub struct PlayerState {
     /// Le minage que le simulateur a vu commencer, et son avancement théorique (le contrôle du
     /// message `Dig Finish`).
     pub dig: Option<DigState>,
+    /// Le joueur est accroupi (dit par son `Move`) : les autres le voient plié.
+    pub sneaking: bool,
     /// La structure dont ce joueur tient la barre ou le poste de pilotage (`at_deck`).
     pub helm: Option<engine_voxel::GridId>,
     pub at_deck: bool,
@@ -199,6 +201,7 @@ impl PlayerState {
             pitch: 0.0,
             open: None,
             dig: None,
+            sneaking: false,
             helm: None,
             at_deck: false,
             steer: 0.0,

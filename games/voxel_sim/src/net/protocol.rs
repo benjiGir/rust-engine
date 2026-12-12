@@ -281,6 +281,8 @@ pub enum ClientMsg {
         /// porté, et pour la fatigue de la marche, de la course et du saut.
         walk: Vec3,
         jump: bool,
+        /// Le joueur est accroupi : le serveur le range, et les autres joueurs le voient plié.
+        sneaking: bool,
         /// Le terrain autour n'est pas encore arrivé chez le client : il attend sans bouger.
         frozen: bool,
         mode: MoveMode,
@@ -620,6 +622,7 @@ mod tests {
                 in_liquid: false,
                 walk: Vec3::X,
                 jump: false,
+                sneaking: true,
                 frozen: false,
                 mode: MoveMode::Walk,
                 step: 12,

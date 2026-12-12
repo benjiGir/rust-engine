@@ -18,6 +18,15 @@ pub const PLAYER_WIDTH: f32 = 0.6;
 pub const PLAYER_HEIGHT: f32 = 1.8;
 /// Hauteur des yeux au-dessus des pieds.
 pub const PLAYER_EYE_HEIGHT: f32 = 1.62;
+/// La hauteur de la boîte du joueur accroupi, et celle de ses yeux : la caméra descend, et l'on
+/// passe sous un plafond d'un bloc et demi.
+pub const SNEAK_HEIGHT: f32 = 1.5;
+pub const SNEAK_EYE_HEIGHT: f32 = 1.27;
+/// La part de la vitesse de marche qu'il reste au joueur accroupi.
+pub const SNEAK_SPEED_FACTOR: f32 = 0.3;
+/// Sous les pieds d'un joueur accroupi, la profondeur où il doit trouver du sol pour avancer :
+/// une marche basse se descend, un vide ou une chute de plus d'un demi-bloc ne se franchit pas.
+const SNEAK_GROUND_DEPTH: f32 = 0.6;
 /// En blocs par seconde au carré.
 pub const GRAVITY: f32 = 32.0;
 /// Vitesse verticale au départ d'un saut : environ 1,25 bloc de hauteur (v² / 2g).
@@ -83,6 +92,12 @@ pub struct PlayerBody {
     pub gravity: f32,
     /// La vitesse verticale d'un saut ([`JUMP_SPEED`] par défaut) : une monture bien née saute plus haut.
     pub jump_speed: f32,
+    /// Le joueur veut s'accroupir (la touche est tenue). Positionné par l'appelant à chaque pas.
+    pub sneaking: bool,
+    /// Il est réellement accroupi : la boîte est plus basse, et le corps ne peut pas passer le bord
+    /// d'un bloc. Il reste vrai tant qu'un plafond empêche de se relever, même si la touche est
+    /// lâchée.
+    pub crouched: bool,
 }
 
 /// L'amortissement de la poussée, par seconde : au sol, en l'air.
@@ -143,6 +158,8 @@ impl PlayerBody {
             impulse: Vec3::ZERO,
             gravity: GRAVITY,
             jump_speed: JUMP_SPEED,
+            sneaking: false,
+            crouched: false,
         }
     }
 
@@ -156,7 +173,44 @@ impl PlayerBody {
     }
 
     pub fn eye(&self) -> Vec3 {
-        self.position + Vec3::Y * PLAYER_EYE_HEIGHT
+        let height = if self.crouched {
+            SNEAK_EYE_HEIGHT
+        } else {
+            PLAYER_EYE_HEIGHT
+        };
+        self.position + Vec3::Y * height
+    }
+
+    /// Accroupit ou relève la boîte selon `sneaking`. Se relever demande la place : sous un
+    /// plafond trop bas, le corps reste accroupi. Sans effet sur une créature (`sneaking` y reste
+    /// faux) : seule la hauteur du joueur change.
+    fn update_crouch(&mut self, world: &World) {
+        if self.sneaking && !self.crouched && self.height == PLAYER_HEIGHT {
+            self.crouched = true;
+            self.height = SNEAK_HEIGHT;
+        } else if !self.sneaking && self.crouched {
+            self.height = PLAYER_HEIGHT;
+            if self.overlaps_solid(world) {
+                self.height = SNEAK_HEIGHT;
+            } else {
+                self.crouched = false;
+            }
+        }
+    }
+
+    /// Comme `has_ground_within`, mais les pieds en `feet`.
+    fn has_ground_within_at(&self, world: &World, feet: Vec3, depth: f32) -> bool {
+        let mut there = *self;
+        there.position = feet;
+        there.has_ground_within(world, depth)
+    }
+
+    /// Y a-t-il du sol sous la boîte, à moins de `depth` blocs ? (Le test de la bordure : accroupi,
+    /// on ne s'avance pas là où il n'y en a pas.)
+    fn has_ground_within(&self, world: &World, depth: f32) -> bool {
+        let mut lowered = *self;
+        lowered.position.y -= depth;
+        lowered.overlaps_solid(world)
     }
 
     /// Coins minimum et maximum de la boîte.
@@ -183,6 +237,7 @@ impl PlayerBody {
     /// Dans l'eau : on avance moins vite, on coule lentement, et `jump` (Espace tenu)
     /// fait remonter : c'est une nage très simple.
     pub fn step(&mut self, world: &World, walk: Vec3, jump: bool, dt: f32) {
+        self.update_crouch(world);
         let (submersion, fluid) = self.submersion(world);
         self.submersion = submersion;
         let was_in_liquid = self.in_liquid;
@@ -239,6 +294,10 @@ impl PlayerBody {
             self.impulse = Vec3::ZERO;
         }
         let delta = self.velocity * dt;
+        // Accroupi et posé, le corps ne quitte pas le bord d'un bloc : chaque avancée qui le
+        // laisserait sans sol dessous est annulée sur son axe (on longe donc le bord).
+        let edge_guard =
+            self.crouched && self.on_ground && !self.in_liquid && self.velocity.y <= 0.0;
         self.on_ground = false;
         // Y d'abord : on sait tout de suite si l'on est posé avant de glisser en X et Z.
         let mut pushing = false;
@@ -257,6 +316,15 @@ impl PlayerBody {
                 blocked = false;
             }
             pushing |= blocked;
+            if edge_guard
+                && axis != 1
+                && !self.has_ground_within(world, SNEAK_GROUND_DEPTH)
+                && self.has_ground_within_at(world, before, SNEAK_GROUND_DEPTH)
+            {
+                self.position = before;
+                self.velocity[axis] = 0.0;
+                self.on_ground = true;
+            }
         }
         // Dans l'eau, contre une berge trop haute pour une marche, Espace donne un élan.
         self.exit_boost = jump && pushing && submersion > 0.0 && !self.on_ground;
@@ -523,6 +591,67 @@ mod tests {
         for _ in 0..ticks {
             body.step(world, walk, jump, DT);
         }
+    }
+
+    /// Un sol de pierre qui s'arrête à x = 0 : le bord est entre x = -1 et x = 0.
+    fn ledge() -> World {
+        let mut world = World::new();
+        for x in -8..0 {
+            for z in -8..8 {
+                world.set_block(IVec3::new(x, 0, z), stone());
+            }
+        }
+        world
+    }
+
+    #[test]
+    fn a_walker_falls_off_a_ledge_but_a_crouched_one_stays_on_it() {
+        let world = ledge();
+        let start = Vec3::new(-0.5, 1.0, 0.5);
+        let mut walker = PlayerBody::new(start);
+        run(&mut walker, &world, Vec3::ZERO, false, 5);
+        run(&mut walker, &world, Vec3::new(4.0, 0.0, 0.0), false, 90);
+        assert!(walker.position.y < 0.0, "le marcheur tombe");
+
+        let mut sneaker = PlayerBody::new(start);
+        sneaker.sneaking = true;
+        run(&mut sneaker, &world, Vec3::ZERO, false, 5);
+        assert!(sneaker.crouched && sneaker.height == SNEAK_HEIGHT);
+        run(&mut sneaker, &world, Vec3::new(4.0, 0.0, 0.0), false, 90);
+        // Le centre peut dépasser le bord (la boîte tient encore dessus) mais pas plus.
+        assert!(
+            (sneaker.position.y - 1.0).abs() < 0.01,
+            "{}",
+            sneaker.position.y
+        );
+        assert!(sneaker.position.x < 0.3 + 1e-3, "{}", sneaker.position.x);
+        assert!(sneaker.on_ground);
+    }
+
+    #[test]
+    fn a_crouched_player_slides_along_the_edge() {
+        let world = ledge();
+        let mut body = PlayerBody::new(Vec3::new(-0.5, 1.0, 0.5));
+        body.sneaking = true;
+        run(&mut body, &world, Vec3::ZERO, false, 5);
+        // Diagonale vers le vide : l'axe x est retenu, l'axe z avance.
+        run(&mut body, &world, Vec3::new(4.0, 0.0, 4.0), false, 60);
+        assert!(body.position.z > 2.0, "{}", body.position.z);
+        assert!((body.position.y - 1.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn crouching_lowers_the_box_and_the_eyes() {
+        let world = floor();
+        let mut body = PlayerBody::new(Vec3::new(0.5, 1.0, 0.5));
+        body.sneaking = true;
+        run(&mut body, &world, Vec3::ZERO, false, 5);
+        assert!(body.crouched);
+        assert!(body.eye().y - body.position.y < PLAYER_EYE_HEIGHT);
+        // Sans plafond, relâcher la touche relève le corps.
+        body.sneaking = false;
+        run(&mut body, &world, Vec3::ZERO, false, 5);
+        assert!(!body.crouched && body.height == PLAYER_HEIGHT);
     }
 
     #[test]
