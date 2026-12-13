@@ -1,5 +1,5 @@
 //! Écoute de contrôle sans carte son : même décodeur Kira que le jeu, niveau fixe, sans normalisation.
-//! `cargo run -p voxel --example audio_review -- <dossier sons> <sfx|ambience|music> <sortie.wav>`
+//! `cargo run -p voxel --example audio_review -- <dossier sons> <sfx|ambience|music|fauna> <sortie.wav>`
 use anyhow::{Context, Result};
 use kira::{Frame, sound::static_sound::StaticSoundData};
 use std::{fs, path::Path};
@@ -43,11 +43,37 @@ fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     anyhow::ensure!(
         args.len() == 3,
-        "audio_review <sons> <sfx|ambience|music> <sortie.wav>"
+        "audio_review <sons> <sfx|ambience|music|fauna> <sortie.wav>"
     );
     let root = Path::new(&args[0]);
     let mut out = vec![Frame::ZERO; RATE as usize * 32];
     let duration = match args[1].as_str() {
+        "fauna" => {
+            // Trois secondes par espèce, sans les superposer.
+            let animals = [
+                "rabbit", "deer", "doe", "fox", "capybara", "duck", "goose", "bird", "parrot",
+                "gull", "cat", "dog", "shark",
+            ];
+            out.resize(animals.len() * 3 * RATE as usize, Frame::ZERO);
+            for (i, animal) in animals.iter().enumerate() {
+                let mut at = i as f32 * 3.0;
+                let events: &[&str] = if *animal == "shark" {
+                    &["hurt", "death"]
+                } else {
+                    &["idle", "idle_1"]
+                };
+                for event in events {
+                    let sound = load(root, &format!("{animal}_{event}"))?;
+                    let seconds = sound.frames.len() as f32 / sound.sample_rate as f32;
+                    if at + seconds > (i + 1) as f32 * 3.0 {
+                        break;
+                    }
+                    mix(&mut out, &sound, at, seconds, 0.0);
+                    at += seconds + 0.18;
+                }
+            }
+            animals.len() as f32 * 3.0
+        }
         "sfx" => {
             for (group, key) in ["step_soft", "step_hard", "step_wood", "step_snow"]
                 .into_iter()

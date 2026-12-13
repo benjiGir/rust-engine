@@ -210,7 +210,7 @@ impl VoxelServer {
             let cry = mobs
                 .id(&event.kind)
                 .and_then(|kind| mobs.get(kind))
-                .and_then(|def| def.sounds.death.clone());
+                .and_then(|def| def.sounds_for(event.variant).death.clone());
             let key = cry.unwrap_or_else(|| "core:break_soft".to_string());
             sounds.push((Sound::Key(key), event.position));
         }

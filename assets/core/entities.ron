@@ -793,7 +793,9 @@
                 (offset: (0.760, 1.970, -0.100), size: (0.140, 0.040, 0.040), color: (0.61721, 0.51492, 0.31399), bone: Head),
                 (offset: (0.760, 1.970, 0.100), size: (0.140, 0.040, 0.040), color: (0.61721, 0.51492, 0.31399), bone: Head),
             ]),
-            (id: "doe", name: "Biche", biomes: ["core:forest", "core:birch_forest", "core:mixed_forest", "core:wooded_hills", "core:taiga", "core:old_taiga", "core:maple_woods", "core:autumn_maples", "core:golden_larch", "core:redwood_forest", "core:cherry_grove", "core:dark_forest", "core:snowy_taiga"], parts: [
+            (id: "doe", name: "Biche",
+                sounds: (idle: "doe_idle", hurt: "doe_hurt", death: "doe_death", every: (20.0, 50.0)),
+                biomes: ["core:forest", "core:birch_forest", "core:mixed_forest", "core:wooded_hills", "core:taiga", "core:old_taiga", "core:maple_woods", "core:autumn_maples", "core:golden_larch", "core:redwood_forest", "core:cherry_grove", "core:dark_forest", "core:snowy_taiga"], parts: [
                 (offset: (-0.050, 1.000, 0.000), size: (1.000, 0.500, 0.460), color: (0.41254, 0.20156, 0.08022), texture: "core:mob_fur_doe"),
                 (offset: (-0.050, 0.760, 0.000), size: (0.900, 0.120, 0.400), color: (0.80695, 0.70110, 0.51492)),
                 (offset: (0.380, 1.050, 0.000), size: (0.300, 0.500, 0.420), color: (0.42869, 0.21953, 0.09531)),
@@ -1129,7 +1131,9 @@
                 (offset: (0.000, 0.040, -0.035), size: (0.015, 0.080, 0.015), color: (0.06125, 0.04519, 0.03434), bone: Leg),
                 (offset: (0.000, 0.040, 0.035), size: (0.015, 0.080, 0.015), color: (0.06125, 0.04519, 0.03434), bone: Leg),
             ]),
-            (id: "parrot", name: "Perroquet", biomes: ["core:jungle", "core:rainforest", "core:sparse_jungle", "core:bamboo_forest", "core:palm_grove", "core:mangrove"], parts: [
+            (id: "parrot", name: "Perroquet",
+                sounds: (idle: "parrot_idle", hurt: "parrot_hurt", death: "parrot_death", every: (10.0, 27.0)),
+                biomes: ["core:jungle", "core:rainforest", "core:sparse_jungle", "core:bamboo_forest", "core:palm_grove", "core:mangrove"], parts: [
                 (offset: (0.000, 0.140, 0.000), size: (0.240, 0.150, 0.150), color: (0.61721, 0.01764, 0.02122), texture: "core:mob_plume_parrot"),
                 (offset: (0.020, 0.090, 0.000), size: (0.180, 0.070, 0.130), color: (0.76052, 0.06125, 0.04519)),
                 (offset: (0.140, 0.260, 0.000), size: (0.110, 0.110, 0.110), color: (0.61721, 0.01764, 0.02122), bone: Head, texture: "core:mob_plume_parrot"),
@@ -1142,7 +1146,9 @@
                 (offset: (0.000, 0.040, -0.035), size: (0.015, 0.080, 0.015), color: (0.06125, 0.04519, 0.03434), bone: Leg),
                 (offset: (0.000, 0.040, 0.035), size: (0.015, 0.080, 0.015), color: (0.06125, 0.04519, 0.03434), bone: Leg),
             ]),
-            (id: "gull", name: "Mouette", biomes: ["core:beach", "core:stony_shore", "core:calanques", "core:chalk_cliffs", "core:snowy_beach", "core:fjord"], parts: [
+            (id: "gull", name: "Mouette",
+                sounds: (idle: "gull_idle", hurt: "gull_hurt", death: "gull_death", every: (12.0, 32.0)),
+                biomes: ["core:beach", "core:stony_shore", "core:calanques", "core:chalk_cliffs", "core:snowy_beach", "core:fjord"], parts: [
                 (offset: (0.000, 0.140, 0.000), size: (0.240, 0.150, 0.150), color: (0.92158, 0.92158, 0.90466), texture: "core:mob_plume_gull"),
                 (offset: (0.020, 0.090, 0.000), size: (0.180, 0.070, 0.130), color: (0.95597, 0.95597, 0.95597)),
                 (offset: (0.140, 0.260, 0.000), size: (0.110, 0.110, 0.110), color: (0.92158, 0.92158, 0.90466), bone: Head, texture: "core:mob_plume_gull"),

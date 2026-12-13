@@ -1587,5 +1587,793 @@
         "output_frame": 42336
       }
     ]
+  },
+  {
+    "file": "recorded/wild-66518.wav",
+    "sha256": "d3a444415565854a618a9ffb164b33285b79a3490f94f18304ce8f5829a140a1",
+    "author": "freemaster2",
+    "page": "https://freesound.org/people/freemaster2/sounds/66518/",
+    "license": "CC0-1.0",
+    "original": "66518_334103-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/66/66518_334103-hq.mp3",
+    "title": "meow9.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 4410,
+        "frame_count": 51597,
+        "output_frame": 0,
+        "gain": 0.76
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-75195.wav",
+    "sha256": "e817053d181aec6c44bf35afb6049c0540f431a0f07f82acda0e543d5cd43c12",
+    "author": "nigelcoop",
+    "page": "https://freesound.org/people/nigelcoop/sounds/75195/",
+    "license": "CC0-1.0",
+    "original": "75195_1088850-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/75/75195_1088850-hq.mp3",
+    "title": "Seagull trill and whine.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 1764,
+        "frame_count": 36162,
+        "output_frame": 0,
+        "gain": 9.78533595
+      },
+      {
+        "start_frame": 56889,
+        "frame_count": 27783,
+        "output_frame": 36162,
+        "gain": 37.1142772
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-110011.wav",
+    "sha256": "4ff9f92fe0367ad58879489350515e7709f1e63772526661ec18f9b2d1dcfd35",
+    "author": "tuberatanka",
+    "page": "https://freesound.org/people/tuberatanka/sounds/110011/",
+    "license": "CC0-1.0",
+    "original": "110011_1537422-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/110/110011_1537422-hq.mp3",
+    "title": "cat meow",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 3528,
+        "frame_count": 53361,
+        "output_frame": 0,
+        "gain": 0.88983028
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-188376.wav",
+    "sha256": "bb8448becd6387f483773b936caee3189f170208fcdeecb292a0cb9cbd3e15cb",
+    "author": "calodas",
+    "page": "https://freesound.org/people/calodas/sounds/188376/",
+    "license": "CC0-1.0",
+    "original": "188376_2843252-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/188/188376_2843252-hq.mp3",
+    "title": "Duck_quack_1_Sweden.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=280, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 116424,
+        "frame_count": 54243,
+        "output_frame": 0,
+        "gain": 9.79688434
+      },
+      {
+        "start_frame": 431298,
+        "frame_count": 44982,
+        "output_frame": 54243,
+        "gain": 9.17938813
+      },
+      {
+        "start_frame": 192717,
+        "frame_count": 18522,
+        "output_frame": 99225,
+        "gain": 9.5746559
+      },
+      {
+        "start_frame": 936243,
+        "frame_count": 22491,
+        "output_frame": 117747,
+        "gain": 10.295031
+      },
+      {
+        "start_frame": 1248471,
+        "frame_count": 52038,
+        "output_frame": 140238,
+        "gain": 9.06247453
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-205576.wav",
+    "sha256": "8bf48f0f3fec94e76d762b6412663f135f19d1ff776c9c21f1d70498aa3fcbcd",
+    "author": "lucyve",
+    "page": "https://freesound.org/people/lucyve/sounds/205576/",
+    "license": "CC0-1.0",
+    "original": "205576_769765-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/205/205576_769765-hq.mp3",
+    "title": "bunny sneeze",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 21609,
+        "frame_count": 21609,
+        "output_frame": 0,
+        "gain": 1.66168546
+      },
+      {
+        "start_frame": 21168,
+        "frame_count": 28224,
+        "output_frame": 21609,
+        "gain": 1.66168546
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-263786.wav",
+    "sha256": "8373803163d7f01c9a63a65415c279a4c8d97549e86c69d4730cb61debcda578",
+    "author": "steaq",
+    "page": "https://freesound.org/people/steaq/sounds/263786/",
+    "license": "CC0-1.0",
+    "original": "263786_1474204-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/263/263786_1474204-hq.mp3",
+    "title": "Seagull single call",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 0,
+        "frame_count": 17199,
+        "output_frame": 0,
+        "gain": 5.06584215
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-288393.wav",
+    "sha256": "2ac23b9a81493cd132ecf3227123f1174362286453e663bc4c509a17150dff16",
+    "author": "Stan Rullman",
+    "page": "https://www.inaturalist.org/observations/90187694",
+    "license": "CC-BY",
+    "original": "288393.mp3",
+    "download": "https://static.inaturalist.org/sounds/288393.mp3?1628283217",
+    "title": "Hydrochoerus hydrochaeris, ExplorNapo Lodge",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=125,lowpass=f=1550:p=2,lowpass=f=1550:p=2, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 36162,
+        "frame_count": 47187,
+        "output_frame": 0,
+        "gain": 5.12949125
+      },
+      {
+        "start_frame": 191394,
+        "frame_count": 46746,
+        "output_frame": 47187,
+        "gain": 5.94359905
+      },
+      {
+        "start_frame": 352359,
+        "frame_count": 40572,
+        "output_frame": 93933,
+        "gain": 6.42178442
+      },
+      {
+        "start_frame": 38367,
+        "frame_count": 31311,
+        "output_frame": 134505,
+        "gain": 5.12949125
+      },
+      {
+        "start_frame": 194040,
+        "frame_count": 29547,
+        "output_frame": 165816,
+        "gain": 5.94359905
+      },
+      {
+        "start_frame": 497448,
+        "frame_count": 85113,
+        "output_frame": 195363,
+        "gain": 6.76730435
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-351113.wav",
+    "sha256": "5e4fa655d1209e06ae769a1f42ec0d702f8e302b9d290390bd65acde1c925c5f",
+    "author": "msantoro11",
+    "page": "https://freesound.org/people/msantoro11/sounds/351113/",
+    "license": "CC0-1.0",
+    "original": "351113_4790684-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/351/351113_4790684-hq.mp3",
+    "title": "Deer Meewing 01.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=320, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 73206,
+        "frame_count": 27783,
+        "output_frame": 0,
+        "gain": 9.53433384
+      },
+      {
+        "start_frame": 194481,
+        "frame_count": 36162,
+        "output_frame": 27783,
+        "gain": 6.08148474
+      },
+      {
+        "start_frame": 368235,
+        "frame_count": 41895,
+        "output_frame": 63945,
+        "gain": 8.14910995
+      },
+      {
+        "start_frame": 328545,
+        "frame_count": 32193,
+        "output_frame": 105840,
+        "gain": 6.14147472
+      },
+      {
+        "start_frame": 473634,
+        "frame_count": 37485,
+        "output_frame": 138033,
+        "gain": 5.82269815
+      },
+      {
+        "start_frame": 638568,
+        "frame_count": 43659,
+        "output_frame": 175518,
+        "gain": 8.57564738
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-386007.wav",
+    "sha256": "f25028be4e8499edee7dcffddfb7de53b3a3bdcd1e3fde774f3ab03d579275c7",
+    "author": "kessir",
+    "page": "https://freesound.org/people/kessir/sounds/386007/",
+    "license": "CC0-1.0",
+    "original": "386007_4521595-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/386/386007_4521595-hq.mp3",
+    "title": "Rabbit Thump on Soil",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=60, extraits concaténés avec gain individuel, positions en trames, compression par extrait avant gain (tanh, seuil 7 × RMS)",
+    "excerpts": [
+      {
+        "start_frame": 24696,
+        "frame_count": 18522,
+        "output_frame": 0,
+        "gain": 1.69496998
+      },
+      {
+        "start_frame": 167580,
+        "frame_count": 20727,
+        "output_frame": 18522,
+        "gain": 2.21226853
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-412017.wav",
+    "sha256": "6220d704be0b7b80dc403865f3659dc4bd3f312bc25035f69146bf4bf0af3b25",
+    "author": "skymary",
+    "page": "https://freesound.org/people/skymary/sounds/412017/",
+    "license": "CC0-1.0",
+    "original": "412017_3652520-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/412/412017_3652520-hq.mp3",
+    "title": "cat meow short",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 4410,
+        "frame_count": 63063,
+        "output_frame": 0,
+        "gain": 2.35362253
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-440866.wav",
+    "sha256": "a3ae4f58f09e49faf0a3ba45a1971a2286a518fb272b55ea022a00098e588acd",
+    "author": "v23",
+    "page": "https://freesound.org/people/v23/sounds/440866/",
+    "license": "CC0-1.0",
+    "original": "440866_1751509-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/440/440866_1751509-hq.mp3",
+    "title": "Angry big dog barking - Close [d15].wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 2205,
+        "frame_count": 48069,
+        "output_frame": 0,
+        "gain": 1.8169911
+      },
+      {
+        "start_frame": 75852,
+        "frame_count": 26019,
+        "output_frame": 48069,
+        "gain": 1.80383022
+      },
+      {
+        "start_frame": 119070,
+        "frame_count": 38808,
+        "output_frame": 74088,
+        "gain": 1.84992423
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-461526.wav",
+    "sha256": "4b68f84fee5646fe69ba5130b9205a2fdea2e32114a4e4b93291355e41a3c5ad",
+    "author": "15GPanskaBokstefflova_Nicola",
+    "page": "https://freesound.org/people/15GPanskaBokstefflova_Nicola/sounds/461526/",
+    "license": "CC0-1.0",
+    "original": "461526_9678908-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/461/461526_9678908-hq.mp3",
+    "title": "dog_whining 2.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=300, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 93051,
+        "frame_count": 28224,
+        "output_frame": 0,
+        "gain": 2.35184437
+      },
+      {
+        "start_frame": 416745,
+        "frame_count": 29988,
+        "output_frame": 28224,
+        "gain": 1.60337883
+      },
+      {
+        "start_frame": 515529,
+        "frame_count": 54243,
+        "output_frame": 58212,
+        "gain": 1.79615435
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-468232.wav",
+    "sha256": "60b2a44285f99dd2ad2ea5420756a590b961b308714929d84013b02a7d98a10b",
+    "author": "dedakoo",
+    "page": "https://freesound.org/people/dedakoo/sounds/468232/",
+    "license": "CC0-1.0",
+    "original": "468232_2498646-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/468/468232_2498646-hq.mp3",
+    "title": "jungle.Parrot.Tambopata.m4a",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=830, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 3969,
+        "frame_count": 53802,
+        "output_frame": 0,
+        "gain": 1.99756798
+      },
+      {
+        "start_frame": 178164,
+        "frame_count": 60417,
+        "output_frame": 53802,
+        "gain": 2.06446821
+      },
+      {
+        "start_frame": 420714,
+        "frame_count": 51597,
+        "output_frame": 114219,
+        "gain": 8.38507744
+      },
+      {
+        "start_frame": 179487,
+        "frame_count": 50274,
+        "output_frame": 165816,
+        "gain": 2.06446821
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-474945.wav",
+    "sha256": "4313a80b4676b4f956615f51ccc3f828a62f7bb1abe5188f55e4afde9efb1894",
+    "author": "sarena6487528",
+    "page": "https://freesound.org/people/sarena6487528/sounds/474945/",
+    "license": "CC0-1.0",
+    "original": "474945_10104750-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/474/474945_10104750-hq.mp3",
+    "title": "Goose 1.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 16317,
+        "frame_count": 44541,
+        "output_frame": 0,
+        "gain": 6.34812134
+      },
+      {
+        "start_frame": 140238,
+        "frame_count": 35721,
+        "output_frame": 44541,
+        "gain": 7.66502924
+      },
+      {
+        "start_frame": 299880,
+        "frame_count": 42336,
+        "output_frame": 80262,
+        "gain": 9.34822823
+      },
+      {
+        "start_frame": 180810,
+        "frame_count": 39690,
+        "output_frame": 122598,
+        "gain": 8.79677852
+      },
+      {
+        "start_frame": 357210,
+        "frame_count": 32634,
+        "output_frame": 162288,
+        "gain": 11.36116788
+      },
+      {
+        "start_frame": 651798,
+        "frame_count": 51156,
+        "output_frame": 194922,
+        "gain": 9.06907502
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-482732.wav",
+    "sha256": "609133b9cd66bf183c4891f274963d064d33ba58b220ccecce2388b26703be29",
+    "author": "davi-sh",
+    "page": "https://freesound.org/people/davi-sh/sounds/482732/",
+    "license": "CC0-1.0",
+    "original": "482732_1324102-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/482/482732_1324102-hq.mp3",
+    "title": "A rabbit is eating a cucumber",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=400, extraits concaténés avec gain individuel, positions en trames, compression par extrait avant gain (tanh, seuil 7 × RMS)",
+    "excerpts": [
+      {
+        "start_frame": 167580,
+        "frame_count": 49392,
+        "output_frame": 0,
+        "gain": 11.24511337
+      },
+      {
+        "start_frame": 796005,
+        "frame_count": 46305,
+        "output_frame": 49392,
+        "gain": 11.12889221
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-507093.wav",
+    "sha256": "2cd07800356239adba4ec8518f0b33263571146715394adb71eb8e1714755be7",
+    "author": "paulprit",
+    "page": "https://freesound.org/people/paulprit/sounds/507093/",
+    "license": "CC0-1.0",
+    "original": "507093_8682843-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/507/507093_8682843-hq.mp3",
+    "title": "Fish Splashing Release 2.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=65, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 76734,
+        "frame_count": 29106,
+        "output_frame": 0,
+        "gain": 2.57828761
+      },
+      {
+        "start_frame": 9702,
+        "frame_count": 65709,
+        "output_frame": 29106,
+        "gain": 1.37248168
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-507094.wav",
+    "sha256": "6562316cd6f6bcc5c2054c604ef68c5626f42e238d0dc8de8253068bd266882d",
+    "author": "paulprit",
+    "page": "https://freesound.org/people/paulprit/sounds/507094/",
+    "license": "CC0-1.0",
+    "original": "507094_8682843-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/507/507094_8682843-hq.mp3",
+    "title": "Fish Splashing Release 1.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=65, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 15876,
+        "frame_count": 22491,
+        "output_frame": 0,
+        "gain": 1.93456692
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-508686.wav",
+    "sha256": "9c6310f743ca21afd34546e97ab2d3efd28ab7dbe6135f2cee10cc0f1103d258",
+    "author": "megrez7274",
+    "page": "https://freesound.org/people/megrez7274/sounds/508686/",
+    "license": "CC0-1.0",
+    "original": "508686_10953321-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/508/508686_10953321-hq.mp3",
+    "title": "SND_CatHighMeows.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 4410,
+        "frame_count": 21609,
+        "output_frame": 0,
+        "gain": 4.51972414
+      },
+      {
+        "start_frame": 39690,
+        "frame_count": 24696,
+        "output_frame": 21609,
+        "gain": 4.84318942
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-510917.wav",
+    "sha256": "3ce4466967a03c0a53aa9fb067b7e5181bdf377b91e891da95e1d26f965a39a5",
+    "author": "Lydmakeren",
+    "page": "https://freesound.org/people/Lydmakeren/sounds/510917/",
+    "license": "CC0-1.0",
+    "original": "510917_11157357-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/510/510917_11157357-hq.mp3",
+    "title": "Seagulls_short.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=550, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 134064,
+        "frame_count": 71883,
+        "output_frame": 0,
+        "gain": 3.26777063
+      },
+      {
+        "start_frame": 329427,
+        "frame_count": 77175,
+        "output_frame": 71883,
+        "gain": 2.19396353
+      },
+      {
+        "start_frame": 241227,
+        "frame_count": 85995,
+        "output_frame": 149058,
+        "gain": 2.2431706
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-537587.wav",
+    "sha256": "13959b40b18722bf528d4970970e5c89ea7f04ffb485e473f7899b18434bb6ba",
+    "author": "craigsays",
+    "page": "https://freesound.org/people/craigsays/sounds/537587/",
+    "license": "CC0-1.0",
+    "original": "537587_11971718-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/537/537587_11971718-hq.mp3",
+    "title": "red fox screeching.mp3",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=330, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 367794,
+        "frame_count": 43218,
+        "output_frame": 0,
+        "gain": 6.48871287
+      },
+      {
+        "start_frame": 661500,
+        "frame_count": 40572,
+        "output_frame": 43218,
+        "gain": 5.76074023
+      },
+      {
+        "start_frame": 751464,
+        "frame_count": 56448,
+        "output_frame": 83790,
+        "gain": 10.21899056
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-653533.wav",
+    "sha256": "a8d924f1d51c2d1c86259b9de907ae9cd21226ffd07260cee43ef835b75d897c",
+    "author": "L.Finck",
+    "page": "https://freesound.org/people/L.Finck/sounds/653533/",
+    "license": "CC0-1.0",
+    "original": "653533_14042309-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/653/653533_14042309-hq.mp3",
+    "title": "Deer rut - Brame Cerf 02.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=85, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 287973,
+        "frame_count": 67032,
+        "output_frame": 0,
+        "gain": 6.91384786
+      },
+      {
+        "start_frame": 440559,
+        "frame_count": 69237,
+        "output_frame": 67032,
+        "gain": 5.93227251
+      },
+      {
+        "start_frame": 1095003,
+        "frame_count": 77175,
+        "output_frame": 136269,
+        "gain": 7.3332391
+      },
+      {
+        "start_frame": 364707,
+        "frame_count": 60858,
+        "output_frame": 213444,
+        "gain": 6.42841507
+      },
+      {
+        "start_frame": 580356,
+        "frame_count": 62181,
+        "output_frame": 274302,
+        "gain": 7.59258537
+      },
+      {
+        "start_frame": 1308006,
+        "frame_count": 71883,
+        "output_frame": 336483,
+        "gain": 5.30091103
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-670176.wav",
+    "sha256": "efadca0499291bc90ce8ceb25890c8a26442cd96d7d4702bf0ebb33eab37bae1",
+    "author": "freemaster2",
+    "page": "https://freesound.org/people/freemaster2/sounds/670176/",
+    "license": "CC0-1.0",
+    "original": "670176_334103-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/670/670176_334103-hq.mp3",
+    "title": "House sparrows",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=1650, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 11907,
+        "frame_count": 54684,
+        "output_frame": 0,
+        "gain": 1.22406881
+      },
+      {
+        "start_frame": 123039,
+        "frame_count": 31752,
+        "output_frame": 54684,
+        "gain": 3.50410581
+      },
+      {
+        "start_frame": 492156,
+        "frame_count": 45423,
+        "output_frame": 86436,
+        "gain": 0.98906549
+      },
+      {
+        "start_frame": 305172,
+        "frame_count": 17640,
+        "output_frame": 131859,
+        "gain": 1.40492384
+      },
+      {
+        "start_frame": 429093,
+        "frame_count": 18522,
+        "output_frame": 149499,
+        "gain": 1.64023447
+      },
+      {
+        "start_frame": 385875,
+        "frame_count": 18963,
+        "output_frame": 168021,
+        "gain": 1.98356671
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-719115.wav",
+    "sha256": "11aa61f1e4fac78fff37a50dccbe4652026d0d2afc19e340194a12ad62369eb7",
+    "author": "OwennewO",
+    "page": "https://freesound.org/people/OwennewO/sounds/719115/",
+    "license": "CC0-1.0",
+    "original": "719115_11244040-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/719/719115_11244040-hq.mp3",
+    "title": "Ducks Quacking To Each Other",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 1764,
+        "frame_count": 53361,
+        "output_frame": 0,
+        "gain": 3.42506945
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-732521.wav",
+    "sha256": "f87dd0cf3a0fdf2c636a99355cf480e3401d95a695d9428925d24f418a89282f",
+    "author": "Lukey1028",
+    "page": "https://freesound.org/people/Lukey1028/sounds/732521/",
+    "license": "CC0-1.0",
+    "original": "732521_13416215-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/732/732521_13416215-hq.mp3",
+    "title": "Begging Meow",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 882,
+        "frame_count": 48951,
+        "output_frame": 0,
+        "gain": 59.29447619
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-856996.wav",
+    "sha256": "7533235f8584e03ea12d400d38d8699a5d036770d00c26f5679440266ada76ba",
+    "author": "samrad20",
+    "page": "https://freesound.org/people/samrad20/sounds/856996/",
+    "license": "CC0-1.0",
+    "original": "856996_13888274-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/856/856996_13888274-hq.mp3",
+    "title": "Parrot Screaming Chirps",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=155, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 4410,
+        "frame_count": 38367,
+        "output_frame": 0,
+        "gain": 0.79356574
+      },
+      {
+        "start_frame": 3528,
+        "frame_count": 40131,
+        "output_frame": 38367,
+        "gain": 0.79356574
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-865257.wav",
+    "sha256": "48b42d7410e224f2cd2899367ccea7750d34ab471e99b4530d675dd435651bde",
+    "author": "SoundsLikeYukon",
+    "page": "https://freesound.org/people/SoundsLikeYukon/sounds/865257/",
+    "license": "CC0-1.0",
+    "original": "865257_1544275-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/865/865257_1544275-hq.mp3",
+    "title": "Fox barking in Riverdale",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=300, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 938448,
+        "frame_count": 39249,
+        "output_frame": 0,
+        "gain": 1.81805227
+      },
+      {
+        "start_frame": 1080891,
+        "frame_count": 44541,
+        "output_frame": 39249,
+        "gain": 2.13527223
+      },
+      {
+        "start_frame": 1242297,
+        "frame_count": 44541,
+        "output_frame": 83790,
+        "gain": 1.91596246
+      }
+    ]
   }
 ]

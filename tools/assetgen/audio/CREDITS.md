@@ -30,6 +30,29 @@ original du souffle de la prise de pluie passé dans des résonateurs. Aucun son
 | [daalvinz](https://freesound.org/people/daalvinz/sounds/394231/), [esperar](https://freesound.org/people/esperar/sounds/170779/), [DAN2008](https://freesound.org/people/DAN2008/sounds/165011/) et [egomassive](https://freesound.org/people/egomassive/sounds/536751/) | Jeu vocal des villageois, murmures et réactions | CC0 1.0 |
 | [AppleCorey](https://freesound.org/people/AppleCorey/sounds/689240/) et [MrGungus](https://freesound.org/people/MrGungus/sounds/840618/) | Souffles et bruitages de bouche pour les créatures hostiles | CC0 1.0 |
 
+### Nouvelles voix animales
+
+Extraits de Freesound (aperçus HQ) et d’iNaturalist (capybara), filtrés, découpés,
+ajustés en niveau et parfois transposés. Les réactions sont des montages de sons
+ordinaires. Le lapin grignote, éternue ou tape du pied. Pour le requin, on entend
+les remous enregistrés lors de la remise à l’eau de poissons.
+
+| Animal | Auteur et enregistrement | Licence |
+| --- | --- | --- |
+| Lapin | [davi-sh · 482732](https://freesound.org/people/davi-sh/sounds/482732/), [lucyve · 205576](https://freesound.org/people/lucyve/sounds/205576/), [kessir · 386007](https://freesound.org/people/kessir/sounds/386007/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Cerf | [L.Finck · 653533](https://freesound.org/people/L.Finck/sounds/653533/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Renard | [SoundsLikeYukon · 865257](https://freesound.org/people/SoundsLikeYukon/sounds/865257/), [craigsays · 537587](https://freesound.org/people/craigsays/sounds/537587/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Capybara | [Stan Rullman · 288393](https://www.inaturalist.org/observations/90187694) | [CC BY](https://creativecommons.org/licenses/by/), © Stan Rullman |
+| Canard | [OwennewO · 719115](https://freesound.org/people/OwennewO/sounds/719115/), [calodas · 188376](https://freesound.org/people/calodas/sounds/188376/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Oie | [sarena6487528 · 474945](https://freesound.org/people/sarena6487528/sounds/474945/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Moineau | [freemaster2 · 670176](https://freesound.org/people/freemaster2/sounds/670176/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Chat | [tuberatanka · 110011](https://freesound.org/people/tuberatanka/sounds/110011/), [Lukey1028 · 732521](https://freesound.org/people/Lukey1028/sounds/732521/), [freemaster2 · 66518](https://freesound.org/people/freemaster2/sounds/66518/), [megrez7274 · 508686](https://freesound.org/people/megrez7274/sounds/508686/), [skymary · 412017](https://freesound.org/people/skymary/sounds/412017/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Chien | [v23 · 440866](https://freesound.org/people/v23/sounds/440866/), [15GPanskaBokstefflova_Nicola · 461526](https://freesound.org/people/15GPanskaBokstefflova_Nicola/sounds/461526/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Requin | [paulprit · 507094](https://freesound.org/people/paulprit/sounds/507094/), [paulprit · 507093](https://freesound.org/people/paulprit/sounds/507093/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Biche | [msantoro11 · 351113](https://freesound.org/people/msantoro11/sounds/351113/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Perroquet | [dedakoo · 468232](https://freesound.org/people/dedakoo/sounds/468232/), [samrad20 · 856996](https://freesound.org/people/samrad20/sounds/856996/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Mouette | [nigelcoop · 75195](https://freesound.org/people/nigelcoop/sounds/75195/), [Lydmakeren · 510917](https://freesound.org/people/Lydmakeren/sounds/510917/), [steaq · 263786](https://freesound.org/people/steaq/sounds/263786/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
 Les extraits d'animaux reposent sur leurs appels ordinaires. Les réactions en jeu sont des
 coupes et, pour certaines, des transpositions. Chaque fichier importé, sa page individuelle,
 les positions des extraits et son empreinte figurent dans `tools/assetgen/audio/sources.json`.

@@ -93,7 +93,10 @@ fn push(world: &mut World, entity: Entity, key: String) {
 fn sounds_of(world: &World, entity: Entity) -> Option<MobSounds> {
     let kind = world.get::<Mob>(entity)?.kind;
     let registry = world.get_resource::<Arc<MobRegistry>>()?;
-    Some(registry.get(kind)?.sounds.clone())
+    let variant = world
+        .get::<super::variants::Variant>(entity)
+        .map_or(0, |v| v.0);
+    Some(registry.get(kind)?.sounds_for(variant).clone())
 }
 
 /// Le cri d'une créature qu'on vient de frapper. Un coup fatal laisse la place au cri de mort.
@@ -155,6 +158,38 @@ mod tests {
 
     fn heard(world: &mut World) -> Vec<Cry> {
         std::mem::take(&mut world.resource_mut::<Cries>().0)
+    }
+
+    #[test]
+    fn variant_calls_are_loaded_and_follow_the_animal() {
+        let mut world = sim();
+        let registry = world.resource::<Arc<MobRegistry>>().clone();
+        let keys = registry.voice_keys();
+        for (species, breed, voice) in [
+            ("core:bird", "gull", "gull"),
+            ("core:bird", "parrot", "parrot"),
+            ("core:bird", "sparrow", "bird"),
+            ("core:deer", "stag", "deer"),
+            ("core:deer", "doe", "doe"),
+        ] {
+            let kind = registry.id(species).unwrap();
+            let def = registry.get(kind).unwrap();
+            let mob = spawn_mob(&mut world, kind, Vec3::new(5.5, 60.0, 5.5)).unwrap();
+            world.insert(
+                mob,
+                super::super::variants::Variant(def.variant_id(breed).unwrap()),
+            );
+            let sounds = sounds_of(&world, mob).unwrap();
+            for (event, key) in
+                ["idle", "hurt", "death"]
+                    .into_iter()
+                    .zip([sounds.idle, sounds.hurt, sounds.death])
+            {
+                let key = key.unwrap();
+                assert_eq!(key, format!("core:{voice}_{event}"));
+                assert!(keys.contains(&key));
+            }
+        }
     }
 
     #[test]

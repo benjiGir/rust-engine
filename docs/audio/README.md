@@ -87,3 +87,38 @@ fenêtre par `com.apple.hiservices-xpcservice` sur macOS. Le serveur de contrôl
 répond pas et le processus a été arrêté. L'écoute depuis la partie reste donc à
 confirmer ; les quatre fichiers d'écoute ci-dessus permettent de juger la banque
 sans carte son ni fenêtre de jeu.
+
+## Faune et animaux domestiques
+
+[Écouter les 13 voix et bruitages](13-faune.wav) dans un montage de 39 secondes.
+Chaque case dure trois secondes. Les extraits sont lus par le décodeur du jeu,
+sans spatialisation ni variation aléatoire de hauteur.
+
+| Début | Animal | Début | Animal |
+| --- | --- | --- | --- |
+| 0 s | Lapin | 21 s | Moineau |
+| 3 s | Cerf | 24 s | Perroquet |
+| 6 s | Biche | 27 s | Mouette |
+| 9 s | Renard | 30 s | Chat |
+| 12 s | Capybara | 33 s | Chien |
+| 15 s | Canard | 36 s | Requin |
+| 18 s | Oie | | |
+
+Les 75 WAV proviennent de 26 enregistrements. Les douze voix terrestres et
+aériennes disposent chacune de trois prises au repos, deux en réaction à un coup
+et une à la mort. Les deux réactions et le dernier remous du requin sont des
+éclaboussures. Le requin reste silencieux au repos.
+
+Le champ facultatif `sounds` d'une variante remplace la voix entière définie
+pour l'espèce dans `entities.ron`. Le moineau reprend ainsi la voix de base
+de l'oiseau, tandis que le perroquet et la mouette ont leurs propres appels.
+
+Les [crédits](../../assets/core/sounds/CREDITS.md) accompagnent les prises.
+Les coupes sont dans `tools/assetgen/audio/recordings.ron`. Le fichier
+`tools/assetgen/audio/sources.json` conserve les positions dans les enregistrements
+originaux, les filtres et les empreintes des sources PCM.
+
+```sh
+cargo run -p assetgen -- --sounds-only
+cargo run -p voxel --example audio_review -- assets/core/sounds fauna docs/audio/13-faune.wav
+```

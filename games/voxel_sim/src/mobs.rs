@@ -323,7 +323,11 @@ impl MobRegistry {
                 breeds: entry.breeds,
                 brain: entry.brain,
                 boss: entry.boss,
-                variants: entry.variants.into_iter().map(Into::into).collect(),
+                variants: entry
+                    .variants
+                    .into_iter()
+                    .map(|v| v.load(namespace))
+                    .collect(),
                 fleece: entry.fleece,
                 spit: entry.spit,
                 horse_coat: entry.horse_coat,
@@ -343,7 +347,15 @@ impl MobRegistry {
         let mut keys: Vec<String> = self
             .defs
             .iter()
-            .flat_map(|def| def.sounds.keys().cloned())
+            .flat_map(|def| {
+                def.sounds.keys().chain(
+                    def.variants
+                        .iter()
+                        .filter_map(|v| v.sounds.as_ref())
+                        .flat_map(|sounds| sounds.keys()),
+                )
+            })
+            .cloned()
             .collect();
         keys.sort();
         keys.dedup();

@@ -8,7 +8,7 @@
 //! Un petit prend la variante d'un de ses parents, tirée au sort : les races se croisent.
 use serde::Deserialize;
 
-use crate::mobs::{MobDef, MobPart};
+use crate::mobs::{MobDef, MobPart, voices::MobSounds};
 
 /// Une variante telle qu'écrite dans `entities.ron`.
 #[derive(Debug, Clone, Deserialize)]
@@ -18,6 +18,7 @@ pub(crate) struct VariantEntry {
     pub name: String,
     pub biomes: Vec<String>,
     pub parts: Vec<MobPart>,
+    pub sounds: Option<MobSounds>,
 }
 
 /// Une variante chargée.
@@ -27,15 +28,17 @@ pub struct MobVariant {
     pub name: String,
     pub biomes: Vec<String>,
     pub parts: Vec<MobPart>,
+    pub sounds: Option<MobSounds>,
 }
 
-impl From<VariantEntry> for MobVariant {
-    fn from(entry: VariantEntry) -> Self {
+impl VariantEntry {
+    pub fn load(self, namespace: &str) -> MobVariant {
         MobVariant {
-            id: entry.id,
-            name: entry.name,
-            biomes: entry.biomes,
-            parts: entry.parts,
+            id: self.id,
+            name: self.name,
+            biomes: self.biomes,
+            parts: self.parts,
+            sounds: self.sounds.map(|sounds| sounds.qualify(namespace)),
         }
     }
 }
@@ -45,6 +48,15 @@ impl From<VariantEntry> for MobVariant {
 pub struct Variant(pub u8);
 
 impl MobDef {
+    /// Une voix de variante remplace la banque entière, sinon la voix de base reste active.
+    pub fn sounds_for(&self, variant: u8) -> &MobSounds {
+        variant
+            .checked_sub(1)
+            .and_then(|i| self.variants.get(i as usize))
+            .and_then(|v| v.sounds.as_ref())
+            .unwrap_or(&self.sounds)
+    }
+
     /// Le corps d'une variante (celui de base si elle est inconnue).
     pub fn parts_for(&self, variant: u8) -> &[MobPart] {
         variant
