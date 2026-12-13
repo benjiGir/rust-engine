@@ -14,7 +14,7 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
     let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
     eprintln!("Ciel testé sur {:?}", adapter.get_info());
     let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
-    let mut sky = SkyPass::new(&device, FORMAT, DEPTH);
+    let mut sky = SkyPass::new(&device, &queue, FORMAT, DEPTH);
     let size = wgpu::Extent3d {
         width: WIDTH,
         height: HEIGHT,
@@ -65,7 +65,6 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
     };
     let mut draw = |camera: Camera, direction, weather, horizon, clear_depth| {
         sky.prepare(
-            &queue,
             &camera,
             WIDTH as f32 / HEIGHT as f32,
             Sun {
@@ -76,7 +75,7 @@ fn sky_renders_bodies_weather_and_respects_scene_depth() {
             horizon,
         );
         let mut encoder = device.create_command_encoder(&Default::default());
-        sky.encode_clouds(&device, &mut encoder, [WIDTH, HEIGHT], None);
+        sky.encode_clouds(&device, &queue, &mut encoder, [WIDTH, HEIGHT], None);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {

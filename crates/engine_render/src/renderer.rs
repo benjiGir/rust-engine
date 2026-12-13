@@ -594,7 +594,7 @@ impl Renderer {
         surface.configure(&device, &config);
         let format = config.format;
         let depth_view = create_depth_view(&device, &config);
-        let sky_pass = SkyPass::new(&device, format, DEPTH_FORMAT);
+        let sky_pass = SkyPass::new(&device, &queue, format, DEPTH_FORMAT);
 
         let camera_layout = camera_bind_layout(&device);
         let camera_binding = |label| {
@@ -1521,7 +1521,6 @@ impl Renderer {
         let draw_sky = self.sky.filter(|_| self.underwater < 0.999);
         if let Some(sky) = draw_sky {
             self.sky_pass.prepare(
-                &self.queue,
                 camera,
                 aspect,
                 self.sun,
@@ -1623,8 +1622,13 @@ impl Renderer {
             }
         }
         if draw_sky.is_some() {
-            self.sky_pass
-                .encode_clouds(&self.device, &mut encoder, size, begin_timing());
+            self.sky_pass.encode_clouds(
+                &self.device,
+                &self.queue,
+                &mut encoder,
+                size,
+                begin_timing(),
+            );
         }
         // L'eau lit une copie du décor (voir `water.rs`).
         let copy_scene = self.water_reflections

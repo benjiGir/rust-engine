@@ -129,11 +129,15 @@ Le bras porte une manche vert grisé et un poignet couleur cuir. Les habitants p
 des tabliers et accessoires associés à leur métier ; la faune utilise des tons naturels.
 Le ciel passe du bleu profond au zénith à une brume claire à l'horizon. La
 diffusion de la lumière réchauffe le ciel du côté du soleil. Les disques
-solaire et lunaire sont agrandis pour rester lisibles. La lune montre ses
-mers et ses cratères. Les étoiles de plusieurs magnitudes tournent avec le
-cycle et se regroupent autour d'une faible bande galactique. Les nuages ont
-une densité en trois dimensions et s'assombrissent dans leur propre ombre.
-Ils sont calculés à demi-résolution sur chaque axe, puis composés derrière
+solaire et lunaire sont agrandis pour rester lisibles. Le soleil a un bord
+assombri et une couronne, et s'aplatit près de l'horizon. La lune montre ses
+mers, ses cratères et un cratère à rayons. Les étoiles de plusieurs magnitudes
+tournent avec le cycle et se regroupent autour d'une faible bande galactique.
+Les cumulus ont une base plate et des sommets bourgeonnants, tirés de deux
+volumes de bruit calculés au lancement ; ils s'assombrissent dans leur propre
+ombre, se bordent de lumière à contre-jour et sont éclairés par la lune la
+nuit. Un voile de cirrus passe au-dessus d'eux. Les nuages sont calculés à
+demi-résolution sur chaque axe, accumulés d'une image à l'autre, puis composés derrière
 le terrain. Le ciel reste indépendant du pack de textures et le brouillard
 le relie au relief lointain. Les dimensions à ciel fixe gardent la couleur
 choisie dans leur `dimensions.ron`.

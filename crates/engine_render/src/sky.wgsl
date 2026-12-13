@@ -8,12 +8,22 @@ struct SkyUniform {
     zenith: vec4<f32>, // teinte du lieu (rgb) et sa force
     weather: vec3<f32>, // couverture, éclair, secondes
     seed: u32,
-    drift: vec4<f32>, // xy : le chemin des nuages, en blocs
+    drift: vec4<f32>, // le chemin des nuages, en blocs : xy maintenant, zw à l'image d'avant
+    // La caméra de l'image précédente, pour retrouver chaque nuage dans l'historique.
+    previous_right: vec4<f32>,
+    previous_up: vec4<f32>,
+    previous_forward: vec4<f32>,
+    previous_eye: vec4<f32>, // w : part gardée de l'historique (0 : aucun)
 };
 
 @group(0) @binding(0) var<uniform> sky: SkyUniform;
 @group(1) @binding(0) var cloud_image: texture_2d<f32>;
 @group(1) @binding(1) var cloud_sampler: sampler;
+// La passe des nuages seulement : les volumes de bruit et l'image précédente.
+@group(1) @binding(2) var shape_noise: texture_3d<f32>;
+@group(1) @binding(3) var detail_noise: texture_3d<f32>;
+@group(1) @binding(4) var noise_sampler: sampler;
+@group(1) @binding(5) var cloud_history: texture_2d<f32>;
 
 struct SkyVertex {
     @builtin(position) position: vec4<f32>,
@@ -87,58 +97,126 @@ fn stars(ray: vec3<f32>) -> vec3<f32> {
     return star_color * strength + vec3(0.0045, 0.0050, 0.0086) * band * dust;
 }
 
-fn crater(uv: vec2<f32>, salt: u32) -> f32 {
-    let cell = vec2<i32>(floor(uv));
-    let offset = vec2(hash(cell, salt), hash(cell, salt + 37u)) * 0.42 + 0.29;
-    let delta = fract(uv) - offset;
-    let radius = mix(0.11, 0.28, hash(cell, salt + 19u));
-    let r = length(delta) / radius;
-    let bowl = 1.0 - smoothstep(0.42, 0.95, r);
-    let rim = smoothstep(0.68, 0.90, r) * (1.0 - smoothstep(0.93, 1.06, r));
-    let relief = clamp(dot(delta / radius, vec2(0.70, 0.35)), -1.0, 1.0);
-    return (-0.17 * bowl + rim * (0.10 + 0.15 * relief)) * step(0.31, hash(cell, salt + 81u));
+// Des cratères posés sur la sphère (et non sur le disque) : ils s'écrasent vers le bord.
+fn craters(sphere: vec3<f32>, frequency: f32, salt: u32, lit: vec3<f32>) -> f32 {
+    let p = sphere * frequency;
+    let base = vec3<i32>(floor(p - 0.5));
+    var shade = 0.0;
+    for (var i = 0u; i < 8u; i += 1u) {
+        let cell = base + vec3<i32>(vec3(i & 1u, (i >> 1u) & 1u, i >> 2u));
+        let key = bitcast<vec3<u32>>(cell);
+        let bits = (key.x * 0x8da6b343u) ^ (key.y * 0xd8163841u) ^ (key.z * 0xcb1ab31fu) ^ salt;
+        if hash_bits(bits) < 0.45 {
+            continue;
+        }
+        let center = vec3<f32>(cell) + 0.25
+            + 0.5 * vec3(hash_bits(bits ^ 1u), hash_bits(bits ^ 2u), hash_bits(bits ^ 3u));
+        let size = hash_bits(bits ^ 4u);
+        let delta = (p - center) / mix(0.24, 0.62, size * size);
+        let r = length(delta);
+        if r < 1.35 {
+            let floor_shade = 1.0 - smoothstep(0.55, 0.95, r);
+            let rim = smoothstep(0.62, 0.95, r) * (1.0 - smoothstep(0.95, 1.35, r));
+            // La paroi face à la lumière s'éclaire, celle qui lui tourne le dos s'assombrit.
+            let slope = dot(delta / max(r, 0.001), lit);
+            shade += rim * (0.10 + 0.24 * slope) - floor_shade * (0.10 + 0.16 * slope);
+        }
+    }
+    return shade;
 }
 
-fn moon_surface(ray: vec3<f32>, direction: vec3<f32>, radius: f32) -> vec3<f32> {
-    let axis = select(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), abs(direction.y) > 0.98);
-    let right = normalize(cross(axis, direction));
-    let up = cross(direction, right);
-    let uv = vec2(dot(ray, right), dot(ray, up)) / radius;
-    let depth = sqrt(max(1.0 - dot(uv, uv), 0.0));
-    let sphere = vec3(uv, depth);
-    let terrain = volume_noise(sphere * 3.2 + vec3(3.0, 7.0, 12.0), 17u) * 0.75
-        + volume_noise(sphere * 8.4, 67u) * 0.25;
-    let maria = smoothstep(0.37, 0.66, terrain);
-    let craters = crater(uv * 3.4 + 21.0, 291u) + crater(uv * 8.2 + 7.6, 117u) * 0.55;
-    let light = max(dot(sphere, vec3(-0.25, 0.19, 0.95)), 0.0);
-    let albedo = mix(0.26, 0.83, maria) + craters;
-    return vec3(0.95, 0.97, 1.0) * max(albedo, 0.08) * (0.13 + 0.98 * sqrt(light));
+fn moon_surface(uv: vec2<f32>) -> vec3<f32> {
+    let sphere = vec3(uv, sqrt(max(1.0 - dot(uv, uv), 0.0)));
+    let lit = normalize(vec3(-0.45, 0.28, 0.85));
+    // Les mers : de grandes plaines de basalte, aux côtes découpées.
+    let broad = volume_noise(sphere * 1.7 + vec3(4.1, 9.3, 2.7), 17u) * 0.66
+        + volume_noise(sphere * 3.9 + 11.0, 41u) * 0.24
+        + volume_noise(sphere * 9.0, 67u) * 0.10;
+    let mare = smoothstep(0.47, 0.60, broad);
+    let grain = volume_noise(sphere * 23.0, 101u) - 0.5;
+    var albedo = mix(0.80, 0.38, mare) + grain * 0.17;
+    albedo += craters(sphere, 3.1, 291u, lit) * (1.0 - 0.45 * mare);
+    albedo += craters(sphere, 7.3, 117u, lit) * 0.62;
+    albedo += craters(sphere, 15.0, 733u, lit) * 0.34;
+    // Un jeune cratère clair et ses rayons, au sud.
+    let young = normalize(vec3(-0.16, -0.66, 0.73));
+    let offset = sphere - young;
+    let reach = length(offset);
+    let around = atan2(dot(offset, vec3(0.0, 0.74, 0.67)), offset.x);
+    let rays = smoothstep(0.52, 0.82, noise(vec2(around * 7.0, reach * 1.3), 557u));
+    albedo += rays * 0.17 * exp(-2.3 * reach) * smoothstep(0.07, 0.16, reach);
+    albedo += 0.30 * (1.0 - smoothstep(0.035, 0.075, reach));
+    let light = 0.30 + 0.70 * pow(max(dot(sphere, lit), 0.0), 0.45);
+    let tint = mix(vec3(0.99, 0.97, 0.93), vec3(0.85, 0.90, 1.0), mare);
+    return tint * max(albedo, 0.1) * light * 0.95;
 }
 
 const CLOUD_BOTTOM: f32 = 202.0;
-const CLOUD_TOP: f32 = 284.0;
+const CLOUD_TOP: f32 = 300.0;
+const CLOUD_STEPS: u32 = 26u;
+const CIRRUS_HEIGHT: f32 = 620.0;
 
-fn cloud_density(position: vec3<f32>, drift: vec2<f32>, overcast: f32, detail: f32) -> f32 {
-    let h = (position.y - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM);
+fn remap(value: f32, low: f32, high: f32) -> f32 {
+    return clamp((value - low) / (high - low), 0.0, 1.0);
+}
+
+// La météo à grande échelle : la formule que reprennent les reflets de l'eau.
+fn cloud_weather(p: vec2<f32>) -> f32 {
+    return 0.72 * noise(p * 0.0048, sky.seed) + 0.28 * noise(p * 0.011 + 41.3, sky.seed + 5u);
+}
+
+// `q` suit le nuage (dérive retirée), `h` va de 0 (la base) à 1 (le plafond).
+fn cloud_density(q: vec3<f32>, h: f32, weather: f32, overcast: f32, detail: f32) -> f32 {
     if h <= 0.0 || h >= 1.0 {
         return 0.0;
     }
-    let p = position.xz - drift;
-    let weather = 0.72 * noise(p * 0.0048, sky.seed) + 0.28 * noise(p * 0.011 + 41.3, sky.seed + 5u);
-    let ceiling = mix(0.36, 1.0, smoothstep(0.32, 0.82, weather + overcast * 0.12));
-    let taper = smoothstep(0.55 * ceiling, ceiling, h);
-    let edge = mix(0.535, 0.29, overcast) + taper * 0.45;
-    if weather * 0.64 + 0.36 < edge {
+    let coverage = smoothstep(0.34, 0.74, weather + overcast * 0.42);
+    if coverage <= 0.0 {
         return 0.0;
     }
-    let q = vec3(p.x, position.y - CLOUD_BOTTOM, p.y);
-    let billows = volume_noise(q * vec3(0.019, 0.025, 0.019), sky.seed + 51u);
-    var shape = 0.64 * weather + 0.36 * billows;
-    if detail > 0.0 && shape > edge {
-        let erosion = volume_noise(q * 0.072 + 7.3, sky.seed + 127u);
-        shape -= detail * erosion * 0.095 * (1.0 - smoothstep(edge + 0.06, edge + 0.21, shape));
+    // Base plate, sommet d'autant plus haut que la météo est chargée.
+    let ceiling = mix(0.34, 1.0, smoothstep(0.42, 0.80, weather + overcast * 0.15));
+    let profile = smoothstep(0.0, 0.09, h) * (1.0 - smoothstep(ceiling * 0.45, ceiling, h));
+    if profile <= 0.0 {
+        return 0.0;
     }
-    return smoothstep(edge, edge + 0.16, shape) * smoothstep(0.0, 0.18, h) * (1.0 - taper);
+    let body = textureSampleLevel(shape_noise, noise_sampler, q / 270.0, 0.0).r;
+    let filled = coverage * mix(0.42, 1.0, profile);
+    var density = remap(body, 1.0 - filled * mix(0.80, 1.0, overcast), 1.0) * profile;
+    if density > 0.0 && detail > 0.0 {
+        let grain = textureSampleLevel(detail_noise, noise_sampler, q / 58.0, 0.0).r;
+        // Filaments en bas, choux-fleurs en haut ; seuls les bords sont rongés.
+        let eroding = mix(1.0 - grain, grain, smoothstep(0.08, 0.34, h));
+        density = remap(density, (1.0 - eroding) * 0.52 * detail * (1.0 - density), 1.0);
+    }
+    return clamp(density * 3.0, 0.0, 1.0);
+}
+
+fn phase(cosine: f32, g: f32) -> f32 {
+    let g2 = g * g;
+    return (1.0 - g2) / pow(1.0 + g2 - 2.0 * g * cosine, 1.5);
+}
+
+// Le point du ciel vu à l'image précédente : on mélange avec ce qu'on y avait calculé.
+fn accumulate(current: vec4<f32>, point: vec3<f32>) -> vec4<f32> {
+    let keep = sky.previous_eye.w;
+    if keep <= 0.0 {
+        return current;
+    }
+    let moved = point - vec3(sky.drift.x - sky.drift.z, 0.0, sky.drift.y - sky.drift.w);
+    let d = moved - sky.previous_eye.xyz;
+    let depth = dot(d, sky.previous_forward.xyz);
+    if depth <= 0.0 {
+        return current;
+    }
+    let right = sky.previous_right.xyz;
+    let up = sky.previous_up.xyz;
+    let ndc = vec2(dot(d, right) / dot(right, right), dot(d, up) / dot(up, up)) / depth;
+    let uv = ndc * vec2(0.5, -0.5) + 0.5;
+    if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) {
+        return current;
+    }
+    return mix(current, textureSampleLevel(cloud_history, cloud_sampler, uv, 0.0), keep);
 }
 
 @fragment
@@ -153,66 +231,113 @@ fn fs_clouds(in: SkyVertex) -> @location(0) vec4<f32> {
     let start = max(0.0, min(lower, upper));
     // Les couches s'effacent dans la brume avant l'horizon. Ce plafond borne
     // la longueur à échantillonner même si le rayon frôle le volume.
-    let end = min(min(max(lower, upper), 1780.0), start + 260.0);
-    if end <= start {
-        return vec4(0.0);
-    }
+    let end = min(min(max(lower, upper), 1900.0), start + 620.0);
 
-    let drift = sky.drift.xy;
-    let distance = end - start;
-    let step_size = mix(7.0, 16.0, smoothstep(55.0, 240.0, distance));
-    let jitter = hash(vec2<i32>(in.position.xy), 199u);
-    let step_offset = 0.5 + (jitter - 0.5) * mix(0.07, 0.29, smoothstep(85.0, 245.0, distance));
+    // Décalage des échantillons, différent d'un pixel et d'une image à l'autre : l'accumulation
+    // moyenne ces positions, ce qui remplit les trous entre deux pas.
+    let frame = sky.right.w;
+    let jitter = fract(52.9829189 * fract(dot(in.position.xy, vec2(0.06711056, 0.00583715)))
+        + frame * 0.61803399);
+
+    // Le soleil le jour, la lune la nuit (les deux sont éteints au moment du relais).
+    let lunar = sun.y < -0.13;
+    let source = select(sun, -sun, lunar);
+    let light_dir = normalize(vec3(source.x, max(source.y, 0.08), source.z));
     let day = smoothstep(-0.16, 0.18, sun.y);
-    let dusk = exp(-32.0 * sun.y * sun.y);
-    let toward_sun = max(dot(ray, sun), 0.0);
-    let flash = sky.weather.y;
-    let ambient = mix(vec3(0.005, 0.011, 0.026), vec3(0.34, 0.41, 0.50), day);
-    let light_dir = normalize(vec3(sun.x, max(sun.y, 0.10), sun.z));
-    let light_through_weather = 1.0 - smoothstep(0.56, 0.96, overcast);
-    let direct = mix(vec3(0.99, 0.98, 0.95), vec3(1.0, 0.52, 0.30), dusk * 0.93)
-        * smoothstep(-0.19, 0.05, sun.y) * (0.67 + 0.30 * pow(toward_sun, 7.0));
+    let dusk = exp(-30.0 * sun.y * sun.y);
+    var direct = mix(vec3(1.0, 0.95, 0.86), vec3(1.10, 0.52, 0.26), dusk * 0.95)
+        * smoothstep(-0.13, 0.04, sun.y) * 0.84;
+    if lunar {
+        direct = vec3(0.10, 0.14, 0.24) * smoothstep(0.13, 0.34, -sun.y);
+    }
+    let through_weather = 1.0 - smoothstep(0.50, 0.96, overcast) * 0.92;
+    direct *= through_weather;
+    var sky_light = mix(vec3(0.014, 0.022, 0.048), vec3(0.50, 0.62, 0.82), day);
+    sky_light = mix(sky_light, vec3(0.32, 0.25, 0.46), dusk * 0.65);
+    let base_light = mix(sky_light * 0.62, sky.horizon.rgb * 0.62, 0.35);
+    let cosine = dot(ray, source);
+    // Lobe avant (le liseré à contre-jour) et un peu de retour vers l'observateur.
+    let forward = min(mix(phase(cosine, 0.55), phase(cosine, -0.22), 0.42), 3.2);
+
     var transmission = 1.0;
     var scatter = vec3(0.0);
-    for (var i = 0u; i < 18u; i += 1u) {
-        let base = start + f32(i) * step_size;
-        // Un dernier segment partiel évite une marche quand un rayon gagne un échantillon.
-        let segment = min(step_size, end - base);
-        if segment <= 0.0 {
-            break;
-        }
-        // Décaler légèrement les échantillons évite des stries à l'horizon.
-        let t = base + step_offset * segment;
-        let p = eye + ray * t;
-        let detail = 1.0 - smoothstep(710.0, 1030.0, t);
-        let density = cloud_density(p, drift, overcast, detail);
-        if density > 0.001 {
-            var sunlight = 0.0;
-            if sun.y > -0.19 && light_through_weather > 0.0 {
-                let near = cloud_density(p + light_dir * 11.0, drift, overcast, 0.0);
-                var shadow = density * 0.32 + near * 1.28;
-                if t < 890.0 {
-                    let far = cloud_density(p + light_dir * 29.0, drift, overcast, 0.0);
-                    shadow += far * 1.25 * (1.0 - smoothstep(610.0, 890.0, t));
-                }
-                sunlight = exp(-shadow * 1.6) * light_through_weather;
-            }
-            let height = clamp((p.y - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM), 0.0, 1.0);
-            let core = 0.68 + 0.32 * (1.0 - density);
-            var light = ambient * (0.72 + height * 0.62) * core + direct * sunlight;
-            light *= 1.0 - 0.55 * overcast;
-            light = mix(light, vec3(0.76, 0.83, 0.96), flash * 0.65);
-            let haze = smoothstep(330.0, 1710.0, t);
-            light = mix(light, sky.horizon.rgb, haze * 0.78);
-            let alpha = 1.0 - exp(-density * segment * 0.105 * (1.0 - haze));
-            scatter += transmission * alpha * light;
-            transmission *= 1.0 - alpha;
-            if transmission < 0.015 {
+    var weighted_t = 0.0;
+    var weight = 0.0;
+    if end > start {
+        let step_size = max((end - start) / f32(CLOUD_STEPS), 3.0);
+        var t = start + step_size * jitter;
+        for (var i = 0u; i < CLOUD_STEPS; i += 1u) {
+            if t >= end {
                 break;
             }
+            let p = eye + ray * t;
+            let q = vec3(p.x - sky.drift.x, p.y - CLOUD_BOTTOM, p.z - sky.drift.y);
+            let h = q.y / (CLOUD_TOP - CLOUD_BOTTOM);
+            let weather = cloud_weather(q.xz);
+            let detail = 1.0 - smoothstep(700.0, 1200.0, t);
+            let density = cloud_density(q, h, weather, overcast, detail);
+            if density > 0.002 {
+                // Ce que les nuages entre ce point et l'astre laissent passer.
+                var depth = 0.0;
+                var reach = 0.0;
+                var span = 9.0;
+                for (var j = 0u; j < 3u; j += 1u) {
+                    let at = q + light_dir * (reach + span * 0.5);
+                    let height = at.y / (CLOUD_TOP - CLOUD_BOTTOM);
+                    depth += cloud_density(at, height, weather, overcast, 0.0) * span;
+                    reach += span;
+                    span *= 2.1;
+                }
+                let tau = depth * 0.075;
+                // La diffusion multiple garde un peu de lumière au cœur des gros nuages.
+                let sunlight = max(exp(-tau), 0.42 * exp(-tau * 0.22));
+                let powder = 1.0 - 0.45 * exp(-density * 5.0) * (1.0 - smoothstep(0.2, 0.9, cosine));
+                var light = mix(base_light, sky_light, smoothstep(0.0, 0.75, h))
+                    * (1.0 - 0.28 * density)
+                    + direct * sunlight * powder * (0.62 + 0.38 * forward);
+                light *= 1.0 - 0.45 * overcast;
+                if overcast > 0.0 {
+                    // Sous la pluie le plafond est continu : de larges masses sombres le modèlent.
+                    let mass = textureSampleLevel(shape_noise, noise_sampler, q / 760.0, 0.0).r;
+                    let heavy = 0.6 * smoothstep(0.40, 0.75, mass) + 0.4 * smoothstep(0.35, 0.70, weather);
+                    light *= 1.0 + overcast * (0.55 - heavy) * 0.95;
+                }
+                light = mix(light, vec3(0.80, 0.86, 1.0), sky.weather.y * 0.7);
+                let haze = smoothstep(420.0, 1850.0, t);
+                light = mix(light, sky.horizon.rgb, haze * 0.82);
+                let alpha = (1.0 - exp(-density * step_size * 0.11)) * (1.0 - haze * haze);
+                scatter += transmission * alpha * light;
+                transmission *= 1.0 - alpha;
+                weighted_t += transmission * alpha * t;
+                weight += transmission * alpha;
+                if transmission < 0.02 {
+                    transmission = 0.0;
+                    break;
+                }
+            }
+            t += step_size;
         }
     }
-    return vec4(scatter, 1.0 - transmission);
+
+    // Un voile de cirrus très haut, derrière les cumulus : une seule lecture par pixel.
+    let to_veil = (CIRRUS_HEIGHT - eye.y) / max(ray.y, 0.0001);
+    if ray.y > 0.02 && to_veil > 0.0 && transmission > 0.0 {
+        let p = eye.xz + ray.xz * to_veil - sky.drift.xy * 1.7;
+        let along = vec2(p.x * 0.55 + p.y * 0.83, p.y * 0.55 - p.x * 0.83);
+        let patches = noise(along * vec2(0.0016, 0.0024) + 17.0, sky.seed + 211u);
+        let streaks = textureSampleLevel(
+            shape_noise, noise_sampler, vec3(along.x / 1500.0, along.y / 520.0, 0.37), 0.0).r;
+        let veil = smoothstep(0.55, 0.90, patches) * smoothstep(0.34, 0.86, streaks)
+            * 0.34 * (1.0 - overcast) * smoothstep(0.06, 0.30, ray.y);
+        let color = sky_light * 0.75 + direct * (0.35 + 0.22 * forward);
+        scatter += transmission * veil * color;
+        transmission *= 1.0 - veil;
+    }
+
+    let far = select(min(start + 200.0, max(end, start)), weighted_t / max(weight, 0.0001),
+        weight > 0.001);
+    let distance = select(1500.0, far, far > 0.0);
+    return accumulate(vec4(scatter, 1.0 - transmission), eye + ray * distance);
 }
 
 // Diffusion des molécules selon l'angle (Rayleigh) et lobe avant des aérosols (Mie).
@@ -242,7 +367,7 @@ fn atmosphere(ray: vec3<f32>, sun: vec3<f32>, overcast: f32) -> vec3<f32> {
     let blue_hour = vec3(0.033, 0.055, 0.108) * (1.0 - sunward);
     color += (warmth + blue_hour) * twilight * low_air * (1.0 - overcast);
     let glow = vec3(1.0, 0.77, 0.50) * mie * smoothstep(-0.08, 0.10, sun.y);
-    return color + glow * (1.0 - overcast) * (0.17 + 0.20 * twilight) * separation;
+    return color + glow * (1.0 - overcast) * (0.11 + 0.24 * twilight) * separation;
 }
 
 // Entrées de l'effet de ciel V1, après composition des nuages.
@@ -271,17 +396,24 @@ fn fs_sky(in: SkyVertex) -> @location(0) vec4<f32> {
     var color = atmosphere(ray, sun, overcast);
     let sun_dot = dot(ray, sun);
     let moon_dot = -sun_dot;
-    let sun_radius = 0.047 * (1.0 + 0.14 * exp(-18.0 * abs(sun.y)));
-    let moon_radius = 0.054 * (1.0 + 0.12 * exp(-18.0 * abs(sun.y)));
-    let sun_edge = sqrt(1.0 - sun_radius * sun_radius);
-    let moon_edge = sqrt(1.0 - moon_radius * moon_radius);
-    let aa = clamp(fwidth(sun_dot) * 0.65, 0.000003, 0.00025);
+    // Près de l'horizon l'air grossit l'astre et l'aplatit.
+    let low = exp(-60.0 * sun.y * sun.y);
+    let sun_radius = 0.045 * (1.0 + 0.16 * exp(-18.0 * abs(sun.y)));
+    let moon_radius = 0.058 * (1.0 + 0.12 * exp(-18.0 * abs(sun.y)));
     let horizon_mask = smoothstep(0.0, 0.055, ray.y);
     let disc_horizon = smoothstep(-0.008, 0.012, ray.y);
     let sun_up = smoothstep(-0.048, 0.018, sun.y);
     let moon_up = smoothstep(-0.058, 0.023, -sun.y);
-    let sun_disc = smoothstep(sun_edge - aa, sun_edge + aa, sun_dot) * sun_up * disc_horizon;
-    let moon_disc = smoothstep(moon_edge - aa, moon_edge + aa, moon_dot) * moon_up * disc_horizon;
+    // Distance au centre, en rayons du disque.
+    var to_sun = ray - sun;
+    to_sun.y *= 1.0 + 0.24 * low;
+    let sun_r = length(to_sun) / sun_radius;
+    let moon_r = length(ray + sun) / moon_radius;
+    let pixel = max(fwidth(dot(ray, sun)) / (sun_radius * sun_radius * max(sun_r, 0.5)), 0.01);
+    let sun_disc = (1.0 - smoothstep(1.0 - pixel, 1.0 + pixel, sun_r)) * sun_up * disc_horizon
+        * step(0.0, sun_dot);
+    let moon_disc = (1.0 - smoothstep(1.0 - pixel, 1.0 + pixel, moon_r)) * moon_up * disc_horizon
+        * step(0.0, moon_dot);
     let open_sky = (1.0 - overcast) * (1.0 - overcast);
     if night > 0.0 {
         let turn = sun.xy / max(length(sun.xy), 0.0001);
@@ -289,26 +421,42 @@ fn fs_sky(in: SkyVertex) -> @location(0) vec4<f32> {
         color += stars(star_ray) * night * open_sky * horizon_mask * (1.0 - moon_disc);
     }
     let warm = exp(-22.0 * max(sun.y, 0.0) * max(sun.y, 0.0));
-    let solar_glow = mix(vec3(1.0, 0.90, 0.73), vec3(1.0, 0.43, 0.12), warm);
-    color += solar_glow * 0.32 * pow(max(sun_dot, 0.0), 250.0) * sun_up * open_sky * horizon_mask;
-    color += vec3(0.047, 0.072, 0.12) * pow(max(moon_dot, 0.0), 190.0) * moon_up * open_sky * horizon_mask;
+    let solar_glow = mix(vec3(1.0, 0.88, 0.62), vec3(1.0, 0.42, 0.11), warm);
+    if sun_dot > 0.0 {
+        let outside = max(sun_r - 1.0, 0.0);
+        let corona = 0.30 * exp(-outside * 3.4) + 0.11 * exp(-outside * 0.75);
+        color += solar_glow * corona * sun_up * open_sky * horizon_mask;
+    }
+    if moon_dot > 0.0 {
+        let outside = max(moon_r - 1.0, 0.0);
+        let halo = vec3(0.070, 0.098, 0.150) * exp(-outside * 3.0)
+            + vec3(0.022, 0.036, 0.066) * exp(-outside * 0.55);
+        color += halo * moon_up * open_sky * horizon_mask;
+    }
     if sun_disc > 0.0 {
-        let limb = sqrt(clamp((sun_dot - sun_edge) / (1.0 - sun_edge), 0.0, 1.0));
-        let core = mix(vec3(1.32, 1.27, 1.09), vec3(1.38, 0.82, 0.35), warm);
-        let edge = mix(vec3(1.08, 0.99, 0.76), vec3(1.08, 0.50, 0.16), warm);
-        color = mix(color, mix(edge, core, limb), sun_disc * open_sky);
+        // Le bord du soleil est plus sombre et plus orangé que son centre.
+        let mu = pow(max(1.0 - sun_r * sun_r, 0.0), 0.3);
+        let core = mix(vec3(1.0, 0.995, 0.94), vec3(1.0, 0.80, 0.40), warm);
+        let edge = mix(vec3(1.0, 0.83, 0.42), vec3(0.96, 0.33, 0.06), warm);
+        color = mix(color, mix(edge, core, mu), sun_disc * open_sky);
     }
     if moon_disc > 0.0 {
-        let moon = moon_surface(ray, -sun, moon_radius);
-        let extinction = mix(vec3(1.0, 0.74, 0.49), vec3(1.0), smoothstep(-0.02, 0.25, -sun.y));
-        color = mix(color, moon * extinction, moon_disc * open_sky);
+        let direction = -sun;
+        let axis = select(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), abs(direction.y) > 0.98);
+        let right = normalize(cross(axis, direction));
+        let uv = vec2(dot(ray, right), dot(ray, cross(direction, right))) / moon_radius;
+        let extinction = mix(vec3(1.0, 0.72, 0.45), vec3(1.0), smoothstep(-0.02, 0.25, -sun.y));
+        color = mix(color, moon_surface(uv) * extinction, moon_disc * open_sky);
     }
 
     let jitter = hash(vec2<i32>(in.position.xy), 199u);
     color = mix(color, vec3(0.78, 0.84, 0.94), sky.weather.y * 0.38);
     // L'image intermédiaire contient déjà la lumière multipliée par l'opacité.
     let cloud = textureSampleLevel(cloud_image, cloud_sampler, in.uv, 0.0);
-    color = color * (1.0 - cloud.a) + cloud.rgb;
+    // Épaulement doux : les sommets très éclairés gardent leur relief au lieu de saturer.
+    let lit = cloud.rgb / max(cloud.a, 0.0001);
+    let soft = min(lit, vec3(0.82)) + 0.18 * (1.0 - exp(-max(lit - 0.82, vec3(0.0)) / 0.18));
+    color = color * (1.0 - cloud.a) + soft * cloud.a;
     color = mix(color, haze, sky.horizon.w);
     // Léger tramage avant la conversion sRGB pour adoucir les dégradés sombres.
     let dither = (jitter - 0.5) * 0.0011;
