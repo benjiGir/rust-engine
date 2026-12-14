@@ -628,40 +628,6 @@ fn lamp(lit: bool) -> Image {
     machines::draw("lamp", lit)
 }
 
-/// Le casseur du mod d'exemple : un bloc de métal avec une « mâchoire ».
-fn breaker() -> Image {
-    let base = [0.42, 0.45, 0.5];
-    let mut image = Image::filled(base).noise(base, 0.08, 22);
-    for x in 3..13 {
-        for y in [4, 11] {
-            image.set(x, y, [0.18, 0.18, 0.2]);
-        }
-    }
-    for y in 5..11 {
-        for x in (4..13).step_by(2) {
-            image.set(x, y, [0.75, 0.75, 0.78]);
-        }
-    }
-    image
-}
-
-/// Le rubis du mod d'exemple : des facettes en losange.
-fn ruby() -> Image {
-    let base = [0.7, 0.06, 0.14];
-    let mut image = Image::filled([0.35, 0.03, 0.08]);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let d = (x as i32 - 8).abs() + (y as i32 - 8).abs();
-            if d < 8 {
-                let shade = if (x + y) % 4 < 2 { 1.0 } else { 0.8 };
-                image.set(x, y, scale(base, shade + (7 - d) as f32 * 0.05));
-            }
-        }
-    }
-    image.set(6, 5, [1.0, 0.7, 0.75]);
-    image
-}
-
 /// Les textures du mod de référence partagent les matériaux du jeu.
 fn mechanism(kind: &str) -> Image {
     let mut image = Image::filled(INK).noise(INK, 0.15, 150);
@@ -1485,63 +1451,6 @@ fn calcite() -> Image {
     image
 }
 
-/// La mousse luminescente : un tapis vert sombre piqué de points turquoise.
-fn glow_moss() -> Image {
-    let base = [0.14, 0.36, 0.28];
-    Image::filled(base)
-        .noise(base, 0.18, 163)
-        .speckles([0.4, 0.95, 0.82], 0.12, 164)
-}
-
-/// Le dessus du mycélium : un feutre gris violacé, des filaments clairs.
-fn mycelium_top() -> Image {
-    let base = [0.42, 0.36, 0.42];
-    Image::filled(base)
-        .noise(base, 0.12, 165)
-        .speckles([0.62, 0.56, 0.6], 0.1, 166)
-}
-
-/// Le côté du mycélium : de la roche sous un liseré de feutre (il pousse sur la pierre des grottes).
-fn mycelium_side() -> Image {
-    let mut image = nature::mineral("stone");
-    let top = mycelium_top();
-    for x in 0..SIZE {
-        let depth = 2 + (texel_hash(x, 0, 167) % 3) as usize;
-        for y in 0..depth {
-            image.pixels[x + y * SIZE] = top.pixels[x + y * SIZE];
-        }
-    }
-    image
-}
-
-/// Le pied d'un champignon géant : des fibres crème verticales.
-fn mushroom_stem() -> Image {
-    let base = [0.86, 0.82, 0.74];
-    let mut image = Image::filled(base);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let fiber = 0.9 + (texel_hash(x, 0, 168) % 4) as f32 * 0.05;
-            let grain = (texel_hash(x, y, 169) % 5) as f32 * 0.01;
-            image.set(x, y, scale(base, fiber + grain));
-        }
-    }
-    image
-}
-
-/// Le chapeau d'un champignon géant : rouge brun, taché de crème.
-fn mushroom_cap() -> Image {
-    let base = [0.64, 0.2, 0.16];
-    let mut image = Image::filled(base).noise(base, 0.1, 170);
-    for (cx, cy) in [(3usize, 4usize), (11, 3), (7, 10), (13, 12), (2, 13)] {
-        for dy in 0..2 {
-            for dx in 0..2 {
-                image.set((cx + dx) % SIZE, (cy + dy) % SIZE, [0.92, 0.88, 0.8]);
-            }
-        }
-    }
-    image
-}
-
 /// La bruyère : une touffe basse de tiges brunes et vertes, couverte de petites fleurs mauves.
 fn heather() -> Image {
     let stem = [0.32, 0.36, 0.2];
@@ -2112,8 +2021,6 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         (core.join("shaft.png"), tech("shaft", false)),
         (core.join("solar_panel.png"), tech("solar_panel", false)),
         (core.join("battery.png"), tech("battery", false)),
-        (core.join("power_lamp.png"), tech("power_lamp", false)),
-        (core.join("power_lamp_on.png"), tech("power_lamp", true)),
         (core.join("pump.png"), tech("pump", false)),
         (core.join("tank.png"), tech("tank", false)),
         (core.join("filler.png"), tech("filler", false)),
@@ -2170,12 +2077,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
         (core.join("crystal_block.png"), crystal_block()),
         (core.join("crystal_cluster.png"), crystal_cluster()),
         (core.join("calcite.png"), calcite()),
-        (core.join("glow_moss.png"), glow_moss()),
         (core.join("glowcap.png"), mushroom([0.35, 0.82, 0.95], true)),
-        (core.join("mycelium_top.png"), mycelium_top()),
-        (core.join("mycelium_side.png"), mycelium_side()),
-        (core.join("mushroom_stem.png"), mushroom_stem()),
-        (core.join("mushroom_cap.png"), mushroom_cap()),
         (core.join("volcanic_rock.png"), volcanic_rock()),
         (core.join("workbench_top.png"), workbench_top()),
         (core.join("workbench_side.png"), workbench_side()),
@@ -2193,8 +2095,6 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             core.join("bed_long_side.png"),
             workstations::draw("bed_long_side"),
         ),
-        (root.join("mods/example/textures/breaker.png"), breaker()),
-        (root.join("mods/example/textures/ruby.png"), ruby()),
     ];
     let mut textures = textures;
     textures.extend(

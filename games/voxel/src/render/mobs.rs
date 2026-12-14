@@ -64,7 +64,7 @@ pub fn limb(
 /// Modèle local, +X vers l'avant. Les textures restent attachées aux boîtes animées.
 pub fn instances<'a>(
     parts: &'a [MobPart],
-    armor: &'a [MobPart],
+    layers: &'a [MobPart],
     phase: f32,
     stride: f32,
     look: f32,
@@ -102,7 +102,7 @@ pub fn instances<'a>(
         .filter(|p| p.bone == Bone::Tail)
         .max_by(|a, b| volume(a).total_cmp(&volume(b)))
         .map(|p| (p.offset.0 + p.size.0 * 0.4, p.offset.2));
-    parts.iter().chain(armor).map(move |part| {
+    parts.iter().chain(layers).map(move |part| {
         let (mut x, mut y, mut z) = part.offset;
         let mut yaw = 0.0;
         let mut swing = [part.pitch, 0.0];

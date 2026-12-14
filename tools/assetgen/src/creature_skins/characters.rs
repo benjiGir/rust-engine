@@ -8,6 +8,15 @@ const FABRICS: &[(&str, [u8; 3])] = &[
     ("mob_explorer_hair", [91, 48, 29]),
     ("mob_explorer_scarf", [192, 60, 21]),
     ("mob_explorer_trousers", [54, 53, 66]),
+    ("mob_village_straw", [218, 164, 74]),
+    ("mob_village_wicker", [153, 94, 44]),
+    ("mob_village_linen", [235, 206, 166]),
+    ("mob_village_canvas", [101, 105, 54]),
+    ("mob_village_apron", [136, 60, 32]),
+    ("mob_village_coal", [58, 46, 46]),
+    ("mob_village_indigo", [51, 52, 83]),
+    ("mob_village_velvet", [135, 39, 49]),
+    ("mob_village_wool", [39, 102, 98]),
     ("mob_spore_rust", [190, 62, 29]),
 ];
 
@@ -20,8 +29,6 @@ pub fn draw(ns: &str, kind: &str, name: &str, side: usize) -> Option<Vec<[u8; 4]
         ("core", "mob_prowler_cloth") if side >= 64 => [55, 78, 83],
         ("core", "mob_spore_stem") if side >= 64 => [204, 166, 107],
         ("core", "mob_spore_gills") if side >= 64 => [190, 125, 55],
-        ("donjons", "mob_warden_stone") if side >= 64 => [101, 94, 88],
-        ("donjons", "mob_warden_plate") if side >= 64 => [66, 61, 60],
         ("core", _) => FABRICS.iter().find(|(n, _)| *n == name)?.1,
         _ => return None,
     };
@@ -44,6 +51,30 @@ pub fn draw(ns: &str, kind: &str, name: &str, side: usize) -> Option<Vec<[u8; 4]
                 0.
             };
             let gain = match name {
+                "mob_village_straw" => {
+                    let band = noise(a * 0.3, b, 13, 61);
+                    0.87 + band * 0.25 + grain * 0.22 + rim * 0.5
+                }
+                "mob_village_wicker" => {
+                    let (x, y) = ((a * 16.) as usize, (b * 16.) as usize);
+                    let weave = if (x / 2 + y / 2) % 2 == 0 {
+                        x % 2
+                    } else {
+                        y % 2
+                    };
+                    0.87 + weave as f32 * 0.23 + wash * 0.25 + grain * 0.15 + rim
+                }
+                "mob_village_apron" => {
+                    let seam = edge < 0.064 && ((a + b) * 16.) as usize % 3 != 0;
+                    if seam {
+                        1.36
+                    } else {
+                        1.05 - 0.14 * v + wash * 0.29 + grain * 0.16
+                    }
+                }
+                "mob_village_velvet" | "mob_village_indigo" => {
+                    1.14 - 0.22 * v + fiber * 0.32 + grain * 0.09 + rim * 0.7
+                }
                 "mob_explorer_hair" => 0.9 + fiber * 0.5 + wash * 0.2 + 0.22 * (1. - v),
                 "mob_explorer_scarf" => {
                     1.0 + noise(b, a * 0.2, 6, 9) * 0.23 - 0.18 * v + grain * 0.19
@@ -57,7 +88,6 @@ pub fn draw(ns: &str, kind: &str, name: &str, side: usize) -> Option<Vec<[u8; 4]
                     }
                 }
                 "mob_spore_stem" => 0.99 + fiber * 0.21 + wash * 0.19,
-                "mob_warden_stone" | "mob_warden_plate" => 1. + rim + wash * 0.32 + grain * 0.23,
                 "mob_prowler_leather" => 1. + rim + wash * 0.20 + grain * 0.13,
                 _ => 1.07 - 0.17 * v + fiber * 0.23 + wash * 0.19 + rim * 0.62,
             };

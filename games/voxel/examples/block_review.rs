@@ -17,7 +17,13 @@ fn main() -> Result<()> {
         "block_review <racine> <lot> <sortie.png> [audit.tsv]"
     );
     let root = Path::new(&args[0]);
-    let registry = BlockRegistry::load(&root.join("assets"), Some(&root.join("mods")))?;
+    let mut registry = BlockRegistry::load(&root.join("assets"), Some(&root.join("mods")))?;
+    if args[1] == "crypte" {
+        registry.set_visual_pack(
+            Some(root.join("texture_packs/earth-copper-128/assets")),
+            128,
+        )?;
+    }
     if let Some(path) = args.get(3) {
         let mut audit = String::new();
         for (id, def) in registry.iter() {
@@ -44,6 +50,7 @@ fn main() -> Result<()> {
                 return false;
             }
             match args[1].as_str() {
+                "crypte" => d.key.starts_with("donjons:"),
                 "conteneurs" => [
                     "core:chest",
                     "core:furnace",

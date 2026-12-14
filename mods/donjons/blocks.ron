@@ -2,14 +2,14 @@
 // comportement est écrit dans le script du mod.
 [
     (
-        id: "donjons:crypt_brick", name: "Brique de crypte", color: (0.0808, 0.1133, 0.1423), texture: "crypt_brick",
+        id: "donjons:crypt_brick", name: "Brique de crypte", color: (0.08437, 0.10376, 0.12742), texture: "crypt_brick",
         hardness: 2.5, tool: Pickaxe,
         sounds: (step: "core:step_hard", break: "core:break_hard", place: "core:place_hard"),
     ),
     // Des pointes : on peut marcher dessus (`solid: false`), et elles blessent. Casser le piège avec
     // une pioche le désarme.
     (
-        id: "donjons:spike_trap", name: "Piège à pointes", color: (0.1435, 0.1843, 0.1920), texture: "spike_trap",
+        id: "donjons:spike_trap", name: "Piège à pointes", color: (0.13364, 0.12981, 0.13263), texture: "spike_trap",
         boxes: [
             (from: (1, 0, 1), to: (15, 2, 15)),
             (from: (3, 2, 3), to: (6, 4, 6)),
@@ -26,7 +26,7 @@
     ),
     // Un générateur de créatures : quand le joueur approche, il fait surgir des rôdeurs puis disparaît.
     (
-        id: "donjons:spawner", name: "Cage à gardiens", color: (0.1278, 0.1547, 0.1314), texture: "spawner",
+        id: "donjons:spawner", name: "Cage à gardiens", color: (0.15860, 0.12021, 0.09837), texture: "spawner",
         boxes: [
             (from: (1, 0, 1), to: (15, 2, 15)),
             (from: (1, 14, 1), to: (15, 16, 15)),
@@ -46,7 +46,7 @@
     ),
     // Le même, pour le boss de la crypte.
     (
-        id: "donjons:boss_spawner", name: "Sceau du gardien", color: (0.1673, 0.1203, 0.1125), texture: "boss_spawner",
+        id: "donjons:boss_spawner", name: "Sceau du gardien", color: (0.23325, 0.11582, 0.07109), texture: "boss_spawner",
         boxes: [
             (from: (1, 0, 1), to: (15, 2, 15)),
             (from: (1, 14, 1), to: (15, 16, 15)),
@@ -67,7 +67,7 @@
     // Un escalier de crypte : deux demi-marches (la partie haute au nord, puis tournée). On le monte
     // en marchant, sans sauter. Les couloirs qui montent à la surface en sont faits.
     (
-        id: "donjons:crypt_stairs", name: "Escalier de crypte", color: (0.23, 0.22, 0.26), texture: "crypt_brick",
+        id: "donjons:crypt_stairs", name: "Escalier de crypte", color: (0.08437, 0.10376, 0.12742), texture: "crypt_brick",
         boxes: [(from: (0, 0, 0), to: (16, 8, 16)), (from: (0, 8, 0), to: (16, 16, 8))],
         states: [Facing4], hardness: 2.5, tool: Pickaxe,
         sounds: (step: "core:step_hard", break: "core:break_hard", place: "core:place_hard"),

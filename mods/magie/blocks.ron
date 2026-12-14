@@ -1,7 +1,7 @@
 // La table des runes : un clic droit ouvre son menu, où l'on compose un sort.
 [
     (
-        id: "magie:rune_table", name: "Table des runes", color: (0.1140, 0.1429, 0.1615), texture: "rune_table",
+        id: "magie:rune_table", name: "Table des runes", color: (0.16658, 0.13244, 0.10678), texture: "rune_table",
         boxes: [
             (from: (0, 10, 0), to: (16, 13, 16)),
             (from: (2, 0, 2), to: (5, 10, 5)),

@@ -964,7 +964,7 @@
         states: [Facing4],
     ),
     (
-        id: "core:power_lamp", name: "Lampe électrique", color: (0.2073, 0.1801, 0.1239), texture: "power_lamp",
+        id: "core:power_lamp", name: "Lampe électrique", color: (0.18101, 0.10776, 0.07651), texture: "power_lamp",
         boxes: [
             (from: (3, 0, 3), to: (13, 2, 13)),
             (from: (5, 2, 5), to: (11, 4, 11)),
@@ -977,7 +977,7 @@
         hardness: 0.5, tool: Pickaxe,
     ),
     (
-        id: "core:power_lamp_on", name: "Lampe électrique (allumée)", color: (0.3879, 0.2574, 0.1156), texture: "power_lamp_on", placeable: false, light_emission: 15,
+        id: "core:power_lamp_on", name: "Lampe électrique (allumée)", color: (0.41739, 0.27128, 0.13033), texture: "power_lamp_on", placeable: false, light_emission: 15,
         boxes: [
             (from: (3, 0, 3), to: (13, 2, 13)),
             (from: (5, 2, 5), to: (11, 4, 11)),
@@ -1682,7 +1682,7 @@
         hardness: 1.0, tool: Pickaxe, tier: 1,
     ),
     (
-        id: "core:glow_moss", name: "Mousse luminescente", color: (0.18, 0.5, 0.42), texture: "glow_moss",
+        id: "core:glow_moss", name: "Mousse luminescente", color: (0.04604, 0.17173, 0.09949), texture: "glow_moss",
         light_emission: 5,
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
         hardness: 0.3, tool: Hoe,
@@ -1694,18 +1694,18 @@
         hardness: 0.0, support: Floor,
     ),
     (
-        id: "core:mycelium", name: "Mycélium", color: (0.38, 0.32, 0.36),
+        id: "core:mycelium", name: "Mycélium", color: (0.12428, 0.11226, 0.11506),
         textures: (top: "mycelium_top", side: "mycelium_side", bottom: "stone"),
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
         hardness: 0.6, tool: Shovel,
     ),
     (
-        id: "core:mushroom_stem", name: "Pied de champignon", color: (0.82, 0.78, 0.7), texture: "mushroom_stem",
+        id: "core:mushroom_stem", name: "Pied de champignon", color: (0.67483, 0.53534, 0.32107), texture: "mushroom_stem",
         sounds: (step: "step_wood", break: "break_soft", place: "place_soft"),
         hardness: 0.3, tool: Axe,
     ),
     (
-        id: "core:mushroom_cap", name: "Chapeau de champignon", color: (0.62, 0.22, 0.18), texture: "mushroom_cap",
+        id: "core:mushroom_cap", name: "Chapeau de champignon", color: (0.39610, 0.11390, 0.05688), texture: "mushroom_cap",
         light_emission: 3,
         sounds: (step: "step_soft", break: "break_soft", place: "place_soft"),
         hardness: 0.3, tool: Axe,

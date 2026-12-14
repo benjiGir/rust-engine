@@ -103,6 +103,15 @@ fn quantize(c: u8) -> u8 {
 }
 
 pub fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
+    if name.starts_with("mob_warden_") {
+        let mut pixels = crate::reliefs::draw("donjons", "textures", name, side)?;
+        for pixel in &mut pixels {
+            for c in &mut pixel[..3] {
+                *c = quantize(*c);
+            }
+        }
+        return Some(pixels);
+    }
     if let Some(pixels) = draw_animal(name, side) {
         return Some(pixels);
     }
@@ -347,12 +356,8 @@ pub fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                             },
                     )
                 }
-                "mob_guard_plate" | "mob_warden_plate" => {
-                    let base = if name.contains("warden") {
-                        [96, 90, 110]
-                    } else {
-                        [120, 138, 144]
-                    };
+                "mob_guard_plate" => {
+                    let base = [120, 138, 144];
                     let edge = u < 0.06 || v < 0.07 || u > 0.94 || v > 0.93;
                     let scratch = side == 32 && (x + y / 2) % 23 == 0 && y % 9 < 3;
                     shade(
@@ -363,21 +368,6 @@ pub fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                             1.32
                         } else {
                             0.92 + broad * 0.13 + fine * 0.06
-                        },
-                    )
-                }
-                "mob_warden_stone" => {
-                    let a = (u - (0.23 + (v * std::f32::consts::TAU).sin() * 0.12)).abs();
-                    let b = (v - (0.73 + (u * std::f32::consts::TAU).sin() * 0.08)).abs();
-                    let edge = a.min(b);
-                    shade(
-                        [136, 133, 147],
-                        if edge < 0.021 {
-                            0.61
-                        } else if edge < 0.044 {
-                            1.12
-                        } else {
-                            0.93 + broad * 0.12 + fine * 0.05
                         },
                     )
                 }

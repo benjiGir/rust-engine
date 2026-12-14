@@ -21,5 +21,6 @@ pub mod mobs;
 mod mobs_tests;
 pub mod shader_packs;
 pub mod texture_packs;
+pub mod villagers;
 pub mod water_fx;
 pub mod weather;

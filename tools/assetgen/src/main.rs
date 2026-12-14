@@ -18,6 +18,7 @@ mod mechanical_art;
 mod natural_surfaces;
 mod ore_veins;
 mod pack_style;
+mod reliefs;
 mod sounds;
 mod texture_pack128;
 mod texture_pack32;

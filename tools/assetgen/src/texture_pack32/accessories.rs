@@ -247,30 +247,3 @@ fn charm(name: &str) -> Canvas {
     }
     image
 }
-
-pub(super) fn rune_table() -> Canvas {
-    let mut image = Canvas::new(shade(SLATE, 0.65));
-    image.panel([1, 1, 30, 30], shade(SLATE, 1.02));
-    image.panel([5, 5, 22, 22], shade(SLATE, 0.76));
-    for k in [3, 27] {
-        image.line((3, k), (28, k), COPPER);
-        image.line((k, 3), (k, 28), COPPER);
-    }
-    let inlay = [109, 192, 182];
-    for (a, b) in [
-        ((16, 8), (24, 16)),
-        ((24, 16), (16, 24)),
-        ((16, 24), (8, 16)),
-        ((8, 16), (16, 8)),
-    ] {
-        image.line(a, b, inlay);
-    }
-    image.ellipse((16.0, 16.0), (3.2, 3.2), shade(INK, 1.33));
-    image.line((14, 18), (18, 14), inlay);
-    for x in [5, 25] {
-        for y in [5, 25] {
-            image.bolt(x, y, shade(COPPER, 1.22));
-        }
-    }
-    image
-}

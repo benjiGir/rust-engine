@@ -110,37 +110,17 @@ pub(super) fn draw(kind: &str) -> Image {
             rect(&mut image, [0, 10, 16, 11], scale(sage, 0.70));
             rect(&mut image, [0, 11, 16, 12], scale(wood, 1.20));
         }
-        "enchanting_top" | "rune_table" => {
+        "enchanting_top" => {
             rect(&mut image, [1, 1, 15, 15], scale(slate, 1.1));
             for (x, y) in [(2, 2), (12, 2), (2, 12), (12, 12)] {
                 rect(&mut image, [x, y, x + 2, y + 1], COPPER);
                 image.set(x, y + 1, COPPER);
             }
-            if kind == "enchanting_top" {
-                rect(&mut image, [3, 4, 13, 12], linen);
-                rect(&mut image, [7, 4, 9, 12], [0.39, 0.27, 0.39]);
-                for y in [6, 8, 10] {
-                    rect(&mut image, [4, y, 6, y + 1], scale(linen, 0.65));
-                    rect(&mut image, [10, y, 12, y + 1], scale(linen, 0.65));
-                }
-            } else {
-                for (x, y) in [
-                    (7, 4),
-                    (8, 5),
-                    (9, 6),
-                    (10, 7),
-                    (9, 8),
-                    (8, 9),
-                    (7, 10),
-                    (6, 9),
-                    (5, 8),
-                    (4, 7),
-                    (5, 6),
-                    (6, 5),
-                ] {
-                    image.set(x, y, [0.48, 0.71, 0.68]);
-                }
-                rect(&mut image, [7, 6, 9, 9], [0.72, 0.58, 0.83]);
+            rect(&mut image, [3, 4, 13, 12], linen);
+            rect(&mut image, [7, 4, 9, 12], [0.39, 0.27, 0.39]);
+            for y in [6, 8, 10] {
+                rect(&mut image, [4, y, 6, y + 1], scale(linen, 0.65));
+                rect(&mut image, [10, y, 12, y + 1], scale(linen, 0.65));
             }
         }
         "enchanting_side" => {
@@ -188,7 +168,6 @@ pub(super) fn mod_textures(root: &Path) -> Vec<(PathBuf, Image)> {
     [
         ("entrepot", "vault_top"),
         ("entrepot", "vault_side"),
-        ("magie", "rune_table"),
         ("forge", "anvil_top"),
         ("forge", "anvil_side"),
     ]

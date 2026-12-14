@@ -44,7 +44,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
     let birch = birch::Birch::load(&art.join("bouleau-128.png"))?;
     let trees = trees::Trees::load(&art)?;
     let minerals = metal::Materials::load(&art)?;
-    let inputs = inputs(root, &source)?;
+    let inputs = inputs(root, Some(&source))?;
 
     let core = |name: &str| -> Result<Vec<Pixel>> {
         let key = PathBuf::from(format!("core/textures/{name}.png"));
@@ -77,7 +77,9 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
             .to_str()
             .unwrap();
         let name = relative.file_stem().unwrap().to_str().unwrap();
-        if let Some(pixels) = crate::creature_skins::characters::draw(namespace, kind, name, SIDE) {
+        if let Some(pixels) = crate::reliefs::draw(namespace, kind, name, SIDE)
+            .or_else(|| crate::creature_skins::characters::draw(namespace, kind, name, SIDE))
+        {
             let path = assets
                 .join("assets")
                 .join(namespace)
@@ -160,7 +162,7 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
 }
 
 /// Le catalogue du jeu et des mods, avec les dessins du 64 comme base lorsqu'ils existent.
-fn inputs(root: &Path, source: &Path) -> Result<BTreeMap<PathBuf, PathBuf>> {
+fn inputs(root: &Path, source: Option<&Path>) -> Result<BTreeMap<PathBuf, PathBuf>> {
     let mut inputs = BTreeMap::new();
     let mut add = |namespace: &std::ffi::OsStr, folder: &Path| -> Result<()> {
         for kind in ["textures", "items"] {
@@ -185,9 +187,11 @@ fn inputs(root: &Path, source: &Path) -> Result<BTreeMap<PathBuf, PathBuf>> {
         let folder = folder?;
         add(&folder.file_name(), &folder.path())?;
     }
-    for folder in fs::read_dir(source).context("générer le pack 64 avant le pack 128")? {
-        let folder = folder?;
-        add(&folder.file_name(), &folder.path())?;
+    if let Some(source) = source {
+        for folder in fs::read_dir(source).context("générer le pack 64 avant le pack 128")? {
+            let folder = folder?;
+            add(&folder.file_name(), &folder.path())?;
+        }
     }
     Ok(inputs)
 }
@@ -195,6 +199,34 @@ fn inputs(root: &Path, source: &Path) -> Result<BTreeMap<PathBuf, PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shipped_packs_keep_full_faces_and_cover_every_namespace() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (relative, original) in inputs(&root, None)? {
+            let (size, pixels) = read(&original)?;
+            assert_eq!(size, 16, "{}", original.display());
+            assert!(pixels.iter().any(|p| p[3] != 0), "{}", original.display());
+            let full = relative.parent().is_some_and(|p| p.ends_with("textures"))
+                && pixels.iter().all(|p| p[3] == 255);
+            for side in [32, 64, 128] {
+                let file = root
+                    .join(format!("texture_packs/earth-copper-{side}/assets"))
+                    .join(&relative);
+                let (size, packed) = read(&file).with_context(|| file.display().to_string())?;
+                assert_eq!(size, side, "{}", file.display());
+                assert!(packed.iter().any(|p| p[3] != 0), "{}", file.display());
+                if full {
+                    assert!(
+                        packed.iter().all(|p| p[3] != 0),
+                        "trou dans {}",
+                        file.display()
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     fn hd_ores_draw_new_deposits_with_the_same_host_rock() {

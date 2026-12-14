@@ -3,6 +3,7 @@
 mod render {
     pub mod armor;
     pub mod mobs;
+    pub mod villagers;
 }
 #[path = "../src/assets.rs"]
 #[allow(dead_code)]
@@ -47,6 +48,7 @@ fn render(
     direction: Vec3,
     height: f32,
     heroes: bool,
+    animals: bool,
 ) -> Vec<u8> {
     let (w, h) = (288, 196);
     let direction = direction.normalize();
@@ -60,6 +62,18 @@ fn render(
         60.0
     };
     let target = Vec3::Y * (height * 0.5);
+    // Garder les queues et les ailes dans le cadre, même pour les espèces très allongées.
+    let zoom = if animals {
+        parts.iter().fold(zoom, |scale, p| {
+            let center = Vec3::from_array(p.center) - target;
+            let radius = Vec3::from_array(p.size) * 0.5;
+            scale
+                .min(136.0 / (center.dot(right).abs() + radius.dot(right.abs())))
+                .min(94.0 / (center.dot(up).abs() + radius.dot(up.abs())))
+        })
+    } else {
+        zoom
+    };
     let mut pixels = [27, 36, 39, 255].repeat(w * h);
     let models: Vec<_> = parts
         .iter()
@@ -171,9 +185,11 @@ fn main() -> Result<()> {
                         | "--wild"
                         | "--heroes"
                         | "--armor"
+                        | "--animals"
+                        | "--village"
                 )))
             && matches!(args[1].as_str(), "16" | "32" | "64" | "128"),
-        "creature_review <racine RON> <16|32|64|128> <sortie.png> [--fauna|--sheep-colors|--breeds|--alpacas-horses|--wild|--heroes|--armor]"
+        "creature_review <racine RON> <16|32|64|128> <sortie.png> [--fauna|--sheep-colors|--breeds|--alpacas-horses|--wild|--heroes|--armor|--village|--animals]"
     );
     let source = Path::new(&args[0]);
     let sheep_colors = args.get(3).is_some_and(|a| a == "--sheep-colors");
@@ -187,6 +203,9 @@ fn main() -> Result<()> {
             side,
         )?;
     }
+    let animals = args.get(3).is_some_and(|a| a == "--animals");
+    let grid = animals || sheep_colors;
+    let village = args.get(3).is_some_and(|a| a == "--village");
     let armor = args.get(3).is_some_and(|a| a == "--armor");
     let heroes = armor || args.get(3).is_some_and(|a| a == "--heroes");
     let mut outfits = Vec::new();
@@ -243,6 +262,27 @@ fn main() -> Result<()> {
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
             .from_str(&std::fs::read_to_string(source.join(path))?)?;
         for mut c in entries {
+            if animals
+                && !matches!(
+                    c.id.as_str(),
+                    "core:chicken"
+                        | "core:fish"
+                        | "core:horse"
+                        | "core:alpaca"
+                        | "core:rabbit"
+                        | "core:fox"
+                        | "core:dog"
+                        | "core:cat"
+                        | "core:deer"
+                        | "core:capybara"
+                        | "core:bird"
+                        | "core:duck"
+                        | "core:goose"
+                        | "core:shark"
+                )
+            {
+                continue;
+            }
             if heroes
                 && !matches!(
                     c.id.as_str(),
@@ -280,17 +320,19 @@ fn main() -> Result<()> {
             {
                 continue;
             }
-            if ["core:farmer", "core:smith", "core:merchant"].contains(&c.id.as_str()) {
+            if render::villagers::Trade::from_key(&c.id).is_some() != village {
                 continue;
             }
-            let breeds = args.get(3).is_some_and(|a| a == "--breeds");
-            if breeds && c.variants.is_empty() {
+            let breeds = animals || args.get(3).is_some_and(|a| a == "--breeds");
+            if breeds && !animals && c.variants.is_empty() {
                 continue;
             }
             let namespace = c.id.split_once(':').unwrap().0.to_owned();
             mobs::model::bind_textures(&mut c.parts, &namespace, &mut blocks);
             let variants = std::mem::take(&mut c.variants);
-            creatures.push(c.clone());
+            if !animals || variants.is_empty() {
+                creatures.push(c.clone());
+            }
             for breed in variants.into_iter().filter(|_| breeds) {
                 let mut parts = breed.parts;
                 mobs::model::bind_textures(&mut parts, &namespace, &mut blocks);
@@ -333,7 +375,10 @@ fn main() -> Result<()> {
             None
         };
         let horse = if c.id == "core:horse" { bay } else { None };
-        let height = if alpacas_horses {
+        let trade = render::villagers::Trade::from_key(&c.id);
+        let height = if village {
+            2.11
+        } else if alpacas_horses || animals {
             c.parts.iter().fold(c.size.1, |height, part| {
                 let (sin, cos) = part.pitch.sin_cos();
                 height
@@ -356,14 +401,28 @@ fn main() -> Result<()> {
         }
         let mut row = Vec::new();
         for (i, direction) in [
-            if heroes {
+            if animals {
+                Vec3::new(-0.88, -0.34, -1.32)
+            } else if village {
+                Vec3::new(-1.0, -0.15, -0.46)
+            } else if heroes {
                 Vec3::new(-1.0, -0.17, -0.34)
             } else {
                 Vec3::new(-1.0, -0.45, -1.1)
             },
-            Vec3::new(-0.02, -0.25, -1.0),
-            Vec3::new(1.0, -0.4, -0.9),
-            if heroes {
+            if village {
+                Vec3::new(1.0, -0.29, -0.53)
+            } else {
+                Vec3::new(-0.02, -0.25, -1.0)
+            },
+            if village {
+                Vec3::new(-1.0, -0.09, 0.2)
+            } else {
+                Vec3::new(1.0, -0.4, -0.9)
+            },
+            if village {
+                Vec3::new(-1.0, -0.16, 0.58)
+            } else if heroes {
                 Vec3::new(-1.0, -0.22, -0.59)
             } else {
                 Vec3::new(-1.0, -0.4, -1.0)
@@ -371,16 +430,34 @@ fn main() -> Result<()> {
         ]
         .into_iter()
         .enumerate()
-        .take(if sheep_colors { 1 } else { 4 })
+        .take(if grid { 1 } else { 4 })
         {
-            let layers = outfits.get(index).map(Vec::as_slice).unwrap_or_default();
+            let layers = if let Some(trade) = trade {
+                trade.features([0, 0, 1, 2][i])
+            } else {
+                outfits.get(index).map(Vec::as_slice).unwrap_or_default()
+            };
             let parts: Vec<_> = crate::render::mobs::instances(
                 &c.parts,
                 layers,
                 1.0,
-                if i == 3 { 0.85 } else { 0.0 },
-                if i == 3 { 0.65 } else { 0.0 },
-                if heroes && (armor || index == 0) && i == 3 {
+                if village {
+                    if i == 2 { 0.72 } else { 0.0 }
+                } else if i == 3 {
+                    0.85
+                } else {
+                    0.0
+                },
+                if village {
+                    0.0
+                } else if i == 3 {
+                    0.65
+                } else {
+                    0.0
+                },
+                if let Some(trade) = trade {
+                    trade.gesture(if i == 3 { 1.0 } else { 3.0 }, 0., 0.)
+                } else if heroes && (armor || index == 0) && i == 3 {
                     0.55
                 } else {
                     0.0
@@ -401,7 +478,14 @@ fn main() -> Result<()> {
                 format!("{}:{i}", c.id),
                 egui::ColorImage::from_rgba_unmultiplied(
                     [288, 196],
-                    &render(&parts, &textures, direction, height, heroes),
+                    &render(
+                        &parts,
+                        &textures,
+                        direction,
+                        height,
+                        heroes || village || animals,
+                        animals,
+                    ),
                 ),
                 egui::TextureOptions::NEAREST,
             ));
@@ -410,7 +494,7 @@ fn main() -> Result<()> {
     }
     let (w, h) = (
         1232usize,
-        if sheep_colors {
+        if grid {
             64 + creatures.len().div_ceil(4) * 230
         } else {
             82 + creatures.len() * 226
@@ -433,7 +517,9 @@ fn main() -> Result<()> {
                 p.text(
                     egui::pos2(18.0, 12.0),
                     egui::Align2::LEFT_TOP,
-                    if armor {
+                    if village {
+                        format!("TERRE & CUIVRE  ·  Villageois  /  {side} × {side}")
+                    } else if armor {
                         format!("TERRE & CUIVRE  ·  Armures de l’explorateur  /  {side} × {side}")
                     } else if heroes {
                         format!(
@@ -453,9 +539,19 @@ fn main() -> Result<()> {
                 );
                 for (i, label) in [
                     "Trois-quarts avant",
-                    "Profil",
-                    "Trois-quarts arrière",
-                    if heroes {
+                    if village {
+                        "Trois-quarts arrière"
+                    } else {
+                        "Profil"
+                    },
+                    if village {
+                        "Variante en marche"
+                    } else {
+                        "Trois-quarts arrière"
+                    },
+                    if village {
+                        "Variante en mouvement"
+                    } else if heroes {
                         "Marche et regard"
                     } else {
                         "Marche / nage et regard"
@@ -463,7 +559,7 @@ fn main() -> Result<()> {
                 ]
                 .iter()
                 .enumerate()
-                .take(if sheep_colors { 0 } else { 4 })
+                .take(if grid { 0 } else { 4 })
                 {
                     p.text(
                         egui::pos2(18.0 + i as f32 * 304.0, 48.0),
@@ -474,12 +570,12 @@ fn main() -> Result<()> {
                     );
                 }
                 for (i, (c, row)) in creatures.iter().zip(&frames).enumerate() {
-                    let y = if sheep_colors {
+                    let y = if grid {
                         58.0 + (i / 4) as f32 * 230.0
                     } else {
                         80.0 + i as f32 * 226.0
                     };
-                    let x = if sheep_colors {
+                    let x = if grid {
                         18.0 + (i % 4) as f32 * 304.0
                     } else {
                         18.0

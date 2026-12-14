@@ -291,11 +291,14 @@ fn generate_at(root: &Path, folder: PathBuf) -> Result<Vec<PathBuf>> {
                     continue;
                 }
                 let industry = crate::textures::industry::contains(&ns, kind, &name);
-                let native = if industry
+                let native = if let Some(pixels) = crate::reliefs::draw(&ns, kind, &name, SIDE) {
+                    Some(pixels)
+                } else if industry
                     || matches!(
                         ns.as_str(),
                         "mecanique" | "envol" | "courant" | "savoir" | "cuisine"
-                    ) {
+                    )
+                {
                     let artwork = if industry {
                         crate::textures::industry::draw(&name, SIDE, kind == "items")
                     } else if ns == "envol" {

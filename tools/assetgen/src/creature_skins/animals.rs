@@ -180,7 +180,18 @@ fn overlap(u: f32, v: f32, columns: i32, rows: i32, seed: u64) -> (f32, f32, f32
 pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
     let material = Material::of(name)?;
     // Les marques partagent le même modèle détouré dans les trois résolutions.
-    if side < 32 && !matches!(material, Material::HorseMark(_)) {
+    let wildlife = name.starts_with("mob_fur_")
+        || matches!(
+            material,
+            Material::AlpacaWool
+                | Material::AlpacaFur
+                | Material::Horse(_)
+                | Material::Feather
+                | Material::Plumage(_)
+                | Material::Scale
+                | Material::Fin
+        );
+    if side < 32 && !wildlife && !matches!(material, Material::HorseMark(_)) {
         return None;
     }
     let mut pixels = Vec::with_capacity(side * side);
@@ -193,7 +204,30 @@ pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
             let ripple = tile(u * 4.0 + 0.020 * (v * TAU).sin(), v, 8, 4243);
             let staple = wave(23.0 * u + 0.45 * (v * TAU).sin() + broad * 0.55);
             let light = 0.84 + 0.13 * broad + 0.11 * fine;
+            // Des mèches groupées, sans bruit chromatique sur les petits modèles.
             let color = match material {
+                Material::Fur(_) if name == "mob_fur_shark" => {
+                    let depth = (v + (broad - 0.5) * 0.09).clamp(0., 1.);
+                    shade(
+                        mix([46, 77, 102], [143, 177, 187], depth),
+                        0.97 + 0.06 * fine,
+                    )
+                }
+                Material::Fur(tint) if wildlife => {
+                    let flow = u + 0.24 * v + 0.09 * (broad - 0.5);
+                    let locks = tile(flow, v * 0.55, 11, 2297);
+                    let hair = tile(flow * 3., v, 14, 2281);
+                    let band = wave(4.0 * flow + 0.36 * broad);
+                    let stripe = if matches!(name, "mob_fur_cat_tabby" | "mob_fur_cat_orange") {
+                        0.25 * band.powi(4) * (1.0 - v)
+                    } else {
+                        0.0
+                    };
+                    shade(
+                        tint,
+                        0.93 + 0.14 * locks + 0.065 * hair + 0.055 * broad - 0.10 * v - stripe,
+                    )
+                }
                 Material::Fleece => {
                     shade([220, 211, 189], fleece(u, v) + 0.05 * fine + 0.06 * broad)
                 }
@@ -208,7 +242,7 @@ pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                     let tuft = (locks * 1.65 - 0.21).clamp(0.0, 1.0);
                     shade(
                         [222, 216, 197],
-                        0.82 + 0.25 * tuft + 0.09 * crimp * tuft + 0.05 * fibers + 0.07 * fine,
+                        0.86 + 0.21 * tuft + 0.065 * crimp * tuft + 0.045 * fibers + 0.032 * fine,
                     )
                 }
                 Material::AlpacaFur => {
@@ -216,17 +250,17 @@ pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                     let short_hairs = wave(21.0 * u + 11.0 * v + 0.9 * broad);
                     shade(
                         [224, 218, 201],
-                        0.79 + 0.14 * grain + 0.10 * broad + 0.065 * short_hairs + 0.075 * fine,
+                        0.83 + 0.13 * grain + 0.09 * broad + 0.045 * short_hairs + 0.045 * fine,
                     )
                 }
                 Material::Horse(mane) => {
-                    let flow = u + 0.045 * (v * TAU).sin() + 0.038 * wave(v * 1.5);
+                    let flow = u + 0.063 * (v * TAU).sin() + 0.025 * wave(v * 1.5);
                     let sheen = if mane {
                         let locks = wave(8.0 * flow + 0.48 * broad).powi(2);
                         let hairs = wave(25.0 * flow + 0.9 * locks);
                         0.73 + 0.19 * locks + 0.14 * hairs + 0.12 * tile(flow, v * 0.47, 11, 5129)
                     } else {
-                        let down = tile(u + 0.30 * v, v * 0.54, 18, 5137);
+                        let down = tile(u + 0.18 * v, v * 0.54, 18, 5137);
                         let glow = (1.0 - (v - 0.34 - 0.14 * wave(u)).abs() * 1.5).max(0.0);
                         0.82 + 0.10 * glow + 0.08 * down + 0.06 * fine
                     };
@@ -234,7 +268,7 @@ pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                 }
                 Material::HorseMark(_) => shade([237; 3], 0.87 + 0.12 * broad + 0.08 * fine),
                 Material::Feather => {
-                    let (across, length, rim, grain) = overlap(u, v, 7, 6, 6169);
+                    let (across, length, rim, grain) = overlap(u, v, 5, 4, 6169);
                     let shaft = (1.0 - across.abs() * 16.0).max(0.0) * (1.0 - length);
                     let barb = wave(5.0 * length - 4.0 * across.abs());
                     let tint = mix([198, 186, 158], [242, 234, 205], 0.35 + grain * 0.58);
@@ -244,13 +278,17 @@ pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                     )
                 }
                 Material::Plumage(base) => {
-                    let (_, length, rim, grain) = overlap(u, v, 8, 7, 6199);
+                    let (across, length, rim, grain) = overlap(u, v, 5, 4, 6199);
                     let tint = mix(shade(base, 0.84), shade(base, 1.06), 0.3 + grain * 0.6);
-                    shade(tint, 0.93 + 0.06 * fine - 0.14 * rim * length)
+                    shade(
+                        tint,
+                        1.02 + 0.04 * fine - 0.17 * rim * length
+                            + 0.07 * (1. - across.abs() * 12.).max(0.),
+                    )
                 }
                 Material::Scale => {
                     let (across, length, rim, grain) = overlap(u, v, 10, 8, 6197);
-                    let tint = mix([75, 114, 99], [168, 183, 149], v * 0.85 + 0.10 * broad);
+                    let tint = mix([28, 99, 110], [191, 212, 180], v * 0.85 + 0.10 * broad);
                     let flash = (1.0 - (across + 0.19).abs() * 3.6).max(0.0) * rim;
                     shade(
                         tint,
@@ -258,7 +296,7 @@ pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                     )
                 }
                 Material::Fin => {
-                    let ray = wave(17.0 * u + 0.65 * (v * TAU).sin() * (u - 0.5));
+                    let ray = wave(11.0 * u + 0.65 * (v * TAU).sin() * (u - 0.5));
                     shade(
                         [159, 135, 88],
                         0.68 + 0.23 * ray + 0.13 * broad + 0.13 * (1.0 - v),
@@ -317,7 +355,11 @@ pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                     )
                 }
             };
-            let [r, g, b] = color.map(quantize);
+            let [r, g, b] = if wildlife && side >= 64 {
+                color
+            } else {
+                color.map(quantize)
+            };
             let alpha = match material {
                 Material::HorseMark(mark) if !mark.visible(u, v, broad, fine) => 0,
                 _ => 255,

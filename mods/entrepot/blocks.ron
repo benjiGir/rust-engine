@@ -25,7 +25,7 @@
     // autres reçoivent ce qui arrive des conduits. Seul l'objet du modèle entre ; sans modèle,
     // tout entre. Un grand coffre voisin lui donne ce qui correspond.
     (
-        id: "entrepot:sorter", name: "Trieur", color: (0.07911, 0.11272, 0.12017),
+        id: "entrepot:sorter", name: "Trieur", color: (0.12037, 0.13403, 0.12873),
         boxes: [
             (from: (1, 0, 1), to: (15, 2, 15)),
             (from: (2, 2, 2), to: (14, 10, 14)),
@@ -44,7 +44,7 @@
     // La moissonneuse : récolte les cultures mûres autour d'elle (au même niveau, à 3 blocs) et
     // les replante. Elle garde la récolte dans ses 9 cases, d'où les conduits la retirent.
     (
-        id: "entrepot:harvester", name: "Moissonneuse", color: (0.14046, 0.16008, 0.12534),
+        id: "entrepot:harvester", name: "Moissonneuse", color: (0.13669, 0.15857, 0.13901),
         boxes: [
             (from: (1, 0, 3), to: (4, 4, 13)),
             (from: (12, 0, 3), to: (15, 4, 13)),
@@ -67,7 +67,7 @@
     // La foreuse : alimentée (un levier voisin suffit), elle creuse un puits droit sous elle,
     // un bloc à la fois, et garde ce qu'elle trouve dans ses 9 cases.
     (
-        id: "entrepot:drill", name: "Foreuse", color: (0.13208, 0.14253, 0.13883),
+        id: "entrepot:drill", name: "Foreuse", color: (0.13296, 0.15114, 0.15030),
         boxes: [
             (from: (0, 0, 0), to: (3, 14, 3)),
             (from: (13, 0, 0), to: (16, 14, 3)),

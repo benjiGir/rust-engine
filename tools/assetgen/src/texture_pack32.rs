@@ -190,7 +190,6 @@ fn refine(source: &[Pixel], name: &str, item: bool) -> Vec<Pixel> {
             .or_else(|| terrain::draw(source, name))
             .or_else(|| wood::draw(name))
             .or_else(|| fixtures::draw(name))
-            .or_else(|| (name == "rune_table").then(accessories::rune_table))
             .or_else(|| detail::plant(source, name))
     }
     .unwrap_or_else(|| detail::accessory(source, name, item));
@@ -280,34 +279,37 @@ pub fn generate(root: &Path) -> Result<Vec<PathBuf>> {
                 }
                 let (size, source_pixels) = read(&source)?;
                 let atelier = crate::textures::industry::contains(&namespace, kind, &name);
-                let native = if atelier {
-                    crate::textures::industry::draw(&name, SIDE, kind == "items")
-                        .map(|pixels| draw::Canvas(pixels).finish())
-                } else if matches!(
-                    namespace.as_str(),
-                    "mecanique" | "envol" | "courant" | "savoir" | "cuisine"
-                ) {
-                    let artwork = if namespace == "envol" {
-                        crate::textures::flight::draw(&name, SIDE, kind == "items")
+                let native =
+                    if let Some(pixels) = crate::reliefs::draw(&namespace, kind, &name, SIDE) {
+                        Some(draw::Canvas(pixels).finish())
+                    } else if atelier {
+                        crate::textures::industry::draw(&name, SIDE, kind == "items")
+                            .map(|pixels| draw::Canvas(pixels).finish())
+                    } else if matches!(
+                        namespace.as_str(),
+                        "mecanique" | "envol" | "courant" | "savoir" | "cuisine"
+                    ) {
+                        let artwork = if namespace == "envol" {
+                            crate::textures::flight::draw(&name, SIDE, kind == "items")
+                        } else {
+                            crate::mechanical_art::draw(&name, SIDE, kind == "items")
+                        };
+                        artwork.map(|pixels_native| {
+                            let mut canvas = draw::Canvas(pixels_native);
+                            harmonize(&mut canvas, &source_pixels, None);
+                            canvas.finish()
+                        })
+                    } else if namespace == "core" && kind == "textures" {
+                        if let Some(crop) = crate::texture_pack64::draw_cultivated(&name, SIDE) {
+                            let mut image = draw::Canvas(crop);
+                            harmonize(&mut image, &source_pixels, None);
+                            Some(image.finish())
+                        } else {
+                            refine_core_ground(&dir, &name)?
+                        }
                     } else {
-                        crate::mechanical_art::draw(&name, SIDE, kind == "items")
+                        None
                     };
-                    artwork.map(|pixels_native| {
-                        let mut canvas = draw::Canvas(pixels_native);
-                        harmonize(&mut canvas, &source_pixels, None);
-                        canvas.finish()
-                    })
-                } else if namespace == "core" && kind == "textures" {
-                    if let Some(crop) = crate::texture_pack64::draw_cultivated(&name, SIDE) {
-                        let mut image = draw::Canvas(crop);
-                        harmonize(&mut image, &source_pixels, None);
-                        Some(image.finish())
-                    } else {
-                        refine_core_ground(&dir, &name)?
-                    }
-                } else {
-                    None
-                };
                 let mut pixels = if let Some(native) = native {
                     native
                 } else if size == SIDE {

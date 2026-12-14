@@ -185,28 +185,41 @@ fn rune(name: &str, x: f32, y: f32, side: usize) -> Option<Color> {
 
 fn warden_sigil(x: f32, y: f32, side: usize) -> Option<Color> {
     let (dx, dy) = ((x - 8.0).abs(), (y - 8.0).abs());
-    let rim = dx.max(dy) + dx.min(dy) * 0.42;
-    if rim > 6.25 {
+    let rim = dx.max(dy) + dx.min(dy) * 0.44;
+    if rim > 6.7 {
         return None;
     }
-    if rim > 4.65 {
-        return Some(shade(COPPER, if x + y < 16.0 { 1.40 } else { 0.78 }));
+    let lit = x + y < 16.;
+    if rim > 6.1 {
+        return Some(shade(COPPER, if lit { 1.58 } else { 0.65 }));
     }
-    let shield = [
-        (5.5, 6.0),
-        (8.0, 5.0),
-        (10.5, 6.0),
-        (10.5, 8.2),
-        (8.0, 10.9),
-        (5.5, 8.2),
-        (5.5, 6.0),
+    if rim > 5.55 {
+        return Some(OUTLINE);
+    }
+    if rim > 4.7 {
+        return Some(if dx.min(dy) < 0.66 {
+            [255, 223, 137]
+        } else {
+            shade(COPPER, if lit { 1.19 } else { 0.91 })
+        });
+    }
+    let crest = [
+        (4.5, 5.3),
+        (6.3, 6.6),
+        (8., 4.6),
+        (9.7, 6.6),
+        (11.5, 5.3),
+        (10.7, 9.3),
+        (8., 11.7),
+        (5.3, 9.3),
+        (4.5, 5.3),
     ];
-    if dist_to_stroke((x, y), &shield) < if side == 16 { 0.72 } else { 0.50 } {
-        return Some([218, 173, 98]);
+    if dist_to_stroke((x, y), &crest) < if side == 16 { 0.59 } else { 0.4 } {
+        return Some([241, 177, 85]);
     }
-    Some(if dy < 0.85 && dx + dy < 1.4 {
-        [116, 163, 151]
+    Some(if dx + dy * 0.78 < 1.6 {
+        if lit { [255, 209, 94] } else { [230, 74, 34] }
     } else {
-        [63, 80, 82]
+        [41, 57, 65]
     })
 }

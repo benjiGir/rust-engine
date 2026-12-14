@@ -153,7 +153,12 @@ pub(super) fn plant(source: &[Pixel], name: &str) -> Option<Canvas> {
 pub(super) fn accessory(source: &[Pixel], name: &str, item: bool) -> Canvas {
     let mut c = Canvas::transparent();
     let seed = seed(name);
+    // Une face pleine garde sa matière aux quatre coins du filtre Scale2x.
+    let opaque = !item && source.iter().all(|p| p[3] == 255);
     let at = |x: i32, y: i32| {
+        if opaque {
+            return source[x.clamp(0, 15) as usize + y.clamp(0, 15) as usize * 16];
+        }
         if (0..16).contains(&x) && (0..16).contains(&y) {
             source[x as usize + y as usize * 16]
         } else {

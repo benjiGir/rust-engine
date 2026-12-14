@@ -92,7 +92,13 @@ pub fn draw(entities: &ClientEntities, env: &DrawEnv, out: &mut Vec<CubeInstance
                     .filter(|_| view.look.shorn)
                     .map(|f| Vec3::new(f.skin.0, f.skin.1, f.skin.2));
                 model.breath = breathing(&def.key, env.time, phase, model.stride);
-                draw_model(def.parts_for(view.look.variant), &[], &model, env, out);
+                let details = if let Some(trade) = super::villagers::Trade::from_key(&def.key) {
+                    model.raise = trade.gesture(env.time, phase, model.stride);
+                    trade.features(id.0.wrapping_mul(0x9e3779b9) >> 16)
+                } else {
+                    &[]
+                };
+                draw_model(def.parts_for(view.look.variant), details, &model, env, out);
             }
             EntityKind::Player { .. } => {
                 draw_player(view, now, &pose, phase, env, entities.item_models(), out)
@@ -242,6 +248,9 @@ impl Model {
 fn breathing(key: &str, time: f32, phase: f32, stride: f32) -> f32 {
     let (period, amplitude) = match key {
         "core:explorer" => (4.0, 0.012),
+        "core:farmer" => (3.8, 0.012),
+        "core:smith" => (4.6, 0.016),
+        "core:merchant" => (4.1, 0.011),
         "core:prowler" => (3.1, 0.019),
         "core:spore_spitter" => (2.6, 0.028),
         "donjons:warden" => (5.8, 0.015),
@@ -254,7 +263,7 @@ fn breathing(key: &str, time: f32, phase: f32, stride: f32) -> f32 {
 
 fn draw_model(
     parts: &[MobPart],
-    armor: &[MobPart],
+    layers: &[MobPart],
     model: &Model,
     env: &DrawEnv,
     out: &mut Vec<CubeInstance>,
@@ -266,10 +275,10 @@ fn draw_model(
         .light((model.position + Vec3::Y * 0.5).floor().as_ivec3());
     for (part, mut cube) in parts
         .iter()
-        .chain(armor)
+        .chain(layers)
         .zip(crate::render::mobs::instances(
             parts,
-            armor,
+            layers,
             model.phase,
             model.stride,
             model.look,

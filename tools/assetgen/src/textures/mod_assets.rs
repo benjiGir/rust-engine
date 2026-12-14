@@ -4,89 +4,19 @@ use std::path::{Path, PathBuf};
 
 pub(super) fn generate(root: &Path) -> Vec<(PathBuf, Image)> {
     let mut out = Vec::new();
-    for (kind, color) in [("gate", COPPER), ("return_gate", [0.33, 0.50, 0.67])] {
-        let mut image = Image::filled(scale(color, 0.65));
-        for y in 0..16 {
-            for x in 0..16 {
-                let wave = ((x + y * 2) % 7) as f32 / 7.0;
-                image.set(x, y, scale(color, 0.72 + wave * 0.3));
-            }
-        }
-        for (x, y) in [(2, 2), (12, 2), (2, 12), (12, 12)] {
-            rect(&mut image, [x, y, x + 2, y + 1], IRON);
-            image.set(x, y + 1, IRON);
-        }
-        out.push((
-            root.join(format!("mods/fonderie/textures/{kind}.png")),
-            image,
-        ));
-    }
-    for kind in ["crypt_brick", "spike_trap", "spawner", "boss_spawner"] {
-        let mut image = super::cobblestone();
-        if kind == "crypt_brick" {
-            for pixel in &mut image.pixels {
-                pixel[0] = (pixel[0] as f32 * 0.72) as u8;
-                pixel[1] = (pixel[1] as f32 * 0.78) as u8;
-                pixel[2] = (pixel[2] as f32 * 0.85) as u8;
-            }
+    for &(ns, names) in crate::reliefs::BLOCKS {
+        let base = if ns == "core" {
+            root.join("assets/core")
         } else {
-            image = machines::draw("machine_frame", false);
-            if kind == "spike_trap" {
-                for x in [3, 10] {
-                    for y in [3, 10] {
-                        rect(&mut image, [x, y, x + 3, y + 3], IRON);
-                        image.set(x + 1, y + 1, scale(IRON, 1.25));
-                    }
-                }
-                rect(&mut image, [1, 14, 15, 16], scale(IRON, 0.6));
-            } else {
-                let crystal = if kind == "boss_spawner" {
-                    [0.68, 0.36, 0.30]
-                } else {
-                    [0.35, 0.64, 0.53]
-                };
-                rect(&mut image, [5, 5, 11, 11], crystal);
-                rect(&mut image, [6, 6, 8, 9], scale(crystal, 1.3));
-                for k in [1, 7, 14] {
-                    rect(&mut image, [k, 0, k + 1, 16], scale(COPPER, 0.75));
-                }
-            }
-        }
-        out.push((
-            root.join(format!("mods/donjons/textures/{kind}.png")),
-            image,
-        ));
-    }
-    for kind in ["sorter", "harvester", "drill"] {
-        for face in ["top", "side"] {
-            let mut image = machines::draw("machine_frame", false);
-            if kind == "sorter" {
-                rect(&mut image, [4, 4, 12, 12], INK);
-                rect(&mut image, [5, 5, 11, 6], COPPER);
-                for y in [7, 9] {
-                    rect(&mut image, [5, y, 11, y + 1], [0.43, 0.62, 0.61]);
-                }
-            } else if kind == "harvester" {
-                rect(&mut image, [2, 4, 14, 12], [0.37, 0.47, 0.32]);
-                rect(&mut image, [2, 11, 14, 13], COPPER);
-                for x in [3, 6, 9, 12] {
-                    rect(&mut image, [x, 12, x + 1, 16], IRON);
-                }
-                if face == "top" {
-                    for x in [5, 8, 11] {
-                        rect(&mut image, [x, 5, x + 1, 10], [0.65, 0.64, 0.38]);
-                    }
-                }
-            } else {
-                rect(&mut image, [5, 2, 11, 7], COPPER);
-                rect(&mut image, [6, 7, 10, 13], IRON);
-                for y in [7, 10, 13] {
-                    rect(&mut image, [6, y, 10, y + 1], INK);
-                }
-            }
+            root.join("mods").join(ns)
+        };
+        for &name in names {
+            let pixels = crate::reliefs::draw(ns, "textures", name, super::SIZE).unwrap();
             out.push((
-                root.join(format!("mods/entrepot/textures/{kind}_{face}.png")),
-                image,
+                base.join(format!("textures/{name}.png")),
+                Image {
+                    pixels: pixels.try_into().unwrap(),
+                },
             ));
         }
     }

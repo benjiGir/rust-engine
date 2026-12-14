@@ -3,7 +3,7 @@
     // Un portail : le joueur qui s'y tient 1,5 seconde passe dans la dimension `portal` (voir
     // dimensions.ron). Il ne bloque pas le passage (`solid: false`) ; sa surface est translucide.
     (
-        id: "fonderie:gate", name: "Portail de la Fonderie", color: (0.3788, 0.1566, 0.0740), texture: "gate",
+        id: "fonderie:gate", name: "Portail de la Fonderie", color: (0.39226, 0.12452, 0.03269), texture: "gate",
         boxes: [(from: (0, 0, 6), to: (2, 16, 10)), (from: (14, 0, 6), to: (16, 16, 10)),
                 (from: (2, 14, 6), to: (14, 16, 10)), (from: (2, 0, 7.5), to: (14, 14, 8.5))],
         solid: false, alpha: 0.8, light_emission: 9, portal: "fonderie:foundry",
@@ -12,7 +12,7 @@
     ),
     // Le portail de retour, posé par le jeu à l'arrivée dans la Fonderie.
     (
-        id: "fonderie:return_gate", name: "Portail du retour", color: (0.0814, 0.1630, 0.2836), texture: "return_gate",
+        id: "fonderie:return_gate", name: "Portail du retour", color: (0.13891, 0.20265, 0.25400), texture: "return_gate",
         boxes: [(from: (0, 0, 6), to: (2, 16, 10)), (from: (14, 0, 6), to: (16, 16, 10)),
                 (from: (2, 14, 6), to: (14, 16, 10)), (from: (2, 0, 7.5), to: (14, 14, 8.5))],
         solid: false, alpha: 0.8, light_emission: 9, portal: "core:overworld", placeable: false,
