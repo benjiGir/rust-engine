@@ -20,11 +20,18 @@ struct VertexOut {
     @location(0) color: vec3<f32>,
 };
 
+// Le décor est tracé avec un décalage de moins d'un pixel qui change à chaque image (voir
+// `taa.wgsl`), et le contour, sans : collé à sa face, une arête passait tantôt devant, tantôt
+// derrière sa profondeur, et tremblait. On la rapproche de l'œil de cette part de la distance :
+// elle reste au même endroit de l'écran, seule sa profondeur avance.
+const OUTLINE_PULL: f32 = 0.008;
+
 // Positions en coordonnées monde, transformées par la caméra.
 @vertex
 fn vs_world(vertex: VertexIn) -> VertexOut {
     var out: VertexOut;
-    out.clip_position = camera.view_proj * vec4<f32>(vertex.position, 1.0);
+    let pulled = mix(vertex.position, camera.position_fog_start.xyz, OUTLINE_PULL);
+    out.clip_position = camera.view_proj * vec4<f32>(pulled, 1.0);
     out.color = vertex.color;
     return out;
 }

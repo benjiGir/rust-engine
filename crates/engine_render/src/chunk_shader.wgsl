@@ -256,7 +256,7 @@ fn project_vertex(vertex: VertexIn, projection: mat4x4<f32>, foliage_wind: bool)
         } else if plant || detailed_plant {
             position += plant_sway(world, vertex.light.w * wind_reach(vertex.light.x));
         } else {
-            position += leaf_sway(world) * wind_reach(vertex.light.x);
+            position += leaf_sway(world) * leaf_reach(vertex.light.x);
         }
     }
     out.clip_position = projection * vec4<f32>(position, 1.0);

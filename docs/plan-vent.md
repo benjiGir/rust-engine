@@ -72,7 +72,7 @@ Le coût est mesuré avec `cargo xtask bench` avant et après.
   dérive des nuages. Le bruit de rafales existe en double (`wind.wgsl` et `wind.rs`) ; un test sur
   GPU (`--ignored`) vérifie qu'ils donnent les mêmes valeurs. `travel` boucle sur 4 096 blocs et
   `clock` sur 200 π : les fréquences des shaders de végétation ont au plus deux décimales.
-- **V1** : `sway.wgsl`. Un feuillage additionne la couronne, la branche et la feuille ; une plante se
+- **V1** : `sway.wgsl`. Un feuillage additionne la couronne et la branche, avec des phases quasi communes à tout un arbre (demande de benji du 14/12 : plus de tremblement bloc par bloc) ; une plante se
   courbe en arc ; les deux moitiés d'une grande plante se rejoignent (prise au vent par sommet, dans
   `light[3]`) ; les lianes bougent d'un bloc. Les algues (`FLAG_AQUATIC`, le bit de la porte ouverte,
   que le shader ne lisait pas pour les plantes) suivent un courant. Sans lumière du ciel, le vent
