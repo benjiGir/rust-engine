@@ -126,7 +126,7 @@ struct MobFileEntry {
     /// On peut l'apprivoiser : chat, chien (voir `mobs/pets.rs`).
     #[serde(default)]
     pet: Option<crate::mobs::pets::PetDef>,
-    /// Elle nage à la surface de l'eau et y va d'elle-même (canards, oies).
+    /// Elle nage à la surface de l'eau et y va d'elle-même (canards, oies, manchots, phoques).
     #[serde(default)]
     swims: bool,
     /// Elle vole (voir `mobs/flight.rs`) : des oiseaux.
@@ -586,6 +586,15 @@ pub fn physics(world: &mut World) {
                 body.in_liquid = collider.in_liquid;
                 body.exit_boost = collider.exit_boost;
                 body.gravity = gravity;
+                // Les nageurs de surface gardent environ la moitié du corps hors de l'eau.
+                if let Some(mob) = world.get::<Mob>(entity)
+                    && world
+                        .resource::<Arc<MobRegistry>>()
+                        .get(mob.kind)
+                        .is_some_and(|def| def.swims)
+                {
+                    body.buoyancy = 2.0;
+                }
                 // Un cheval monté saute selon sa race (`mobs/mounts.rs`).
                 if world.has::<crate::mobs::mounts::Ridden>(entity)
                     && let Some(gait) = world.get::<crate::mobs::mounts::Gait>(entity)
@@ -879,7 +888,7 @@ pub fn wander(world: &mut World) {
                 {
                     wander.panic = 3.0;
                 }
-                // Une volatile aquatique va à l'eau, nage, et revient parfois à la rive.
+                // Un nageur de surface va à l'eau, nage, et revient parfois à la rive.
                 if def.swims
                     && let Some(direction) = crate::mobs::waterfowl::steer(
                         streamer.world(),

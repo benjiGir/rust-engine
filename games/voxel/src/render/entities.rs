@@ -251,6 +251,8 @@ fn breathing(key: &str, time: f32, phase: f32, stride: f32) -> f32 {
         "core:farmer" => (3.8, 0.012),
         "core:smith" => (4.6, 0.016),
         "core:merchant" => (4.1, 0.011),
+        "core:penguin" => (2.8, 0.009),
+        "core:seal" => (4.2, 0.012),
         "core:prowler" => (3.1, 0.019),
         "core:spore_spitter" => (2.6, 0.028),
         "donjons:warden" => (5.8, 0.015),

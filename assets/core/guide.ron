@@ -132,6 +132,11 @@
                     items: ["raw_venison", "cooked_venison", "raw_rabbit", "cooked_rabbit", "raw_fish", "feather", "antler", "bed"],
                 ),
                 (
+                    title: "Manchots et phoques",
+                    text: "Cherche les manchots et les phoques sur les plages enneigées et les champs de glace. Ils se reposent sur la terre ferme ou sur la glace et nagent en surface quand ils trouvent de l'eau libre.\n\nPour obtenir un petit, donne un poisson cru à chacun de deux adultes proches de la même espèce. Le petit grandit en huit minutes.",
+                    items: ["raw_fish"],
+                ),
+                (
                     title: "Élever les animaux",
                     text: "Donne du blé à deux vaches, moutons ou poules adultes proches l'un de l'autre pour les faire se reproduire. Les cochons préfèrent les carottes. Les parents se reposent après une naissance ; les petits grandissent avec le temps. La laine des moutons peut aussi servir à fabriquer un lit.",
                     items: ["wheat", "carrot", "wool", "bed"],

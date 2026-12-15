@@ -292,7 +292,7 @@ mod tests {
     use crate::mobs::tests::{blocks, repo, sim};
     use crate::mobs::{MobRegistry, PlayerEntities, spawn_mob, wander};
 
-    const WILD: [&str; 10] = [
+    const WILD: [&str; 12] = [
         "core:cat",
         "core:dog",
         "core:rabbit",
@@ -303,6 +303,8 @@ mod tests {
         "core:goose",
         "core:bird",
         "core:shark",
+        "core:penguin",
+        "core:seal",
     ];
 
     #[test]
@@ -339,6 +341,74 @@ mod tests {
                     drop.item
                 );
             }
+        }
+    }
+
+    #[test]
+    fn polar_animals_spawn_on_cold_shores_and_float_in_deep_water() {
+        use crate::mobs::{
+            physics,
+            spawning::{Spot, allowed},
+        };
+        let mut world = sim();
+        let blocks = blocks();
+        let water = blocks.id("core:water").unwrap();
+        {
+            let shared = crate::shared::StreamerExt::streamer(&world);
+            let mut streamer = shared.borrow_mut();
+            for x in -6..7 {
+                for z in -6..7 {
+                    for y in 145..151 {
+                        streamer.set_block_raw(IVec3::new(x, y, z), water);
+                    }
+                }
+            }
+        }
+        let registry = world.resource::<Arc<MobRegistry>>().clone();
+        let player = world.resource::<PlayerEntities>().0[0];
+        world.get_mut::<Transform>(player).unwrap().position = Vec3::new(4.5, 152., 4.5);
+        let animals = [("core:penguin", -1.5), ("core:seal", 1.5)].map(|(key, x)| {
+            let def = registry.by_key(key).unwrap();
+            assert!(def.swims && !def.aquatic && !def.hostile);
+            assert_eq!(def.breeds.as_ref().unwrap().food, "core:raw_fish");
+            for (floor, biome, expected) in [
+                ("core:sand", "core:snowy_beach", true),
+                ("core:ice", "core:cold_ocean", true),
+                ("core:snow", "core:ice_field", true),
+                ("core:sand", "core:beach", false),
+                ("core:snow", "core:snowy_peaks", false),
+            ] {
+                let spot = Spot {
+                    floor: blocks.id(floor).unwrap(),
+                    light: 15,
+                    night: false,
+                    biome,
+                    in_water: false,
+                };
+                assert_eq!(allowed(&def.spawn, &spot), expected, "{key} / {biome}");
+            }
+            spawn_mob(
+                &mut world,
+                registry.id(key).unwrap(),
+                Vec3::new(x, 149.8, 0.5),
+            )
+            .unwrap()
+        });
+        for _ in 0..180 {
+            wander(&mut world);
+            physics(&mut world);
+            world.apply_commands();
+        }
+        for entity in animals {
+            let at = world.get::<Transform>(entity).unwrap().position;
+            let collider = world.get::<crate::components::Collider>(entity).unwrap();
+            let body = engine_voxel::PlayerBody::with_size(at, collider.width, collider.height);
+            let shared = crate::shared::StreamerExt::streamer(&world);
+            let immersion = body.submersion(shared.borrow().world()).0;
+            assert!(
+                (0.35..0.65).contains(&immersion),
+                "immersion {immersion} à {at}"
+            );
         }
     }
 

@@ -90,6 +90,8 @@ pub struct PlayerBody {
     /// La gravité, en blocs par seconde au carré : [`GRAVITY`] par défaut, autre dans une dimension
     /// à la gravité différente.
     pub gravity: f32,
+    /// Rapport poussée/poids en immersion complète dans l’eau.
+    pub buoyancy: f32,
     /// La vitesse verticale d'un saut ([`JUMP_SPEED`] par défaut) : une monture bien née saute plus haut.
     pub jump_speed: f32,
     /// Le joueur veut s'accroupir (la touche est tenue). Positionné par l'appelant à chaque pas.
@@ -157,6 +159,7 @@ impl PlayerBody {
             height: PLAYER_HEIGHT,
             impulse: Vec3::ZERO,
             gravity: GRAVITY,
+            buoyancy: BODY_FLOAT,
             jump_speed: JUMP_SPEED,
             sneaking: false,
             crouched: false,
@@ -259,7 +262,7 @@ impl PlayerBody {
             self.velocity.z = walk.z * SWIM_FACTOR * drag + current.z;
             // La poussée : proportionnelle au volume immergé et à la densité du fluide
             // (un corps humain flotte à peine dans l'eau : on s'y enfonce jusqu'aux yeux).
-            let buoyancy = self.gravity * BODY_FLOAT * (density / 1000.0) * submersion;
+            let buoyancy = self.gravity * self.buoyancy * (density / 1000.0) * submersion;
             self.velocity.y += (buoyancy - self.gravity) * SWIM_FACTOR * dt;
             if jump {
                 self.velocity.y = self.velocity.y.max(SWIM_UP_SPEED * drag);

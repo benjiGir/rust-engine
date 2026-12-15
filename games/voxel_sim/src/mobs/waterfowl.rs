@@ -1,5 +1,5 @@
-//! Les volatiles aquatiques (canards, oies ; lot F2 du plan faune) : elles marchent comme les
-//! autres animaux, mais vont d'elles-mêmes à l'eau voisine, y flottent et la parcourent, puis
+//! Les nageurs de surface (canards, oies, manchots, phoques) marchent comme les
+//! autres animaux, mais vont d'eux-mêmes à l'eau voisine, y flottent et la parcourent, puis
 //! regagnent parfois la rive.
 //!
 //! Le chemin ordinaire (`mobs/navigation.rs`) ne traverse pas l'eau : sur l'eau comme dans la marche
@@ -61,7 +61,7 @@ fn nearest(
     None
 }
 
-/// La direction voulue (horizontale) d'une volatile aquatique, ou `None` : à terre et sans envie
+/// La direction voulue (horizontale) d'un nageur de surface, ou `None` : à terre et sans envie
 /// d'eau, elle suit son errance ordinaire.
 pub fn steer(
     world: &World,

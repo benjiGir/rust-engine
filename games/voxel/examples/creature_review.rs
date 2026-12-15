@@ -186,10 +186,11 @@ fn main() -> Result<()> {
                         | "--heroes"
                         | "--armor"
                         | "--animals"
+                        | "--polar"
                         | "--village"
                 )))
             && matches!(args[1].as_str(), "16" | "32" | "64" | "128"),
-        "creature_review <racine RON> <16|32|64|128> <sortie.png> [--fauna|--sheep-colors|--breeds|--alpacas-horses|--wild|--heroes|--armor|--village|--animals]"
+        "creature_review <racine RON> <16|32|64|128> <sortie.png> [--fauna|--sheep-colors|--breeds|--alpacas-horses|--wild|--heroes|--armor|--village|--animals|--polar]"
     );
     let source = Path::new(&args[0]);
     let sheep_colors = args.get(3).is_some_and(|a| a == "--sheep-colors");
@@ -204,6 +205,7 @@ fn main() -> Result<()> {
         )?;
     }
     let animals = args.get(3).is_some_and(|a| a == "--animals");
+    let polar = args.get(3).is_some_and(|a| a == "--polar");
     let grid = animals || sheep_colors;
     let village = args.get(3).is_some_and(|a| a == "--village");
     let armor = args.get(3).is_some_and(|a| a == "--armor");
@@ -262,6 +264,9 @@ fn main() -> Result<()> {
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
             .from_str(&std::fs::read_to_string(source.join(path))?)?;
         for mut c in entries {
+            if polar && !matches!(c.id.as_str(), "core:penguin" | "core:seal") {
+                continue;
+            }
             if animals
                 && !matches!(
                     c.id.as_str(),
@@ -279,6 +284,8 @@ fn main() -> Result<()> {
                         | "core:duck"
                         | "core:goose"
                         | "core:shark"
+                        | "core:penguin"
+                        | "core:seal"
                 )
             {
                 continue;
@@ -302,6 +309,8 @@ fn main() -> Result<()> {
                     "core:goose",
                     "core:bird",
                     "core:shark",
+                    "core:penguin",
+                    "core:seal",
                     "core:rabbit",
                     "core:deer",
                     "core:fox",
@@ -378,7 +387,7 @@ fn main() -> Result<()> {
         let trade = render::villagers::Trade::from_key(&c.id);
         let height = if village {
             2.11
-        } else if alpacas_horses || animals {
+        } else if alpacas_horses || animals || polar {
             c.parts.iter().fold(c.size.1, |height, part| {
                 let (sin, cos) = part.pitch.sin_cos();
                 height
@@ -401,7 +410,9 @@ fn main() -> Result<()> {
         }
         let mut row = Vec::new();
         for (i, direction) in [
-            if animals {
+            if polar {
+                Vec3::new(-1.0, -0.23, -0.54)
+            } else if animals {
                 Vec3::new(-0.88, -0.34, -1.32)
             } else if village {
                 Vec3::new(-1.0, -0.15, -0.46)
@@ -483,8 +494,8 @@ fn main() -> Result<()> {
                         &textures,
                         direction,
                         height,
-                        heroes || village || animals,
-                        animals,
+                        heroes || village || animals || polar,
+                        animals || polar,
                     ),
                 ),
                 egui::TextureOptions::NEAREST,
