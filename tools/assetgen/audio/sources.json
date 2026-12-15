@@ -2375,5 +2375,116 @@
         "gain": 1.91596246
       }
     ]
+  },
+  {
+    "file": "recorded/wild-150873.wav",
+    "sha256": "e70e33cad66eb46164be3bdb86fff94f02ec89a963468b9c01015de9112bca1d",
+    "author": "al.barbosa",
+    "page": "https://freesound.org/people/al.barbosa/sounds/150873/",
+    "license": "CC0-1.0",
+    "original": "150873_1257975-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/150/150873_1257975-hq.mp3",
+    "title": "Pinguin Colony at Gourdin Island  in the Antarctica Peninsula",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=290, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 87318,
+        "frame_count": 47187,
+        "output_frame": 0,
+        "gain": 1.789186
+      },
+      {
+        "start_frame": 137592,
+        "frame_count": 73206,
+        "output_frame": 47187,
+        "gain": 1.08930452
+      },
+      {
+        "start_frame": 220500,
+        "frame_count": 67032,
+        "output_frame": 120393,
+        "gain": 1.08305123
+      },
+      {
+        "start_frame": 554778,
+        "frame_count": 37044,
+        "output_frame": 187425,
+        "gain": 4.23748171
+      },
+      {
+        "start_frame": 46305,
+        "frame_count": 37926,
+        "output_frame": 224469,
+        "gain": 3.99225393
+      },
+      {
+        "start_frame": 394254,
+        "frame_count": 49392,
+        "output_frame": 262395,
+        "gain": 5.36254953
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-437960.wav",
+    "sha256": "604345dabfc72a79bbecfbe0a8a6bfd5f2da3da11630218f2b24f33ec4ff6939",
+    "author": "craigsmith",
+    "page": "https://freesound.org/people/craigsmith/sounds/437960/",
+    "license": "CC0-1.0",
+    "original": "437960_2524442-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/437/437960_2524442-hq.mp3",
+    "title": "G12-28-Seal Bark.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=165, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 1082214,
+        "frame_count": 48510,
+        "output_frame": 0,
+        "gain": 3.64996043
+      },
+      {
+        "start_frame": 802179,
+        "frame_count": 40131,
+        "output_frame": 48510,
+        "gain": 10.97561922
+      },
+      {
+        "start_frame": 1042083,
+        "frame_count": 36603,
+        "output_frame": 88641,
+        "gain": 3.82780203
+      },
+      {
+        "start_frame": 1229508,
+        "frame_count": 47628,
+        "output_frame": 125244,
+        "gain": 3.48059818
+      },
+      {
+        "start_frame": 1280223,
+        "frame_count": 66591,
+        "output_frame": 172872,
+        "gain": 3.39102397
+      }
+    ]
+  },
+  {
+    "file": "recorded/wild-675397.wav",
+    "sha256": "4fd5f88a3590a07b9877f0f4504ab622f895861d09c4bd6ca8ff0194276852bd",
+    "author": "craigsmith",
+    "page": "https://freesound.org/people/craigsmith/sounds/675397/",
+    "license": "CC0-1.0",
+    "original": "675397_2524442-hq.mp3",
+    "download": "https://cdn.freesound.org/previews/675/675397_2524442-hq.mp3",
+    "title": "S01-11_Seal barks and jumps into water; bird calls.wav",
+    "conversion": "PCM mono 44100 Hz, filtre FFmpeg highpass=f=165, extraits concaténés avec gain individuel, positions en trames",
+    "excerpts": [
+      {
+        "start_frame": 641214,
+        "frame_count": 29547,
+        "output_frame": 0,
+        "gain": 1.62175567
+      }
+    ]
   }
 ]

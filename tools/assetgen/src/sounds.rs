@@ -704,7 +704,7 @@ mod tests {
         for animal in [
             "cow", "sheep", "pig", "chicken", "horse", "alpaca", "villager", "prowler", "spitter",
             "rabbit", "deer", "fox", "capybara", "duck", "goose", "bird", "cat", "dog", "doe",
-            "parrot", "gull",
+            "parrot", "gull", "penguin", "seal",
         ] {
             for (event, count) in [("idle", 3), ("hurt", 2), ("death", 1)] {
                 assert_eq!(takes[&format!("{animal}_{event}")].len(), count);

@@ -52,6 +52,8 @@ les remous enregistrés lors de la remise à l’eau de poissons.
 | Biche | [msantoro11 · 351113](https://freesound.org/people/msantoro11/sounds/351113/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Perroquet | [dedakoo · 468232](https://freesound.org/people/dedakoo/sounds/468232/), [samrad20 · 856996](https://freesound.org/people/samrad20/sounds/856996/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Mouette | [nigelcoop · 75195](https://freesound.org/people/nigelcoop/sounds/75195/), [Lydmakeren · 510917](https://freesound.org/people/Lydmakeren/sounds/510917/), [steaq · 263786](https://freesound.org/people/steaq/sounds/263786/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Manchot | [al.barbosa · 150873](https://freesound.org/people/al.barbosa/sounds/150873/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Phoque | [craigsmith · 675397](https://freesound.org/people/craigsmith/sounds/675397/), [craigsmith · 437960](https://freesound.org/people/craigsmith/sounds/437960/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 Les extraits d'animaux reposent sur leurs appels ordinaires. Les réactions en jeu sont des
 coupes et, pour certaines, des transpositions. Chaque fichier importé, sa page individuelle,
