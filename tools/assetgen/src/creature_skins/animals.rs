@@ -63,6 +63,8 @@ pub(super) fn fur_tint(name: &str) -> Option<Rgb> {
         "mob_fur_fox_arctic" => [240, 242, 246],
         "mob_fur_fox_grey" => [140, 136, 132],
         "mob_fur_capybara" => [138, 104, 66],
+        "mob_fur_seal" => [138, 150, 158],
+        "mob_fur_seal_belly" => [221, 216, 198],
         "mob_fur_shark" => [118, 132, 146],
         "mob_fur_cat_tabby" => [150, 118, 80],
         "mob_fur_cat_black" => [38, 36, 40],
@@ -79,6 +81,8 @@ pub(super) fn fur_tint(name: &str) -> Option<Rgb> {
 /// Les plumages des oiseaux : un plumage par couleur d'oiseau (la couleur est dans la texture).
 pub(super) fn plume_tint(name: &str) -> Option<Rgb> {
     Some(match name {
+        "mob_plume_penguin" => [34, 43, 58],
+        "mob_plume_penguin_belly" => [244, 241, 220],
         "mob_plume_mallard" => [72, 52, 40],
         "mob_plume_duck_white" => [244, 242, 238],
         "mob_plume_duck_grey" => [120, 112, 104],
@@ -212,6 +216,12 @@ pub(super) fn draw(name: &str, side: usize) -> Option<Vec<[u8; 4]>> {
                         mix([46, 77, 102], [143, 177, 187], depth),
                         0.97 + 0.06 * fine,
                     )
+                }
+                Material::Fur(tint) if name == "mob_fur_seal" => {
+                    // Taches irrégulières et poil ras du phoque commun.
+                    let spots = tile(u + broad * 0.06, v, 9, 7219);
+                    let spot = ((spots - 0.66) * 7.).clamp(0., 1.);
+                    shade(tint, 0.87 + broad * 0.19 + fine * 0.09 - 0.28 * spot)
                 }
                 Material::Fur(tint) if wildlife => {
                     let flow = u + 0.24 * v + 0.09 * (broad - 0.5);
