@@ -197,7 +197,17 @@ impl GameUi {
         raw
     }
 
-    pub fn handle_output(&mut self, window: &Window, output: egui::PlatformOutput) {
+    /// `captured` : la souris appartient à la vue FPS ; l'icône voulue par l'interface ne doit
+    /// pas faire réapparaître le curseur que le moteur vient de cacher.
+    pub fn handle_output(
+        &mut self,
+        window: &Window,
+        mut output: egui::PlatformOutput,
+        captured: bool,
+    ) {
+        if captured {
+            output.cursor_icon = egui::CursorIcon::None;
+        }
         self.state.handle_platform_output(window, output);
     }
 

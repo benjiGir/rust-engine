@@ -91,6 +91,8 @@ pub(crate) struct ClientSide {
     pub(crate) mouse_captured: bool,
     /// Une interface a rendu la souris : on la reprend dès qu'elle se ferme, sans clic.
     pub(crate) recapture: bool,
+    /// Temps restant avant que le bouton gauche tenu frappe de nouveau.
+    pub(crate) attack_wait: f32,
     /// Le bras à la première personne.
     pub(crate) hand: hand::Hand,
     /// Ce que le jeu demande à l'application (nouveau monde, menu, quitter).

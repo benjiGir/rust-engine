@@ -11,7 +11,13 @@
 use crate::client::Mining;
 use crate::key_codes::KeyCodes;
 use crate::*;
+use voxel_sim::net::entities::NetId;
 use voxel_sim::net::protocol::{ClientMsg, DigPhase};
+
+/// L'écart entre deux coups quand le bouton gauche reste tenu : un peu plus que
+/// l'invulnérabilité d'une créature touchée (0,4 s, voir `mobs::damage_mob`), sinon le coup
+/// suivant est perdu mais use quand même l'outil.
+const ATTACK_REPEAT: f32 = 0.45;
 
 impl VoxelGame {
     /// Direction voulue d'après les touches. Horizontale en marche ; en vol,
@@ -197,6 +203,10 @@ impl VoxelGame {
             hold.fresh = false;
         }
         let click_used = click_used && hold.is_none();
+        self.client.attack_wait = (self.client.attack_wait - dt).max(0.0);
+        // Une créature devant le bloc visé : le bouton tenu la frappe en cadence, au lieu de
+        // miner à travers elle.
+        let mob = self.window_mob();
         // Un ciseau devant un bloc de ses familles : le bouton gauche taille au lieu de miner.
         let chiseling = self.chisel_target();
         // Le minage : le bouton gauche maintenu sur le même bloc.
@@ -207,7 +217,15 @@ impl VoxelGame {
         }
         if captured && !click_used {
             if mining && !left_pressed {
-                self.predict_mining(dt);
+                match mob {
+                    Some(id) => {
+                        self.stop_mining();
+                        if self.client.attack_wait <= 0.0 {
+                            self.strike(id);
+                        }
+                    }
+                    None => self.predict_mining(dt),
+                }
             }
             if left_pressed && chiseling {
                 let reverse = input.key_held(self.settings.keys.key(Action::Descend));
@@ -219,7 +237,7 @@ impl VoxelGame {
             }
             // Rien à frapper ni à casser : le bras donne un coup dans le vide, tant que le bouton
             // est tenu.
-            self.client.air_swing = mining && self.client.mining.is_none();
+            self.client.air_swing = mining && mob.is_none() && self.client.mining.is_none();
             // Un clic droit : une porte, un lit, un conteneur, sinon poser.
             if right_pressed {
                 let sneaking = input.key_held(self.settings.keys.key(Action::Descend));
@@ -241,25 +259,36 @@ impl VoxelGame {
     /// frappé, sinon on commence à casser. La cible est choisie dans la réplique des entités (ce
     /// que le joueur voit) ; le simulateur revérifie.
     fn press_attack(&mut self, dt: f32) {
-        let message_aim = self.window_aim();
         if let Some(id) = self.window_entity() {
-            self.send(ClientMsg::Attack {
-                aim: message_aim,
-                entity: id,
-            });
-            // Les retours immédiats restent ici : le bras frappe, le coup résonne (sur une
-            // créature).
-            let mob = self.client.view.entities.get(id).is_some_and(|view| {
-                matches!(view.kind, voxel_sim::net::entities::EntityKind::Mob { .. })
-            });
-            if mob {
-                self.client.hand.punch();
-                if let Some(audio) = &mut self.client.audio {
-                    audio.play("core:break_soft");
-                }
-            }
+            self.strike(id);
         } else {
             self.predict_mining(dt);
+        }
+    }
+
+    /// La créature visée devant le bloc, s'il y en a une (un wagon n'en est pas une).
+    fn window_mob(&self) -> Option<NetId> {
+        self.window_entity().filter(|id| self.is_mob(*id))
+    }
+
+    fn is_mob(&self, id: NetId) -> bool {
+        self.client.view.entities.get(id).is_some_and(|view| {
+            matches!(view.kind, voxel_sim::net::entities::EntityKind::Mob { .. })
+        })
+    }
+
+    /// Un coup sur une créature ou un wagon : le message part, et la cadence repart de zéro.
+    fn strike(&mut self, id: NetId) {
+        let aim = self.window_aim();
+        self.send(ClientMsg::Attack { aim, entity: id });
+        // Les retours immédiats restent ici : le bras frappe, le coup résonne (sur une
+        // créature).
+        if self.is_mob(id) {
+            self.client.attack_wait = ATTACK_REPEAT;
+            self.client.hand.punch();
+            if let Some(audio) = &mut self.client.audio {
+                audio.play("core:break_soft");
+            }
         }
     }
 

@@ -361,6 +361,7 @@ impl VoxelGame {
                 camera,
                 mouse_captured: false,
                 recapture: false,
+                attack_wait: 0.0,
                 hand,
                 request: None,
                 waiting_key: None,
@@ -599,6 +600,7 @@ impl VoxelGame {
         if toggle || close {
             self.client.ui.inventory_open = !self.client.ui.inventory_open;
             if self.client.ui.inventory_open {
+                self.client.recapture |= self.client.mouse_captured;
                 self.client.mouse_captured = false;
                 ctx.set_cursor_captured(false);
             } else {
@@ -620,7 +622,7 @@ impl VoxelGame {
         let click_used = if self.client.ui.inventory_open || !interactive {
             true
         } else {
-            self.handle_mouse_capture(ctx) || recaptured
+            recaptured || self.handle_mouse_capture(ctx)
         };
         if self.client.mouse_captured {
             self.look(ctx.input.mouse_delta());
@@ -908,7 +910,9 @@ impl VoxelGame {
             .take_input(&ctx.window, self.settings.ui_scale);
         let (ui_frame, platform) = self.build_ui(raw);
         self.flush_mod_ui();
-        self.client.ui.handle_output(&ctx.window, platform);
+        self.client
+            .ui
+            .handle_output(&ctx.window, platform, ctx.cursor_captured());
         self.update_chest_lids();
         self.client.renderer.mining_crack = self
             .client
